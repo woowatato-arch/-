@@ -1,10 +1,14 @@
 # GitHub에 올리면 자동으로 APK를 만들어 줍니다.
-# 결과: GitHub 저장소 > Actions > 최근 실행 > Artifacts > "신영엘에스-근무기록-APK"
+# 결과: 저장소의 Releases > "신영엘에스 근무기록 APK" 에서 shinyoung-worktime.apk 를 내려받으세요.
 name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -24,7 +28,29 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Copy APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk shinyoung-worktime.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: 신영엘에스-근무기록-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: shinyoung-worktime-apk
+          path: shinyoung-worktime.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest shinyoung-worktime.apk \
+            --title "신영엘에스 근무기록 APK" \
+            --notes "휴대폰에서 shinyoung-worktime.apk 를 눌러 내려받아 설치하세요."
+
+      - name: Save APK to apk branch
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git checkout --orphan apk
+          git rm -rf --cached . > /dev/null
+          git add -f shinyoung-worktime.apk
+          git commit -m "APK build ${{ github.sha }}"
+          git push -f origin apk
