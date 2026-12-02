@@ -62,9 +62,9 @@ fun YearScreen(vm: WorkViewModel, onOpenMonth: (YearMonth) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { vm.setMonth(vm.month.minusYears(1)) }) { Text("◀", fontSize = 18.sp) }
+            TextButton(onClick = { vm.goToMonth(vm.month.minusYears(1)) }) { Text("◀", fontSize = 18.sp) }
             Text("${year}년", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { vm.setMonth(vm.month.plusYears(1)) }) { Text("▶", fontSize = 18.sp) }
+            TextButton(onClick = { vm.goToMonth(vm.month.plusYears(1)) }) { Text("▶", fontSize = 18.sp) }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

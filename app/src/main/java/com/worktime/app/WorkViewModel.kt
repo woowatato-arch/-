@@ -43,7 +43,7 @@ class WorkViewModel(app: Application) : AndroidViewModel(app) {
     fun prevMonth() { month = month.minusMonths(1) }
     fun nextMonth() { month = month.plusMonths(1) }
     fun thisMonth() { month = YearMonth.now() }
-    fun setMonth(ym: YearMonth) { month = ym }
+    fun goToMonth(ym: YearMonth) { month = ym }
 
     fun save(record: DayRecord) {
         records = records + (record.date to record)

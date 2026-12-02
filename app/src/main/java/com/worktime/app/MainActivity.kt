@@ -92,7 +92,7 @@ fun WorkTimeApp(vm: WorkViewModel = viewModel()) {
             when (tab) {
                 0 -> CalendarScreen(vm)
                 1 -> StatsScreen(vm)
-                2 -> YearScreen(vm) { ym -> vm.setMonth(ym); tab = 0 }
+                2 -> YearScreen(vm) { ym -> vm.goToMonth(ym); tab = 0 }
                 3 -> PayScreen(vm)
                 else -> BackupScreen(vm)
             }
