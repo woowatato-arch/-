@@ -1,0 +1,101 @@
+package com.worktime.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            WorkTimeTheme {
+                WorkTimeApp()
+            }
+        }
+    }
+}
+
+val AppBlue = Color(0xFF1E5AA8)
+
+@Composable
+fun WorkTimeTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = AppBlue,
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFDCE7F7),
+            onPrimaryContainer = Color(0xFF0B2A52),
+            secondaryContainer = Color(0xFFDCE7F7),
+            background = Color(0xFFF7F8FA),
+            surface = Color.White,
+        ),
+        content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkTimeApp(vm: WorkViewModel = viewModel()) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val titles = listOf("달력", "통계", "연간", "급여", "백업")
+    val icons = listOf("📅", "📊", "🗓️", "💰", "💾")
+
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("신영엘에스 근무기록", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = AppBlue,
+                    titleContentColor = Color.White,
+                ),
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                titles.forEachIndexed { i, title ->
+                    NavigationBarItem(
+                        selected = tab == i,
+                        onClick = { tab = i },
+                        icon = { Text(icons[i], fontSize = 20.sp) },
+                        label = { Text(title) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
+            when (tab) {
+                0 -> CalendarScreen(vm)
+                1 -> StatsScreen(vm)
+                2 -> YearScreen(vm) { ym -> vm.setMonth(ym); tab = 0 }
+                3 -> PayScreen(vm)
+                else -> BackupScreen(vm)
+            }
+        }
+    }
+}
