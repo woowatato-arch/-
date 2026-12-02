@@ -17,7 +17,7 @@ LAYOUT: 상단 월 이동+합계 밴드, 가운데 카드, 하단 고정 탭 (�
 :root{color-scheme:light dark;
 --bg:light-dark(#eef1f6,#0e1420);--card:light-dark(#ffffff,#172031);--ink:light-dark(#141a24,#e8edf5);
 --mute:light-dark(#667085,#93a0b4);--line:light-dark(#dde3ec,#273349);--brand:#1747a6;--brand2:light-dark(#dfe8f8,#1d2c4a);
---sun:light-dark(#c62828,#ff7b72);--basec:light-dark(#1747a6,#8fb6ff);--ot:light-dark(#d32f2f,#ff6b6b);--tot:light-dark(#1b7f3b,#6fdc8c);--lv:light-dark(#00838f,#5fd3df);--loc:light-dark(#37474f,#cfd8dc);--g1:light-dark(#2e7d32,#7ad67f);--g2:light-dark(#e65100,#ffa25a);--g3:light-dark(#c62828,#ff8a80);--g4:light-dark(#6a1b9a,#d39cf0);--g5:light-dark(#00695c,#5fd3c3);--g6:light-dark(#5d4037,#d7b4a0);--sat:light-dark(#1557c0,#7fb0ff);
+--sun:light-dark(#c62828,#ff7b72);--basec:light-dark(#1747a6,#8fb6ff);--ot:light-dark(#d32f2f,#ff6b6b);--tot:light-dark(#1b7f3b,#6fdc8c);--lv:light-dark(#00838f,#5fd3df);--vac:light-dark(#6d4c41,#d7b4a0);--hol:light-dark(#d32f2f,#ff8a80);--loc:light-dark(#37474f,#cfd8dc);--g1:light-dark(#2e7d32,#7ad67f);--g2:light-dark(#e65100,#ffa25a);--g3:light-dark(#c62828,#ff8a80);--g4:light-dark(#6a1b9a,#d39cf0);--g5:light-dark(#00695c,#5fd3c3);--g6:light-dark(#5d4037,#d7b4a0);--sat:light-dark(#1557c0,#7fb0ff);
 --t1:light-dark(#2e7d32,#6fcf75);--t2:light-dark(#e65100,#ffa25a);--t3:light-dark(#8e24aa,#d18cf0);--t4:light-dark(#00838f,#4fd3df);--t5:light-dark(#37474f,#b0bec5);--t6:light-dark(#6d4c41,#d7a98c);--t7:light-dark(#ad1457,#f48fb1);--t8:light-dark(#c62828,#ff8a80);--t9:light-dark(#9a6700,#ffd54f);--t10:light-dark(#0277bd,#64c8ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -158,7 +158,14 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .lb{min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:4px;line-height:1.2;word-break:keep-all}
 .lb[aria-pressed=true]{background:var(--loc);border-color:var(--loc);color:light-dark(#fff,#111)}
 #eLocText{margin-top:8px}
-.day .lv{font-size:11px;font-weight:700;color:var(--lv)}
+.day .lv{font-size:11px;font-weight:700;color:var(--lv);white-space:nowrap}
+.day .lv.vac{color:var(--vac)}
+.day .hol{font-size:10px;font-weight:700;color:var(--hol);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day.holi{background:color-mix(in srgb,var(--hol) 7%,var(--card))}
+.day.holi.on{background:var(--brand2)}
+.paidnote{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.mangeun{margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--brand2);font-size:14px}
+.mangeun b{color:var(--tot)}.mangeun b.no{color:var(--sun)}
 .lvtab input{width:64px;min-height:38px;padding:4px 6px;text-align:center;font-size:15px}
 .lvtab td,.lvtab th{white-space:nowrap;padding:7px 3px}
 .lvin{display:flex;align-items:center;gap:8px}.lvin .field{width:110px;font-size:20px;font-weight:700;text-align:center}
@@ -214,6 +221,8 @@ textarea.field{min-height:120px;font-size:13px}
     </div>
     <h2 id="sTypeTitle">항목별 추가근무</h2>
     <div class="card"><table><thead><tr><th>항목</th><th class="r">횟수</th><th class="r">시간</th></tr></thead><tbody id="sTypes"></tbody></table></div>
+    <h2 id="sPaidTitle">유급휴무일</h2>
+    <div class="card"><table><tbody id="sPaid"></tbody></table></div>
     <h2 id="sLocTitle">근무지역별</h2>
     <div class="card"><table><thead><tr><th>근무지역</th><th class="r">일수</th><th class="r">근무시간</th></tr></thead><tbody id="sLocs"></tbody></table></div>
     <h2 id="sYearTitle">연간 누계</h2>
@@ -235,6 +244,7 @@ textarea.field{min-height:120px;font-size:13px}
       <div class="ybars" id="yBars"></div></div>
     <div class="card"><h3>월별 근무기록</h3><p>월을 누르면 그 달 달력으로 이동해요.</p>
       <div class="scroll"><table class="ytab"><thead><tr><th>월</th><th class="r">근무일</th><th class="r">기본</th><th class="r">추가</th><th class="r">합계</th><th class="r">실수령(원)</th></tr></thead><tbody id="yRows"></tbody></table></div></div>
+    <div class="card"><h3>연간 유급휴무일</h3><table><tbody id="yPaid"></tbody></table></div>
     <div class="card"><h3>근무지역별 연간 근무</h3><table><thead><tr><th>근무지역</th><th class="r">일수</th><th class="r">근무시간</th></tr></thead><tbody id="yLocs"></tbody></table></div>
     <div class="card"><h3>항목별 연간 추가근무</h3><table><thead><tr><th>항목</th><th class="r">횟수</th><th class="r">시간</th></tr></thead><tbody id="yTypes"></tbody></table></div>
   </section>
@@ -251,7 +261,8 @@ textarea.field{min-height:120px;font-size:13px}
     </div>
     <div class="card"><h3>월별 연차 계획과 사용실적</h3><p>계획은 직접 입력하고, 사용은 달력에 연차·반차로 입력한 날로 자동 계산돼요.</p>
       <table class="lvtab"><thead><tr><th>월</th><th class="r">계획</th><th class="r">사용</th><th class="r">누적 사용</th><th class="r">잔여</th></tr></thead><tbody id="lvRows"></tbody></table></div>
-    <div class="card"><h3>연차 사용 날짜</h3><table><tbody id="lvDates"></tbody></table></div>
+    <div class="card"><h3>휴가 사용 현황</h3><p>여름·겨울·경조휴가는 연차에서 빠지지 않아요.</p><table><tbody id="lvOther"></tbody></table></div>
+    <div class="card"><h3>휴가 사용 날짜</h3><table><tbody id="lvDates"></tbody></table></div>
   </section>
 
   <section id="vPay" hidden class="stack-g">
@@ -268,6 +279,7 @@ textarea.field{min-height:120px;font-size:13px}
       <div class="frm"><div class="unit"><input class="field big" id="sBasePay" inputmode="numeric" placeholder="기본급을 입력하세요" aria-label="기본급 (고정급, 월)"><span>원</span></div></div></div>
     <div class="card" id="pMonthBox"><h3 id="pMonthTitle">이번 달 입력</h3>
       <label class="chk"><input type="checkbox" id="mFull">이번 달 만근했어요</label>
+      <div class="mangeun" id="mAuto"></div>
       <div class="frm" id="mOtherWrap"><label>이번 달 기타장려수당<div class="unit"><input class="field" id="mOther" inputmode="numeric" placeholder="0"><span>원</span></div><small>매달 직접 입력해요. 없는 달은 비워두세요</small></label>
         <label>소득세 직접 입력 (선택)<div class="unit"><input class="field" id="mTax" inputmode="numeric" placeholder="자동 계산"><span>원</span></div><small>명세서의 소득세를 알면 넣으세요. 비워두면 자동 계산하고, 주민세는 소득세의 10%로 계산해요</small></label></div>
     </div>
@@ -326,11 +338,14 @@ textarea.field{min-height:120px;font-size:13px}
   </div>
   <div class="sec">추가근무 <small>하나만 선택 · 다시 누르면 해제</small></div>
   <div id="eOpts"></div>
-  <div class="sec">연차 <small>연차는 기본근무 없음, 반차는 기본 4h로 계산해요</small></div>
+  <div class="sec">휴가·휴무 <small>모두 유급휴무예요 · 반차는 기본 4h 근무</small></div>
   <div class="bgrid three">
-    <button class="tb" data-leave="" style="--gc:var(--mute)">연차 안 씀</button>
+    <button class="tb" data-leave="" style="--gc:var(--mute)">휴가 없음</button>
     <button class="tb" data-leave="full" style="--gc:var(--lv)">연차<small>1일</small></button>
     <button class="tb" data-leave="half" style="--gc:var(--lv)">반차<small>0.5일</small></button>
+    <button class="tb" data-leave="summer" style="--gc:var(--vac)">여름휴가<small>1일</small></button>
+    <button class="tb" data-leave="winter" style="--gc:var(--vac)">겨울휴가<small>1일</small></button>
+    <button class="tb" data-leave="family" style="--gc:var(--vac)">경조휴가<small>1일</small></button>
   </div>
   <div class="sec">추가 잔업 <small>위 항목과 함께 시간을 더할 수 있어요</small></div>
   <div class="xrow" id="eXrow"><span>추가 잔업</span><button class="btn" data-step="-0.5" aria-label="0.5시간 빼기">−</button><input class="field" id="eX" type="number" inputmode="decimal" step="0.5" min="0" max="16" aria-label="추가 잔업 시간"><span>h</span><button class="btn" data-step="0.5" aria-label="0.5시간 더하기">+</button></div>
@@ -369,6 +384,26 @@ const TMAP=Object.fromEntries(TYPES.map(t=>[t.k,t]));
 const LOCS=[['OFFICE','사무실'],['CANPET','캔&펫트라인'],['BOTTLE','병라인'],['KEG','캐그라인'],['UNLOAD','캔&병 하차'],['MATERIAL','자재투입'],['EXPORT','수출'],['LOADING','상차장'],['SOJU','소주상하차&선별'],['BEER','맥주하차&선별'],['RETURN','환입'],['FLIP','제품 뒤집기'],['ETC','기타']];
 const LMAP=Object.fromEntries(LOCS);
 const HALF=4;
+// 공휴일 (관공서의 공휴일에 관한 규정, 대체공휴일·선거일 포함). [달력 표시용 짧은 이름, 전체 이름]
+const HOL={
+ '2025-01-01':['신정','신정'],'2025-01-27':['임시공휴일','임시공휴일'],'2025-01-28':['설날','설날 연휴'],'2025-01-29':['설날','설날'],'2025-01-30':['설날','설날 연휴'],
+ '2025-03-01':['삼일절','삼일절'],'2025-03-03':['대체휴일','대체공휴일(삼일절)'],'2025-05-01':['근로자의날','근로자의 날'],'2025-05-05':['어린이날','어린이날·부처님오신날'],'2025-05-06':['대체휴일','대체공휴일'],
+ '2025-06-03':['대선','제21대 대통령선거'],'2025-06-06':['현충일','현충일'],'2025-08-15':['광복절','광복절'],'2025-10-03':['개천절','개천절'],
+ '2025-10-05':['추석','추석 연휴'],'2025-10-06':['추석','추석'],'2025-10-07':['추석','추석 연휴'],'2025-10-08':['대체휴일','대체공휴일(추석)'],'2025-10-09':['한글날','한글날'],'2025-12-25':['성탄절','성탄절'],
+ '2026-01-01':['신정','신정'],'2026-02-16':['설날','설날 연휴'],'2026-02-17':['설날','설날'],'2026-02-18':['설날','설날 연휴'],
+ '2026-03-01':['삼일절','삼일절'],'2026-03-02':['대체휴일','대체공휴일(삼일절)'],'2026-05-01':['노동절','노동절'],'2026-05-05':['어린이날','어린이날'],
+ '2026-05-24':['부처님날','부처님오신날'],'2026-05-25':['대체휴일','대체공휴일(부처님오신날)'],'2026-06-03':['지방선거','전국동시지방선거'],'2026-06-06':['현충일','현충일'],
+ '2026-07-17':['제헌절','제헌절'],'2026-08-15':['광복절','광복절'],'2026-08-17':['대체휴일','대체공휴일(광복절)'],
+ '2026-09-24':['추석','추석 연휴'],'2026-09-25':['추석','추석'],'2026-09-26':['추석','추석 연휴'],'2026-10-03':['개천절','개천절'],'2026-10-05':['대체휴일','대체공휴일(개천절)'],
+ '2026-10-09':['한글날','한글날'],'2026-12-25':['성탄절','성탄절'],
+ '2027-01-01':['신정','신정'],'2027-02-06':['설날','설날 연휴'],'2027-02-07':['설날','설날'],'2027-02-08':['설날','설날 연휴'],'2027-02-09':['대체휴일','대체공휴일(설날)'],
+ '2027-03-01':['삼일절','삼일절'],'2027-05-01':['노동절','노동절'],'2027-05-03':['대체휴일','대체공휴일(노동절)'],'2027-05-05':['어린이날','어린이날'],'2027-05-13':['부처님날','부처님오신날'],
+ '2027-06-06':['현충일','현충일'],'2027-07-17':['제헌절','제헌절'],'2027-07-19':['대체휴일','대체공휴일(제헌절)'],'2027-08-15':['광복절','광복절'],'2027-08-16':['대체휴일','대체공휴일(광복절)'],
+ '2027-09-14':['추석','추석 연휴'],'2027-09-15':['추석','추석'],'2027-09-16':['추석','추석 연휴'],'2027-10-03':['개천절','개천절'],'2027-10-04':['대체휴일','대체공휴일(개천절)'],
+ '2027-10-09':['한글날','한글날'],'2027-10-11':['대체휴일','대체공휴일(한글날)'],'2027-12-25':['성탄절','성탄절'],'2027-12-27':['대체휴일','대체공휴일(성탄절)']};
+const isWeekday=k=>{const w=new Date(k+'T00:00').getDay();return w>0&&w<6};
+// 휴가 종류: 연차(full)·반차(half)는 연차에서 차감, 여름·겨울·경조휴가는 별도. 모두 유급
+const LEAVES={full:['연차',1,true],half:['반차',0.5,true],summer:['여름휴가',1,false],winter:['겨울휴가',1,false],family:['경조휴가',1,false]};
 const PICK=TYPES.filter(t=>!t.old&&!t.custom);
 const DOW=['일','월','화','수','목','금','토'];
 const $=id=>document.getElementById(id);
@@ -389,11 +424,22 @@ const clampX=v=>{v=Math.round(Number(v)*2)/2;return isFinite(v)?Math.min(16,Math
 // x = 추가 잔업 시간 (다른 항목과 함께 더해짐). 예전 '추가 잔업' 선택 기록은 x로 옮김
 const clean=r=>{let e=(r&&TMAP[r.e])?r.e:null;if(e&&TMAP[e].custom)e=null;const o={b:!!(r&&r.b),e,m:String((r&&r.m)||'').slice(0,200)};const x=clampX(r&&r.x);if(x>0)o.x=x;
   if(r&&LMAP[r.p]){o.p=r.p;if(r.p==='ETC'&&r.pt)o.pt=String(r.pt).slice(0,40)}
-  if(r&&(r.l==='full'||r.l==='half')){o.l=r.l;if(r.l==='full')o.b=false;if(r.l==='half')o.b=true}
+  if(r&&LEAVES[r.l]){o.l=r.l;o.b=r.l==='half'}
   return o};
 const baseH=r=>r.b?(r.l==='half'?HALF:BASE):0;
 const locName=r=>r.p?(r.p==='ETC'&&r.pt?'기타: '+r.pt:LMAP[r.p]):'';
-const leaveDays=r=>r.l==='full'?1:r.l==='half'?0.5:0;
+const leaveDays=r=>r.l&&LEAVES[r.l][2]?LEAVES[r.l][1]:0;   // 연차 차감 일수
+const leaveName=r=>r.l?LEAVES[r.l][0]:'';
+// 유급휴무 집계: 평일 공휴일(근무 안 한 날) + 연차·반차·여름·겨울·경조휴가
+function paidOff(entries,from,to){
+  const o={hol:0,holWork:0,full:0,half:0,summer:0,winter:0,family:0};
+  for(const k in HOL){if(k<from||k>to||!isWeekday(k))continue;const r=recs[k];if(r&&tot(r)>0&&!r.l)o.holWork++;else if(!r||!r.l)o.hol++}
+  entries.forEach(([,r])=>{if(r.l)o[r.l]+=LEAVES[r.l][1]});
+  o.total=o.hol+o.full+o.half+o.summer+o.winter+o.family;return o}
+function paidRows(o){const rows=[['평일 공휴일',o.hol],['연차',o.full],['반차',o.half],['여름휴가',o.summer],['겨울휴가',o.winter],['경조휴가',o.family]];
+  return rows.map(([a,v])=>'<tr><td>'+a+'</td><td class="r">'+(v?fd(v):'-')+'</td></tr>').join('')+'<tr class="sum"><td>유급휴무 합계</td><td class="r">'+fd(o.total)+'</td></tr>'
+    +(o.holWork?'<tr><td colspan="2" class="paidnote">공휴일에 근무한 날 '+o.holWork+'일은 유급휴무에서 빼고 근무일로 셌어요.</td></tr>':'')}
+const fd=n=>(Number.isInteger(n)?n:n.toFixed(1))+'일';
 const itemH=r=>r.e?TMAP[r.e].h:0;
 const exH=r=>itemH(r)+(r.x||0);
 const tot=r=>baseH(r)+exH(r);
@@ -411,12 +457,12 @@ function render(){
   const first=new Date(Y,M,1).getDay(),len=new Date(Y,M+1,0).getDate(),today=dKey(new Date());let h='';
   for(let i=0;i<first;i++)h+='<div class="blank"></div>';
   for(let d=1;d<=len;d++){const k=ym+'-'+pad(d),r=recs[k],w=(first+d-1)%7;
-    let cls='day'+(k===today?' today':'');let inner='';
-    if(r){const t=tot(r);if(t===0){cls+=' off';inner=r.l==='full'?'<span class="lv">연차</span>':'<span class="s" style="color:var(--mute)">휴무</span>'}
+    const H=HOL[k];let cls='day'+(k===today?' today':'')+(H?' holi':'');let inner=H?'<span class="hol" title="'+H[1]+'">'+H[0]+'</span>':'';
+    if(r){const t=tot(r);if(t===0){cls+=' off';inner+=r.l?'<span class="lv'+(LEAVES[r.l][2]?'':' vac')+'">'+({full:'연차',half:'반차',summer:'여름휴가',winter:'겨울휴가',family:'경조휴가'}[r.l]).replace('휴가','')+'</span>':(H?'':'<span class="s" style="color:var(--mute)">휴무</span>')}
       else{cls+=' on';if(r.l==='half')inner+='<span class="lv">반차</span>';
         if(r.e||r.x)inner+='<span class="s" style="color:var(--ot)">'+(r.e?TMAP[r.e].short+(r.x?'+추':''):'추가잔업')+'</span><span class="he">+'+fh(exH(r))+'</span>';
         inner+='<span class="ht">'+fh(t)+'</span>'}}
-    h+='<button class="'+cls+'" data-k="'+k+'" aria-label="'+(M+1)+'월 '+d+'일"><span class="n '+(w===0?'sun':w===6?'sat':'')+'">'+d+'</span>'+inner+'</button>'}
+    h+='<button class="'+cls+'" data-k="'+k+'" aria-label="'+(M+1)+'월 '+d+'일'+(H?' '+H[1]:'')+'"><span class="n '+(w===0||H?'sun':w===6?'sat':'')+'">'+d+'</span>'+inner+'</button>'}
   $('grid').innerHTML=h;
   // 통계
   $('sDays').textContent=s.days+'일';$('sBase').textContent=fh(s.base);$('sExtra').textContent=fh(s.extra);$('sTotal').textContent=fh(s.total);
@@ -428,9 +474,10 @@ function render(){
   $('sYear').innerHTML=[['근무일수',y.days+'일'],['기본근무',fh(y.base)],['추가근무',fh(y.extra)]].map(([a,b])=>'<tr><td>'+a+'</td><td class="r">'+b+'</td></tr>').join('')+'<tr class="sum"><td>총 근무시간</td><td class="r">'+fh(y.total)+'</td></tr>';
   const list=inMonth(ym);
   $('sDaily').innerHTML=list.length?list.map(([k,r])=>{const d=new Date(k+'T00:00');const w=d.getDay();
-    const parts=[];if(r.p)parts.push('<b>'+esc(locName(r))+'</b>');if(r.l)parts.push('<span style="color:var(--lv)">'+(r.l==='full'?'연차':'반차')+'</span>');if(r.b)parts.push('<span style="color:var(--basec)">기본 '+fh(baseH(r))+'</span>');if(r.e||r.x)parts.push('<span style="color:var(--ot)">'+exLabel(r)+'</span>');if(!r.b&&!r.e&&!r.x&&!r.l)parts.push('휴무');
+    const parts=[];if(r.p)parts.push('<b>'+esc(locName(r))+'</b>');if(HOL[k])parts.push('<span style="color:var(--hol)">'+HOL[k][1]+'</span>');if(r.l)parts.push('<span style="color:var(--lv)">'+leaveName(r)+'</span>');if(r.b)parts.push('<span style="color:var(--basec)">기본 '+fh(baseH(r))+'</span>');if(r.e||r.x)parts.push('<span style="color:var(--ot)">'+exLabel(r)+'</span>');if(!r.b&&!r.e&&!r.x&&!r.l)parts.push('휴무');
     return '<tr><td class="'+(w===0?'sun':w===6?'sat':'')+'" style="white-space:nowrap">'+d.getDate()+'일('+DOW[w]+')</td><td>'+parts.join(' · ')+(r.m?'<span class="memo">'+esc(r.m)+'</span>':'')+'</td><td class="r"><strong>'+fh(tot(r))+'</strong></td></tr>'}).join('')
     :'<tr><td class="empty">이 달에 입력된 기록이 없어요.</td></tr>';
+  {const ld=new Date(Y,M+1,0).getDate();$('sPaidTitle').textContent='유급휴무일 ('+(M+1)+'월)';$('sPaid').innerHTML=paidRows(paidOff(list,ym+'-01',ym+'-'+pad(ld)))}
   $('sLocTitle').textContent='근무지역별 ('+(M+1)+'월)';$('sLocs').innerHTML=locRows(list);
   $('csvMonth').textContent=(M+1)+'월만';
   renderPay();renderYear();renderLeave();
@@ -466,8 +513,8 @@ function commit(){if(!eKey)return;const k=eKey;recs[k]=clean({b:eB,e:eE,x:eX,p:e
 function closeEdit(){clearTimeout(memoT);$('scrim').classList.remove('open');eKey=null}
 $('eX').oninput=()=>{const v=parseFloat($('eX').value);if(v>=0){eX=clampX(v);syncEdit();clearTimeout(memoT);memoT=setTimeout(commit,500)}};
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{eX=clampX(eX+Number(b.dataset.step));$('eX').value=eX;commit()});
-document.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{eB=b.dataset.base==='1';if(!eB&&eL==='half')eL=null;if(eB&&eL==='full')eL=null;commit()});
-document.querySelectorAll('[data-leave]').forEach(b=>b.onclick=()=>{eL=b.dataset.leave||null;if(eL==='full')eB=false;if(eL==='half')eB=true;if(!eL&&!eB)eB=true;commit()});
+document.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{eB=b.dataset.base==='1';if(!eB&&eL==='half')eL=null;if(eB&&eL&&eL!=='half')eL=null;commit()});
+document.querySelectorAll('[data-leave]').forEach(b=>b.onclick=()=>{eL=b.dataset.leave||null;if(eL)eB=eL==='half';else if(!eB)eB=true;commit()});
 $('eLocs').onclick=e=>{const b=e.target.closest('[data-loc]');if(!b)return;eP=eP===b.dataset.loc?null:b.dataset.loc;commit();if(eP==='ETC')$('eLocText').focus()};
 $('eLocText').addEventListener('input',()=>{clearTimeout(memoT);memoT=setTimeout(commit,600)});
 $('eOpts').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;const k=b.dataset.ex||null;eE=(k&&eE===k)?null:k;commit()};
@@ -490,9 +537,9 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-v]')
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
 
 // 내보내기
-function toCsv(list){let s='﻿날짜,요일,근무지역,연차,기본근무(h),추가근무 항목,추가근무(h),합계(h),메모\n';
+function toCsv(list){let s='﻿날짜,요일,근무지역,휴일·휴가,기본근무(h),추가근무 항목,추가근무(h),합계(h),메모\n';
   const q=v=>/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-  list.forEach(([k,r])=>{const w=DOW[new Date(k+'T00:00').getDay()];s+=[k,w,q(locName(r)),r.l==='full'?'연차':r.l==='half'?'반차':'',fn(baseH(r)),q(exLabel(r)),fn(exH(r)),fn(tot(r)),q(r.m)].join(',')+'\n'});
+  list.forEach(([k,r])=>{const w=DOW[new Date(k+'T00:00').getDay()];s+=[k,w,q(locName(r)),q((HOL[k]?HOL[k][1]+' ':'')+leaveName(r)),fn(baseH(r)),q(exLabel(r)),fn(exH(r)),fn(tot(r)),q(r.m)].join(',')+'\n'});
   const x=summary(list);s+='\n합계,,,,'+fn(x.base)+',,'+fn(x.extra)+','+fn(x.total)+',\n';
   TYPES.filter(t=>!t.old||x.c[t.k]).forEach(t=>s+=t.label+',,,,,'+x.c[t.k]+'회,'+fn(x.hh[t.k])+',,\n');
   s+='\n근무지역,일수,시간\n';locStats(list).forEach(([n,d,h])=>s+=q(n)+','+d+','+fn(h)+'\n');return s}
@@ -533,7 +580,6 @@ function saveLeave(){clearTimeout(leaveT);leaveT=setTimeout(()=>{const body=JSON
   const run=async()=>{if(store)await store.doc('leave').set(body);else{try{localStorage.setItem('worktime_leave',JSON.stringify(body))}catch(e){}}};
   queues.leave=(queues.leave||Promise.resolve()).then(run).catch(()=>toast('저장에 실패했어요'))},500)}
 const ly=()=>leaveData.y[Y]||(leaveData.y[Y]={base:0,plan:{}});
-const fd=n=>(Number.isInteger(n)?n:n.toFixed(1))+'일';
 function renderLeave(){
   const L=ly();$('lTitle').textContent=Y+'년 연차';
   {const el=$('lvBase');if(document.activeElement!==el)el.value=L.base||''}
@@ -547,7 +593,9 @@ function renderLeave(){
   let cum=0;usedM.forEach((u,i)=>{cum+=u;$('lvU'+i).textContent=u?fd(u):'-';$('lvC'+i).textContent=cum?fd(cum):'-';const left=L.base-cum;$('lvR'+i).textContent=fd(left);$('lvR'+i).style.color=left<0?'var(--sun)':'';
     const inp=document.querySelector('[data-plan="'+(i+1)+'"]');if(document.activeElement!==inp)inp.value=L.plan[i+1]||''});
   $('lvPT').textContent=fd(plan);$('lvUT').textContent=fd(used);$('lvRT').textContent=fd(L.base-used);
-  $('lvDates').innerHTML=yr.length?yr.map(([k,r])=>{const d=new Date(k+'T00:00');return '<tr data-k="'+k+'"><td>'+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')</td><td style="color:var(--lv);font-weight:700">'+(r.l==='full'?'연차':'반차')+'</td><td class="r">'+fd(leaveDays(r))+'</td></tr>'}).join(''):'<tr><td class="empty">아직 사용한 연차가 없어요. 달력에서 날짜를 눌러 연차·반차를 고르면 여기 나와요.</td></tr>';
+  {const c={full:0,half:0,summer:0,winter:0,family:0};yr.forEach(([,r])=>c[r.l]+=LEAVES[r.l][1]);
+   $('lvOther').innerHTML=Object.keys(c).map(t=>'<tr><td>'+LEAVES[t][0]+'</td><td class="r">'+(c[t]?fd(c[t]):'-')+'</td></tr>').join('')}
+  $('lvDates').innerHTML=yr.length?yr.map(([k,r])=>{const d=new Date(k+'T00:00');return '<tr data-k="'+k+'"><td>'+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')</td><td style="color:'+(LEAVES[r.l][2]?'var(--lv)':'var(--vac)')+';font-weight:700">'+leaveName(r)+'</td><td class="r">'+fd(LEAVES[r.l][1])+'</td></tr>'}).join(''):'<tr><td class="empty">아직 사용한 휴가가 없어요. 달력에서 날짜를 눌러 연차·반차·휴가를 고르면 여기 나와요.</td></tr>';
 }
 $('lvBase').addEventListener('input',()=>{ly().base=clampLv($('lvBase').value);saveLeave();renderLeave()});
 $('lvBase').addEventListener('blur',renderLeave);
@@ -569,6 +617,7 @@ function renderYear(){
   $('yRows').innerHTML=months.map(m=>{if(m.pay)payTotal+=m.pay.net;
     return '<tr data-m="'+m.i+'"'+(m.list.length?'':' class="empty"')+'><td>'+(m.i+1)+'월</td><td class="r">'+(m.list.length?m.sm.days+'일':'-')+'</td><td class="r" style="color:var(--basec)">'+(m.list.length?fh(m.sm.base):'-')+'</td><td class="r" style="color:var(--ot)">'+(m.list.length?fh(m.sm.extra):'-')+'</td><td class="r" style="color:var(--tot);font-weight:700">'+(m.list.length?fh(m.sm.total):'-')+'</td><td class="r">'+(m.pay?Math.round(m.pay.net).toLocaleString('ko-KR'):'-')+'</td></tr>'}).join('')
     +'<tr class="sum"><td>합계</td><td class="r">'+y.days+'일</td><td class="r">'+fh(y.base)+'</td><td class="r">'+fh(y.extra)+'</td><td class="r">'+fh(y.total)+'</td><td class="r">'+(payTotal?Math.round(payTotal).toLocaleString('ko-KR'):'-')+'</td></tr>';
+  $('yPaid').innerHTML=paidRows(paidOff(Object.entries(recs).filter(([k])=>k.startsWith(Y+'-')),Y+'-01-01',Y+'-12-31'));
   $('yLocs').innerHTML=locRows(Object.entries(recs).filter(([k])=>k.startsWith(Y+'-')));
   $('yTypes').innerHTML=TYPES.filter(t=>!t.old||y.c[t.k]).map(t=>'<tr><td>'+t.label+'</td><td class="r">'+y.c[t.k]+'회</td><td class="r">'+fh(y.hh[t.k])+'</td></tr>').join('')
     +'<tr class="sum"><td>합계</td><td class="r">'+Object.values(y.c).reduce((a,b)=>a+b,0)+'회</td><td class="r">'+fh(y.extra)+'</td></tr>';
@@ -638,7 +687,13 @@ function renderPay(){
   $('dRows').innerHTML=c.d.items.map(([a,v,b])=>'<tr><td>'+a+'<span class="sub">'+b+'</span></td><td class="won">'+won(v)+'</td></tr>').join('')+'<tr class="sum"><td>공제 합계</td><td class="won" style="color:var(--ot)">'+won(c.d.total)+'</td></tr>';
   setVal('mTax',c.pm.tax);setVal('sNontax',pay.s.nontax);setVal('sInsBase',pay.s.insBase);setVal('sUnion',pay.s.union);
   {const el=$('sFam');if(document.activeElement!==el)el.value=pay.s.fam}{const el=$('sKids');if(document.activeElement!==el)el.value=pay.s.kids||''}
-  $('pMonthTitle').textContent=(M+1)+'월 입력';$('mFull').checked=c.fullOn;
+  $('pMonthTitle').textContent=(M+1)+'월 입력';
+  {const ym=ymKey(Y,M),ld=new Date(Y,M+1,0).getDate();let need=0,work=0,paid=0,miss=0;const todayK=dKey(new Date());
+   for(let d=1;d<=ld;d++){const k=ym+'-'+pad(d);if(!isWeekday(k))continue;if(HOL[k]){continue}need++;const r=recs[k];
+     if(r&&r.l)paid++;else if(r&&tot(r)>0)work++;else if(k<=todayK)miss++}
+   const left=need-work-paid-miss;
+   $('mAuto').innerHTML='소정근로일(평일, 공휴일 제외) <b>'+need+'일</b> 중 근무 '+work+'일 · 유급휴가 '+paid+'일'+(miss?' · <b class="no">빈 날 '+miss+'일</b>':'')+(left>0?' · 남은 날 '+left+'일':'')
+     +'<br>'+(miss?'<b class="no">만근 미달일 수 있어요</b> (빈 날을 확인하세요)':left>0?'지금까지는 <b>만근 진행 중</b>이에요':'<b>만근 조건을 채웠어요</b>')}$('mFull').checked=c.fullOn;
   setVal('mOther',c.pm.other);$('askOther').hidden=true;$('sOtherWrap').hidden=true;
   setVal('sBasePay',pay.s.base);setVal('sRate',pay.s.rate);setVal('sFull',pay.s.full);setVal('sOther',pay.s.other);
   if(!$('sIncl').childElementCount)$('sIncl').innerHTML=PICK.map(t=>'<label class="chk"><input type="checkbox" data-inc="'+t.k+'">'+t.label+'</label>').join('');

@@ -72,6 +72,10 @@ fun StatsScreen(vm: WorkViewModel) {
             }
         }
 
+        // 유급휴무일
+        SectionTitle("유급휴무일 (${month.monthValue}월)")
+        PaidOffTable(PaidOff.of(monthRecords, month.atDay(1), month.atEndOfMonth()))
+
         // 근무지역별
         SectionTitle("근무지역별 (${month.monthValue}월)")
         LocationTable(monthRecords)
@@ -183,6 +187,7 @@ private fun DailyRow(r: DayRecord) {
         )
         Column(Modifier.weight(1f)) {
             val parts = buildList {
+                Holidays.of(r.date)?.let { add(it.second) }
                 if (r.locationName.isNotBlank()) add(r.locationName)
                 r.leave?.let { add(it.label) }
                 if (r.baseWork) add("기본 ${formatHours(r.baseHours)}")
@@ -227,6 +232,30 @@ fun LocationTable(records: List<DayRecord>) {
                     Text("${stats.sumOf { it.second }}일", Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                     Text(formatHours(stats.sumOf { it.third }), Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                 }
+            }
+        }
+    }
+}
+
+/** 유급휴무일 표: 평일 공휴일 + 휴가 종류별 (월별·연간 공용) */
+@Composable
+fun PaidOffTable(p: PaidOff) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            val rows = listOf("평일 공휴일" to p.holidays.toDouble()) + Leave.entries.map { it.label to (p.byLeave[it] ?: 0.0) }
+            rows.forEach { (name, v) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(name, Modifier.weight(1f))
+                    Text(if (v > 0) hoursNumber(v) + "일" else "-", textAlign = TextAlign.End)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text("유급휴무 합계", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Text(hoursNumber(p.total) + "일", fontWeight = FontWeight.Bold)
+            }
+            if (p.holidayWorked > 0) {
+                Text("공휴일에 근무한 날 ${p.holidayWorked}일은 유급휴무에서 빼고 근무일로 셌어요.", fontSize = 12.sp, color = Color.Gray)
             }
         }
     }

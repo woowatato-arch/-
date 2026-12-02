@@ -53,6 +53,8 @@ val BaseBlue = Color(0xFF1747A6)
 val OvertimeRed = Color(0xFFD32F2F)
 val TotalGreen = Color(0xFF1B7F3B)
 val LeaveTeal = Color(0xFF00838F)
+val VacationBrown = Color(0xFF6D4C41)
+val HolidayRed = Color(0xFFD32F2F)
 val LocationSlate = Color(0xFF37474F)
 
 fun ExtraWork.color(): Color = OvertimeRed
@@ -211,7 +213,9 @@ fun DayCell(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(6.dp)
+    val holiday = Holidays.of(date)
     val bg = when {
+        record == null && holiday != null -> Color(0xFFFFF1F1)
         record == null -> Color.White
         record.totalHours == 0.0 -> Color(0xFFEEEEEE)
         else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
@@ -235,12 +239,16 @@ fun DayCell(
             "${date.dayOfMonth}",
             fontSize = 13.sp,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-            color = dayColor(date).orIfUnspecified(MaterialTheme.colorScheme.onSurface),
+            color = if (holiday != null) HolidayRed else dayColor(date).orIfUnspecified(MaterialTheme.colorScheme.onSurface),
         )
+        if (holiday != null) {
+            Text(holiday.first, fontSize = 9.sp, color = HolidayRed, fontWeight = FontWeight.Bold, maxLines = 1, lineHeight = 11.sp)
+        }
         if (record != null) {
             if (record.totalHours == 0.0) {
-                if (record.leave == Leave.FULL) Text("연차", fontSize = 11.sp, color = LeaveTeal, fontWeight = FontWeight.Bold)
-                else Text("휴무", fontSize = 10.sp, color = Color.Gray)
+                val lv = record.leave
+                if (lv != null) Text(lv.short, fontSize = 11.sp, color = if (lv.annual) LeaveTeal else VacationBrown, fontWeight = FontWeight.Bold, maxLines = 1)
+                else if (holiday == null) Text("휴무", fontSize = 10.sp, color = Color.Gray)
             } else {
                 if (record.leave == Leave.HALF) Text("반차", fontSize = 10.sp, color = LeaveTeal, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
                 if (record.extraHours > 0) {
@@ -387,7 +395,7 @@ fun DayEditDialog(
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WorkButton("기본근무 8h", BASE_TIME_TEXT, baseWork, BaseBlue, Modifier.weight(1f)) {
                         baseWork = true
-                        if (leave == Leave.FULL) leave = null
+                        if (leave != null && leave != Leave.HALF) leave = null
                         commit()
                     }
                     WorkButton("기본근무 없음", "휴무·결근", !baseWork, Color.Gray, Modifier.weight(1f)) {
@@ -431,9 +439,9 @@ fun DayEditDialog(
                     }
                 }
 
-                Text("연차 (연차는 기본근무 없음, 반차는 기본 4h)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WorkButton("연차 안 씀", null, leave == null, Color.Gray, Modifier.weight(1f)) {
+                Text("휴가·휴무 (모두 유급휴무 · 반차는 기본 4h)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WorkButton("휴가 없음", null, leave == null, Color.Gray, Modifier.weight(1f)) {
                         leave = null
                         if (!baseWork) baseWork = true
                         commit()
@@ -443,6 +451,13 @@ fun DayEditDialog(
                     }
                     WorkButton("반차", "0.5일", leave == Leave.HALF, LeaveTeal, Modifier.weight(1f)) {
                         leave = Leave.HALF; baseWork = true; commit()
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(Leave.SUMMER, Leave.WINTER, Leave.FAMILY).forEach { lv ->
+                        WorkButton(lv.label, "1일", leave == lv, VacationBrown, Modifier.weight(1f)) {
+                            leave = lv; baseWork = false; commit()
+                        }
                     }
                 }
 

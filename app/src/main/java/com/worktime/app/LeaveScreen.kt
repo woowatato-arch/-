@@ -164,10 +164,20 @@ fun LeaveScreen(vm: WorkViewModel, onOpenDay: (DayRecord) -> Unit) {
         // 사용 날짜
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
-                Text("연차 사용 날짜", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("휴가 사용 현황", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("여름·겨울·경조휴가는 연차에서 빠지지 않아요.", fontSize = 12.sp, color = Color.Gray)
+                Leave.entries.forEach { l ->
+                    val n = records.filter { it.leave == l }.sumOf { it.paidLeaveDays }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(l.label, Modifier.weight(1f))
+                        Text(if (n > 0) formatDays(n) else "-")
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Text("휴가 사용 날짜", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 if (records.isEmpty()) {
                     Text(
-                        "아직 사용한 연차가 없어요. 달력에서 날짜를 눌러 연차·반차를 고르면 여기 나와요.",
+                        "아직 사용한 휴가가 없어요. 달력에서 날짜를 눌러 연차·반차·휴가를 고르면 여기 나와요.",
                         color = Color.Gray, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -180,8 +190,13 @@ fun LeaveScreen(vm: WorkViewModel, onOpenDay: (DayRecord) -> Unit) {
                             .padding(vertical = 8.dp),
                     ) {
                         Text("${r.date.monthValue}월 ${r.date.dayOfMonth}일 ($dow)", Modifier.weight(1f))
-                        Text(r.leave?.label ?: "", color = LeaveTeal, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
-                        Text(formatDays(r.leaveDays), textAlign = TextAlign.End)
+                        Text(
+                            r.leave?.label ?: "",
+                            color = if (r.leave?.annual == true) LeaveTeal else VacationBrown,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(72.dp),
+                        )
+                        Text(formatDays(r.paidLeaveDays), textAlign = TextAlign.End)
                     }
                 }
             }

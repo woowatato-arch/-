@@ -154,6 +154,10 @@ fun YearScreen(vm: WorkViewModel, onOpenMonth: (YearMonth) -> Unit) {
             }
         }
 
+        // 연간 유급휴무일
+        Text("연간 유급휴무일", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        PaidOffTable(PaidOff.of(vm.recordsOfYear(year), java.time.LocalDate.of(year, 1, 1), java.time.LocalDate.of(year, 12, 31)))
+
         // 근무지역별 연간
         Text("근무지역별 연간 근무", fontWeight = FontWeight.Bold, fontSize = 17.sp)
         LocationTable(vm.recordsOfYear(year))

@@ -2,6 +2,8 @@ package com.worktime.app
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -303,6 +305,7 @@ fun PayScreen(vm: WorkViewModel) {
                     Checkbox(checked = m.full, onCheckedChange = { vm.savePayMonth(month, m.copy(full = it)) })
                     Text("이번 달 만근했어요")
                 }
+                MangeunCheck(month, vm.recordsOf(month))
                 WonField(
                     label = "이번 달 기타장려수당 (없으면 비워두세요)",
                     value = m.other,
@@ -403,4 +406,39 @@ private fun WonField(label: String, value: Long?, key: String, suffix: String = 
         modifier = Modifier.fillMaxWidth(),
         textStyle = MaterialTheme.typography.bodyLarge,
     )
+}
+
+/** 만근 자동 판정 안내: 소정근로일(평일, 공휴일 제외)을 근무 또는 유급휴가로 채웠는지 */
+@Composable
+private fun MangeunCheck(month: YearMonth, records: List<DayRecord>) {
+    val byDate = records.associateBy { it.date }
+    val today = java.time.LocalDate.now()
+    var need = 0; var work = 0; var paid = 0; var miss = 0
+    for (d in 1..month.lengthOfMonth()) {
+        val date = month.atDay(d)
+        if (!Holidays.isWeekday(date) || Holidays.of(date) != null) continue
+        need++
+        val r = byDate[date]
+        when {
+            r?.leave != null -> paid++
+            r != null && r.totalHours > 0 -> work++
+            !date.isAfter(today) -> miss++
+        }
+    }
+    val left = need - work - paid - miss
+    val (msg, color) = when {
+        miss > 0 -> "만근 미달일 수 있어요 (빈 날 ${miss}일을 확인하세요)" to SundayRed
+        left > 0 -> "지금까지는 만근 진행 중이에요 (남은 날 ${left}일)" to TotalGreen
+        else -> "만근 조건을 채웠어요" to TotalGreen
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(Color(0xFFDCE7F7), RoundedCornerShape(10.dp))
+            .padding(10.dp),
+    ) {
+        Text("소정근로일(평일, 공휴일 제외) ${need}일 중 근무 ${work}일 · 유급휴가 ${paid}일", fontSize = 13.sp)
+        Text(msg, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
+    }
 }

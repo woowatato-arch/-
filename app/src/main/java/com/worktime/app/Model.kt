@@ -53,10 +53,16 @@ enum class WorkLocation(val label: String) {
     ETC("기타"),
 }
 
-/** 연차: 연차(1일, 기본근무 없음), 반차(0.5일, 기본 4h) */
-enum class Leave(val label: String, val days: Double) {
-    FULL("연차", 1.0),
-    HALF("반차", 0.5),
+/**
+ * 휴가 (모두 유급휴무). annual = 연차에서 차감하는지
+ * 연차·여름·겨울·경조휴가는 기본근무 없음, 반차는 기본 4h
+ */
+enum class Leave(val label: String, val short: String, val days: Double, val annual: Boolean) {
+    FULL("연차", "연차", 1.0, true),
+    HALF("반차", "반차", 0.5, true),
+    SUMMER("여름휴가", "여름", 1.0, false),
+    WINTER("겨울휴가", "겨울", 1.0, false),
+    FAMILY("경조휴가", "경조", 1.0, false),
 }
 
 /** 하루 근무 기록 */
@@ -85,7 +91,10 @@ data class DayRecord(
             location == WorkLocation.ETC && locationText.isNotBlank() -> "기타: $locationText"
             else -> location.label
         }
-    val leaveDays: Double get() = leave?.days ?: 0.0
+    /** 연차에서 차감하는 일수 (연차·반차만) */
+    val leaveDays: Double get() = if (leave?.annual == true) leave.days else 0.0
+    /** 유급휴가 일수 (모든 휴가) */
+    val paidLeaveDays: Double get() = leave?.days ?: 0.0
     /** 고른 항목의 시간 (추가 잔업 제외) */
     val itemHours: Double get() = if (extra == null || extra.custom) 0.0 else extra.hours
     val extraHours: Double get() = itemHours + customHours
@@ -116,6 +125,29 @@ fun locationStats(records: List<DayRecord>): List<Triple<String, Int, Double>> {
         map[name] = (d + 1) to (h + r.totalHours)
     }
     return map.filter { it.value.first > 0 }.map { Triple(it.key, it.value.first, it.value.second) }
+}
+
+/** 유급휴무 집계: 평일 공휴일(근무 안 한 날) + 휴가 종류별 일수 */
+data class PaidOff(
+    val holidays: Int,
+    val holidayWorked: Int,
+    val byLeave: Map<Leave, Double>,
+) {
+    val total: Double get() = holidays + byLeave.values.sum()
+
+    companion object {
+        fun of(records: List<DayRecord>, from: LocalDate, to: LocalDate): PaidOff {
+            val byDate = records.associateBy { it.date }
+            var hol = 0
+            var worked = 0
+            Holidays.map.keys.filter { !it.isBefore(from) && !it.isAfter(to) && Holidays.isWeekday(it) }.forEach { d ->
+                val r = byDate[d]
+                if (r != null && r.totalHours > 0 && r.leave == null) worked++ else if (r?.leave == null) hol++
+            }
+            val by = Leave.entries.associateWith { l -> records.filter { it.leave == l }.sumOf { it.paidLeaveDays } }
+            return PaidOff(hol, worked, by)
+        }
+    }
 }
 
 /** 한 달(또는 임의 기간) 집계 */
