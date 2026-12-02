@@ -36,3 +36,13 @@
 ## 요구 사항
 - Android 8.0(API 26) 이상
 - 기록은 휴대폰 내부에 저장됩니다. 앱을 지우면 기록도 지워지니 백업을 해두세요.
+
+## 저장소 구성
+- `app/` : 안드로이드 앱 (Kotlin + Jetpack Compose)
+- `web/index.html` : 같은 기능의 웹앱 (claude.ai 아티팩트로 게시된 버전의 원본)
+- `.github/workflows/build-apk.yml` : main에 올리면 APK를 자동 빌드해 Releases의 `latest`에 `shinyoung-worktime.apk`로 올림 (web/, *.md만 바뀌면 빌드 안 함)
+
+## 수정할 때
+- 추가근무 항목: `app/.../Model.kt`의 `ExtraWork`, 웹앱은 `web/index.html`의 `TYPES`·`GROUPS`
+- 급여·공제 계산: `app/.../PayScreen.kt`, 웹앱은 `payCalc`·`deductions`
+- 4대보험 요율은 2026년 기준(국민연금 4.75%, 건강 3.595%, 장기요양 건강보험료×13.14%, 고용 0.9%). 해마다 확인 필요
