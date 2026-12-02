@@ -202,7 +202,7 @@ data class PayResult(
 fun calcPay(records: List<DayRecord>, s: PaySettings, m: PayMonth): PayResult {
     val otH = records.filter { it.extra != null && it.extra !in s.excluded }.sumOf { it.itemHours } +
         (if (ExtraWork.EXTRA_OT in s.excluded) 0.0 else records.sumOf { it.customHours })
-    val nightH = records.filter { it.extra == ExtraWork.NIGHT }.sumOf { it.itemHours }
+    val nightH = records.filter { it.extra == ExtraWork.NIGHT || it.extra == ExtraWork.NIGHT_4 }.sumOf { it.itemHours }
     return PayResult(
         overtimeHours = otH,
         nightHours = nightH,

@@ -72,7 +72,7 @@ fun ExtraWork.group(): WorkGroup = when (this) {
     ExtraWork.OVERTIME_1, ExtraWork.OVERTIME -> WorkGroup.OT
     ExtraWork.EARLY_OVERTIME_1, ExtraWork.EARLY_OVERTIME -> WorkGroup.EARLY_OT
     ExtraWork.CAN_OVERTIME, ExtraWork.EARLY_CAN -> WorkGroup.CAN
-    ExtraWork.NIGHT, ExtraWork.HOLIDAY_WORK -> WorkGroup.SPECIAL
+    ExtraWork.NIGHT, ExtraWork.NIGHT_4, ExtraWork.HOLIDAY_WORK -> WorkGroup.SPECIAL
     ExtraWork.EXTRA_OT -> WorkGroup.CUSTOM
 }
 

@@ -360,7 +360,8 @@ const TYPES=[
   {k:'EARLY_OVERTIME',label:'조출+잔업(2h)',short:'조출잔2',h:4.5,c:'var(--ot)',g:'eot'},
   {k:'CAN_OVERTIME',label:'캔잔업',short:'캔잔업',h:3.5,c:'var(--ot)',g:'can'},
   {k:'EARLY_CAN',label:'조출+캔잔업',short:'조출캔',h:4.5,c:'var(--ot)',g:'can'},
-  {k:'NIGHT',label:'야간근무',short:'야간',h:7,c:'var(--ot)',g:'special'},
+  {k:'NIGHT',label:'야간근무(7h)',short:'야간7',h:7,c:'var(--ot)',g:'special'},
+  {k:'NIGHT_4',label:'야간근무(4h)',short:'야간4',h:4,c:'var(--ot)',g:'special'},
   {k:'HOLIDAY_WORK',label:'휴무근무',short:'휴무근무',h:12,c:'var(--ot)',g:'special'},
   {k:'EXTRA_OT',label:'추가 잔업',short:'추가잔업',h:0,custom:true,c:'var(--ot)',g:'custom'}];
 const TMAP=Object.fromEntries(TYPES.map(t=>[t.k,t]));
@@ -586,7 +587,7 @@ const cleanM=d=>{const o={full:d.full!==false};if(d.other!=null&&d.other!=='')o.
 const incOf=k=>pay.s.inc[k]!==false;
 function payCalc(y=Y,m=M){
   const ym=ymKey(y,m),pm=pay.m[ym]||{full:true};let otH=0,nightH=0;
-  inMonth(ym).forEach(([,r])=>{if(r.e&&incOf(r.e))otH+=itemH(r);if(r.x&&incOf('EXTRA_OT'))otH+=r.x;if(r.e==='NIGHT')nightH+=itemH(r)});
+  inMonth(ym).forEach(([,r])=>{if(r.e&&incOf(r.e))otH+=itemH(r);if(r.x&&incOf('EXTRA_OT'))otH+=r.x;if(r.e==='NIGHT'||r.e==='NIGHT_4')nightH+=itemH(r)});
   const rate=pay.s.rate,ot=Math.round(otH*rate),night=Math.round(nightH*0.5*rate);
   const fullOn=pm.full!==false,full=fullOn?pay.s.full:0;
   const other=pm.other||0;
