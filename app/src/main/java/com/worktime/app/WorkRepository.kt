@@ -34,6 +34,9 @@ class WorkRepository(context: Context) {
                         .put("extra", r.extra?.name ?: JSONObject.NULL)
                         .put("extraHours", r.extraHours)
                         .put("addHours", r.customHours)
+                        .put("loc", r.location?.name ?: JSONObject.NULL)
+                        .put("locText", r.locationText)
+                        .put("leave", r.leave?.name?.lowercase() ?: JSONObject.NULL)
                         .put("memo", r.memo)
                 )
             }
@@ -66,6 +69,11 @@ class WorkRepository(context: Context) {
                     extra = extra,
                     memo = o.optString("memo", ""),
                     customHours = clampAddHours(add),
+                    location = if (o.isNull("loc")) null
+                    else runCatching { WorkLocation.valueOf(o.getString("loc")) }.getOrNull(),
+                    locationText = o.optString("locText", "").take(40),
+                    leave = if (o.isNull("leave")) null
+                    else runCatching { Leave.valueOf(o.getString("leave").uppercase()) }.getOrNull(),
                 )
             }
             return result
@@ -74,11 +82,13 @@ class WorkRepository(context: Context) {
         /** 엑셀에서 한글이 깨지지 않도록 UTF-8 BOM 포함 */
         fun toCsv(records: List<DayRecord>): String {
             val sb = StringBuilder("﻿")
-            sb.append("날짜,요일,기본근무(h),추가근무 항목,추가근무(h),합계(h),메모\n")
+            sb.append("날짜,요일,근무지역,연차,기본근무(h),추가근무 항목,추가근무(h),합계(h),메모\n")
             records.sortedBy { it.date }.forEach { r ->
                 val dow = r.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
                 sb.append(r.date).append(',')
                     .append(dow).append(',')
+                    .append(csv(r.locationName)).append(',')
+                    .append(r.leave?.label ?: "").append(',')
                     .append(hoursNumber(r.baseHours)).append(',')
                     .append(csv(listOfNotNull(r.extra?.label, if (r.customHours > 0) "추가 잔업 ${hoursNumber(r.customHours)}h" else null).joinToString(" + "))).append(',')
                     .append(hoursNumber(r.extraHours)).append(',')
@@ -87,13 +97,17 @@ class WorkRepository(context: Context) {
             }
             val s = Summary.of(records)
             sb.append('\n')
-            sb.append("합계,,").append(hoursNumber(s.baseHours)).append(",,")
+            sb.append("합계,,,,").append(hoursNumber(s.baseHours)).append(",,")
                 .append(hoursNumber(s.extraHours)).append(',')
                 .append(hoursNumber(s.totalHours)).append(",\n")
             s.shownTypes.forEach { t ->
                 val n = s.extraCounts[t] ?: 0
-                sb.append(csv(t.label)).append(",,,").append(n).append("회,")
+                sb.append(csv(t.label)).append(",,,,,").append(n).append("회,")
                     .append(hoursNumber(s.extraHoursBy[t] ?: 0.0)).append(",,\n")
+            }
+            sb.append("\n근무지역,일수,시간\n")
+            locationStats(records).forEach { (name, days, hours) ->
+                sb.append(csv(name)).append(',').append(days).append(',').append(hoursNumber(hours)).append('\n')
             }
             return sb.toString()
         }

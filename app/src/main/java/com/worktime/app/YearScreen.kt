@@ -154,6 +154,10 @@ fun YearScreen(vm: WorkViewModel, onOpenMonth: (YearMonth) -> Unit) {
             }
         }
 
+        // 근무지역별 연간
+        Text("근무지역별 연간 근무", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        LocationTable(vm.recordsOfYear(year))
+
         // 항목별 연간 합계
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {

@@ -58,8 +58,8 @@ fun WorkTimeTheme(content: @Composable () -> Unit) {
 @Composable
 fun WorkTimeApp(vm: WorkViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val titles = listOf("달력", "통계", "연간", "급여", "백업")
-    val icons = listOf("📅", "📊", "🗓️", "💰", "💾")
+    val titles = listOf("달력", "통계", "연간", "연차", "급여", "백업")
+    val icons = listOf("📅", "📊", "🗓️", "🌴", "💰", "💾")
 
     Scaffold(
         topBar = {
@@ -78,7 +78,7 @@ fun WorkTimeApp(vm: WorkViewModel = viewModel()) {
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = { Text(icons[i], fontSize = 20.sp) },
-                        label = { Text(title) },
+                        label = { Text(title, fontSize = 11.sp, maxLines = 1) },
                     )
                 }
             }
@@ -93,7 +93,8 @@ fun WorkTimeApp(vm: WorkViewModel = viewModel()) {
                 0 -> CalendarScreen(vm)
                 1 -> StatsScreen(vm)
                 2 -> YearScreen(vm) { ym -> vm.goToMonth(ym); tab = 0 }
-                3 -> PayScreen(vm)
+                3 -> LeaveScreen(vm) { r -> vm.goToMonth(java.time.YearMonth.from(r.date)); tab = 0 }
+                4 -> PayScreen(vm)
                 else -> BackupScreen(vm)
             }
         }

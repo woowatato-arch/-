@@ -52,6 +52,8 @@ val SaturdayBlue = Color(0xFF1565C0)
 val BaseBlue = Color(0xFF1747A6)
 val OvertimeRed = Color(0xFFD32F2F)
 val TotalGreen = Color(0xFF1B7F3B)
+val LeaveTeal = Color(0xFF00838F)
+val LocationSlate = Color(0xFF37474F)
 
 fun ExtraWork.color(): Color = OvertimeRed
 
@@ -237,8 +239,10 @@ fun DayCell(
         )
         if (record != null) {
             if (record.totalHours == 0.0) {
-                Text("휴무", fontSize = 10.sp, color = Color.Gray)
+                if (record.leave == Leave.FULL) Text("연차", fontSize = 11.sp, color = LeaveTeal, fontWeight = FontWeight.Bold)
+                else Text("휴무", fontSize = 10.sp, color = Color.Gray)
             } else {
+                if (record.leave == Leave.HALF) Text("반차", fontSize = 10.sp, color = LeaveTeal, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
                 if (record.extraHours > 0) {
                     val label = record.extra?.let { it.short + if (record.customHours > 0) "+추" else "" } ?: "추가잔업"
                     Text(
@@ -316,33 +320,80 @@ fun DayEditDialog(
     var customHours by remember {
         mutableStateOf(existing?.customHours ?: 0.0)
     }
+    var location by remember { mutableStateOf(existing?.location) }
+    var locationText by remember { mutableStateOf(existing?.locationText ?: "") }
+    var leave by remember { mutableStateOf(existing?.leave) }
     var saved by remember { mutableStateOf(existing != null) }
     var savedMsg by remember {
         mutableStateOf(if (existing != null) "저장된 기록이에요 · 버튼을 누르면 바로 바뀌어요" else "버튼을 누르면 바로 저장돼요")
     }
-    val total = DayRecord(date, baseWork, extra, customHours = customHours).totalHours
+    val total = DayRecord(date, baseWork, extra, customHours = customHours, leave = leave).totalHours
     val choices = ExtraWork.entries.filter { !it.custom && (!it.old || it == existing?.extra) }
     val dow = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
 
     // 버튼을 누를 때마다 바로 저장
     fun commit() {
-        onSave(DayRecord(date, baseWork, extra, memo.trim(), customHours = customHours))
+        onSave(
+            DayRecord(
+                date, baseWork, extra, memo.trim(),
+                customHours = customHours,
+                location = location,
+                locationText = if (location == WorkLocation.ETC) locationText.trim().take(40) else "",
+                leave = leave,
+            )
+        )
         saved = true
         savedMsg = "저장됨 ✓"
     }
 
     AlertDialog(
-        onDismissRequest = { if (saved && memo.trim() != (existing?.memo ?: "")) commit(); onDismiss() },
+        onDismissRequest = {
+            if (saved && (memo.trim() != (existing?.memo ?: "") || locationText.trim() != (existing?.locationText ?: ""))) commit()
+            onDismiss()
+        },
         title = { Text("${date.monthValue}월 ${date.dayOfMonth}일 ($dow)") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("기본근무", fontWeight = FontWeight.Bold)
+                Text("근무지역 (오늘 일한 곳을 먼저 고르세요)", fontWeight = FontWeight.Bold)
+                WorkLocation.entries.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { loc ->
+                            WorkButton(
+                                title = if (loc == WorkLocation.ETC) "기타 (직접 입력)" else loc.label,
+                                sub = null,
+                                selected = location == loc,
+                                color = LocationSlate,
+                                modifier = Modifier.weight(1f),
+                                small = true,
+                            ) {
+                                location = if (location == loc) null else loc
+                                commit()
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (location == WorkLocation.ETC) {
+                    OutlinedTextField(
+                        value = locationText,
+                        onValueChange = { locationText = it.take(40) },
+                        label = { Text("기타 근무지역 직접 입력") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+
+                Text("기본근무", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     WorkButton("기본근무 8h", BASE_TIME_TEXT, baseWork, BaseBlue, Modifier.weight(1f)) {
-                        baseWork = true; commit()
+                        baseWork = true
+                        if (leave == Leave.FULL) leave = null
+                        commit()
                     }
                     WorkButton("기본근무 없음", "휴무·결근", !baseWork, Color.Gray, Modifier.weight(1f)) {
-                        baseWork = false; commit()
+                        baseWork = false
+                        if (leave == Leave.HALF) leave = null
+                        commit()
                     }
                 }
 
@@ -377,6 +428,21 @@ fun DayEditDialog(
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
+                    }
+                }
+
+                Text("연차 (연차는 기본근무 없음, 반차는 기본 4h)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WorkButton("연차 안 씀", null, leave == null, Color.Gray, Modifier.weight(1f)) {
+                        leave = null
+                        if (!baseWork) baseWork = true
+                        commit()
+                    }
+                    WorkButton("연차", "1일", leave == Leave.FULL, LeaveTeal, Modifier.weight(1f)) {
+                        leave = Leave.FULL; baseWork = false; commit()
+                    }
+                    WorkButton("반차", "0.5일", leave == Leave.HALF, LeaveTeal, Modifier.weight(1f)) {
+                        leave = Leave.HALF; baseWork = true; commit()
                     }
                 }
 
@@ -431,7 +497,7 @@ fun DayEditDialog(
                     TextButton(onClick = onDelete) { Text("기록 삭제", color = SundayRed) }
                 }
                 TextButton(onClick = {
-                    if (memo.trim() != (existing?.memo ?: "")) commit()
+                    if (memo.trim() != (existing?.memo ?: "") || locationText.trim() != (existing?.locationText ?: "")) commit()
                     onDismiss()
                 }) { Text("닫기") }
             }
@@ -447,12 +513,13 @@ private fun WorkButton(
     selected: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
+    small: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (small) 44.dp else 56.dp)
             .clip(shape)
             .background(if (selected) color else Color.White)
             .border(2.dp, if (selected) color else color.copy(alpha = 0.4f), shape)
@@ -461,7 +528,14 @@ private fun WorkButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = if (selected) Color.White else color, textAlign = TextAlign.Center)
+        Text(
+            title,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (small) 12.sp else 15.sp,
+            lineHeight = if (small) 14.sp else 18.sp,
+            color = if (selected) Color.White else color,
+            textAlign = TextAlign.Center,
+        )
         if (sub != null) {
             Text(sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (selected) Color.White else color.copy(alpha = 0.85f))
         }

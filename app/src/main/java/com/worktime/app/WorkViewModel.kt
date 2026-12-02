@@ -20,6 +20,17 @@ class WorkViewModel(app: Application) : AndroidViewModel(app) {
     var month by mutableStateOf(YearMonth.now())
         private set
 
+    // ===== 연차 =====
+    private val leaveRepo = LeaveRepository(app)
+    private var leaveData by mutableStateOf(leaveRepo.load())
+
+    fun leaveYear(year: Int): LeaveYear = leaveData[year] ?: LeaveYear()
+
+    fun saveLeaveYear(year: Int, ly: LeaveYear) {
+        leaveData = leaveData + (year to ly)
+        leaveRepo.save(leaveData)
+    }
+
     // ===== 예상 급여 =====
     private val payRepo = PayRepository(app)
 

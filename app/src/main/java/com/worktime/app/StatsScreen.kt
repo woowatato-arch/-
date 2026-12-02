@@ -72,6 +72,10 @@ fun StatsScreen(vm: WorkViewModel) {
             }
         }
 
+        // 근무지역별
+        SectionTitle("근무지역별 (${month.monthValue}월)")
+        LocationTable(monthRecords)
+
         // 연간 누계
         SectionTitle("${month.year}년 누계")
         Card(Modifier.fillMaxWidth()) {
@@ -179,10 +183,12 @@ private fun DailyRow(r: DayRecord) {
         )
         Column(Modifier.weight(1f)) {
             val parts = buildList {
-                if (r.baseWork) add("기본 8h")
+                if (r.locationName.isNotBlank()) add(r.locationName)
+                r.leave?.let { add(it.label) }
+                if (r.baseWork) add("기본 ${formatHours(r.baseHours)}")
                 r.extra?.let { add("${it.label} +${formatHours(r.itemHours)}") }
                 if (r.customHours > 0) add("추가 잔업 +${formatHours(r.customHours)}")
-                if (isEmpty()) add("휴무")
+                if (!r.baseWork && r.extra == null && r.customHours == 0.0 && r.leave == null) add("휴무")
             }
             Text(parts.joinToString(" · "))
             if (r.memo.isNotBlank()) {
@@ -190,5 +196,38 @@ private fun DailyRow(r: DayRecord) {
             }
         }
         Text(formatHours(r.totalHours), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** 근무지역별 일수·근무시간 표 (월별·연간 공용) */
+@Composable
+fun LocationTable(records: List<DayRecord>) {
+    val stats = locationStats(records)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            if (stats.isEmpty()) {
+                Text("근무지역을 입력한 기록이 없어요.", color = Color.Gray)
+            } else {
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text("근무지역", Modifier.weight(2f), fontWeight = FontWeight.Bold)
+                    Text("일수", Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                    Text("근무시간", Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                stats.forEach { (name, days, hours) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(name, Modifier.weight(2f))
+                        Text("${days}일", Modifier.weight(1f), textAlign = TextAlign.End)
+                        Text(formatHours(hours), Modifier.weight(1f), textAlign = TextAlign.End)
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text("합계", Modifier.weight(2f), fontWeight = FontWeight.Bold)
+                    Text("${stats.sumOf { it.second }}일", Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                    Text(formatHours(stats.sumOf { it.third }), Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                }
+            }
+        }
     }
 }

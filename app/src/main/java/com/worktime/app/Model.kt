@@ -32,6 +32,32 @@ enum class ExtraWork(
     EXTRA_OT("추가 잔업", "추가잔업", 0.0, custom = true),
 }
 
+/** 반차 날 기본근무 시간 */
+const val HALF_DAY_HOURS = 4.0
+
+/** 근무지역 */
+enum class WorkLocation(val label: String) {
+    OFFICE("사무실"),
+    CANPET("캔&펫트라인"),
+    BOTTLE("병라인"),
+    KEG("캐그라인"),
+    UNLOAD("캔&병 하차"),
+    MATERIAL("자재투입"),
+    EXPORT("수출"),
+    LOADING("상차장"),
+    SOJU("소주상하차&선별"),
+    BEER("맥주하차&선별"),
+    RETURN("환입"),
+    FLIP("제품 뒤집기"),
+    ETC("기타"),
+}
+
+/** 연차: 연차(1일, 기본근무 없음), 반차(0.5일, 기본 4h) */
+enum class Leave(val label: String, val days: Double) {
+    FULL("연차", 1.0),
+    HALF("반차", 0.5),
+}
+
 /** 하루 근무 기록 */
 data class DayRecord(
     val date: LocalDate,
@@ -40,8 +66,25 @@ data class DayRecord(
     val memo: String = "",
     /** 추가 잔업 시간: 다른 항목과 함께 더해짐 */
     val customHours: Double = 0.0,
+    val location: WorkLocation? = null,
+    /** '기타' 근무지역 직접 입력 */
+    val locationText: String = "",
+    val leave: Leave? = null,
 ) {
-    val baseHours: Double get() = if (baseWork) BASE_HOURS else 0.0
+    val baseHours: Double
+        get() = when {
+            !baseWork -> 0.0
+            leave == Leave.HALF -> HALF_DAY_HOURS
+            else -> BASE_HOURS
+        }
+    /** 통계용 근무지역 이름 (기타는 입력한 글자 포함) */
+    val locationName: String
+        get() = when {
+            location == null -> ""
+            location == WorkLocation.ETC && locationText.isNotBlank() -> "기타: $locationText"
+            else -> location.label
+        }
+    val leaveDays: Double get() = leave?.days ?: 0.0
     /** 고른 항목의 시간 (추가 잔업 제외) */
     val itemHours: Double get() = if (extra == null || extra.custom) 0.0 else extra.hours
     val extraHours: Double get() = itemHours + customHours
@@ -60,6 +103,19 @@ fun hoursNumber(h: Double): String =
 
 /** 8.0 -> "8h", 3.5 -> "3.5h" */
 fun formatHours(h: Double): String = hoursNumber(h) + "h"
+
+/** 근무지역별 (이름, 일수, 근무시간). 지역을 안 고른 근무일은 '미지정' */
+fun locationStats(records: List<DayRecord>): List<Triple<String, Int, Double>> {
+    val order = WorkLocation.entries.filter { it != WorkLocation.ETC }.map { it.label }
+    val map = linkedMapOf<String, Pair<Int, Double>>()
+    order.forEach { map[it] = 0 to 0.0 }
+    records.forEach { r ->
+        val name = r.locationName.ifBlank { if (r.totalHours > 0) "미지정" else return@forEach }
+        val (d, h) = map[name] ?: (0 to 0.0)
+        map[name] = (d + 1) to (h + r.totalHours)
+    }
+    return map.filter { it.value.first > 0 }.map { Triple(it.key, it.value.first, it.value.second) }
+}
 
 /** 한 달(또는 임의 기간) 집계 */
 data class Summary(
