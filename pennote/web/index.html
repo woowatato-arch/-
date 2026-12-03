@@ -143,13 +143,13 @@ const DAY=864e5, HOUR=36e5;
 /* ---- 제품 기본 정보 (설정에서 수정 가능) ----
    보관·사용기한·놓친 투약 기준은 국내 허가사항/제조사 안내를 바탕으로 한 기본값입니다. */
 const DEFAULT_PRODUCTS={
-  'mj-pfp':{name:'마운자로 프리필드펜',short:'마운자로',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
+  'mj-pfp':{name:'마운자로 프리필드펜',short:'마운자로',ing:'터제파타이드',maker:'일라이 릴리 (수입: 한국릴리)',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
     steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
-  'mj-kwik':{name:'마운자로 퀵펜',short:'마운자로 퀵펜',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:4,openDays:30,roomDays:30,halfLifeH:120,missWinH:96,
+  'mj-kwik':{name:'마운자로 퀵펜',short:'마운자로 퀵펜',ing:'터제파타이드',maker:'일라이 릴리 (수입: 한국릴리)',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:4,openDays:30,roomDays:30,halfLifeH:120,missWinH:96,
     steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
-  'mj-vial':{name:'마운자로 바이알',short:'마운자로 바이알',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
+  'mj-vial':{name:'마운자로 바이알',short:'마운자로 바이알',ing:'터제파타이드',maker:'일라이 릴리 (수입: 한국릴리)',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
     steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
-  'wg-pen':{name:'위고비 펜',short:'위고비',ing:'세마글루타이드',cls:'sg',doses:[0.25,0.5,1,1.7,2.4],perPen:4,openDays:42,roomDays:42,halfLifeH:168,missWinH:120,
+  'wg-pen':{name:'위고비 펜',short:'위고비',ing:'세마글루타이드',maker:'노보 노디스크 (수입: 노보노디스크제약)',cls:'sg',doses:[0.25,0.5,1,1.7,2.4],perPen:4,openDays:42,roomDays:42,halfLifeH:168,missWinH:120,
     steps:[0.25,0.5,1,1.7,2.4],stepWeeks:4,missRule:'다음 예정일까지 2일(48시간) 넘게 남았으면 바로 투여, 2일 미만이면 건너뛰고 다음 예정일에 투여'},
 };
 const SITES=[['abL','복부 왼쪽'],['abR','복부 오른쪽'],['thL','허벅지 왼쪽'],['thR','허벅지 오른쪽'],['arL','팔 왼쪽'],['arR','팔 오른쪽']];
@@ -276,6 +276,7 @@ function vHome(){
      ${pr.perPen>1?`<div class="penbar" style="margin:12px 0 6px">${Array.from({length:pr.perPen},(_,i)=>`<i class="${i>=u+(+cp.wasted||0)?'on '+pr.cls:''}"></i>`).join('')}</div>`:''}
      <div class="row wrap" style="gap:6px;margin-top:8px"><span class="pill ${st.cls}">${st.label}</span>${(st.flags||[]).map(f=>`<span class="pill ${f.cls}">${f.t}</span>`).join('')}
      ${cp.expiry?`<span class="pill">유효 ${fmtDY(pd(cp.expiry))}</span>`:''}</div>
+     <button class="btn sm ghost" style="margin-top:10px" onclick="penInfo('${cp.id}')">펜 정보 보기</button>
      <div class="faint" style="margin-top:8px">보유 펜 전체 기준 남은 투약 <b style="color:var(--ink)">${dosesLeft()}회</b></div></div>`;
   }else pen=`<div class="card"><h2>지금 쓰는 펜</h2><div class="muted" style="margin-bottom:10px">남은 펜이 없어요. 새로 받은 펜을 등록하세요.</div><button class="btn ghost block" onclick="penSheet()">펜 등록</button></div>`;
   // 용량 단계
@@ -337,7 +338,7 @@ function vPens(){
    <div class="stat"><div class="k">누적 구매</div><div class="v" style="font-size:16px;margin-top:5px">${won(spent)}</div></div></div>
    <button class="btn block" style="margin-top:12px" onclick="penSheet()">+ 받은 펜 등록</button></div>`;
   const card=(title,arr,dim)=>arr.length?`<div class="card" ${dim?'style="opacity:.75"':''}><h2>${title}<span class="faint">${arr.length}개</span></h2><div class="list">${arr.map(p=>{const pr=P(p.productId),st=penState(p),r=penRemain(p);
-    return `<div class="item" onclick="penSheet('${p.id}')"><div class="dot ${pr.cls}">${+p.dose}</div><div class="main"><div class="t">${esc(pr.name)} ${doseTxt(p.dose)}</div>
+    return `<div class="item" onclick="penInfo('${p.id}')"><div class="dot ${pr.cls}">${+p.dose}</div><div class="main"><div class="t">${esc(pr.name)} ${doseTxt(p.dose)}</div>
     <div class="s">${p.buyDate?fmtDY(pd(p.buyDate))+' 구매':''}${p.place?' · '+esc(p.place):''}${p.price?' · '+won(p.price):''}</div>
     <div class="row wrap" style="gap:4px;margin-top:5px">${(st.flags||[]).map(f=>`<span class="pill ${f.cls}">${f.t}</span>`).join('')}${p.expiry&&!(st.flags||[]).length?`<span class="pill">유효 ${fmtDY(pd(p.expiry))}</span>`:''}</div></div>
     <div class="r"><b style="font-size:17px;color:var(--ink)">${r}</b>/${pr.perPen}회</div></div>`;}).join('')}</div></div>`:'';
@@ -459,9 +460,9 @@ function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
   <div class="card"><h2>백업</h2><div class="faint" style="margin-bottom:10px">기록은 이 기기에만 저장돼요. 휴대폰을 바꾸기 전에 백업 파일을 만들어 두세요.</div>
    <div class="grid2"><button class="btn ghost" onclick="exportJSON()">백업 파일 저장</button><button class="btn ghost" onclick="document.getElementById('imp').click()">백업 불러오기</button></div>
    <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
-   <button class="btn line block" style="margin-top:8px" onclick="exportCSV()">투약·체중 기록 CSV</button>
+   <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="exportCSV()">투약·체중 CSV</button><button class="btn line" onclick="exportPensCSV()">펜 목록 CSV</button></div>
    <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
-  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.0</div></div>`;}
+  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.1</div></div>`;}
 function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
   return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
 function setS(k,v){S.settings[k]=v;save();}
@@ -521,9 +522,9 @@ async function delInj(id){if(!await ask('이 투약 기록을 삭제할까요?',
 
 function penSheet(id){
   const e=id?S.pens.find(p=>p.id===id):null;
-  F=e?Object.assign({},e):{productId:'mj-pfp',dose:2.5,qty:4,priceMode:'total',price:'',buyDate:ymd(new Date()),place:'',expiry:'',lot:'',roomFrom:'',note:''};
+  F=e?Object.assign({},e):{productId:'mj-pfp',dose:2.5,qty:4,priceMode:'total',price:'',buyDate:ymd(new Date()),place:'',expiry:'',lot:'',roomFrom:'',maker:'',country:'',startDate:'',note:''};
   const pr=P(F.productId);
-  openSheet(`<h3>${e?'펜 정보':'받은 펜 등록'}</h3>
+  openSheet(`<h3>${e?'펜 정보 수정':'받은 펜 등록'}</h3>
    <div class="grid2"><div class="field"><label>제품</label><select class="input" ${e&&penUsed(e)?'disabled':''} onchange="F.productId=this.value;document.getElementById('pDose').innerHTML=doseOptions(this.value);F.dose=P(this.value).doses[0];penHint()">${productOptions(F.productId)}</select></div>
    <div class="field"><label>용량</label><select class="input" id="pDose" ${e&&penUsed(e)?'disabled':''} onchange="F.dose=+this.value">${doseOptions(F.productId,F.dose)}</select></div></div>
    ${e?'':`<div class="grid2"><div class="field"><label>펜 개수</label><input class="input" inputmode="numeric" value="${F.qty}" onchange="F.qty=Math.max(1,+this.value||1);penHint()"></div>
@@ -535,23 +536,52 @@ function penSheet(id){
    <div class="field"><label>유효기간</label><input class="input" type="date" value="${F.expiry||''}" onchange="F.expiry=this.value"></div></div>
    <div class="grid2"><div class="field"><label>병원·약국</label><input class="input" value="${esc(F.place)}" placeholder="예: ○○약국" onchange="F.place=this.value"></div>
    <div class="field"><label>제조번호(Lot)</label><input class="input" value="${esc(F.lot)}" onchange="F.lot=this.value"></div></div>
+   <div class="grid2"><div class="field"><label>제조업체</label><input class="input" value="${esc(F.maker)}" placeholder="${esc(pr.maker)}" onchange="F.maker=this.value"></div>
+   <div class="field"><label>제조국가</label><input class="input" value="${esc(F.country)}" placeholder="상자 표시 그대로" onchange="F.country=this.value"></div></div>
+   <div class="field"><label>투약 시작일 <span class="faint">· 비워두면 첫 투약 기록 날짜로 자동 표시</span></label><input class="input" type="date" value="${F.startDate||''}" onchange="F.startDate=this.value"></div>
    <div class="field"><label>냉장고 밖에 둔 날 <span class="faint">· 실온 보관 기간 계산용, 냉장 보관이면 비워두세요</span></label><input class="input" type="date" value="${F.roomFrom||''}" onchange="F.roomFrom=this.value"></div>
    <button class="btn block" onclick="savePen()">${e?'저장':'등록'}</button>
-   ${e?`<div class="grid2" style="margin-top:8px"><button class="btn line" onclick="wastePen('${e.id}')">1회분 버림</button><button class="btn line" onclick="toggleDiscard('${e.id}')">${e.discarded?'폐기 취소':'펜 폐기'}</button></div>
+   ${e?`<button class="btn line block" style="margin-top:8px" onclick="penInfo('${e.id}')">취소</button>
    <button class="btn danger block" style="margin-top:8px" onclick="delPen('${e.id}')">펜 삭제</button>
    <div class="note" style="margin-top:8px">이 펜으로 ${penUsed(e)}회 투약${+e.wasted?`, ${e.wasted}회분 버림`:''} · 남은 ${penRemain(e)}회. 실수로 공기 주사나 누출이 있었다면 '1회분 버림'을 누르세요.</div>`:''}
    <div class="note" style="margin-top:10px">${pr.name}: 펜 1개 ${pr.perPen}회분${pr.openDays?`, 첫 사용 후 ${pr.openDays}일 이내 사용`:''}</div>`);
   if(!e)penHint();
 }
+function penStart(p){if(p.startDate)return{d:pd(p.startDate),auto:false};const f=penFirstUse(p);return f?{d:f,auto:true}:null;}
+function penInfo(id){const p=S.pens.find(x=>x.id===id);if(!p)return;const pr=P(p.productId),st=penState(p),r=penRemain(p),u=penUsed(p),sd=penStart(p),now=new Date();
+  const row=(n,k,v,sub)=>`<div class="item" style="cursor:default"><div class="dot w" style="font-size:13px">${n}</div><div class="main"><div class="s" style="font-size:12px">${k}</div><div class="t" style="white-space:normal">${v}</div>${sub?`<div class="faint">${sub}</div>`:''}</div></div>`;
+  const none='<span class="faint" style="font-weight:500">미입력</span>';
+  let exp=none,expSub='';if(p.expiry){const ed=pd(p.expiry),left=dayDiff(ed,now);exp=fmtDY(ed);expSub=left<0?'<span style="color:var(--bad)">유효기간이 지났어요 · 사용하지 마세요</span>':`${left}일 남음`;}
+  let stSub='';if(sd){const n=dayDiff(now,sd.d);stSub=(sd.auto?'첫 투약 기록 기준 · ':'')+(n>=0?`시작 후 ${n}일째`:`${-n}일 후 시작 예정`);
+    if(pr.openDays&&n>=0){const left=pr.openDays-n;stSub+=left>=0?` · 개봉 후 사용기한 ${left}일 남음`:' · <span style="color:var(--bad)">개봉 후 사용기한 지남</span>';}}
+  const mk=p.maker||'',ct=p.country||'';
+  const injs=S.injections.filter(i=>i.penId===id).sort((a,b)=>pd(a.at)-pd(b.at));
+  openSheet(`<div class="row between" style="margin-bottom:4px"><span class="pill ${pr.cls}">${pr.ing}</span><span class="pill ${st.cls}">${st.label}</span></div>
+   <h3 style="margin:6px 0 2px">${esc(pr.name)} ${doseTxt(p.dose)}</h3>
+   <div class="faint" style="margin-bottom:12px">남은 투약 <b style="color:var(--ink)">${r}회</b> / ${pr.perPen}회분 · 이 펜으로 ${u}회 투약${+p.wasted?` · ${p.wasted}회분 버림`:''}</div>
+   ${pr.perPen>1?`<div class="penbar" style="margin-bottom:12px">${Array.from({length:pr.perPen},(_,i)=>`<i class="${i>=u+(+p.wasted||0)?'on '+pr.cls:''}"></i>`).join('')}</div>`:''}
+   ${(st.flags||[]).map(f=>`<div class="alert ${f.cls==='bad'?'bad':'warn'}" style="margin-bottom:6px"><b>${f.t}</b></div>`).join('')}
+   <div class="card" style="padding:4px 16px"><div class="list">
+    ${row(1,'구입처',p.place?esc(p.place):none,p.price?`구입가 ${won(p.price)} · 1회 ${won(p.price/pr.perPen)}`:'')}
+    ${row(2,'구입 용량',`${doseTxt(p.dose)} <span class="faint" style="font-weight:500">· ${esc(pr.name)} (펜 1개 ${pr.perPen}회분)</span>`)}
+    ${row(3,'구입일자',p.buyDate?fmtDY(pd(p.buyDate)):none,p.buyDate?`${dayDiff(now,pd(p.buyDate))}일 전`:'')}
+    ${row(4,'유통기한',exp,expSub)}
+    ${row(5,'제조업체 · 제조국가',`${mk?esc(mk):`<span class="faint" style="font-weight:500">${esc(pr.maker)} (기본값)</span>`}<br>${ct?esc(ct):none}`,p.lot?`제조번호 ${esc(p.lot)}`:'')}
+    ${row(6,'투약 시작일자',sd?fmtDY(sd.d):'<span class="faint" style="font-weight:500">아직 사용 전</span>',stSub)}
+   </div></div>
+   ${injs.length?`<div class="card"><h2>이 펜 투약 기록</h2>${injs.map((i,k)=>`<div class="row between" style="padding:6px 0;border-top:${k?'1px solid var(--line)':'0'}"><span>${k+1}회 · ${fmtD(pd(i.at))} ${fmtT(pd(i.at))}</span><span class="faint">${siteName(i.site)}</span></div>`).join('')}</div>`:''}
+   <button class="btn block" onclick="penSheet('${id}')">정보 수정</button>
+   <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="wastePen('${id}')">1회분 버림</button><button class="btn line" onclick="toggleDiscard('${id}')">${p.discarded?'폐기 취소':'펜 폐기'}</button></div>
+   <div class="note" style="margin-top:8px">공기 주사·약 누출 등으로 1회분을 못 썼다면 '1회분 버림'을 누르세요. 제조업체·국가·제조번호는 펜 상자와 라벨에 적힌 그대로 입력하면 회수(리콜) 공지 확인에 도움이 돼요.</div>`);}
 function penHint(){const h=document.getElementById('pHint');if(!h)return;const pr=P(F.productId);const q=+F.qty||1;let t=`${pr.short} ${q}개 = ${q*pr.perPen}회분`;
   if(F.price){const each=F.priceMode==='total'?F.price/q:F.price;t+=` · 1개 ${won(each)} · 1회 ${won(each/pr.perPen)}`;}h.textContent=t;}
 function savePen(){
   if(F.id){const k=S.pens.findIndex(p=>p.id===F.id);S.pens[k]=Object.assign(S.pens[k],F);}
   else{const q=+F.qty||1;const each=F.price?(F.priceMode==='total'?F.price/q:+F.price):0;
-    for(let k=0;k<q;k++)S.pens.push({id:uid(),productId:F.productId,dose:+F.dose,price:Math.round(each),buyDate:F.buyDate,place:F.place,expiry:F.expiry,lot:F.lot,roomFrom:F.roomFrom,wasted:0,discarded:false});}
-  save();closeSheet();render();toast(F.id?'저장했어요':`펜 ${F.qty}개를 등록했어요`);
+    for(let k=0;k<q;k++)S.pens.push({id:uid(),productId:F.productId,dose:+F.dose,price:Math.round(each),buyDate:F.buyDate,place:F.place,expiry:F.expiry,lot:F.lot,roomFrom:F.roomFrom,maker:F.maker,country:F.country,startDate:F.startDate,wasted:0,discarded:false});}
+  const eid=F.id;save();render();if(eid){penInfo(eid);toast('저장했어요');}else{closeSheet();toast(`펜 ${F.qty}개를 등록했어요`);}
 }
-function wastePen(id){const p=S.pens.find(x=>x.id===id);if(penRemain(p)<=0)return;p.wasted=(+p.wasted||0)+1;save();penSheet(id);render();}
+function wastePen(id){const p=S.pens.find(x=>x.id===id);if(penRemain(p)<=0)return;p.wasted=(+p.wasted||0)+1;save();render();penInfo(id);toast('1회분을 버림으로 기록했어요');}
 function toggleDiscard(id){const p=S.pens.find(x=>x.id===id);p.discarded=!p.discarded;save();closeSheet();render();}
 async function delPen(id){const used=S.injections.filter(i=>i.penId===id).length;if(!await ask(used?`이 펜으로 한 투약 ${used}회는 남고 펜 연결만 풀려요. 삭제할까요?`:'이 펜을 삭제할까요?','삭제',true))return;
   S.injections.forEach(i=>{if(i.penId===id){i.penId='';}});S.pens=S.pens.filter(p=>p.id!==id);save();closeSheet();render();}
@@ -587,6 +617,10 @@ function exportCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   injSorted().forEach(i=>{const p=P(i.productId);c+=['투약',i.at.replace('T',' '),p.name,p.ing,i.dose,siteName(i.site),['없음','약간','보통','심함'][i.pain||0],i.appetite||'',(i.side||[]).join('/'),'','',Math.round(injCost(i))||'',i.note].map(q).join(',')+'\n';});
   weightsSorted().forEach(w=>{c+=['체중',w.date,'','','','','','','',w.kg,w.waist||'','',w.note].map(q).join(',')+'\n';});
   download(`pennote-${ymd(new Date())}.csv`,c,'text/csv');}
+function exportPensCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  let c='\ufeff제품,성분,용량(mg),구입처,구입일자,구입가(원),유통기한,제조업체,제조국가,제조번호,투약 시작일자,사용 회수,남은 회수,상태\n';
+  S.pens.forEach(p=>{const pr=P(p.productId),sd=penStart(p);c+=[pr.name,pr.ing,p.dose,p.place,p.buyDate,p.price||'',p.expiry,p.maker||pr.maker,p.country,p.lot,sd?ymd(sd.d):'',penUsed(p),penRemain(p),penState(p).label].map(q).join(',')+'\n';});
+  download(`pennote-pens-${ymd(new Date())}.csv`,c,'text/csv');}
 async function resetAll(){if(!await ask('모든 펜·투약·체중 기록을 지울까요?\n되돌릴 수 없어요.','다음',true))return;if(!await ask('정말 지울까요? 백업 파일이 없다면 복구할 수 없어요.','모두 지우기',true))return;S=blank();save();render();}
 
 /* ---- 예시 데이터 ---- */
