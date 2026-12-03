@@ -228,7 +228,7 @@ textarea.field{min-height:120px;font-size:13px}
   <section id="vCal">
     <div class="card">
       <div class="legend"><div class="bw">기본근무 8h<small>08:30 ~ 17:30</small></div>
-        <span><i style="background:var(--ot)"></i>추가근무</span><span><i style="background:var(--tot)"></i>하루 합계</span></div>
+        <span><i style="background:var(--brand2);border:1px solid var(--basec)"></i>기본근무 한 날</span><span><i style="background:var(--ot)"></i>추가근무 시간</span></div>
       <div class="dows"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
       <div class="grid" id="grid"></div>
     </div>
@@ -489,7 +489,7 @@ function render(){
     if(r){const t=tot(r);if(t===0){cls+=' off';inner+=r.l?'<span class="lv'+(LEAVES[r.l][2]?'':' vac')+'">'+({full:'연차',half:'반차',summer:'여름휴가',winter:'겨울휴가',family:'경조휴가'}[r.l]).replace('휴가','')+'</span>':(H?'':'<span class="s" style="color:var(--mute)">휴무</span>')}
       else{cls+=' on';if(r.l==='half')inner+='<span class="lv">반차</span>';
         if(r.e||r.x)inner+='<span class="s" style="color:var(--ot)">'+(r.e?TMAP[r.e].short+(r.x?'+추':''):'추가잔업')+'</span><span class="he">+'+fh(exH(r))+'</span>';
-        inner+='<span class="ht">'+fh(t)+'</span>'}}
+        }}
     h+='<button class="'+cls+'" data-k="'+k+'" aria-label="'+(M+1)+'월 '+d+'일'+(H?' '+H[1]:'')+'"><span class="n '+(w===0||H?'sun':w===6?'sat':'')+'">'+d+'</span>'+inner+'</button>'}
   $('grid').innerHTML=h;
   // 통계

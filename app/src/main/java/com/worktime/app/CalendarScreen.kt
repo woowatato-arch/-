@@ -128,10 +128,10 @@ fun CalendarScreen(vm: WorkViewModel) {
         ) {
             Text("기본근무 ${formatHours(BASE_HOURS)}", fontWeight = FontWeight.Bold, color = BaseBlue, fontSize = 16.sp)
             Text("  $BASE_TIME_TEXT", color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("■", color = BaseBlue.copy(alpha = 0.35f), fontSize = 12.sp)
+            Text(" 기본  ", fontSize = 12.sp)
             Text("■", color = OvertimeRed, fontSize = 12.sp)
-            Text(" 추가  ", fontSize = 12.sp)
-            Text("■", color = TotalGreen, fontSize = 12.sp)
-            Text(" 합계", fontSize = 12.sp)
+            Text(" 추가시간", fontSize = 12.sp)
         }
         HorizontalDivider(Modifier.padding(bottom = 6.dp))
 
@@ -269,14 +269,6 @@ fun DayCell(
                         lineHeight = 14.sp,
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    formatHours(record.totalHours),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TotalGreen,
-                    lineHeight = 15.sp,
-                )
             }
         }
     }
