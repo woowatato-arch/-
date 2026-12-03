@@ -211,7 +211,7 @@ fun calcPay(records: List<DayRecord>, s: PaySettings, m: PayMonth): PayResult {
     return PayResult(
         overtimeHours = otH,
         nightHours = nightH,
-        overtimePay = (otH * s.rate).roundToLong(),
+        overtimePay = (otH * s.rate * 1.5).roundToLong(),
         nightPay = (nightH * 0.5 * s.rate).roundToLong(),
         fullPay = if (m.full) s.fullAttendance else 0,
         otherPay = m.other ?: 0,
@@ -260,7 +260,7 @@ fun PayScreen(vm: WorkViewModel) {
                 Spacer(Modifier.height(8.dp))
                 Text("수입 (지급)", fontWeight = FontWeight.Bold, color = BaseBlue)
                 PayRow("기본급", if (r.basePay > 0) "고정급" else "아래 칸에 입력하세요", r.basePay)
-                PayRow("연장근무수당", "${formatHours(r.overtimeHours)} × ${rateText}원", r.overtimePay)
+                PayRow("연장근무수당", "${formatHours(r.overtimeHours)} × ${rateText}원 × 1.5", r.overtimePay)
                 PayRow("야간근로수당", "${formatHours(r.nightHours)} × 0.5 × ${rateText}원", r.nightPay)
                 PayRow("만근수당", if (m.full) "만근" else "이번 달 만근 아님", r.fullPay)
                 PayRow("기타장려수당", if ((m.other ?: 0) > 0) "이번 달 입력 금액" else "이번 달 입력 없음", r.otherPay)
@@ -330,7 +330,7 @@ fun PayScreen(vm: WorkViewModel) {
                 Text("한 번 입력하면 매달 그대로 쓰여요.", color = Color.Gray, fontSize = 13.sp)
 
                 WonField("시간당 단가", s.rate, "rate") { vm.savePaySettings(s.copy(rate = parseWon(it))) }
-                Text("연장근무수당 = 연장시간 × 단가, 야간근로수당 = 야간시간 × 0.5 × 단가", fontSize = 12.sp, color = Color.Gray)
+                Text("연장근무수당 = 연장시간 × 단가 × 1.5, 야간근로수당 = 야간시간 × 0.5 × 단가", fontSize = 12.sp, color = Color.Gray)
                 WonField("만근수당 (월, 만근한 달에만)", s.fullAttendance, "full") { vm.savePaySettings(s.copy(fullAttendance = parseWon(it))) }
 
                 HorizontalDivider()

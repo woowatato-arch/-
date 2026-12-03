@@ -312,7 +312,7 @@ textarea.field{min-height:120px;font-size:13px}
       <div class="ask" id="askOther"><strong>기타장려수당을 받으시나요?</strong>
         <div class="btns"><button class="btn pri" id="otherYes">네, 받아요</button><button class="btn" id="otherNo">아니요</button></div></div>
       <div class="frm">
-        <label>시간당 단가<div class="unit"><input class="field" id="sRate" inputmode="numeric"><span>원</span></div><small>연장근무수당 = 연장시간 × 단가, 야간근로수당 = 야간시간 × 0.5 × 단가</small></label>
+        <label>시간당 단가<div class="unit"><input class="field" id="sRate" inputmode="numeric"><span>원</span></div><small>연장근무수당 = 연장시간 × 단가 × 1.5, 야간근로수당 = 야간시간 × 0.5 × 단가</small></label>
         <label>만근수당 (월)<div class="unit"><input class="field" id="sFull" inputmode="numeric" placeholder="0"><span>원</span></div><small>사람마다 달라요. 만근한 달에만 더해져요</small></label>
         <label id="sOtherWrap">기타장려수당 기본 금액 (월)<div class="unit"><input class="field" id="sOther" inputmode="numeric" placeholder="0"><span>원</span></div><small><button class="btn" id="otherOff" style="min-height:36px;margin-top:4px">기타장려수당 안 받음으로 바꾸기</button></small></label>
       </div>
@@ -675,7 +675,7 @@ const incOf=k=>pay.s.inc[k]!==false;
 function payCalc(y=Y,m=M){
   const ym=ymKey(y,m),pm=pay.m[ym]||{full:true};let otH=0,nightH=0;
   inMonth(ym).forEach(([,r])=>{ES(r).forEach(k=>{if(incOf(k))otH+=TMAP[k].h;if(k==='NIGHT')nightH+=7;if(k==='NIGHT_4')nightH+=TMAP[k].h});if(r.x&&incOf('EXTRA_OT'))otH+=r.x});
-  const rate=pay.s.rate,ot=Math.round(otH*rate),night=Math.round(nightH*0.5*rate);
+  const rate=pay.s.rate,ot=Math.round(otH*rate*1.5),night=Math.round(nightH*0.5*rate);
   const fullOn=pm.full!==false,full=fullOn?pay.s.full:0;
   const other=pm.other||0;
   const gross=pay.s.base+ot+night+full+other;
@@ -718,7 +718,7 @@ function renderPay(){
   const c=payCalc();$('pTitle').textContent=Y+'년 '+(M+1)+'월 예상 실수령액';$('pTotal').textContent=won(c.net);
   $('pSum').textContent='지급 '+won(c.total)+' − 공제 '+won(c.d.total)+' (예상)';$('slipTitle').textContent=(M+1)+'월 급여 명세 (예상)';$('pNet').textContent=won(c.net);
   const rt=Number(c.rate).toLocaleString('ko-KR');
-  const rows=[['기본급',c.base?'고정급':'위 칸에 입력하세요',c.base],['연장근무수당',fh(c.otH)+' × '+rt+'원',c.ot],['야간근로수당',fh(c.nightH)+' × 0.5 × '+rt+'원',c.night],
+  const rows=[['기본급',c.base?'고정급':'위 칸에 입력하세요',c.base],['연장근무수당',fh(c.otH)+' × '+rt+'원 × 1.5',c.ot],['야간근로수당',fh(c.nightH)+' × 0.5 × '+rt+'원',c.night],
     ['만근수당',c.fullOn?(pay.s.full?'만근':'설정에서 금액을 입력하세요'):'이번 달 만근 아님',c.full]];
   rows.push(['기타장려수당',c.pm.other?'이번 달 입력 금액':'이번 달 입력 없음',c.other]);
   $('pRows').innerHTML=rows.map(([a,b,v])=>'<tr><td>'+a+'<span class="sub">'+b+'</span></td><td class="won">'+won(v)+'</td></tr>').join('')+'<tr class="sum"><td>지급 합계</td><td class="won" style="color:var(--basec)">'+won(c.total)+'</td></tr>';
