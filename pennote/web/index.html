@@ -570,12 +570,14 @@ function saveWeight(){F.kg=parseFloat(F.kg);if(!F.kg||F.kg<20||F.kg>400){toast('
 async function delWeight(id){if(!await ask('이 체중 기록을 삭제할까요?','삭제',true))return;S.weights=S.weights.filter(w=>w.id!==id);save();closeSheet();render();}
 
 /* ---- 백업 / 내보내기 ---- */
+let DL=null;try{if(window.claude&&claude.use)claude.use('downloads').then(d=>DL=d).catch(()=>{});}catch(e){}
 function download(name,text,type){
   if(window.PenNoteAndroid&&PenNoteAndroid.saveFile){PenNoteAndroid.saveFile(name,text,type);return;}
-  window._exp=text;openSheet(`<h3>${esc(name)}</h3><div class="faint" style="margin-bottom:8px">파일 저장이 막힌 화면에서는 아래 내용을 복사해 메모장 등에 붙여 넣어 보관하세요.</div>
+  if(DL){DL.save({filename:name,data:text}).then(()=>toast('파일을 저장했어요'),()=>copySheet(name,text));return;}
+  copySheet(name,text);}
+function copySheet(name,text){window._exp=text;openSheet(`<h3>${esc(name)}</h3><div class="faint" style="margin-bottom:8px">파일 저장이 안 되는 화면이에요. 아래 내용을 복사해 메모장 등에 붙여 넣어 보관하세요.</div>
    <textarea class="input" rows="8" readonly style="font-size:12px">${esc(text.slice(0,20000))}</textarea>
-   <div class="grid2" style="margin-top:10px"><button class="btn" onclick="navigator.clipboard.writeText(window._exp).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요. 길게 눌러 복사하세요'))">전체 복사</button><button class="btn line" onclick="closeSheet()">닫기</button></div>`);
-  try{const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}catch(e){}}
+   <div class="grid2" style="margin-top:10px"><button class="btn" onclick="navigator.clipboard.writeText(window._exp).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요. 길게 눌러 복사하세요'))">전체 복사</button><button class="btn line" onclick="closeSheet()">닫기</button></div>`);}
 function exportJSON(){download(`pennote-backup-${ymd(new Date())}.json`,JSON.stringify(S,null,1),'application/json');}
 function importJSON(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.pens||!d.injections)throw 0;
   if(!await ask(`백업을 불러오면 지금 기록을 덮어써요.\n(펜 ${d.pens.length}개, 투약 ${d.injections.length}회, 체중 ${(d.weights||[]).length}건)`,'불러오기'))return;
