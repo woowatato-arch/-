@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F2EC">
+<title>펜노트 · 다이어트 주사 관리</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;
+  --bg:#F5F2EC; --card:#FFFFFF; --ink:#1B2422; --ink2:#5B6663; --ink3:#949C99; --line:#E6E1D8;
+  --accent:#0E6B63; --accent-soft:#E2F0EC;
+  --tz:#6A4C9C; --tz-soft:#EEE8F7;   /* 터제파타이드 */
+  --sg:#22749E; --sg-soft:#E3EFF6;   /* 세마글루타이드 */
+  --warn:#B86E0C; --warn-soft:#FBF0DC; --bad:#B23A2B; --bad-soft:#F8E4E0; --ok:#2E7D4F;
+  --r:18px; --shadow:0 1px 2px rgba(27,36,34,.05),0 4px 16px rgba(27,36,34,.05);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;font-size:15px;line-height:1.45;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+.app{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:baseline;justify-content:space-between;margin:4px 2px 14px}
+header.top h1{font-size:22px;margin:0;font-weight:800;letter-spacing:-.03em}
+header.top .sub{color:var(--ink3);font-size:13px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2 .more{font-size:13px;font-weight:500;color:var(--accent);background:none;border:0;padding:0;cursor:pointer}
+.muted{color:var(--ink2)} .faint{color:var(--ink3);font-size:13px}
+.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hero{background:var(--ink);color:#fff;position:relative;overflow:hidden}
+.hero .label{font-size:13px;opacity:.7}
+.hero .big{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1.05;margin:4px 0 2px}
+.hero .big small{font-size:18px;font-weight:600;opacity:.8;margin-left:4px}
+.hero .meta{font-size:14px;opacity:.85}
+.hero .ring{position:absolute;right:-30px;top:-30px;width:150px;height:150px;border-radius:50%;border:22px solid rgba(255,255,255,.06)}
+.hero.overdue{background:#5E2A20}
+.btn{border:0;border-radius:14px;padding:13px 16px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.block{width:100%}.btn.ghost{background:var(--accent-soft);color:var(--accent)}.btn.light{background:#fff;color:var(--ink)}
+.btn.line{background:transparent;border:1.5px solid var(--line);color:var(--ink)}.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:11px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:#F0EDE6;color:var(--ink2);white-space:nowrap}
+.pill.tz{background:var(--tz-soft);color:var(--tz)}.pill.sg{background:var(--sg-soft);color:var(--sg)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.ok{background:#E3F2E8;color:var(--ok)}
+.stat{background:#FAF8F4;border-radius:14px;padding:12px}
+.stat .k{font-size:12px;color:var(--ink2)}.stat .v{font-size:20px;font-weight:800;letter-spacing:-.03em;margin-top:2px}.stat .v small{font-size:12px;font-weight:600;color:var(--ink2);margin-left:2px}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:14px;margin-bottom:8px;font-size:14px;align-items:flex-start}
+.alert.warn{background:var(--warn-soft);color:#6B4206}.alert.bad{background:var(--bad-soft);color:#6E2217}.alert.info{background:var(--accent-soft);color:#0B4A44}
+.alert b{display:block;margin-bottom:1px}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.list .item:first-child{border-top:0}
+.dot{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.dot.tz{background:var(--tz-soft);color:var(--tz)}.dot.sg{background:var(--sg-soft);color:var(--sg)}.dot.w{background:#F0EDE6;color:var(--ink2)}
+.item .main{flex:1;min-width:0}.item .t{font-weight:700}.item .s{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .r{text-align:right;font-size:13px;color:var(--ink2)}
+.penbar{height:8px;border-radius:99px;background:#EEEAE2;overflow:hidden;display:flex;gap:2px}
+.penbar i{flex:1;background:#D9D3C7;border-radius:2px}.penbar i.on.tz{background:var(--tz)}.penbar i.on.sg{background:var(--sg)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:20}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs button{background:none;border:0;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--ink3);font-weight:600;cursor:pointer}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--accent)}
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(78px + env(safe-area-inset-bottom));z-index:21;width:58px;height:58px;border-radius:20px;border:0;background:var(--accent);color:#fff;box-shadow:0 8px 24px rgba(14,107,99,.35);cursor:pointer;display:grid;place-items:center}
+.seg{display:flex;background:#ECE8E0;border-radius:12px;padding:3px;gap:2px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;border-radius:9px;font-weight:600;font-size:14px;color:var(--ink2);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(20,26,25,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sheet .in{max-width:560px;margin:0 auto;background:var(--bg);border-radius:24px 24px 0 0;max-height:92vh;overflow:auto;padding:10px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet .grab{width:40px;height:5px;border-radius:9px;background:#D4CEC3;margin:0 auto 10px}
+.sheet h3{margin:0 0 12px;font-size:18px;font-weight:800}
+.field{margin-bottom:12px}.field>label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin-bottom:5px}
+.input,select.input,textarea.input{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;outline:none;appearance:none}
+.input:focus{border-color:var(--accent)}
+select.input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23949C99' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink2)}
+.chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.chip.sug{border-style:dashed;border-color:var(--accent)}
+.bodymap{display:flex;gap:14px;align-items:center}
+.bodymap svg{width:130px;flex:none}
+.bodymap .zone{fill:#EFEBE3;stroke:#D6CFC2;stroke-width:1;cursor:pointer;transition:fill .15s}
+.bodymap .zone.on{fill:var(--accent);stroke:var(--accent)}
+.bodymap .zone.sug{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:3 2}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .h{font-size:12px;color:var(--ink3);font-weight:600;padding:4px 0}
+.cal .d{aspect-ratio:1/1.15;border-radius:10px;font-size:13px;padding-top:5px;position:relative;background:#FAF8F4}
+.cal .d.out{background:transparent;color:var(--ink3)}
+.cal .d.today{outline:2px solid var(--ink)}
+.cal .d .inj{position:absolute;left:3px;right:3px;bottom:4px;font-size:10px;font-weight:800;border-radius:6px;padding:1px 0;color:#fff}
+.cal .d .inj.tz{background:var(--tz)}.cal .d .inj.sg{background:var(--sg)}
+.cal .d .due{position:absolute;left:3px;right:3px;bottom:4px;font-size:10px;font-weight:700;border-radius:6px;border:1.5px dashed var(--accent);color:var(--accent)}
+.cal .d .wd{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{font-weight:600;color:var(--ink3);text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.hbar{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.hbar .lb{width:82px;color:var(--ink2);flex:none}.hbar .tr{flex:1;height:10px;background:#F0EDE6;border-radius:99px;overflow:hidden}.hbar .tr i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.hbar .n{width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+svg text{font-family:inherit}
+.empty{text-align:center;padding:24px 8px;color:var(--ink2)}
+.steps{counter-reset:s;margin:6px 0 12px;padding:0;list-style:none}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:center;padding:8px 0}
+.steps li:before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:13px;display:grid;place-items:center;flex:none}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;z-index:60;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.note{font-size:12px;color:var(--ink3);line-height:1.5}
+.titr{display:flex;gap:4px;margin-top:8px}
+.titr div{flex:1;text-align:center;font-size:11px;font-weight:700;padding:6px 0;border-radius:8px;background:#F0EDE6;color:var(--ink3)}
+.titr div.done{background:var(--accent-soft);color:var(--accent)}.titr div.cur{background:var(--accent);color:#fff}
+.hidden{display:none!important}
+.btn:focus-visible,.chip:focus-visible,.input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><h1 id="title">펜노트</h1><span class="sub" id="today"></span></header>
+  <main id="view"></main>
+</div>
+<button class="fab" id="fab" aria-label="투약 기록"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<nav class="tabs"><div class="in" id="tabs"></div></nav>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast"></div>
+<div class="scrim" id="dlgScrim" style="z-index:50"></div>
+<div id="dlg" class="hidden" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:51;width:min(340px,88vw);background:#fff;border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)">
+ <div id="dlgMsg" style="white-space:pre-line;margin-bottom:16px;font-weight:600"></div>
+ <div class="grid2"><button class="btn line" id="dlgNo">취소</button><button class="btn" id="dlgYes">확인</button></div></div>
+
+<script>
+/* =========================================================
+   펜노트 — 마운자로·위고비 개인 투약/펜 관리
+   데이터는 이 기기(localStorage)에만 저장됩니다.
+   ========================================================= */
+const KEY='pennote.v1';
+const DAY=864e5, HOUR=36e5;
+
+/* ---- 제품 기본 정보 (설정에서 수정 가능) ----
+   보관·사용기한·놓친 투약 기준은 국내 허가사항/제조사 안내를 바탕으로 한 기본값입니다. */
+const DEFAULT_PRODUCTS={
+  'mj-pfp':{name:'마운자로 프리필드펜',short:'마운자로',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
+    steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
+  'mj-kwik':{name:'마운자로 퀵펜',short:'마운자로 퀵펜',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:4,openDays:30,roomDays:30,halfLifeH:120,missWinH:96,
+    steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
+  'mj-vial':{name:'마운자로 바이알',short:'마운자로 바이알',ing:'터제파타이드',cls:'tz',doses:[2.5,5,7.5,10,12.5,15],perPen:1,openDays:0,roomDays:21,halfLifeH:120,missWinH:96,
+    steps:[2.5,5,7.5,10,12.5,15],stepWeeks:4,missRule:'놓친 날부터 4일(96시간) 이내면 바로 투여, 4일이 지났으면 건너뛰고 다음 예정일에 투여'},
+  'wg-pen':{name:'위고비 펜',short:'위고비',ing:'세마글루타이드',cls:'sg',doses:[0.25,0.5,1,1.7,2.4],perPen:4,openDays:42,roomDays:42,halfLifeH:168,missWinH:120,
+    steps:[0.25,0.5,1,1.7,2.4],stepWeeks:4,missRule:'다음 예정일까지 2일(48시간) 넘게 남았으면 바로 투여, 2일 미만이면 건너뛰고 다음 예정일에 투여'},
+};
+const SITES=[['abL','복부 왼쪽'],['abR','복부 오른쪽'],['thL','허벅지 왼쪽'],['thR','허벅지 오른쪽'],['arL','팔 왼쪽'],['arR','팔 오른쪽']];
+const SIDE=['메스꺼움','구토','설사','변비','속쓰림','더부룩함','트림','피로','두통','어지러움','주사부위 붉음','탈모 느낌'];
+const STORE_KEYS=['settings','products','pens','injections','weights'];
+
+let S=load();
+function blank(){return{settings:{name:'',heightCm:'',startWeight:'',goalWeight:'',intervalDays:7,time:'09:00',remind:true,remindBefore:12},products:{},pens:[],injections:[],weights:[]};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pens)return Object.assign(blank(),s);}catch(e){}return blank();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('저장 공간을 쓸 수 없어요');}syncNative();}
+const P=id=>Object.assign({},DEFAULT_PRODUCTS[id]||DEFAULT_PRODUCTS['mj-pfp'],S.products[id]||{});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---- 날짜 유틸 ---- */
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const ymdhm=d=>`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const pd=s=>{if(!s)return null;const[a,b]=s.split('T');const[y,m,d]=a.split('-').map(Number);const[h,mi]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,h||0,mi||0);};
+const startOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const dayDiff=(a,b)=>Math.round((startOf(a)-startOf(b))/DAY);
+const WK='일월화수목금토';
+const fmtD=d=>`${d.getMonth()+1}.${d.getDate()}(${WK[d.getDay()]})`;
+const fmtDY=d=>`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
+const fmtT=d=>`${d.getHours()<12?'오전':'오후'} ${(d.getHours()%12)||12}:${pad(d.getMinutes())}`;
+const won=n=>Math.round(n||0).toLocaleString('ko-KR')+'원';
+const num=(n,k=1)=>(Math.round(n*10**k)/10**k).toLocaleString('ko-KR',{maximumFractionDigits:k});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const doseTxt=d=>`${+d}mg`;
+
+/* ---- 계산 ---- */
+const injSorted=()=>[...S.injections].sort((a,b)=>pd(a.at)-pd(b.at));
+const weightsSorted=()=>[...S.weights].sort((a,b)=>a.date<b.date?-1:1);
+function lastInj(){const a=injSorted();return a[a.length-1]||null;}
+function nextDue(){const l=lastInj();if(!l)return null;const d=pd(l.at);d.setDate(d.getDate()+(+S.settings.intervalDays||7));
+  const [h,m]=(S.settings.time||'09:00').split(':').map(Number);d.setHours(h,m,0,0);return d;}
+function penUsed(p){return S.injections.filter(i=>i.penId===p.id).length;}
+function penFirstUse(p){const a=S.injections.filter(i=>i.penId===p.id).map(i=>pd(i.at)).sort((a,b)=>a-b);return a[0]||null;}
+function penRemain(p){return Math.max(0,P(p.productId).perPen-penUsed(p)-(+p.wasted||0));}
+function penState(p){
+  if(p.discarded)return{key:'gone',label:'폐기',cls:''};
+  const r=penRemain(p),u=penUsed(p),pr=P(p.productId),now=new Date();
+  if(r<=0)return{key:'done',label:'사용 완료',cls:''};
+  const out=[];
+  if(p.expiry&&pd(p.expiry)<now)out.push({cls:'bad',t:'유효기간 지남'});
+  const fu=penFirstUse(p);
+  if(u>0&&pr.openDays&&fu){const left=pr.openDays-dayDiff(now,fu);if(left<0)out.push({cls:'bad',t:`개봉 ${pr.openDays}일 경과`});else if(left<=7)out.push({cls:'warn',t:`개봉 후 D-${left}`});}
+  if(p.roomFrom&&pr.roomDays){const left=pr.roomDays-dayDiff(now,pd(p.roomFrom));if(left<0)out.push({cls:'bad',t:'실온 보관기간 지남'});else if(left<=5)out.push({cls:'warn',t:`실온 D-${left}`});}
+  if(p.expiry){const left=dayDiff(pd(p.expiry),now);if(left>=0&&left<=30)out.push({cls:'warn',t:`유효기간 D-${left}`});}
+  return{key:u>0?'use':'stock',label:u>0?'사용 중':'보관 중',cls:u>0?'ok':'',flags:out};
+}
+function usablePens(){return S.pens.filter(p=>!p.discarded&&penRemain(p)>0)
+  .sort((a,b)=>((penUsed(b)>0)-(penUsed(a)>0))||((a.expiry||'9')<(b.expiry||'9')?-1:(a.expiry||'9')>(b.expiry||'9')?1:0)||((a.buyDate||'')<(b.buyDate||'')?-1:1));}
+function dosesLeft(){return usablePens().reduce((s,p)=>s+penRemain(p),0);}
+function currentPen(){const l=lastInj();const u=usablePens();
+  if(l&&l.penId){const p=S.pens.find(x=>x.id===l.penId);if(p&&penRemain(p)>0&&!p.discarded)return p;}
+  return u[0]||null;}
+function suggestSite(){const last={};injSorted().forEach(i=>{if(i.site)last[i.site]=pd(i.at);});
+  let best=SITES[0][0],bt=Infinity;SITES.slice(0,4).concat(SITES.slice(4)).forEach(([k])=>{const t=last[k]?+last[k]:0;if(t<bt){bt=t;best=k;}});return best;}
+const siteName=k=>(SITES.find(s=>s[0]===k)||[,'-'])[1];
+function latestWeight(){const w=weightsSorted();return w[w.length-1]||null;}
+function startWeight(){const s=+S.settings.startWeight;if(s)return s;const w=weightsSorted();return w[0]?+w[0].kg:null;}
+function injCost(i){const p=S.pens.find(x=>x.id===i.penId);if(!p||!p.price)return 0;return p.price/P(p.productId).perPen;}
+function weekOnDose(){const a=injSorted();if(!a.length)return 0;const last=a[a.length-1];let n=0;
+  for(let k=a.length-1;k>=0&&+a[k].dose===+last.dose&&a[k].productId.slice(0,2)===last.productId.slice(0,2);k--)n++;return n;}
+
+/* ---- 알림 목록 ---- */
+function alerts(){
+  const out=[],now=new Date(),due=nextDue(),l=lastInj();
+  if(due&&now>due){const pr=P(l.productId);const h=(now-due)/HOUR;
+    if(h<=pr.missWinH)out.push({cls:'warn',t:'투약 예정일이 지났어요',s:`${pr.short} 기준: ${pr.missRule}. 판단이 어려우면 약사·의료진과 상의하세요.`});
+    else out.push({cls:'bad',t:`예정일에서 ${Math.floor(h/24)}일 지났어요`,s:`${pr.short} 기준: ${pr.missRule}. 오래 쉬었다면 다시 시작 용량을 의료진과 상의하세요.`});}
+  S.pens.forEach(p=>{const st=penState(p);(st.flags||[]).forEach(f=>out.push({cls:f.cls,t:`${P(p.productId).short} ${doseTxt(p.dose)} · ${f.t}`,s:f.cls==='bad'?'사용하지 말고 약국에 문의하세요.':'기한 안에 사용하거나 보관 상태를 확인하세요.'}));});
+  if(S.injections.length&&dosesLeft()<=1)out.push({cls:'info',t:`남은 투약 ${dosesLeft()}회`,s:'다음 처방·구매 일정을 미리 잡아두세요.'});
+  return out;
+}
+
+/* ---- 렌더링 ---- */
+let tab='home',logSeg='inj',calMonth=startOf(new Date());calMonth.setDate(1);
+const TABS=[['home','홈','<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
+ ['log','기록','<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
+ ['pens','펜 관리','<path d="M14 4l6 6-9.5 9.5H4.5v-6z"/><path d="M12 6l6 6"/>'],
+ ['stats','실적','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+ ['set','설정','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']];
+function renderTabs(){document.getElementById('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</button>`).join('');}
+function go(k){tab=k;render();window.scrollTo(0,0);}
+function render(){
+  const n=new Date();document.getElementById('today').textContent=`${n.getMonth()+1}월 ${n.getDate()}일 ${WK[n.getDay()]}요일`;
+  document.getElementById('title').textContent={home:S.settings.name?`${S.settings.name}님의 펜노트`:'펜노트',log:'기록',pens:'펜 관리',stats:'사용 실적',set:'설정'}[tab];
+  renderTabs();
+  document.getElementById('view').innerHTML={home:vHome,log:vLog,pens:vPens,stats:vStats,set:vSet}[tab]();
+  document.getElementById('fab').classList.toggle('hidden',tab==='set');
+}
+
+function vHome(){
+  if(!S.pens.length&&!S.injections.length&&!S.weights.length)return `
+  <div class="card hero"><div class="ring"></div><div class="label">마운자로 · 위고비 투약 관리</div>
+   <div class="big" style="font-size:28px;margin:8px 0">펜과 투약 기록을<br>한곳에서</div>
+   <div class="meta">남은 투약 횟수, 개봉 후 사용기한, 주사 부위 순환, 용량별 체중 변화까지 챙겨드려요.</div></div>
+  <div class="card"><h2>시작하기</h2><ol class="steps">
+   <li><span>가지고 있는 펜 등록 <span class="faint">— 제품·용량·수량·가격</span></span></li>
+   <li><span>첫 투약 기록 <span class="faint">— 다음 투약일이 자동 계산돼요</span></span></li>
+   <li><span>체중 기록 <span class="faint">— 용량별 감량 실적에 쓰여요</span></span></li></ol>
+   <div class="grid2"><button class="btn" onclick="penSheet()">펜 등록</button><button class="btn ghost" onclick="injSheet()">투약 기록</button></div>
+   <button class="btn line block" style="margin-top:10px" onclick="loadDemo()">예시 데이터로 둘러보기</button></div>
+  <p class="note" style="padding:0 4px">펜노트는 기록용 도구이며 진단·처방을 대신하지 않아요. 용량 변경은 반드시 의료진과 상의하세요.</p>`;
+  const due=nextDue(),now=new Date(),l=lastInj(),cp=currentPen();
+  let hero;
+  if(due){const pr=P(l.productId);const diff=dayDiff(due,now);const over=now>due;
+    const label=over?'투약 예정일 지남':diff===0?'오늘 투약하는 날':'다음 투약까지';
+    const big=over?`+${Math.max(1,-diff)}<small>일</small>`:diff===0?`오늘<small>${fmtT(due)}</small>`:`D-${diff}`;
+    const ndose=cp?`${P(cp.productId).short} ${doseTxt(cp.dose)}`:`${pr.short} ${doseTxt(l.dose)}`;
+    hero=`<div class="card hero ${over?'overdue':''}"><div class="ring"></div><div class="label">${label}</div><div class="big">${big}</div>
+     <div class="meta">${fmtD(due)} · ${ndose} · 추천 부위 ${siteName(suggestSite())}</div>
+     <button class="btn light block" style="margin-top:14px" onclick="injSheet()">투약 완료 기록하기</button></div>`;
+  }else hero=`<div class="card hero"><div class="ring"></div><div class="label">아직 투약 기록이 없어요</div><div class="big" style="font-size:26px;margin:8px 0">첫 투약을 기록하세요</div>
+     <button class="btn light block" onclick="injSheet()">투약 기록하기</button></div>`;
+  const al=alerts().map(a=>`<div class="alert ${a.cls}"><div><b>${esc(a.t)}</b>${esc(a.s)}</div></div>`).join('');
+  // 현재 펜
+  let pen='';
+  if(cp){const pr=P(cp.productId),u=penUsed(cp),r=penRemain(cp),st=penState(cp);
+    pen=`<div class="card"><h2>${u>0?'지금 쓰는 펜':'다음에 쓸 펜'}<button class="more" onclick="go('pens')">전체 보기</button></h2>
+     <div class="row between"><div><div style="font-weight:800;font-size:17px">${esc(pr.name)} ${doseTxt(cp.dose)}</div><div class="faint">${pr.ing}${cp.place?' · '+esc(cp.place):''}</div></div>
+     <span class="pill ${pr.cls}">${r}회 남음</span></div>
+     ${pr.perPen>1?`<div class="penbar" style="margin:12px 0 6px">${Array.from({length:pr.perPen},(_,i)=>`<i class="${i>=u+(+cp.wasted||0)?'on '+pr.cls:''}"></i>`).join('')}</div>`:''}
+     <div class="row wrap" style="gap:6px;margin-top:8px"><span class="pill ${st.cls}">${st.label}</span>${(st.flags||[]).map(f=>`<span class="pill ${f.cls}">${f.t}</span>`).join('')}
+     ${cp.expiry?`<span class="pill">유효 ${fmtDY(pd(cp.expiry))}</span>`:''}</div>
+     <div class="faint" style="margin-top:8px">보유 펜 전체 기준 남은 투약 <b style="color:var(--ink)">${dosesLeft()}회</b></div></div>`;
+  }else pen=`<div class="card"><h2>지금 쓰는 펜</h2><div class="muted" style="margin-bottom:10px">남은 펜이 없어요. 새로 받은 펜을 등록하세요.</div><button class="btn ghost block" onclick="penSheet()">펜 등록</button></div>`;
+  // 용량 단계
+  let titr='';
+  if(l){const pr=P(l.productId);const idx=pr.steps.indexOf(+l.dose);const w=weekOnDose();
+    titr=`<div class="card"><h2>용량 단계</h2><div class="row between"><div><b>${pr.short.split(' ')[0]} ${doseTxt(l.dose)}</b> <span class="muted">· 이 용량으로 ${w}회째</span></div></div>
+     <div class="titr">${pr.steps.map((s,i)=>`<div class="${i<idx?'done':i===idx?'cur':''}">${s}</div>`).join('')}</div>
+     <div class="note" style="margin-top:8px">허가사항상 각 단계는 최소 ${pr.stepWeeks}주 유지 후 증량해요. ${w>=pr.stepWeeks&&idx<pr.steps.length-1?'증량 여부는 다음 진료 때 상의해보세요.':''}</div></div>`;}
+  // 체중
+  const lw=latestWeight(),sw=startWeight(),g=+S.settings.goalWeight;
+  let wt=`<div class="card"><h2>체중<button class="more" onclick="weightSheet()">+ 기록</button></h2>`;
+  if(lw){const ch=sw?lw.kg-sw:0;const pct=sw?ch/sw*100:0;
+    wt+=`<div class="grid3"><div class="stat"><div class="k">현재</div><div class="v">${num(lw.kg)}<small>kg</small></div></div>
+     <div class="stat"><div class="k">시작 대비</div><div class="v" style="color:${ch<=0?'var(--ok)':'var(--bad)'}">${ch>0?'+':''}${num(ch)}<small>kg</small></div></div>
+     <div class="stat"><div class="k">${g?'목표까지':'감량률'}</div><div class="v">${g?num(Math.max(0,lw.kg-g)):num(-pct)}<small>${g?'kg':'%'}</small></div></div></div>
+     <div style="margin-top:10px">${weightChart(180,true)}</div>`;
+  }else wt+=`<div class="muted">체중을 기록하면 용량별 감량 실적을 보여드려요.</div>`;
+  wt+='</div>';
+  return hero+al+pen+titr+wt;
+}
+
+/* ---- 기록 탭 ---- */
+function vLog(){
+  const seg=`<div class="seg">${[['inj','투약'],['wt','체중'],['cal','달력']].map(([k,l])=>`<button class="${logSeg===k?'on':''}" onclick="logSeg='${k}';render()">${l}</button>`).join('')}</div>`;
+  if(logSeg==='inj'){const a=injSorted().reverse();
+    if(!a.length)return seg+`<div class="card empty">투약 기록이 없어요<br><br><button class="btn" onclick="injSheet()">첫 투약 기록</button></div>`;
+    const byM={};a.forEach(i=>{const d=pd(i.at);const k=`${d.getFullYear()}년 ${d.getMonth()+1}월`;(byM[k]=byM[k]||[]).push(i);});
+    return seg+Object.entries(byM).map(([m,arr])=>`<div class="card"><h2>${m}<span class="faint">${arr.length}회</span></h2><div class="list">${arr.map(i=>{const pr=P(i.productId),d=pd(i.at);
+      return `<div class="item" onclick="injSheet('${i.id}')"><div class="dot ${pr.cls}">${+i.dose}</div><div class="main"><div class="t">${fmtD(d)} <span class="faint">${fmtT(d)}</span></div>
+      <div class="s">${esc(pr.short)} · ${siteName(i.site)}${i.side&&i.side.length?' · '+esc(i.side.join(', ')):''}${i.note?' · '+esc(i.note):''}</div></div>
+      <div class="r">${i.appetite?`식욕억제 ${i.appetite}/5`:''}</div></div>`;}).join('')}</div></div>`).join('');}
+  if(logSeg==='wt'){const w=weightsSorted().reverse();
+    if(!w.length)return seg+`<div class="card empty">체중 기록이 없어요<br><br><button class="btn" onclick="weightSheet()">체중 기록</button></div>`;
+    return seg+`<div class="card">${weightChart(200)}</div><div class="card"><div class="list">${w.map((x,k)=>{const prev=w[k+1];const ch=prev?x.kg-prev.kg:0;
+      return `<div class="item" onclick="weightSheet('${x.id}')"><div class="dot w">kg</div><div class="main"><div class="t">${num(x.kg)}kg ${x.waist?`<span class="faint">허리 ${num(x.waist)}cm</span>`:''}</div><div class="s">${fmtD(pd(x.date))}${x.note?' · '+esc(x.note):''}</div></div>
+      <div class="r" style="color:${ch<0?'var(--ok)':ch>0?'var(--bad)':'var(--ink3)'};font-weight:700">${prev?(ch>0?'+':'')+num(ch):''}</div></div>`;}).join('')}</div></div>`;}
+  // 달력
+  const m=calMonth,first=new Date(m.getFullYear(),m.getMonth(),1),start=new Date(first);start.setDate(1-first.getDay());
+  const inj={};S.injections.forEach(i=>{inj[ymd(pd(i.at))]=i;});const wd={};S.weights.forEach(w=>wd[w.date]=1);
+  const due=nextDue();const dk=due?ymd(due):'';const today=ymd(new Date());
+  let cells='';for(let k=0;k<42;k++){const d=new Date(start);d.setDate(start.getDate()+k);const key=ymd(d);const i=inj[key];
+    cells+=`<div class="d ${d.getMonth()!==m.getMonth()?'out':''} ${key===today?'today':''}" ${i?`onclick="injSheet('${i.id}')"`:''}>${d.getDate()}${wd[key]?'<span class="wd"></span>':''}
+    ${i?`<div class="inj ${P(i.productId).cls}">${+i.dose}</div>`:key===dk?'<div class="due">예정</div>':''}</div>`;}
+  const cnt=S.injections.filter(i=>{const d=pd(i.at);return d.getMonth()===m.getMonth()&&d.getFullYear()===m.getFullYear();});
+  return seg+`<div class="card"><div class="row between" style="margin-bottom:10px"><button class="btn sm line" onclick="calMove(-1)">‹</button>
+   <b style="font-size:17px">${m.getFullYear()}년 ${m.getMonth()+1}월</b><button class="btn sm line" onclick="calMove(1)">›</button></div>
+   <div class="cal">${[...WK].map(w=>`<div class="h">${w}</div>`).join('')}${cells}</div>
+   <div class="row wrap faint" style="margin-top:10px;gap:12px"><span><span class="pill tz">2.5</span> 마운자로</span><span><span class="pill sg">0.5</span> 위고비</span><span><span style="color:var(--warn)">●</span> 체중 기록</span></div>
+   <div class="faint" style="margin-top:6px">이번 달 투약 ${cnt.length}회 · 비용 ${won(cnt.reduce((s,i)=>s+injCost(i),0))}</div></div>`;
+}
+function calMove(n){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+n,1);render();}
+
+/* ---- 펜 관리 탭 ---- */
+function vPens(){
+  const groups={use:[],stock:[],done:[]};S.pens.forEach(p=>{const k=penState(p).key;(groups[k==='gone'?'done':k]||groups.done).push(p);});
+  const spent=S.pens.reduce((s,p)=>s+(+p.price||0),0);
+  const head=`<div class="card"><div class="grid3"><div class="stat"><div class="k">남은 투약</div><div class="v">${dosesLeft()}<small>회</small></div></div>
+   <div class="stat"><div class="k">보유 펜</div><div class="v">${groups.use.length+groups.stock.length}<small>개</small></div></div>
+   <div class="stat"><div class="k">누적 구매</div><div class="v" style="font-size:16px;margin-top:5px">${won(spent)}</div></div></div>
+   <button class="btn block" style="margin-top:12px" onclick="penSheet()">+ 받은 펜 등록</button></div>`;
+  const card=(title,arr,dim)=>arr.length?`<div class="card" ${dim?'style="opacity:.75"':''}><h2>${title}<span class="faint">${arr.length}개</span></h2><div class="list">${arr.map(p=>{const pr=P(p.productId),st=penState(p),r=penRemain(p);
+    return `<div class="item" onclick="penSheet('${p.id}')"><div class="dot ${pr.cls}">${+p.dose}</div><div class="main"><div class="t">${esc(pr.name)} ${doseTxt(p.dose)}</div>
+    <div class="s">${p.buyDate?fmtDY(pd(p.buyDate))+' 구매':''}${p.place?' · '+esc(p.place):''}${p.price?' · '+won(p.price):''}</div>
+    <div class="row wrap" style="gap:4px;margin-top:5px">${(st.flags||[]).map(f=>`<span class="pill ${f.cls}">${f.t}</span>`).join('')}${p.expiry&&!(st.flags||[]).length?`<span class="pill">유효 ${fmtDY(pd(p.expiry))}</span>`:''}</div></div>
+    <div class="r"><b style="font-size:17px;color:var(--ink)">${r}</b>/${pr.perPen}회</div></div>`;}).join('')}</div></div>`:'';
+  const info=`<div class="card"><h2>제품별 보관·사용 기준</h2>${Object.keys(DEFAULT_PRODUCTS).map(id=>{const pr=P(id);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row between"><b>${pr.name}</b><span class="pill ${pr.cls}">${pr.perPen}회분/펜</span></div>
+    <div class="faint" style="margin-top:3px">개봉 전 2~8℃ 냉장 · 얼리지 말 것 · 실온(30℃ 이하) ${pr.roomDays}일${pr.openDays?` · 첫 사용 후 ${pr.openDays}일 이내 사용`:''}</div></div>`;}).join('')}
+   <div class="note" style="margin-top:8px">기본값은 제조사 안내 기준이에요. 받은 제품 설명서와 다르면 설정에서 고칠 수 있어요.</div></div>`;
+  if(!S.pens.length)return head+`<div class="card empty">등록된 펜이 없어요.<br>처방받은 펜을 등록하면 남은 횟수와 기한을 챙겨드려요.</div>`+info;
+  return head+card('사용 중',groups.use)+card('보관 중',groups.stock)+card('사용 완료·폐기',groups.done,true)+info;
+}
+
+/* ---- 실적 탭 ---- */
+function vStats(){
+  const a=injSorted();
+  if(!a.length)return `<div class="card empty">투약 기록이 쌓이면 실적을 보여드려요.</div>`;
+  const first=pd(a[0].at),last=pd(a[a.length-1].at),days=dayDiff(new Date(),first)+1;
+  const iv=(+S.settings.intervalDays||7);let on=0;for(let k=1;k<a.length;k++){const g=(pd(a[k].at)-pd(a[k-1].at))/DAY;if(g<=iv+1.5)on++;}
+  const adher=a.length>1?on/(a.length-1)*100:100;
+  const cost=a.reduce((s,i)=>s+injCost(i),0),spent=S.pens.reduce((s,p)=>s+(+p.price||0),0);
+  const sw=startWeight(),lw=latestWeight(),loss=sw&&lw?sw-lw.kg:null;
+  let h=`<div class="card"><h2>요약</h2><div class="grid2">
+   <div class="stat"><div class="k">총 투약</div><div class="v">${a.length}<small>회</small></div></div>
+   <div class="stat"><div class="k">치료 기간</div><div class="v">${Math.floor(days/7)}<small>주 ${days%7}일</small></div></div>
+   <div class="stat"><div class="k">제때 투약률</div><div class="v">${num(adher,0)}<small>%</small></div></div>
+   <div class="stat"><div class="k">총 감량</div><div class="v">${loss==null?'-':num(loss)}<small>${loss==null?'':'kg'}${loss&&sw?` · ${num(loss/sw*100)}%`:''}</small></div></div>
+   <div class="stat"><div class="k">사용분 약값</div><div class="v" style="font-size:17px">${won(cost)}</div></div>
+   <div class="stat"><div class="k">1kg 감량당</div><div class="v" style="font-size:17px">${loss>0&&cost?won(cost/loss):'-'}</div></div></div>
+   <div class="note" style="margin-top:8px">제때 투약률: 이전 투약에서 ${iv+1}일 이내에 다음 투약한 비율 · 사용분 약값: 펜 가격 ÷ 펜당 회수로 계산 (구매 총액 ${won(spent)})</div></div>`;
+  h+=`<div class="card"><h2>체중과 투약</h2>${weightChart(220)}</div>`;
+  // 용량별
+  const segs=[];a.forEach(i=>{const key=P(i.productId).ing+'|'+(+i.dose);const s=segs[segs.length-1];if(s&&s.key===key)s.list.push(i);else segs.push({key,list:[i]});});
+  const ws=weightsSorted();
+  const wAt=(d,dir)=>{let best=null;ws.forEach(w=>{const t=pd(w.date);const g=Math.abs(t-d)/DAY;if(g<=4&&(!best||g<best.g))best={w,g};});return best?+best.w.kg:null;};
+  const rows=segs.map((s,k)=>{const st=pd(s.list[0].at),en=k<segs.length-1?pd(segs[k+1].list[0].at):new Date();const w0=wAt(st),w1=wAt(en);const wk=Math.max(1,(en-st)/DAY/7);
+    const se=s.list.filter(i=>i.side&&i.side.length).length;const pr=P(s.list[0].productId);
+    return `<tr><td><span class="pill ${pr.cls}">${pr.short.split(' ')[0]} ${+s.list[0].dose}</span></td><td>${s.list.length}회</td><td>${w0!=null&&w1!=null?((w1-w0>0?'+':'')+num(w1-w0)):'-'}</td><td>${w0!=null&&w1!=null?num((w1-w0)/wk,2):'-'}</td><td>${Math.round(se/s.list.length*100)}%</td></tr>`;}).join('');
+  h+=`<div class="card"><h2>용량별 실적</h2><table class="t"><tr><th>용량</th><th>투약</th><th>체중변화</th><th>주평균</th><th>부작용</th></tr>${rows}</table>
+   <div class="note" style="margin-top:6px">체중변화는 각 용량 시작일·종료일 전후 4일 안의 체중 기록으로 계산해요.</div></div>`;
+  h+=`<div class="card"><h2>추정 체내 약물량</h2>${levelChart()}<div class="note">투약 기록과 반감기(터제파타이드 약 5일, 세마글루타이드 약 7일)로 그린 참고용 곡선이에요. 실제 혈중 농도 측정값이 아니에요.</div></div>`;
+  // 부위
+  const sc={};a.forEach(i=>sc[i.site]=(sc[i.site]||0)+1);const mx=Math.max(1,...Object.values(sc));
+  h+=`<div class="card"><h2>주사 부위</h2>${SITES.map(([k,l])=>`<div class="hbar"><span class="lb">${l}</span><span class="tr"><i style="width:${(sc[k]||0)/mx*100}%"></i></span><span class="n">${sc[k]||0}</span></div>`).join('')}
+   <div class="note">같은 부위라도 매번 조금씩 위치를 바꿔 주사하는 것이 좋아요.</div></div>`;
+  // 부작용
+  const sd={};a.forEach(i=>(i.side||[]).forEach(x=>sd[x]=(sd[x]||0)+1));const sk=Object.entries(sd).sort((x,y)=>y[1]-x[1]);
+  if(sk.length){const m2=sk[0][1];h+=`<div class="card"><h2>부작용 기록</h2>${sk.map(([k,v])=>`<div class="hbar"><span class="lb">${esc(k)}</span><span class="tr"><i style="width:${v/m2*100}%;background:var(--warn)"></i></span><span class="n">${v}</span></div>`).join('')}
+   <div class="note">심한 복통이 계속되거나 구토로 물을 못 마시면 바로 의료진에게 연락하세요.</div></div>`;}
+  // 월별
+  const mm={};a.forEach(i=>{const d=pd(i.at);const k=`${d.getFullYear()}.${pad(d.getMonth()+1)}`;mm[k]=mm[k]||{n:0,c:0};mm[k].n++;mm[k].c+=injCost(i);});
+  h+=`<div class="card"><h2>월별 투약·약값</h2><table class="t"><tr><th>월</th><th>투약</th><th>약값</th></tr>${Object.entries(mm).reverse().map(([k,v])=>`<tr><td>${k}</td><td>${v.n}회</td><td>${won(v.c)}</td></tr>`).join('')}</table></div>`;
+  h+=`<button class="btn line block" onclick="exportCSV()">기록 CSV로 내보내기 (진료 상담용)</button>`;
+  return h;
+}
+
+/* ---- 차트 ---- */
+function weightChart(H=200,mini=false){
+  const ws=weightsSorted();if(ws.length<1)return '<div class="faint">체중 기록이 2개 이상이면 그래프가 보여요.</div>';
+  const W=520,pl=34,pr=10,pt=12,pb=26;
+  const inj=injSorted();
+  let x0=pd(ws[0].date),x1=pd(ws[ws.length-1].date);
+  if(!mini&&inj.length){x0=new Date(Math.min(x0,pd(inj[0].at)));x1=new Date(Math.max(x1,pd(inj[inj.length-1].at)));}
+  if(mini){const lim=new Date(Date.now()-84*DAY);if(x0<lim)x0=lim;}
+  if(x1-x0<7*DAY)x1=new Date(+x0+7*DAY);
+  const vis=ws.filter(w=>pd(w.date)>=startOf(x0));
+  const g=+S.settings.goalWeight;let ys=vis.map(w=>+w.kg);if(g&&!mini)ys.push(g);
+  let y0=Math.floor(Math.min(...ys)-1),y1=Math.ceil(Math.max(...ys)+1);
+  const X=d=>pl+(d-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(y1-v)/(y1-y0)*(H-pt-pb);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="체중 그래프">`;
+  const step=Math.max(1,Math.ceil((y1-y0)/4));
+  for(let v=y0;v<=y1;v+=step)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ECE7DE"/><text x="${pl-6}" y="${Y(v)+4}" font-size="11" fill="#949C99" text-anchor="end">${v}</text>`;
+  if(!mini)inj.forEach(i=>{const d=pd(i.at);if(d<x0)return;const c=P(i.productId).cls==='tz'?'#6A4C9C':'#22749E';s+=`<line x1="${X(d)}" x2="${X(d)}" y1="${H-pb}" y2="${H-pb-8}" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`;});
+  if(g&&!mini)s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(g)}" y2="${Y(g)}" stroke="#2E7D4F" stroke-dasharray="4 4"/><text x="${W-pr}" y="${Y(g)-5}" font-size="11" fill="#2E7D4F" text-anchor="end">목표 ${g}</text>`;
+  const pts=vis.map(w=>[X(pd(w.date)),Y(+w.kg)]);
+  if(pts.length>1){s+=`<path d="M${pts.map(p=>p.join(',')).join('L')}L${pts[pts.length-1][0]},${H-pb}L${pts[0][0]},${H-pb}Z" fill="#0E6B63" opacity=".07"/>`;
+    s+=`<path d="M${pts.map(p=>p.join(',')).join('L')}" fill="none" stroke="#0E6B63" stroke-width="2.5" stroke-linejoin="round"/>`;}
+  pts.forEach((p,k)=>{if(vis.length<=24||k===pts.length-1)s+=`<circle cx="${p[0]}" cy="${p[1]}" r="${k===pts.length-1?4.5:3}" fill="#fff" stroke="#0E6B63" stroke-width="2"/>`;});
+  // x labels
+  const n=4;for(let k=0;k<=n;k++){const d=new Date(+x0+(x1-x0)*k/n);s+=`<text x="${X(d)}" y="${H-6}" font-size="11" fill="#949C99" text-anchor="${k===0?'start':k===n?'end':'middle'}">${d.getMonth()+1}.${d.getDate()}</text>`;}
+  return s+'</svg>'+(mini?'':'<div class="faint" style="margin-top:4px">아래 눈금: 투약일 (보라 마운자로 · 파랑 위고비)</div>');
+}
+function levelChart(){
+  const a=injSorted();if(!a.length)return '';
+  const W=520,H=170,pl=34,pr=10,pt=12,pb=24;const x0=+pd(a[0].at),x1=Date.now()+10*DAY;const ka=0.05;
+  const N=160;const pts=[];let mx=0;
+  for(let k=0;k<=N;k++){const t=x0+(x1-x0)*k/N;let c=0;a.forEach(i=>{const ti=+pd(i.at);if(t<ti)return;const h=(t-ti)/HOUR;const ke=Math.log(2)/P(i.productId).halfLifeH;
+    c+=(+i.dose)*ka/(ka-ke)*(Math.exp(-ke*h)-Math.exp(-ka*h));});pts.push([t,c]);mx=Math.max(mx,c);}
+  mx=mx*1.1||1;const X=t=>pl+(t-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(1-v/mx)*(H-pt-pb);
+  const col=P(a[a.length-1].productId).cls==='tz'?'#6A4C9C':'#22749E';
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let k=0;k<=3;k++){const v=mx*k/3;s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ECE7DE"/><text x="${pl-6}" y="${Y(v)+4}" font-size="11" fill="#949C99" text-anchor="end">${num(v,1)}</text>`;}
+  const nowX=X(Date.now());s+=`<line x1="${nowX}" x2="${nowX}" y1="${pt}" y2="${H-pb}" stroke="#1B2422" stroke-dasharray="3 3"/><text x="${nowX}" y="${pt+2}" font-size="11" fill="#1B2422" text-anchor="middle">오늘</text>`;
+  const past=pts.filter(p=>p[0]<=Date.now()),fut=pts.filter(p=>p[0]>=Date.now()-((x1-x0)/N));
+  s+=`<path d="M${past.map(p=>X(p[0])+','+Y(p[1])).join('L')}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+  s+=`<path d="M${fut.map(p=>X(p[0])+','+Y(p[1])).join('L')}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 4" opacity=".6"/>`;
+  for(let k=0;k<=3;k++){const d=new Date(x0+(x1-x0)*k/3);s+=`<text x="${X(+d)}" y="${H-5}" font-size="11" fill="#949C99" text-anchor="${k===0?'start':k===3?'end':'middle'}">${d.getMonth()+1}.${d.getDate()}</text>`;}
+  return s+`<text x="${pl}" y="${pt-2}" font-size="10" fill="#949C99">mg 상당</text></svg>`;
+}
+
+/* ---- 설정 탭 ---- */
+function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
+  return `<div class="card"><h2>내 정보</h2>
+   <div class="field"><label>이름(호칭)</label><input class="input" value="${esc(st.name)}" onchange="setS('name',this.value)"></div>
+   <div class="grid3"><div class="field"><label>키(cm)</label><input class="input" inputmode="decimal" value="${esc(st.heightCm)}" onchange="setS('heightCm',this.value)"></div>
+   <div class="field"><label>시작 체중</label><input class="input" inputmode="decimal" value="${esc(st.startWeight)}" placeholder="kg" onchange="setS('startWeight',this.value)"></div>
+   <div class="field"><label>목표 체중</label><input class="input" inputmode="decimal" value="${esc(st.goalWeight)}" placeholder="kg" onchange="setS('goalWeight',this.value)"></div></div>
+   ${bmiLine()}</div>
+  <div class="card"><h2>투약 일정</h2><div class="grid2">
+   <div class="field"><label>투약 간격</label><select class="input" onchange="setS('intervalDays',+this.value)">${[7,6,8,10,14].map(n=>`<option value="${n}" ${+st.intervalDays===n?'selected':''}>${n}일마다${n===7?' (주 1회)':''}</option>`).join('')}</select></div>
+   <div class="field"><label>투약 시각</label><input class="input" type="time" value="${esc(st.time)}" onchange="setS('time',this.value)"></div></div>
+   <div class="row between"><div><b>투약 알림</b><div class="faint">${nat?`예정 시각과 ${st.remindBefore}시간 전에 알려드려요`:'안드로이드 앱에서 휴대폰 알림을 받을 수 있어요'}</div></div>
+   <button class="chip ${st.remind?'on':''}" onclick="setS('remind',!S.settings.remind);render()">${st.remind?'켜짐':'꺼짐'}</button></div>
+   ${nat?`<div class="field" style="margin-top:10px"><label>미리 알림</label><select class="input" onchange="setS('remindBefore',+this.value)">${[0,3,12,24].map(n=>`<option value="${n}" ${+st.remindBefore===n?'selected':''}>${n?n+'시간 전':'예정 시각에만'}</option>`).join('')}</select></div>`:''}</div>
+  <div class="card"><h2>제품 기준값</h2><div class="faint" style="margin-bottom:8px">받은 제품 설명서와 다르면 고치세요. 경고 계산에 쓰여요.</div>
+   ${Object.keys(DEFAULT_PRODUCTS).map(id=>{const p=P(id);return `<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${p.name}</b><div class="grid3" style="margin-top:6px">
+    <div class="field" style="margin:0"><label>펜당 회수</label><input class="input" inputmode="numeric" value="${p.perPen}" onchange="setP('${id}','perPen',+this.value||1)"></div>
+    <div class="field" style="margin:0"><label>첫 사용 후(일)</label><input class="input" inputmode="numeric" value="${p.openDays}" onchange="setP('${id}','openDays',+this.value||0)"></div>
+    <div class="field" style="margin:0"><label>실온 보관(일)</label><input class="input" inputmode="numeric" value="${p.roomDays}" onchange="setP('${id}','roomDays',+this.value||0)"></div></div></div>`;}).join('')}
+   <button class="btn sm line" style="margin-top:8px" onclick="ask('제품 기준값을 기본값으로 되돌릴까요?').then(ok=>{if(ok){S.products={};save();render();}})">기본값으로</button></div>
+  <div class="card"><h2>백업</h2><div class="faint" style="margin-bottom:10px">기록은 이 기기에만 저장돼요. 휴대폰을 바꾸기 전에 백업 파일을 만들어 두세요.</div>
+   <div class="grid2"><button class="btn ghost" onclick="exportJSON()">백업 파일 저장</button><button class="btn ghost" onclick="document.getElementById('imp').click()">백업 불러오기</button></div>
+   <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
+   <button class="btn line block" style="margin-top:8px" onclick="exportCSV()">투약·체중 기록 CSV</button>
+   <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
+  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.0</div></div>`;}
+function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
+  return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
+function setS(k,v){S.settings[k]=v;save();}
+function setP(id,k,v){S.products[id]=Object.assign({},S.products[id],{[k]:v});save();}
+
+/* ---- 시트(입력 화면) ---- */
+function openSheet(html){document.getElementById('sheetIn').innerHTML='<div class="grab"></div>'+html;document.getElementById('sheet').classList.add('on');document.getElementById('scrim').classList.add('on');}
+function closeSheet(){document.getElementById('sheet').classList.remove('on');document.getElementById('scrim').classList.remove('on');}
+document.getElementById('scrim').onclick=closeSheet;
+document.getElementById('fab').onclick=()=>tab==='pens'?penSheet():(tab==='log'&&logSeg==='wt')?weightSheet():injSheet();
+
+let F={};
+function productOptions(sel){return Object.keys(DEFAULT_PRODUCTS).map(id=>`<option value="${id}" ${id===sel?'selected':''}>${P(id).name}</option>`).join('');}
+function doseOptions(pid,sel){return P(pid).doses.map(d=>`<option value="${d}" ${+sel===d?'selected':''}>${d}mg</option>`).join('');}
+
+function injSheet(id){
+  const e=id?S.injections.find(i=>i.id===id):null;const cp=currentPen();const l=lastInj();
+  F=e?JSON.parse(JSON.stringify(e)):{id:null,at:ymdhm(new Date()),penId:cp?cp.id:'',productId:cp?cp.productId:(l?l.productId:'mj-pfp'),dose:cp?cp.dose:(l?l.dose:2.5),site:suggestSite(),pain:0,appetite:0,side:[],note:''};
+  const pens=S.pens.filter(p=>!p.discarded&&(penRemain(p)>0||p.id===F.penId));
+  openSheet(`<h3>${e?'투약 기록 수정':'투약 기록'}</h3>
+   <div class="field"><label>투약 일시</label><input class="input" type="datetime-local" value="${F.at}" onchange="F.at=this.value"></div>
+   <div class="field"><label>사용한 펜</label><select class="input" onchange="pickPen(this.value)">
+    ${pens.map(p=>`<option value="${p.id}" ${p.id===F.penId?'selected':''}>${P(p.productId).name} ${doseTxt(p.dose)} · ${penRemain(p)}회 남음${p.buyDate?' · '+fmtDY(pd(p.buyDate)):''}</option>`).join('')}
+    <option value="" ${!F.penId?'selected':''}>등록 안 한 펜 (직접 선택)</option></select></div>
+   <div id="manual" class="grid2 ${F.penId?'hidden':''}"><div class="field"><label>제품</label><select class="input" onchange="F.productId=this.value;document.getElementById('doseSel').innerHTML=doseOptions(this.value);F.dose=P(this.value).doses[0]">${productOptions(F.productId)}</select></div>
+    <div class="field"><label>용량</label><select class="input" id="doseSel" onchange="F.dose=+this.value">${doseOptions(F.productId,F.dose)}</select></div></div>
+   <div class="field"><label>주사 부위 <span class="faint">· 점선은 가장 오래 쉰 부위</span></label><div class="bodymap">${bodySvg()}<div class="chips" id="siteChips" style="flex-direction:column;align-items:flex-start">${siteChips()}</div></div></div>
+   <div class="grid2"><div class="field"><label>통증</label><div class="chips" id="painC">${['없음','약간','보통','심함'].map((t,k)=>`<button class="chip ${F.pain===k?'on':''}" onclick="F.pain=${k};refreshC('painC',${k})">${t}</button>`).join('')}</div></div>
+   <div class="field"><label>식욕 억제 체감</label><div class="chips" id="appC">${[1,2,3,4,5].map(k=>`<button class="chip ${F.appetite===k?'on':''}" onclick="F.appetite=F.appetite===${k}?0:${k};refreshC('appC',F.appetite-1)">${k}</button>`).join('')}</div></div></div>
+   <div class="field"><label>부작용</label><div class="chips">${SIDE.map(x=>`<button class="chip ${F.side.includes(x)?'on':''}" onclick="toggleSide(this,'${x}')">${x}</button>`).join('')}</div></div>
+   <div class="field"><label>메모</label><input class="input" value="${esc(F.note)}" placeholder="예: 저녁 식사량 반으로 줄어듦" onchange="F.note=this.value"></div>
+   <button class="btn block" onclick="saveInj()">${e?'수정 저장':'기록 저장'}</button>
+   ${e?`<button class="btn danger block" style="margin-top:8px" onclick="delInj('${e.id}')">이 기록 삭제</button>`:''}`);
+}
+function pickPen(v){F.penId=v;document.getElementById('manual').classList.toggle('hidden',!!v);if(v){const p=S.pens.find(x=>x.id===v);F.productId=p.productId;F.dose=p.dose;}}
+function refreshC(id,k){[...document.getElementById(id).children].forEach((b,i)=>b.classList.toggle('on',i===k));}
+function toggleSide(b,x){const i=F.side.indexOf(x);if(i<0)F.side.push(x);else F.side.splice(i,1);b.classList.toggle('on');}
+function siteChips(){const sg=suggestSite();return SITES.map(([k,l])=>`<button class="chip ${F.site===k?'on':''} ${k===sg&&F.site!==k?'sug':''}" onclick="setSite('${k}')">${l}</button>`).join('');}
+function setSite(k){F.site=k;document.getElementById('siteChips').innerHTML=siteChips();document.querySelector('.bodymap svg').outerHTML=bodySvg();}
+function bodySvg(){const sg=suggestSite();const z=(k,attrs)=>`<${attrs.t} class="zone ${F.site===k?'on':k===sg?'sug':''}" onclick="setSite('${k}')" ${attrs.a}/>`;
+  // 정면 그림: 본인 기준 왼쪽은 그림의 오른쪽
+  return `<svg viewBox="0 0 120 220"><circle cx="60" cy="20" r="14" fill="#E7E2D8"/><rect x="36" y="38" width="48" height="78" rx="16" fill="#E7E2D8"/>
+  <rect x="20" y="42" width="13" height="64" rx="6.5" fill="#E7E2D8"/><rect x="87" y="42" width="13" height="64" rx="6.5" fill="#E7E2D8"/>
+  <rect x="39" y="112" width="19" height="100" rx="9" fill="#E7E2D8"/><rect x="62" y="112" width="19" height="100" rx="9" fill="#E7E2D8"/>
+  ${z('abR',{t:'rect',a:'x="41" y="80" width="17" height="24" rx="6"'})}${z('abL',{t:'rect',a:'x="62" y="80" width="17" height="24" rx="6"'})}
+  ${z('thR',{t:'rect',a:'x="41" y="126" width="15" height="34" rx="6"'})}${z('thL',{t:'rect',a:'x="64" y="126" width="15" height="34" rx="6"'})}
+  ${z('arR',{t:'rect',a:'x="21" y="50" width="11" height="26" rx="5"'})}${z('arL',{t:'rect',a:'x="88" y="50" width="11" height="26" rx="5"'})}
+  <text x="10" y="218" font-size="9" fill="#949C99">오른쪽</text><text x="110" y="218" font-size="9" fill="#949C99" text-anchor="end">왼쪽</text></svg>`;}
+function saveInj(){
+  if(!F.at){toast('투약 일시를 입력하세요');return;}
+  if(F.penId){const p=S.pens.find(x=>x.id===F.penId);F.productId=p.productId;F.dose=p.dose;}
+  F.dose=+F.dose;
+  if(F.id){const k=S.injections.findIndex(i=>i.id===F.id);S.injections[k]=F;}else{F.id=uid();S.injections.push(F);}
+  save();closeSheet();render();toast(F.penId?`기록했어요 · 이 펜 ${penRemain(S.pens.find(x=>x.id===F.penId))}회 남음`:'기록했어요');
+}
+async function delInj(id){if(!await ask('이 투약 기록을 삭제할까요?','삭제',true))return;S.injections=S.injections.filter(i=>i.id!==id);save();closeSheet();render();}
+
+function penSheet(id){
+  const e=id?S.pens.find(p=>p.id===id):null;
+  F=e?Object.assign({},e):{productId:'mj-pfp',dose:2.5,qty:4,priceMode:'total',price:'',buyDate:ymd(new Date()),place:'',expiry:'',lot:'',roomFrom:'',note:''};
+  const pr=P(F.productId);
+  openSheet(`<h3>${e?'펜 정보':'받은 펜 등록'}</h3>
+   <div class="grid2"><div class="field"><label>제품</label><select class="input" ${e&&penUsed(e)?'disabled':''} onchange="F.productId=this.value;document.getElementById('pDose').innerHTML=doseOptions(this.value);F.dose=P(this.value).doses[0];penHint()">${productOptions(F.productId)}</select></div>
+   <div class="field"><label>용량</label><select class="input" id="pDose" ${e&&penUsed(e)?'disabled':''} onchange="F.dose=+this.value">${doseOptions(F.productId,F.dose)}</select></div></div>
+   ${e?'':`<div class="grid2"><div class="field"><label>펜 개수</label><input class="input" inputmode="numeric" value="${F.qty}" onchange="F.qty=Math.max(1,+this.value||1);penHint()"></div>
+   <div class="field"><label>금액</label><div class="row" style="gap:6px"><input class="input" inputmode="numeric" placeholder="원" value="${F.price}" onchange="F.price=+String(this.value).replace(/[^0-9]/g,'')||'';penHint()">
+   <select class="input" style="width:92px;flex:none" onchange="F.priceMode=this.value;penHint()"><option value="total">합계</option><option value="each">1개당</option></select></div></div></div>
+   <div class="faint" id="pHint" style="margin:-4px 0 12px"></div>`}
+   ${e?`<div class="field"><label>금액(이 펜)</label><input class="input" inputmode="numeric" value="${F.price||''}" onchange="F.price=+String(this.value).replace(/[^0-9]/g,'')||''"></div>`:''}
+   <div class="grid2"><div class="field"><label>구매일</label><input class="input" type="date" value="${F.buyDate||''}" onchange="F.buyDate=this.value"></div>
+   <div class="field"><label>유효기간</label><input class="input" type="date" value="${F.expiry||''}" onchange="F.expiry=this.value"></div></div>
+   <div class="grid2"><div class="field"><label>병원·약국</label><input class="input" value="${esc(F.place)}" placeholder="예: ○○약국" onchange="F.place=this.value"></div>
+   <div class="field"><label>제조번호(Lot)</label><input class="input" value="${esc(F.lot)}" onchange="F.lot=this.value"></div></div>
+   <div class="field"><label>냉장고 밖에 둔 날 <span class="faint">· 실온 보관 기간 계산용, 냉장 보관이면 비워두세요</span></label><input class="input" type="date" value="${F.roomFrom||''}" onchange="F.roomFrom=this.value"></div>
+   <button class="btn block" onclick="savePen()">${e?'저장':'등록'}</button>
+   ${e?`<div class="grid2" style="margin-top:8px"><button class="btn line" onclick="wastePen('${e.id}')">1회분 버림</button><button class="btn line" onclick="toggleDiscard('${e.id}')">${e.discarded?'폐기 취소':'펜 폐기'}</button></div>
+   <button class="btn danger block" style="margin-top:8px" onclick="delPen('${e.id}')">펜 삭제</button>
+   <div class="note" style="margin-top:8px">이 펜으로 ${penUsed(e)}회 투약${+e.wasted?`, ${e.wasted}회분 버림`:''} · 남은 ${penRemain(e)}회. 실수로 공기 주사나 누출이 있었다면 '1회분 버림'을 누르세요.</div>`:''}
+   <div class="note" style="margin-top:10px">${pr.name}: 펜 1개 ${pr.perPen}회분${pr.openDays?`, 첫 사용 후 ${pr.openDays}일 이내 사용`:''}</div>`);
+  if(!e)penHint();
+}
+function penHint(){const h=document.getElementById('pHint');if(!h)return;const pr=P(F.productId);const q=+F.qty||1;let t=`${pr.short} ${q}개 = ${q*pr.perPen}회분`;
+  if(F.price){const each=F.priceMode==='total'?F.price/q:F.price;t+=` · 1개 ${won(each)} · 1회 ${won(each/pr.perPen)}`;}h.textContent=t;}
+function savePen(){
+  if(F.id){const k=S.pens.findIndex(p=>p.id===F.id);S.pens[k]=Object.assign(S.pens[k],F);}
+  else{const q=+F.qty||1;const each=F.price?(F.priceMode==='total'?F.price/q:+F.price):0;
+    for(let k=0;k<q;k++)S.pens.push({id:uid(),productId:F.productId,dose:+F.dose,price:Math.round(each),buyDate:F.buyDate,place:F.place,expiry:F.expiry,lot:F.lot,roomFrom:F.roomFrom,wasted:0,discarded:false});}
+  save();closeSheet();render();toast(F.id?'저장했어요':`펜 ${F.qty}개를 등록했어요`);
+}
+function wastePen(id){const p=S.pens.find(x=>x.id===id);if(penRemain(p)<=0)return;p.wasted=(+p.wasted||0)+1;save();penSheet(id);render();}
+function toggleDiscard(id){const p=S.pens.find(x=>x.id===id);p.discarded=!p.discarded;save();closeSheet();render();}
+async function delPen(id){const used=S.injections.filter(i=>i.penId===id).length;if(!await ask(used?`이 펜으로 한 투약 ${used}회는 남고 펜 연결만 풀려요. 삭제할까요?`:'이 펜을 삭제할까요?','삭제',true))return;
+  S.injections.forEach(i=>{if(i.penId===id){i.penId='';}});S.pens=S.pens.filter(p=>p.id!==id);save();closeSheet();render();}
+
+function weightSheet(id){const e=id?S.weights.find(w=>w.id===id):null;const lw=latestWeight();
+  F=e?Object.assign({},e):{date:ymd(new Date()),kg:lw?lw.kg:'',waist:'',note:''};
+  openSheet(`<h3>${e?'체중 수정':'체중 기록'}</h3><div class="grid2"><div class="field"><label>날짜</label><input class="input" type="date" value="${F.date}" onchange="F.date=this.value"></div>
+   <div class="field"><label>체중(kg)</label><input class="input" inputmode="decimal" value="${F.kg}" onchange="F.kg=parseFloat(this.value)"></div></div>
+   <div class="grid2"><div class="field"><label>허리둘레(cm) · 선택</label><input class="input" inputmode="decimal" value="${F.waist||''}" onchange="F.waist=parseFloat(this.value)||''"></div>
+   <div class="field"><label>메모</label><input class="input" value="${esc(F.note)}" onchange="F.note=this.value"></div></div>
+   <button class="btn block" onclick="saveWeight()">${e?'수정 저장':'기록 저장'}</button>${e?`<button class="btn danger block" style="margin-top:8px" onclick="delWeight('${e.id}')">삭제</button>`:''}`);}
+function saveWeight(){F.kg=parseFloat(F.kg);if(!F.kg||F.kg<20||F.kg>400){toast('체중을 확인하세요');return;}
+  if(F.id){const k=S.weights.findIndex(w=>w.id===F.id);S.weights[k]=F;}else{const same=S.weights.find(w=>w.date===F.date);if(same){Object.assign(same,F,{id:same.id});}else{F.id=uid();S.weights.push(F);}}
+  if(!S.settings.startWeight&&S.weights.length===1)S.settings.startWeight=F.kg;
+  save();closeSheet();render();toast('체중을 기록했어요');}
+async function delWeight(id){if(!await ask('이 체중 기록을 삭제할까요?','삭제',true))return;S.weights=S.weights.filter(w=>w.id!==id);save();closeSheet();render();}
+
+/* ---- 백업 / 내보내기 ---- */
+function download(name,text,type){
+  if(window.PenNoteAndroid&&PenNoteAndroid.saveFile){PenNoteAndroid.saveFile(name,text,type);return;}
+  window._exp=text;openSheet(`<h3>${esc(name)}</h3><div class="faint" style="margin-bottom:8px">파일 저장이 막힌 화면에서는 아래 내용을 복사해 메모장 등에 붙여 넣어 보관하세요.</div>
+   <textarea class="input" rows="8" readonly style="font-size:12px">${esc(text.slice(0,20000))}</textarea>
+   <div class="grid2" style="margin-top:10px"><button class="btn" onclick="navigator.clipboard.writeText(window._exp).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요. 길게 눌러 복사하세요'))">전체 복사</button><button class="btn line" onclick="closeSheet()">닫기</button></div>`);
+  try{const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}catch(e){}}
+function exportJSON(){download(`pennote-backup-${ymd(new Date())}.json`,JSON.stringify(S,null,1),'application/json');}
+function importJSON(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.pens||!d.injections)throw 0;
+  if(!await ask(`백업을 불러오면 지금 기록을 덮어써요.\n(펜 ${d.pens.length}개, 투약 ${d.injections.length}회, 체중 ${(d.weights||[]).length}건)`,'불러오기'))return;
+  S=Object.assign(blank(),d);save();render();toast('백업을 불러왔어요');}catch(e){toast('펜노트 백업 파일이 아니에요');}};r.readAsText(f);}
+function exportCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  let c='﻿구분,일시,제품,성분,용량(mg),부위,통증,식욕억제(1-5),부작용,체중(kg),허리(cm),약값(원),메모\n';
+  injSorted().forEach(i=>{const p=P(i.productId);c+=['투약',i.at.replace('T',' '),p.name,p.ing,i.dose,siteName(i.site),['없음','약간','보통','심함'][i.pain||0],i.appetite||'',(i.side||[]).join('/'),'','',Math.round(injCost(i))||'',i.note].map(q).join(',')+'\n';});
+  weightsSorted().forEach(w=>{c+=['체중',w.date,'','','','','','','',w.kg,w.waist||'','',w.note].map(q).join(',')+'\n';});
+  download(`pennote-${ymd(new Date())}.csv`,c,'text/csv');}
+async function resetAll(){if(!await ask('모든 펜·투약·체중 기록을 지울까요?\n되돌릴 수 없어요.','다음',true))return;if(!await ask('정말 지울까요? 백업 파일이 없다면 복구할 수 없어요.','모두 지우기',true))return;S=blank();save();render();}
+
+/* ---- 예시 데이터 ---- */
+function loadDemo(){S=blank();const now=new Date();const st=new Date(now);st.setDate(st.getDate()-7*9-2);st.setHours(9,0,0,0);
+  S.settings=Object.assign(S.settings,{name:'',heightCm:165,startWeight:84.6,goalWeight:72});
+  const mk=(dose,n,price,buy)=>{const ids=[];for(let k=0;k<n;k++){const id=uid()+k;S.pens.push({id,productId:'mj-pfp',dose,price,buyDate:ymd(buy),place:'예시약국',expiry:ymd(new Date(buy.getFullYear()+1,buy.getMonth(),1)),lot:'',wasted:0,discarded:false});ids.push(id);}return ids;};
+  const a=mk(2.5,4,295000/4,st),b=mk(5,4,395000/4,new Date(+st+27*DAY)),c=mk(5,4,395000/4,new Date(+st+55*DAY));
+  const pens=[...a,...b,...c];const sites=['abL','abR','thL','thR','abL','abR','thL','thR','arL','abL'];const se=[['메스꺼움'],['메스꺼움','더부룩함'],[],[],['메스꺼움','변비'],['변비'],[],[],['피로'],[]];
+  for(let k=0;k<10;k++){const d=new Date(+st+k*7*DAY+(k===6?DAY:0));S.injections.push({id:uid()+k,at:ymdhm(d),penId:pens[k],productId:'mj-pfp',dose:k<4?2.5:5,site:sites[k],pain:k%3===0?1:0,appetite:k<2?3:4,side:se[k],note:''});}
+  let w=84.6;for(let k=0;k<=Math.floor((now-st)/DAY);k+=3){const d=new Date(+st+k*DAY);w-=k<28?0.27:0.32;w+=Math.sin(k)*0.25;S.weights.push({id:uid()+k,date:ymd(d),kg:Math.round(w*10)/10,waist:'',note:''});}
+  save();render();toast('예시 데이터를 넣었어요 · 설정에서 지울 수 있어요');}
+
+/* ---- 안드로이드 앱 연동 (알림 예약) ---- */
+function syncNative(){try{if(!window.PenNoteAndroid)return;const due=nextDue();const list=[];
+  if(S.settings.remind&&due){const l=lastInj();const cp=currentPen();const what=cp?`${P(cp.productId).short} ${doseTxt(cp.dose)}`:`${P(l.productId).short} ${doseTxt(l.dose)}`;
+    const b=+S.settings.remindBefore||0;if(b)list.push({at:+due-b*HOUR,title:b>=24?'내일 투약 예정이에요':`${b}시간 후 투약 예정이에요`,body:`${fmtD(due)} ${fmtT(due)} · ${what}`});
+    list.push({at:+due,title:'오늘은 투약하는 날',body:`${what} · 추천 부위 ${siteName(suggestSite())}`});
+    list.push({at:+due+DAY,title:'투약 기록이 아직 없어요',body:'투약했다면 기록해 주세요. 놓쳤다면 앱에서 기준을 확인하세요.'});}
+  PenNoteAndroid.setReminders(JSON.stringify(list.filter(x=>x.at>Date.now())));}catch(e){}}
+
+function ask(msg,yes='확인',danger=false){return new Promise(res=>{const d=document.getElementById('dlg'),sc=document.getElementById('dlgScrim');
+  document.getElementById('dlgMsg').textContent=msg;const y=document.getElementById('dlgYes');y.textContent=yes;y.className='btn'+(danger?' danger':'');
+  d.classList.remove('hidden');sc.classList.add('on');const end=v=>{d.classList.add('hidden');sc.classList.remove('on');res(v);};
+  y.onclick=()=>end(true);document.getElementById('dlgNo').onclick=()=>end(false);sc.onclick=()=>end(false);});}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2200);}
+render();syncNative();
+setInterval(()=>{if(!document.getElementById('sheet').classList.contains('on'))render();},60000);
+</script>
+</body>
+</html>
