@@ -11,8 +11,8 @@ android {
         applicationId = "com.pennote.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -26,4 +26,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

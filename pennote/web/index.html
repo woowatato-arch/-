@@ -157,8 +157,8 @@ const SIDE=['메스꺼움','구토','설사','변비','속쓰림','더부룩함'
 const STORE_KEYS=['settings','products','pens','injections','weights'];
 
 let S=load();
-function blank(){return{settings:{name:'',heightCm:'',startWeight:'',goalWeight:'',intervalDays:7,time:'09:00',remind:true,remindBefore:12},products:{},pens:[],injections:[],weights:[]};}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pens)return Object.assign(blank(),s);}catch(e){}return blank();}
+function blank(){return{settings:{name:'',heightCm:'',startWeight:'',goalWeight:'',intervalDays:7,time:'09:00',remind:true,remindBefore:12},products:{},codes:{},pens:[],injections:[],weights:[]};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pens){const b=Object.assign(blank(),s);b.codes=b.codes||{};return b;}}catch(e){}return blank();}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('저장 공간을 쓸 수 없어요');}syncNative();}
 const P=id=>Object.assign({},DEFAULT_PRODUCTS[id]||DEFAULT_PRODUCTS['mj-pfp'],S.products[id]||{});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -457,12 +457,14 @@ function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
     <div class="field" style="margin:0"><label>첫 사용 후(일)</label><input class="input" inputmode="numeric" value="${p.openDays}" onchange="setP('${id}','openDays',+this.value||0)"></div>
     <div class="field" style="margin:0"><label>실온 보관(일)</label><input class="input" inputmode="numeric" value="${p.roomDays}" onchange="setP('${id}','roomDays',+this.value||0)"></div></div></div>`;}).join('')}
    <button class="btn sm line" style="margin-top:8px" onclick="ask('제품 기준값을 기본값으로 되돌릴까요?').then(ok=>{if(ok){S.products={};save();render();}})">기본값으로</button></div>
+  <div class="card"><h2>기억한 바코드<span class="faint">${Object.keys(S.codes||{}).length}개</span></h2>
+   ${Object.entries(S.codes||{}).map(([g,c])=>`<div class="row between" style="padding:7px 0;border-top:1px solid var(--line)"><div><b>${esc(P(c.productId).name)} ${doseTxt(c.dose)}</b><div class="faint">${esc(g)}</div></div><button class="btn sm line" onclick="delete S.codes['${esc(g)}'];save();render()">삭제</button></div>`).join('')||'<div class="faint">펜 상자 바코드를 스캔해 등록하면, 같은 제품 바코드는 다음부터 제품·용량이 자동으로 채워져요.</div>'}</div>
   <div class="card"><h2>백업</h2><div class="faint" style="margin-bottom:10px">기록은 이 기기에만 저장돼요. 휴대폰을 바꾸기 전에 백업 파일을 만들어 두세요.</div>
    <div class="grid2"><button class="btn ghost" onclick="exportJSON()">백업 파일 저장</button><button class="btn ghost" onclick="document.getElementById('imp').click()">백업 불러오기</button></div>
    <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
    <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="exportCSV()">투약·체중 CSV</button><button class="btn line" onclick="exportPensCSV()">펜 목록 CSV</button></div>
    <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
-  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.1</div></div>`;}
+  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.2</div></div>`;}
 function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
   return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
 function setS(k,v){S.settings[k]=v;save();}
@@ -520,11 +522,12 @@ function saveInj(){
 }
 async function delInj(id){if(!await ask('이 투약 기록을 삭제할까요?','삭제',true))return;S.injections=S.injections.filter(i=>i.id!==id);save();closeSheet();render();}
 
-function penSheet(id){
+function penSheet(id,keep){
   const e=id?S.pens.find(p=>p.id===id):null;
-  F=e?Object.assign({},e):{productId:'mj-pfp',dose:2.5,qty:4,priceMode:'total',price:'',buyDate:ymd(new Date()),place:'',expiry:'',lot:'',roomFrom:'',maker:'',country:'',startDate:'',note:''};
+  if(!keep)F=e?Object.assign({},e):{productId:'mj-pfp',dose:2.5,qty:4,priceMode:'total',price:'',buyDate:ymd(new Date()),place:'',expiry:'',lot:'',roomFrom:'',maker:'',country:'',startDate:'',note:''};
   const pr=P(F.productId);
   openSheet(`<h3>${e?'펜 정보 수정':'받은 펜 등록'}</h3>
+   ${scanBlock()}
    <div class="grid2"><div class="field"><label>제품</label><select class="input" ${e&&penUsed(e)?'disabled':''} onchange="F.productId=this.value;document.getElementById('pDose').innerHTML=doseOptions(this.value);F.dose=P(this.value).doses[0];penHint()">${productOptions(F.productId)}</select></div>
    <div class="field"><label>용량</label><select class="input" id="pDose" ${e&&penUsed(e)?'disabled':''} onchange="F.dose=+this.value">${doseOptions(F.productId,F.dose)}</select></div></div>
    ${e?'':`<div class="grid2"><div class="field"><label>펜 개수</label><input class="input" inputmode="numeric" value="${F.qty}" onchange="F.qty=Math.max(1,+this.value||1);penHint()"></div>
@@ -536,6 +539,8 @@ function penSheet(id){
    <div class="field"><label>유효기간</label><input class="input" type="date" value="${F.expiry||''}" onchange="F.expiry=this.value"></div></div>
    <div class="grid2"><div class="field"><label>병원·약국</label><input class="input" value="${esc(F.place)}" placeholder="예: ○○약국" onchange="F.place=this.value"></div>
    <div class="field"><label>제조번호(Lot)</label><input class="input" value="${esc(F.lot)}" onchange="F.lot=this.value"></div></div>
+   ${F.gtin||F.serial?`<div class="grid2"><div class="field"><label>제품코드(GTIN)</label><input class="input" value="${esc(F.gtin||'')}" onchange="F.gtin=this.value.replace(/\D/g,'')"></div>
+   <div class="field"><label>일련번호</label><input class="input" value="${esc(F.serial||'')}" onchange="F.serial=this.value"></div></div>`:''}
    <div class="grid2"><div class="field"><label>제조업체</label><input class="input" value="${esc(F.maker)}" placeholder="${esc(pr.maker)}" onchange="F.maker=this.value"></div>
    <div class="field"><label>제조국가</label><input class="input" value="${esc(F.country)}" placeholder="상자 표시 그대로" onchange="F.country=this.value"></div></div>
    <div class="field"><label>투약 시작일 <span class="faint">· 비워두면 첫 투약 기록 날짜로 자동 표시</span></label><input class="input" type="date" value="${F.startDate||''}" onchange="F.startDate=this.value"></div>
@@ -547,6 +552,60 @@ function penSheet(id){
    <div class="note" style="margin-top:10px">${pr.name}: 펜 1개 ${pr.perPen}회분${pr.openDays?`, 첫 사용 후 ${pr.openDays}일 이내 사용`:''}</div>`);
   if(!e)penHint();
 }
+/* ---- 바코드 (GS1 DataMatrix / GS1-128 / EAN-13) ---- */
+function parseGS1(raw){
+  let s=String(raw||'').trim().replace(/^\][A-Za-z]\d/,'');const GS='\u001d';const r={};
+  const d=s.replace(/\s/g,'');
+  if(/^\d{13}$/.test(d)||/^\d{8}$/.test(d)){r.gtin=d.padStart(14,'0');return r;}
+  if(/^\d{14}$/.test(d)){r.gtin=d;return r;}
+  if(/^\(\d{2,4}\)/.test(s)){const re=/\((\d{2,4})\)([^(]*)/g;let m;while((m=re.exec(s)))r['a'+m[1]]=m[2].trim();}
+  else{s=s.replace(/^\u001d+/,'');const FIX={'00':18,'01':14,'02':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2};
+    const AI3=['240','241','250','251','253','254','710','711','712','713','714','715'];let i=0,g=0;
+    while(i<s.length&&g++<30){if(s[i]===GS){i++;continue;}let ai=s.substr(i,2);if(AI3.includes(s.substr(i,3)))ai=s.substr(i,3);if(!/^\d+$/.test(ai))break;i+=ai.length;
+      if(FIX[ai]){r['a'+ai]=s.substr(i,FIX[ai]);i+=FIX[ai];}else{let j=s.indexOf(GS,i);if(j<0)j=s.length;r['a'+ai]=s.slice(i,j);i=j+1;}}}
+  if(r.a01)r.gtin=r.a01.replace(/\D/g,'');
+  if(r.a17&&/^\d{6}$/.test(r.a17)){const y=2000+ +r.a17.slice(0,2),m=+r.a17.slice(2,4);let dd=+r.a17.slice(4,6);if(!dd)dd=new Date(y,m,0).getDate();r.expiry=`${y}-${pad(m)}-${pad(dd)}`;}
+  if(r.a10)r.lot=r.a10;if(r.a21)r.serial=r.a21;
+  return r;}
+function scanBlock(){const has=F.gtin||F._scanned;
+  return `<div class="card" style="padding:14px;margin-bottom:14px;${has?'background:var(--accent-soft)':''}">
+   <div class="row between"><div><b>${has?'바코드 인식됨':'상자 바코드로 입력'}</b><div class="faint">${has?scanSummary():'상자의 네모난 2차원 바코드를 찍으면 유효기간·제조번호가 채워져요'}</div></div>
+   <button class="btn sm ${has?'line':''}" style="flex:none" onclick="startScan()">${has?'다시 스캔':'스캔'}</button></div>
+   ${F._dupe?`<div class="alert bad" style="margin:10px 0 0"><div><b>이미 등록된 펜이에요</b>같은 일련번호의 펜이 목록에 있어요. 중복 등록인지 확인하세요.</div></div>`:''}
+   ${F._newCode?`<div class="alert info" style="margin:10px 0 0"><div><b>처음 보는 바코드예요</b>아래에서 제품·용량을 맞게 고른 뒤 등록하면, 다음부터는 자동으로 채워져요.</div></div>`:''}
+   <div id="scanAlt" class="hidden" style="margin-top:10px">
+    <div class="grid2"><button class="btn ghost" onclick="document.getElementById('scanImg').click()">사진으로 읽기</button><button class="btn line" onclick="document.getElementById('scanTxt').classList.toggle('hidden')">직접 입력</button></div>
+    <input type="file" id="scanImg" accept="image/*" capture="environment" class="hidden" onchange="scanImage(this.files[0])">
+    <div id="scanTxt" class="hidden" style="margin-top:8px"><input class="input" id="scanTxtIn" placeholder="예: (01)08800000000000(17)271231(10)A1B2C(21)123456789">
+     <button class="btn sm block" style="margin-top:6px" onclick="applyScan(document.getElementById('scanTxtIn').value)">적용</button></div>
+    <div class="note" style="margin-top:6px">바코드에 사진을 가까이, 밝게 찍으면 잘 읽혀요.</div></div></div>`;}
+function scanSummary(){return [F.gtin?`제품코드 ${esc(F.gtin)}`:'',F.expiry?`유효 ${esc(F.expiry)}`:'',F.lot?`Lot ${esc(F.lot)}`:'',F.serial?`일련 ${esc(F.serial)}`:''].filter(Boolean).join(' · ');}
+function startScan(){
+  if(window.PenNoteAndroid&&PenNoteAndroid.scanBarcode){try{PenNoteAndroid.scanBarcode();return;}catch(e){}}
+  const a=document.getElementById('scanAlt');if(a)a.classList.remove('hidden');}
+window.onNativeScan=function(raw,err){if(raw)applyScan(raw);else if(err==='cancel'){}else{toast('카메라 스캐너를 열 수 없어요. 사진으로 읽어보세요');const a=document.getElementById('scanAlt');if(a)a.classList.remove('hidden');}};
+function applyScan(raw){const r=parseGS1(raw);
+  if(!r.gtin&&!r.expiry&&!r.lot){toast('의약품 바코드로 읽히지 않았어요');return;}
+  Object.assign(F,{_scanned:true,_dupe:false,_newCode:false});
+  if(r.gtin)F.gtin=r.gtin;if(r.expiry)F.expiry=r.expiry;if(r.lot)F.lot=r.lot;if(r.serial)F.serial=r.serial;
+  if(r.serial&&S.pens.some(p=>p.serial===r.serial&&p.id!==F.id))F._dupe=true;
+  const c=r.gtin&&S.codes[r.gtin];
+  if(c){if(!F.id||!penUsed(S.pens.find(p=>p.id===F.id)||{id:''})){F.productId=c.productId;F.dose=c.dose;}if(c.maker&&!F.maker)F.maker=c.maker;if(c.country&&!F.country)F.country=c.country;}
+  else if(r.gtin)F._newCode=true;
+  penSheet(F.id||null,true);toast(c?`${P(F.productId).short} ${doseTxt(F.dose)} 바코드를 읽었어요`:'바코드를 읽었어요');}
+let zxP=null;
+function loadZX(){if(window.ZXing)return Promise.resolve();if(zxP)return zxP;zxP=new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';t.onload=ok;t.onerror=()=>{zxP=null;no();};document.head.appendChild(t);});return zxP;}
+async function scanImage(f){if(!f)return;toast('바코드를 찾는 중…');
+  try{const url=URL.createObjectURL(f);const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url;});
+    const sizes=[1600,1000,2400];let text=null;
+    if('BarcodeDetector' in window){try{const det=new BarcodeDetector({formats:['data_matrix','qr_code','ean_13','code_128']});const res=await det.detect(img);if(res[0])text=res[0].rawValue;}catch(e){}}
+    if(!text){await loadZX();const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.DATA_MATRIX,ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.CODE_128]);hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      const reader=new ZXing.BrowserMultiFormatReader(hints);
+      for(const mx of sizes){const k=Math.min(1,mx/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        try{const r=await reader.decodeFromImageUrl(c.toDataURL('image/png'));text=r.getText();break;}catch(e){}}}
+    URL.revokeObjectURL(url);
+    if(text)applyScan(text);else toast('바코드를 찾지 못했어요. 더 가까이 찍어보세요');
+  }catch(e){toast('사진을 읽지 못했어요. 인터넷 연결을 확인하세요');}}
 function penStart(p){if(p.startDate)return{d:pd(p.startDate),auto:false};const f=penFirstUse(p);return f?{d:f,auto:true}:null;}
 function penInfo(id){const p=S.pens.find(x=>x.id===id);if(!p)return;const pr=P(p.productId),st=penState(p),r=penRemain(p),u=penUsed(p),sd=penStart(p),now=new Date();
   const row=(n,k,v,sub)=>`<div class="item" style="cursor:default"><div class="dot w" style="font-size:13px">${n}</div><div class="main"><div class="s" style="font-size:12px">${k}</div><div class="t" style="white-space:normal">${v}</div>${sub?`<div class="faint">${sub}</div>`:''}</div></div>`;
@@ -566,7 +625,7 @@ function penInfo(id){const p=S.pens.find(x=>x.id===id);if(!p)return;const pr=P(p
     ${row(2,'구입 용량',`${doseTxt(p.dose)} <span class="faint" style="font-weight:500">· ${esc(pr.name)} (펜 1개 ${pr.perPen}회분)</span>`)}
     ${row(3,'구입일자',p.buyDate?fmtDY(pd(p.buyDate)):none,p.buyDate?`${dayDiff(now,pd(p.buyDate))}일 전`:'')}
     ${row(4,'유통기한',exp,expSub)}
-    ${row(5,'제조업체 · 제조국가',`${mk?esc(mk):`<span class="faint" style="font-weight:500">${esc(pr.maker)} (기본값)</span>`}<br>${ct?esc(ct):none}`,p.lot?`제조번호 ${esc(p.lot)}`:'')}
+    ${row(5,'제조업체 · 제조국가',`${mk?esc(mk):`<span class="faint" style="font-weight:500">${esc(pr.maker)} (기본값)</span>`}<br>${ct?esc(ct):none}`,[p.lot?`제조번호 ${esc(p.lot)}`:'',p.serial?`일련번호 ${esc(p.serial)}`:'',p.gtin?`제품코드 ${esc(p.gtin)}`:''].filter(Boolean).join(' · '))}
     ${row(6,'투약 시작일자',sd?fmtDY(sd.d):'<span class="faint" style="font-weight:500">아직 사용 전</span>',stSub)}
    </div></div>
    ${injs.length?`<div class="card"><h2>이 펜 투약 기록</h2>${injs.map((i,k)=>`<div class="row between" style="padding:6px 0;border-top:${k?'1px solid var(--line)':'0'}"><span>${k+1}회 · ${fmtD(pd(i.at))} ${fmtT(pd(i.at))}</span><span class="faint">${siteName(i.site)}</span></div>`).join('')}</div>`:''}
@@ -576,9 +635,10 @@ function penInfo(id){const p=S.pens.find(x=>x.id===id);if(!p)return;const pr=P(p
 function penHint(){const h=document.getElementById('pHint');if(!h)return;const pr=P(F.productId);const q=+F.qty||1;let t=`${pr.short} ${q}개 = ${q*pr.perPen}회분`;
   if(F.price){const each=F.priceMode==='total'?F.price/q:F.price;t+=` · 1개 ${won(each)} · 1회 ${won(each/pr.perPen)}`;}h.textContent=t;}
 function savePen(){
+  if(F.gtin&&/^\d{8,14}$/.test(F.gtin)){S.codes[F.gtin]={productId:F.productId,dose:+F.dose,maker:F.maker||'',country:F.country||''};}
   if(F.id){const k=S.pens.findIndex(p=>p.id===F.id);S.pens[k]=Object.assign(S.pens[k],F);}
   else{const q=+F.qty||1;const each=F.price?(F.priceMode==='total'?F.price/q:+F.price):0;
-    for(let k=0;k<q;k++)S.pens.push({id:uid(),productId:F.productId,dose:+F.dose,price:Math.round(each),buyDate:F.buyDate,place:F.place,expiry:F.expiry,lot:F.lot,roomFrom:F.roomFrom,maker:F.maker,country:F.country,startDate:F.startDate,wasted:0,discarded:false});}
+    for(let k=0;k<q;k++)S.pens.push({id:uid(),productId:F.productId,dose:+F.dose,price:Math.round(each),buyDate:F.buyDate,place:F.place,expiry:F.expiry,lot:F.lot,gtin:F.gtin||'',serial:F.serial||'',roomFrom:F.roomFrom,maker:F.maker,country:F.country,startDate:F.startDate,wasted:0,discarded:false});}
   const eid=F.id;save();render();if(eid){penInfo(eid);toast('저장했어요');}else{closeSheet();toast(`펜 ${F.qty}개를 등록했어요`);}
 }
 function wastePen(id){const p=S.pens.find(x=>x.id===id);if(penRemain(p)<=0)return;p.wasted=(+p.wasted||0)+1;save();render();penInfo(id);toast('1회분을 버림으로 기록했어요');}
@@ -618,8 +678,8 @@ function exportCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   weightsSorted().forEach(w=>{c+=['체중',w.date,'','','','','','','',w.kg,w.waist||'','',w.note].map(q).join(',')+'\n';});
   download(`pennote-${ymd(new Date())}.csv`,c,'text/csv');}
 function exportPensCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  let c='\ufeff제품,성분,용량(mg),구입처,구입일자,구입가(원),유통기한,제조업체,제조국가,제조번호,투약 시작일자,사용 회수,남은 회수,상태\n';
-  S.pens.forEach(p=>{const pr=P(p.productId),sd=penStart(p);c+=[pr.name,pr.ing,p.dose,p.place,p.buyDate,p.price||'',p.expiry,p.maker||pr.maker,p.country,p.lot,sd?ymd(sd.d):'',penUsed(p),penRemain(p),penState(p).label].map(q).join(',')+'\n';});
+  let c='\ufeff제품,성분,용량(mg),구입처,구입일자,구입가(원),유통기한,제조업체,제조국가,제조번호,제품코드(GTIN),일련번호,투약 시작일자,사용 회수,남은 회수,상태\n';
+  S.pens.forEach(p=>{const pr=P(p.productId),sd=penStart(p);c+=[pr.name,pr.ing,p.dose,p.place,p.buyDate,p.price||'',p.expiry,p.maker||pr.maker,p.country,p.lot,p.gtin||'',p.serial||'',sd?ymd(sd.d):'',penUsed(p),penRemain(p),penState(p).label].map(q).join(',')+'\n';});
   download(`pennote-pens-${ymd(new Date())}.csv`,c,'text/csv');}
 async function resetAll(){if(!await ask('모든 펜·투약·체중 기록을 지울까요?\n되돌릴 수 없어요.','다음',true))return;if(!await ask('정말 지울까요? 백업 파일이 없다면 복구할 수 없어요.','모두 지우기',true))return;S=blank();save();render();}
 

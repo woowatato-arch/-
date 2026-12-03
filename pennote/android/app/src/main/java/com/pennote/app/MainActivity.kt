@@ -21,6 +21,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.io.File
+import org.json.JSONObject
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
@@ -72,7 +76,31 @@ class MainActivity : ComponentActivity() {
         ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    private fun sendScan(raw: String?, err: String?) {
+        val a = if (raw == null) "null" else JSONObject.quote(raw)
+        val b = if (err == null) "null" else JSONObject.quote(err)
+        web.evaluateJavascript("window.onNativeScan && window.onNativeScan($a,$b)", null)
+    }
+
+    private fun scan() {
+        try {
+            val opts = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_QR_CODE, Barcode.FORMAT_EAN_13, Barcode.FORMAT_CODE_128)
+                .enableAutoZoom()
+                .build()
+            GmsBarcodeScanning.getClient(this, opts).startScan()
+                .addOnSuccessListener { b -> sendScan(b.rawValue ?: "", null) }
+                .addOnCanceledListener { sendScan(null, "cancel") }
+                .addOnFailureListener { e -> sendScan(null, e.message ?: "fail") }
+        } catch (e: Exception) {
+            sendScan(null, e.message ?: "fail")
+        }
+    }
+
     inner class Bridge {
+        @JavascriptInterface
+        fun scanBarcode() { runOnUiThread { scan() } }
+
         @JavascriptInterface
         fun setReminders(json: String) {
             Reminders.save(this@MainActivity, json)
