@@ -204,7 +204,10 @@ data class PayResult(
 fun calcPay(records: List<DayRecord>, s: PaySettings, m: PayMonth): PayResult {
     val otH = records.sumOf { r -> r.extras.filter { it !in s.excluded && !it.custom }.sumOf { it.hours } } +
         (if (ExtraWork.EXTRA_OT in s.excluded) 0.0 else records.sumOf { it.customHours })
-    val nightH = records.sumOf { r -> r.extras.filter { it == ExtraWork.NIGHT || it == ExtraWork.NIGHT_4 }.sumOf { it.hours } }
+    // 야간수당 시간: 야간근무(10.5h)는 7h로, 야간근무(4h)는 4h로 계산
+    val nightH = records.sumOf { r ->
+        r.extras.sumOf { when (it) { ExtraWork.NIGHT -> 7.0; ExtraWork.NIGHT_4 -> it.hours; else -> 0.0 } }
+    }
     return PayResult(
         overtimeHours = otH,
         nightHours = nightH,

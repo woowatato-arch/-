@@ -674,7 +674,7 @@ const cleanM=d=>{const o={full:d.full!==false};if(d.other!=null&&d.other!=='')o.
 const incOf=k=>pay.s.inc[k]!==false;
 function payCalc(y=Y,m=M){
   const ym=ymKey(y,m),pm=pay.m[ym]||{full:true};let otH=0,nightH=0;
-  inMonth(ym).forEach(([,r])=>{ES(r).forEach(k=>{if(incOf(k))otH+=TMAP[k].h;if(k==='NIGHT'||k==='NIGHT_4')nightH+=TMAP[k].h});if(r.x&&incOf('EXTRA_OT'))otH+=r.x});
+  inMonth(ym).forEach(([,r])=>{ES(r).forEach(k=>{if(incOf(k))otH+=TMAP[k].h;if(k==='NIGHT')nightH+=7;if(k==='NIGHT_4')nightH+=TMAP[k].h});if(r.x&&incOf('EXTRA_OT'))otH+=r.x});
   const rate=pay.s.rate,ot=Math.round(otH*rate),night=Math.round(nightH*0.5*rate);
   const fullOn=pm.full!==false,full=fullOn?pay.s.full:0;
   const other=pm.other||0;
