@@ -29,7 +29,7 @@ enum class ExtraWork(
     EARLY_CAN("조출+캔잔업", "조출캔", 4.5),
     NIGHT("야간근무(7h)", "야간7", 7.0),
     NIGHT_4("야간근무(4h)", "야간4", 4.0),
-    HOLIDAY_WORK("휴무근무", "휴무근무", 12.0),
+    HOLIDAY_WORK("휴일근무", "휴일근무", 12.0),
     EXTRA_OT("추가 잔업", "추가잔업", 0.0, custom = true),
 }
 
