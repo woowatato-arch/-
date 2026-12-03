@@ -57,7 +57,7 @@ header.top .sub{color:var(--ink3);font-size:13px}
 .penbar{height:8px;border-radius:99px;background:#EEEAE2;overflow:hidden;display:flex;gap:2px}
 .penbar i{flex:1;background:#D9D3C7;border-radius:2px}.penbar i.on.tz{background:var(--tz)}.penbar i.on.sg{background:var(--sg)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:20}
-nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
 nav.tabs button{background:none;border:0;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--ink3);font-weight:600;cursor:pointer}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--accent)}
@@ -154,11 +154,11 @@ const DEFAULT_PRODUCTS={
 };
 const SITES=[['abL','복부 왼쪽'],['abR','복부 오른쪽'],['thL','허벅지 왼쪽'],['thR','허벅지 오른쪽'],['arL','팔 왼쪽'],['arR','팔 오른쪽']];
 const SIDE=['메스꺼움','구토','설사','변비','속쓰림','더부룩함','트림','피로','두통','어지러움','주사부위 붉음','탈모 느낌'];
-const STORE_KEYS=['settings','products','pens','injections','weights'];
+const STORE_KEYS=['settings','products','pens','injections','weights','inbody'];
 
 let S=load();
-function blank(){return{settings:{name:'',heightCm:'',startWeight:'',goalWeight:'',intervalDays:7,time:'09:00',remind:true,remindBefore:12},products:{},codes:{},pens:[],injections:[],weights:[]};}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pens){const b=Object.assign(blank(),s);b.codes=b.codes||{};return b;}}catch(e){}return blank();}
+function blank(){return{settings:{name:'',heightCm:'',startWeight:'',goalWeight:'',intervalDays:7,time:'09:00',remind:true,remindBefore:12},products:{},codes:{},pens:[],injections:[],weights:[],inbody:[]};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.pens){const b=Object.assign(blank(),s);b.codes=b.codes||{};b.inbody=b.inbody||[];return b;}}catch(e){}return blank();}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('저장 공간을 쓸 수 없어요');}syncNative();}
 const P=id=>Object.assign({},DEFAULT_PRODUCTS[id]||DEFAULT_PRODUCTS['mj-pfp'],S.products[id]||{});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -231,15 +231,16 @@ let tab='home',logSeg='inj',calMonth=startOf(new Date());calMonth.setDate(1);
 const TABS=[['home','홈','<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
  ['log','기록','<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
  ['pens','펜 관리','<path d="M14 4l6 6-9.5 9.5H4.5v-6z"/><path d="M12 6l6 6"/>'],
+ ['body','인바디','<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 22l4-7 4 7M6 11h12"/>'],
  ['stats','실적','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
  ['set','설정','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']];
 function renderTabs(){document.getElementById('tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</button>`).join('');}
 function go(k){tab=k;render();window.scrollTo(0,0);}
 function render(){
   const n=new Date();document.getElementById('today').textContent=`${n.getMonth()+1}월 ${n.getDate()}일 ${WK[n.getDay()]}요일`;
-  document.getElementById('title').textContent={home:S.settings.name?`${S.settings.name}님의 펜노트`:'펜노트',log:'기록',pens:'펜 관리',stats:'사용 실적',set:'설정'}[tab];
+  document.getElementById('title').textContent={home:S.settings.name?`${S.settings.name}님의 펜노트`:'펜노트',log:'기록',pens:'펜 관리',body:'인바디',stats:'사용 실적',set:'설정'}[tab];
   renderTabs();
-  document.getElementById('view').innerHTML={home:vHome,log:vLog,pens:vPens,stats:vStats,set:vSet}[tab]();
+  document.getElementById('view').innerHTML={home:vHome,log:vLog,pens:vPens,body:vBody,stats:vStats,set:vSet}[tab]();
   document.getElementById('fab').classList.toggle('hidden',tab==='set');
 }
 
@@ -464,17 +465,166 @@ function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
    <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
    <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="exportCSV()">투약·체중 CSV</button><button class="btn line" onclick="exportPensCSV()">펜 목록 CSV</button></div>
    <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
-  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.3</div></div>`;}
+  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.4</div></div>`;}
 function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
   return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
 function setS(k,v){S.settings[k]=v;save();}
 function setP(id,k,v){S.products[id]=Object.assign({},S.products[id],{[k]:v});save();}
 
+/* ---- 인바디 ---- */
+const IB_F=[['weight','체중','kg',1],['smm','골격근량','kg',1],['bfm','체지방량','kg',1],['pbf','체지방률','%',1],
+ ['score','인바디점수','점',2],['vfa','내장지방단면적','cm²',2],['ecw','세포외수분비','',2],['bmi','BMI','',2],['target','적정체중','kg',2],
+ ['tbw','체수분','L',3],['protein','단백질','kg',3],['mineral','무기질','kg',3],['ffm','제지방량','kg',3],['bmr','기초대사량','kcal',3],['whr','복부지방률','',3],['smi','SMI','kg/m²',3],['pa','위상각','°',3]];
+const SEG=[['ra','오른팔'],['la','왼팔'],['tr','몸통'],['rl','오른다리'],['ll','왼다리']];
+const IB_M=[['weight','체중','kg',1,'down'],['smm','골격근량','kg',1,'up'],['bfm','체지방량','kg',1,'down'],['pbf','체지방률','%',1,'down'],['ecw','세포외수분비','',3,'down'],['vfa','내장지방','cm²',1,'down'],['ffm','제지방량','kg',1,'up']];
+let ibMetric='weight';
+const ibSorted=()=>[...(S.inbody||[])].sort((a,b)=>a.at<b.at?-1:1);
+const isNum=v=>v!==''&&v!=null&&!isNaN(+v);
+function ibv(r,k){if(!r)return null;if(isNum(r[k]))return +r[k];const w=+r.weight;
+  if(k==='bfm'&&w&&isNum(r.pbf))return w*r.pbf/100;
+  if(k==='pbf'&&w&&isNum(r.bfm))return r.bfm/w*100;
+  if(k==='ffm'){const f=ibv(r,'bfm');if(w&&f!=null)return w-f;}
+  if(k==='bmi'&&w&&+r.height)return w/((r.height/100)**2);
+  return null;}
+function ibStd(r){const m=((r&&r.sex)||'M')==='M';return{pbf:m?[10,20]:[18,28],ecw:[0.36,0.39],vfa:100};}
+function doseAt(at){const t=pd(at);const a=injSorted().filter(i=>pd(i.at)<=t);const l=a[a.length-1];return l?`${P(l.productId).short.split(' ')[0]} ${doseTxt(l.dose)}`:'';}
+function fmtV(k,v){if(v==null)return '-';return k==='ecw'||k==='whr'?v.toFixed(3).replace(/0$/,''):num(v,k==='bmr'||k==='score'?0:1);}
+function dPill(k,a,b,good){if(a==null||b==null)return '';const d=a-b;const z=Math.abs(d)<(k==='ecw'?0.0015:0.05);
+  const ok=z?null:(good==='down'?d<0:d>0);return `<span class="pill ${z?'':ok?'ok':'bad'}">${d>0?'▲':d<0?'▼':''} ${z?'변화 없음':fmtV(k,Math.abs(d))}</span>`;}
+function vBody(){const R=ibSorted();
+  const io=`<div class="grid2" style="margin-top:4px"><button class="btn line" onclick="document.getElementById('ibImp').click()">CSV 가져오기</button><button class="btn line" onclick="exportIbCSV()">CSV 내보내기</button></div>
+   <input type="file" id="ibImp" accept=".csv,text/csv,text/plain" class="hidden" onchange="importIbCSV(this.files[0])">`;
+  if(!R.length)return `<div class="card hero"><div class="ring"></div><div class="label">인바디 기록</div><div class="big" style="font-size:26px;margin:8px 0">결과지를 쌓아두면<br>변화가 보여요</div>
+   <div class="meta">체중이 줄 때 지방이 빠졌는지 근육이 빠졌는지, 세포외수분비·내장지방은 어떤지 분석하고 개선 방향을 알려드려요.</div>
+   <button class="btn light block" style="margin-top:14px" onclick="ibSheet()">결과지 입력</button></div>${io}`;
+  const L=R[R.length-1],Pv=R[R.length-2],F0=R[0],std=ibStd(L);
+  let h='';
+  // 1. 최근 결과
+  const st=(k,lab,u,good)=>{const a=ibv(L,k);return `<div class="stat"><div class="k">${lab}</div><div class="v">${fmtV(k,a)}<small>${u}</small></div><div style="margin-top:4px">${Pv?dPill(k,a,ibv(Pv,k),good):''}</div></div>`;};
+  const pbf=ibv(L,'pbf'),vfa=ibv(L,'vfa'),ecw=ibv(L,'ecw');
+  const pills=[pbf!=null?`<span class="pill ${pbf>std.pbf[1]?'warn':'ok'}">체지방률 ${pbf>std.pbf[1]?'표준 이상':'표준'}</span>`:'',
+    vfa!=null?`<span class="pill ${vfa>=std.vfa?'bad':'ok'}">내장지방 ${num(vfa)}cm² · ${vfa>=std.vfa?'높음':'기준 이내'}</span>`:'',
+    ecw!=null?`<span class="pill ${ecw>0.4?'bad':ecw>std.ecw[1]?'warn':'ok'}">세포외수분비 ${fmtV('ecw',ecw)} · ${ecw>0.4?'높음':ecw>std.ecw[1]?'약간 높음':'표준'}</span>`:''].join('');
+  h+=`<div class="card"><h2><span>최근 검사 <span class="faint">${fmtDY(pd(L.at))}${L.place?' · '+esc(L.place):''}</span></span>${isNum(L.score)?`<span class="pill ok">${L.score}점</span>`:''}</h2>
+   <div class="grid2">${st('weight','체중','kg','down')}${st('smm','골격근량','kg','up')}${st('bfm','체지방량','kg','down')}${st('pbf','체지방률','%','down')}</div>
+   <div class="row wrap" style="gap:6px;margin-top:10px">${pills}</div>
+   ${Pv?`<div class="faint" style="margin-top:8px">변화는 직전 검사(${fmtDY(pd(Pv.at))}) 대비 · ${dayDiff(pd(L.at),pd(Pv.at))}일 간격</div>`:''}</div>`;
+  // 2. 감량의 질
+  if(R.length>1){const dW=ibv(L,'weight')-ibv(F0,'weight'),f0=ibv(F0,'bfm'),f1=ibv(L,'bfm'),dF=f0!=null&&f1!=null?f1-f0:null,dL=dF!=null?dW-dF:null,
+      s0=ibv(F0,'smm'),s1=ibv(L,'smm'),dS=s0!=null&&s1!=null?s1-s0:null,wk=Math.max(1,dayDiff(pd(L.at),pd(F0.at))/7);
+    let body='';
+    if(dF!=null&&dW<-0.3){const fs=Math.max(0,Math.min(100,dF/dW*100));const ls=100-fs;
+      body=`<div style="font-size:15px;margin-bottom:10px">줄어든 체중 <b>${num(-dW)}kg</b> 중 <b style="color:var(--ok)">지방 ${num(Math.max(0,-dF))}kg</b>, <b style="color:${dL<0?'var(--bad)':'var(--ok)'}">제지방 ${dL<0?num(-dL)+'kg':'유지'}</b></div>
+       <div class="penbar" style="height:14px;gap:0"><i style="flex:${fs};background:var(--ok);border-radius:0"></i><i style="flex:${ls};background:${dL<0?'var(--bad)':'#D9D3C7'};border-radius:0"></i></div>
+       <div class="row between faint" style="margin-top:4px"><span>지방 ${num(fs,0)}%</span><span>제지방(근육·수분) ${num(ls,0)}%</span></div>`;}
+    else if(dF!=null) body=`<div style="font-size:15px">첫 검사 대비 체중 <b>${dW>0?'+':''}${num(dW)}kg</b> · 체지방 <b>${dF>0?'+':''}${num(dF)}kg</b> · 제지방 <b>${dL>0?'+':''}${num(dL)}kg</b></div>`;
+    h+=`<div class="card"><h2>감량의 질 <span class="faint">첫 검사 ${fmtDY(pd(F0.at))} 이후 ${Math.round(wk)}주</span></h2>${body}
+     <div class="grid3" style="margin-top:10px"><div class="stat"><div class="k">주당 체중</div><div class="v" style="font-size:17px">${dW>0?'+':''}${num(dW/wk,2)}<small>kg</small></div></div>
+     <div class="stat"><div class="k">골격근량</div><div class="v" style="font-size:17px">${dS==null?'-':(dS>0?'+':'')+num(dS)}<small>kg</small></div></div>
+     <div class="stat"><div class="k">체지방률</div><div class="v" style="font-size:17px">${ibv(F0,'pbf')!=null&&pbf!=null?((pbf-ibv(F0,'pbf')>0?'+':'')+num(pbf-ibv(F0,'pbf'))):'-'}<small>%p</small></div></div></div>
+     <div class="note" style="margin-top:8px">체중이 줄 때 지방 비중이 클수록 좋은 감량이에요. 다이어트 주사로 식사량이 줄면 근육도 함께 빠지기 쉬워 단백질과 근력운동이 중요해요.</div></div>`;}
+  // 3. 추이
+  h+=`<div class="card"><h2>변화 추이</h2><div class="chips" style="margin-bottom:10px">${IB_M.map(([k,l])=>`<button class="chip ${ibMetric===k?'on':''}" onclick="ibMetric='${k}';render()">${l}</button>`).join('')}</div>${ibChart(R,ibMetric)}</div>`;
+  // 4. 부위별
+  if(L.segp&&SEG.some(([k])=>isNum(L.segp[k]))){h+=`<div class="card"><h2>부위별 근육 <span class="faint">표준 대비 %</span></h2>${SEG.map(([k,l])=>{const v=+L.segp[k]||0;
+    return `<div class="hbar"><span class="lb">${l}</span><span class="tr" style="position:relative"><i style="width:${Math.min(100,v/1.5)}%;background:${v<90?'var(--warn)':v>110?'var(--sg)':'var(--accent)'}"></i><b style="position:absolute;left:66.6%;top:-3px;bottom:-3px;width:2px;background:var(--ink3)"></b></span><span class="n" style="width:52px">${num(v)}%</span></div>`;}).join('')}
+    <div class="note">세로선이 표준(100%)이에요. 90% 아래는 부족, 110% 위는 발달한 부위예요.${L.seg&&isNum(L.seg.tr)?' 근육량: '+SEG.map(([k,l])=>`${l} ${num(+L.seg[k]||0,2)}kg`).join(' · '):''}</div></div>`;}
+  // 5. 개선 방향
+  const tips=ibTips(R);
+  h+=`<div class="card"><h2>개선 방향</h2>${tips.map(t=>`<div class="alert ${t.lv}" style="display:block"><b>${esc(t.t)}</b><div style="margin:2px 0 6px">${t.why}</div>${t.do&&t.do.length?`<ul style="margin:0;padding-left:18px">${t.do.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`).join('')}
+   <div class="note">결과지 수치를 바탕으로 한 일반적인 안내예요. 질환이 있거나 증상이 있으면 의료진과 상의하세요.</div></div>`;
+  // 6. 목록
+  h+=`<div class="card"><h2>검사 기록 <span class="faint">${R.length}회</span></h2><div class="list">${[...R].reverse().map(r=>`<div class="item" onclick="ibSheet('${r.id}')"><div class="dot w" style="font-size:11px">${pd(r.at).getMonth()+1}/${pd(r.at).getDate()}</div>
+   <div class="main"><div class="t">${fmtV('weight',ibv(r,'weight'))}kg <span class="faint">근육 ${fmtV('smm',ibv(r,'smm'))} · 체지방 ${fmtV('pbf',ibv(r,'pbf'))}%${ibv(r,'ecw')!=null?' · ECW '+fmtV('ecw',ibv(r,'ecw')):''}</span></div>
+   <div class="s">${fmtDY(pd(r.at))} ${fmtT(pd(r.at))}${r.place?' · '+esc(r.place):''}${doseAt(r.at)?' · '+doseAt(r.at):''}</div></div></div>`).join('')}</div>
+   <button class="btn block" style="margin-top:10px" onclick="ibSheet()">+ 새 결과지 입력</button></div>`+io;
+  return h;}
+function ibChart(R,k){const m=IB_M.find(x=>x[0]===k);const pts=R.map(r=>[+pd(r.at),ibv(r,k),r]).filter(p=>p[1]!=null);
+  if(pts.length<1)return '<div class="faint">이 항목이 입력된 기록이 없어요.</div>';
+  const W=520,H=210,pl=40,pr=18,pt=24,pb=28,std=ibStd(R[R.length-1]);
+  let x0=pts[0][0],x1=pts[pts.length-1][0];if(x1-x0<7*DAY){x0-=4*DAY;x1+=4*DAY;}
+  let ys=pts.map(p=>p[1]);const band=k==='pbf'?std.pbf:k==='ecw'?std.ecw:k==='vfa'?[0,100]:null;
+  if(band&&k!=='vfa')ys=ys.concat(band.filter(v=>Math.abs(v-ys[0])<(k==='ecw'?0.05:12)));
+  let y0=Math.min(...ys),y1=Math.max(...ys);const padv=(y1-y0)*0.18||(k==='ecw'?0.005:1);y0-=padv;y1+=padv;
+  const X=t=>pl+(t-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(y1-v)/(y1-y0)*(H-pt-pb);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${m[1]} 추이">`;
+  if(band){const a=Math.max(y0,band[0]),b=Math.min(y1,band[1]);if(b>a)s+=`<rect x="${pl}" width="${W-pl-pr}" y="${Y(b)}" height="${Y(a)-Y(b)}" fill="#2E7D4F" opacity=".08"/><text x="${pl+6}" y="${Y(a)-6}" font-size="11" fill="#2E7D4F">표준 범위</text>`;}
+  for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3;s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ECE7DE"/><text x="${pl-6}" y="${Y(v)+4}" font-size="11" fill="#949C99" text-anchor="end">${fmtV(k,v)}</text>`;}
+  const fi=injSorted()[0];if(fi){const t=+pd(fi.at);if(t>x0&&t<x1)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${pt}" y2="${H-pb}" stroke="#6A4C9C" stroke-dasharray="3 3"/><text x="${X(t)+4}" y="${pt+8}" font-size="11" fill="#6A4C9C">투약 시작</text>`;}
+  s+=`<path d="M${pts.map(p=>X(p[0])+','+Y(p[1])).join('L')}" fill="none" stroke="#0E6B63" stroke-width="2.5" stroke-linejoin="round"/>`;
+  pts.forEach((p,i)=>{const last=i===pts.length-1;s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${last?5:3.5}" fill="${last?'#0E6B63':'#fff'}" stroke="#0E6B63" stroke-width="2"/>`;
+    if(pts.length<=10){const nb=pts[i-1]||pts[i+1];const up=!nb||p[1]>=nb[1];s+=`<text x="${X(p[0])}" y="${Y(p[1])+(up?-9:17)}" font-size="11" font-weight="700" fill="#1B2422" text-anchor="middle">${fmtV(k,p[1])}</text>`;}});
+  const lab=[pts[0],pts[pts.length-1]];if(pts.length>4)lab.splice(1,0,pts[Math.floor(pts.length/2)]);
+  lab.forEach((p,i)=>{const d=new Date(p[0]);s+=`<text x="${X(p[0])}" y="${H-7}" font-size="11" fill="#949C99" text-anchor="${i===0?'start':i===lab.length-1?'end':'middle'}">${String(d.getFullYear()).slice(2)}.${d.getMonth()+1}.${d.getDate()}</text>`;});
+  const a=pts[0][1],b=pts[pts.length-1][1];
+  return s+`</svg><div class="faint" style="margin-top:4px">${m[1]} ${fmtV(k,a)} → ${fmtV(k,b)}${m[2]} (${b-a>0?'+':''}${fmtV(k,b-a)}) · 점 ${pts.length}개</div>`;}
+function ibTips(R){const L=R[R.length-1],Pv=R[R.length-2],F0=R[0],std=ibStd(L),T=[];const g=(r,k)=>ibv(r,k);
+  if(R.length>1){const dW=g(L,'weight')-g(F0,'weight'),f0=g(F0,'bfm'),f1=g(L,'bfm');
+    if(f0!=null&&f1!=null&&dW<-0.5){const dL=dW-(f1-f0),ls=dL<0?-dL/-dW*100:0;
+      if(ls>25)T.push({lv:'bad',t:'빠진 체중 중 근육·수분 비중이 커요',why:`첫 검사 이후 줄어든 ${num(-dW)}kg 중 ${num(ls,0)}%(${num(-dL)}kg)가 제지방이에요. 지방 위주로 빠지는 것이 목표예요.`,
+        do:['끼니마다 단백질 식품(살코기·생선·달걀·두부·유제품)을 먼저 드세요','주 2~3회 근력운동(스쿼트·런지·밴드 운동)을 하세요','식사량이 크게 줄었다면 증량 속도를 의료진과 상의하세요']});
+      else T.push({lv:'info',t:'지방 위주로 잘 빠지고 있어요',why:`줄어든 ${num(-dW)}kg 중 지방이 ${num(100-ls,0)}%예요. 지금 식사·운동 습관을 유지하세요.`,do:[]});}
+    if(Pv){const ds=g(L,'smm')!=null&&g(Pv,'smm')!=null?g(L,'smm')-g(Pv,'smm'):null;if(ds!=null&&ds<=-0.5)T.push({lv:'warn',t:`직전보다 골격근량이 ${num(-ds)}kg 줄었어요`,why:'한 번의 감소는 수분 상태 차이일 수 있어요. 다음 검사에서도 줄면 단백질 섭취와 근력운동을 늘리세요.',do:[]});
+      const days=dayDiff(pd(L.at),pd(Pv.at));const dw=g(L,'weight')-g(Pv,'weight');if(days>=7&&dw<0&&(-dw/g(Pv,'weight')*100)/(days/7)>1)T.push({lv:'warn',t:'감량 속도가 빨라요',why:`직전 검사 이후 주당 ${num(-dw/(days/7),2)}kg(체중의 ${num((-dw/g(Pv,'weight')*100)/(days/7))}%)씩 줄었어요. 주당 체중의 1%를 넘으면 근육 손실이 커질 수 있어요.`,do:['굶지 말고 끼니를 나눠 단백질을 챙기세요','어지럼·탈수 증상이 있으면 의료진과 상의하세요']});}}
+  const ecw=g(L,'ecw');if(ecw!=null&&ecw>std.ecw[1]){const last3=R.slice(-4).map(r=>g(r,'ecw')).filter(v=>v!=null);const rising=last3.length>=3&&last3.every((v,i)=>!i||v>=last3[i-1]-0.0005);
+    T.push({lv:ecw>0.4?'bad':'warn',t:`세포외수분비가 ${ecw>0.4?'높아요':'표준보다 약간 높아요'}`,why:`${fmtV('ecw',ecw)} (표준 0.360~0.390)${rising?' · 최근 검사마다 오르는 추세예요':''}. 몸이 붓거나, 근육이 줄 때 함께 오를 수 있어요.`,
+      do:['짠 음식·라면·젓갈을 줄이고 물은 충분히 드세요','검사 전 운동·사우나·과음을 피하고 같은 조건에서 재보세요','다리가 붓거나 숨이 차면, 또는 0.400을 넘으면 진료 때 결과지를 보여주세요']});}
+  const pbf=g(L,'pbf');if(pbf!=null&&pbf>std.pbf[1])T.push({lv:'info',t:'체지방률을 더 낮출 여지가 있어요',why:`${num(pbf)}% (표준 ${std.pbf[0]}~${std.pbf[1]}%)${isNum(L.target)?` · 결과지 적정체중 ${num(+L.target)}kg까지 ${num(g(L,'weight')-L.target)}kg`:''}`,do:['빠르게 걷기·자전거 등 유산소를 주 150분 이상 하세요','단 음료·정제 탄수화물·음주를 줄이세요']});
+  const vfa=g(L,'vfa');if(vfa!=null){const pv=Pv?g(Pv,'vfa'):null;if(vfa>=std.vfa)T.push({lv:'bad',t:'내장지방이 기준을 넘어요',why:`${num(vfa)}cm² (기준 100cm² 미만). 혈당·혈압·지질 관리와 함께 보세요.`,do:['유산소 운동을 꾸준히 하세요','야식·음주를 줄이세요']});
+    else if(pv!=null&&vfa>pv+3)T.push({lv:'warn',t:'내장지방이 직전보다 늘었어요',why:`${num(pv)} → ${num(vfa)}cm². 아직 기준(100) 이내지만 추세를 지켜보세요.`,do:[]});}
+  if(L.segp&&isNum(L.segp.ra)){const up=['ra','la','tr'].map(k=>+L.segp[k]||0),lo=['rl','ll'].map(k=>+L.segp[k]||0);const ua=up.reduce((a,b)=>a+b)/3,la=(lo[0]+lo[1])/2;
+    if(ua<95&&la-ua>=8)T.push({lv:'info',t:'상체 근육이 하체보다 부족해요',why:`상체(팔·몸통) 평균 ${num(ua)}% · 하체 ${num(la)}% (표준 대비).`,do:['무릎 대고 팔굽혀펴기, 밴드 당기기(로우), 덤벨 어깨 누르기를 주 2~3회 하세요','플랭크 등 몸통 운동을 함께 하세요']});
+    else if(la<90)T.push({lv:'info',t:'하체 근육이 부족해요',why:`하체 평균 ${num(la)}% (표준 대비).`,do:['스쿼트·런지·계단 오르기를 하세요']});}
+  const hrs=R.slice(-6).map(r=>pd(r.at).getHours()+pd(r.at).getMinutes()/60);if(hrs.length>=3&&Math.max(...hrs)-Math.min(...hrs)>=4)
+    T.push({lv:'info',t:'검사 시간을 맞추면 더 정확해요',why:`최근 기록의 검사 시간이 ${R.slice(-6).map(r=>fmtT(pd(r.at))).join(', ')}로 달라요. 아침과 저녁은 몸속 수분이 달라 근육량·세포외수분비가 다르게 나올 수 있어요.`,do:['매번 같은 시간대(가능하면 아침 공복, 화장실 다녀온 뒤)에 재세요','운동·샤워 직후와 식사 직후는 피하세요']});
+  const nx=new Date(+pd(L.at)+28*DAY);T.push({lv:'info',t:`다음 검사 권장: ${fmtD(nx)} 무렵`,why:'2~4주 간격으로 같은 기기·같은 조건에서 재면 변화를 정확히 볼 수 있어요.',do:[]});
+  return T;}
+function ibSheet(id){const e=id?S.inbody.find(r=>r.id===id):null;const L=ibSorted().slice(-1)[0];
+  F=e?JSON.parse(JSON.stringify(e)):{at:ymdhm(new Date()),place:L?L.place:'',sex:L?L.sex:'M',age:L?L.age:'',height:L?L.height:(S.settings.heightCm||''),seg:{},segp:{}};
+  F.seg=F.seg||{};F.segp=F.segp||{};
+  const inp=(k,l,u)=>`<div class="field" style="margin-bottom:8px"><label>${l}${u?` <span class="faint">${u}</span>`:''}</label><input class="input" inputmode="decimal" value="${isNum(F[k])?F[k]:''}" onchange="F['${k}']=this.value===''?'':parseFloat(this.value)"></div>`;
+  const grp=g=>`<div class="grid2">${IB_F.filter(f=>f[3]===g).map(f=>inp(f[0],f[1],f[2])).join('')}</div>`;
+  const sg=(o,u)=>`<div class="grid3">${SEG.map(([k,l])=>`<div class="field" style="margin-bottom:8px"><label>${l}</label><input class="input" inputmode="decimal" placeholder="${u}" value="${isNum(F[o][k])?F[o][k]:''}" onchange="F['${o}']['${k}']=this.value===''?'':parseFloat(this.value)"></div>`).join('')}</div>`;
+  openSheet(`<h3>${e?'인바디 기록 수정':'인바디 결과지 입력'}</h3>
+   <div class="grid2"><div class="field"><label>검사일시</label><input class="input" type="datetime-local" value="${F.at}" onchange="F.at=this.value"></div>
+   <div class="field"><label>검사 장소</label><input class="input" value="${esc(F.place||'')}" onchange="F.place=this.value"></div></div>
+   <div class="grid3"><div class="field"><label>성별</label><select class="input" onchange="F.sex=this.value"><option value="M" ${F.sex!=='F'?'selected':''}>남성</option><option value="F" ${F.sex==='F'?'selected':''}>여성</option></select></div>
+   <div class="field"><label>나이</label><input class="input" inputmode="numeric" value="${F.age||''}" onchange="F.age=+this.value||''"></div>
+   <div class="field"><label>신장(cm)</label><input class="input" inputmode="decimal" value="${F.height||''}" onchange="F.height=parseFloat(this.value)||''"></div></div>
+   <div class="faint" style="margin:0 0 6px">핵심 4개만 넣어도 분석돼요 · 체지방량과 체지방률은 하나만 넣어도 돼요</div>${grp(1)}
+   <details ${e&&IB_F.some(f=>f[3]===2&&isNum(F[f[0]]))?'open':''} style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">점수·내장지방·세포외수분비</summary>${grp(2)}</details>
+   <details style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">체성분 상세·연구항목</summary>${grp(3)}</details>
+   <details style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">부위별 근육분석</summary><div class="faint" style="margin-bottom:6px">근육량(kg)</div>${sg('seg','kg')}<div class="faint" style="margin:4px 0 6px">표준 대비(%) — 결과지 아래쪽 막대 숫자</div>${sg('segp','%')}</details>
+   <button class="btn block" style="margin-top:8px" onclick="saveIb()">${e?'수정 저장':'기록 저장'}</button>
+   ${e?`<button class="btn danger block" style="margin-top:8px" onclick="delIb('${e.id}')">이 기록 삭제</button>`:''}`);}
+function saveIb(){if(!F.at||!(+F.weight>20)){toast('검사일시와 체중을 입력하세요');return;}
+  S.inbody=S.inbody||[];if(F.id){const k=S.inbody.findIndex(r=>r.id===F.id);S.inbody[k]=F;}else{F.id=uid();S.inbody.push(F);}
+  if(!S.settings.heightCm&&F.height)S.settings.heightCm=F.height;
+  save();closeSheet();render();toast('인바디 기록을 저장했어요');}
+async function delIb(id){if(!await ask('이 인바디 기록을 삭제할까요?','삭제',true))return;S.inbody=S.inbody.filter(r=>r.id!==id);save();closeSheet();render();}
+const IB_COLS=[['at','검사일시'],['place','장소'],['sex','성별'],['age','나이'],['height','신장']].concat(IB_F.map(f=>[f[0],f[1]])).concat(SEG.map(([k,l])=>['seg.'+k,l+' 근육(kg)'])).concat(SEG.map(([k,l])=>['segp.'+k,l+' 근육(%)']));
+function exportIbCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;let c='﻿'+IB_COLS.map(x=>x[1]).join(',')+'\n';
+  ibSorted().forEach(r=>{c+=IB_COLS.map(([k])=>{if(k==='at')return q(r.at.replace('T',' '));if(k==='sex')return q(r.sex==='F'?'여성':'남성');const[a,b]=k.split('.');return q(b?(r[a]||{})[b]:r[a]);}).join(',')+'\n';});
+  download(`pennote-inbody-${ymd(new Date())}.csv`,c,'text/csv');}
+function parseCSV(t){const rows=[];let row=[],cur='',q=false;t=t.replace(/^﻿/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;else if(ch===','){row.push(cur);cur='';}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(x=>x!==''))rows.push(row);row=[];}else cur+=ch;}
+  row.push(cur);if(row.some(x=>x!==''))rows.push(row);return rows;}
+function importIbCSV(f){if(!f)return;const rd=new FileReader();rd.onload=async()=>{try{const rows=parseCSV(rd.result);const hd=rows[0].map(x=>x.trim());
+    const idx=IB_COLS.map(([k,l])=>[k,hd.indexOf(l)]).filter(x=>x[1]>=0);if(!idx.find(x=>x[0]==='at')||!idx.find(x=>x[0]==='weight'))throw 0;
+    const recs=rows.slice(1).map(r=>{const o={seg:{},segp:{}};idx.forEach(([k,i])=>{let v=(r[i]||'').trim();if(v==='')return;
+      if(k==='at'){v=v.replace(/\./g,'-').replace(' ','T');if(!/T/.test(v))v+='T09:00';o.at=v;return;}if(k==='place'){o.place=v;return;}if(k==='sex'){o.sex=/여|F/i.test(v)?'F':'M';return;}
+      const n=parseFloat(v);if(isNaN(n))return;const[a,b]=k.split('.');if(b)o[a][b]=n;else o[a]=n;});return o;}).filter(o=>o.at&&o.weight);
+    if(!recs.length)throw 0;S.inbody=S.inbody||[];let add=0,up=0;
+    if(!await ask(`인바디 기록 ${recs.length}건을 가져올까요?\n같은 검사일시 기록은 새 값으로 바뀌어요.`,'가져오기'))return;
+    recs.forEach(o=>{const ex=S.inbody.find(r=>r.at===o.at);if(ex){Object.assign(ex,o);up++;}else{o.id=uid();S.inbody.push(o);add++;}});
+    save();render();toast(`${add}건 추가${up?`, ${up}건 갱신`:''}했어요`);}catch(e){toast('인바디 CSV 형식이 아니에요');}};rd.readAsText(f,'utf-8');}
+
 /* ---- 시트(입력 화면) ---- */
 function openSheet(html){document.getElementById('sheetIn').innerHTML='<div class="grab"></div>'+html;document.getElementById('sheet').classList.add('on');document.getElementById('scrim').classList.add('on');}
 function closeSheet(){document.getElementById('sheet').classList.remove('on');document.getElementById('scrim').classList.remove('on');}
 document.getElementById('scrim').onclick=closeSheet;
-document.getElementById('fab').onclick=()=>tab==='pens'?penSheet():(tab==='log'&&logSeg==='wt')?weightSheet():injSheet();
+document.getElementById('fab').onclick=()=>tab==='body'?ibSheet():tab==='pens'?penSheet():(tab==='log'&&logSeg==='wt')?weightSheet():injSheet();
 
 let F={};
 function productOptions(sel){return Object.keys(DEFAULT_PRODUCTS).map(id=>`<option value="${id}" ${id===sel?'selected':''}>${P(id).name}</option>`).join('');}
@@ -704,7 +854,7 @@ function copySheet(name,text){window._exp=text;openSheet(`<h3>${esc(name)}</h3><
    <textarea class="input" rows="8" readonly style="font-size:12px">${esc(text.slice(0,20000))}</textarea>
    <div class="grid2" style="margin-top:10px"><button class="btn" onclick="navigator.clipboard.writeText(window._exp).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요. 길게 눌러 복사하세요'))">전체 복사</button><button class="btn line" onclick="closeSheet()">닫기</button></div>`);}
 function exportJSON(){download(`pennote-backup-${ymd(new Date())}.json`,JSON.stringify(S,null,1),'application/json');}
-function importJSON(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.pens||!d.injections)throw 0;
+function importJSON(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.pens||!d.injections)throw 0;d.inbody=d.inbody||[];
   if(!await ask(`백업을 불러오면 지금 기록을 덮어써요.\n(펜 ${d.pens.length}개, 투약 ${d.injections.length}회, 체중 ${(d.weights||[]).length}건)`,'불러오기'))return;
   S=Object.assign(blank(),d);save();render();toast('백업을 불러왔어요');}catch(e){toast('펜노트 백업 파일이 아니에요');}};r.readAsText(f);}
 function exportCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
