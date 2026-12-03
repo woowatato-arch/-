@@ -43,7 +43,7 @@ main{padding:14px max(3vw,10px)}
 .dows,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .dows div{text-align:center;font-size:13px;font-weight:600;color:var(--mute);padding:2px 0 6px}
 .dows div:first-child{color:var(--sun)}.dows div:last-child{color:var(--sat)}
-.day{height:84px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;overflow:hidden}
+.day{min-height:84px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;overflow:hidden}
 .day.on{background:var(--brand2);border-color:transparent}
 .day.off{background:light-dark(#f2f3f5,#1b2433)}
 .day.today{outline:2px solid var(--brand);outline-offset:-2px}
@@ -169,6 +169,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .lvtab input{width:64px;min-height:38px;padding:4px 6px;text-align:center;font-size:15px}
 .lvtab td,.lvtab th{white-space:nowrap;padding:7px 3px}
 .lvin{display:flex;align-items:center;gap:8px}.lvin .field{width:110px;font-size:20px;font-weight:700;text-align:center}
+.exsum{display:flex;flex-wrap:wrap;gap:6px 12px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ot) 8%,var(--card));font-size:14px;color:var(--ot)}
+.exsum b{white-space:nowrap}.exsum .exs{flex-basis:100%;font-weight:700;font-size:15px}.exsum .none{color:var(--mute)}
 .sumbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .saved{font-size:14px;font-weight:600;color:var(--tot)}
 @media(prefers-reduced-motion:reduce){.tb{transition:none}}
@@ -195,7 +197,7 @@ textarea.field{min-height:120px;font-size:13px}
 .cv-made{position:absolute;z-index:1;right:max(5vw,18px);bottom:calc(max(4vh,18px) + env(safe-area-inset-bottom));text-align:right;display:flex;flex-direction:column;gap:2px;font-size:14px;color:rgba(255,255,255,.9)}
 .cv-made span:first-child{font-weight:700;font-size:15px}
 @media(prefers-reduced-motion:reduce){.cv-art svg{animation:none}#cover{transition:none}}
-@media(max-width:380px){.day{height:80px}.blank{height:80px}.day .s{font-size:10px}}
+@media(max-width:380px){.day{min-height:80px}.blank{height:80px}.day .s{font-size:10px}}
 </style>
 </head>
 <body>
@@ -232,7 +234,7 @@ textarea.field{min-height:120px;font-size:13px}
       <div class="dows"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
       <div class="grid" id="grid"></div>
     </div>
-    <p class="hint">날짜를 눌러 버튼으로 근무를 입력하세요. 버튼을 누르면 바로 저장되고, 언제든 다시 눌러 고칠 수 있어요. 파란 칸은 기본근무를 한 날이고, 추가근무는 하루에 한 가지만 고를 수 있어요. 추가 잔업은 다른 항목과 함께 시간을 더할 수 있어요.</p>
+    <p class="hint">날짜를 눌러 버튼으로 근무를 입력하세요. 버튼을 누르면 바로 저장되고, 언제든 다시 눌러 고칠 수 있어요. 파란 칸은 기본근무를 한 날이고, 추가근무는 여러 개를 함께 고를 수 있어요. 추가 잔업은 다른 항목과 함께 시간을 더할 수 있어요.</p>
   </section>
 
   <section id="vStats" hidden>
@@ -359,7 +361,7 @@ textarea.field{min-height:120px;font-size:13px}
     <button class="tb" data-base="1" style="--gc:var(--basec)">기본근무 8h<small>08:30 ~ 17:30</small></button>
     <button class="tb" data-base="0" style="--gc:var(--mute)">기본근무 없음<small>휴무·결근</small></button>
   </div>
-  <div class="sec">추가근무 <small>하나만 선택 · 다시 누르면 해제</small></div>
+  <div class="sec">추가근무 <small>여러 개 선택 가능 · 다시 누르면 해제</small></div>
   <div id="eOpts"></div>
   <div class="sec">휴가·휴무 <small>모두 유급휴무예요 · 반차는 기본 4h 근무</small></div>
   <div class="bgrid three">
@@ -373,6 +375,7 @@ textarea.field{min-height:120px;font-size:13px}
   <div class="sec">추가 잔업 <small>위 항목과 함께 시간을 더할 수 있어요</small></div>
   <div class="xrow" id="eXrow"><span>추가 잔업</span><button class="btn" data-step="-0.5" aria-label="0.5시간 빼기">−</button><input class="field" id="eX" type="number" inputmode="decimal" step="0.5" min="0" max="16" aria-label="추가 잔업 시간"><span>h</span><button class="btn" data-step="0.5" aria-label="0.5시간 더하기">+</button></div>
   <input class="field" id="eMemo" placeholder="메모 (선택)" maxlength="200">
+  <div class="exsum" id="eExSum" aria-live="polite"></div>
   <div class="sumbar"><span class="sum-line" id="eSum"></span><span class="saved" id="eSaved"></span></div>
   <div class="btns"><button class="btn pri" id="eSave">확인</button><button class="btn del" id="eDel">기록 삭제</button></div>
 </div></div>
@@ -392,7 +395,7 @@ const GROUPS=[
   {g:'ot',label:'잔업',c:'var(--g2)'},
   {g:'eot',label:'조출+잔업',c:'var(--g3)'},
   {g:'can',label:'캔 작업',c:'var(--g4)'},
-  {g:'special',label:'야간·휴무',c:'var(--g5)'},
+  {g:'special',label:'야간·휴일',c:'var(--g5)'},
   {g:'custom',label:'직접 입력',c:'var(--g6)'}];
 const TYPES=[
   {k:'LUNCH_SHIFT',label:'점심교대근무',short:'점심',h:0.5,c:'var(--ot)',g:'short'},
@@ -450,7 +453,8 @@ let tab='vCal';
 const clampH=v=>{v=Math.round(Number(v)*2)/2;return isFinite(v)?Math.min(16,Math.max(0.5,v)):1};
 const clampX=v=>{v=Math.round(Number(v)*2)/2;return isFinite(v)?Math.min(16,Math.max(0,v)):0};
 // x = 추가 잔업 시간 (다른 항목과 함께 더해짐). 예전 '추가 잔업' 선택 기록은 x로 옮김
-const clean=r=>{let e=(r&&TMAP[r.e])?r.e:null;if(e&&TMAP[e].custom)e=null;const o={b:!!(r&&r.b),e,m:String((r&&r.m)||'').slice(0,200)};const x=clampX(r&&r.x);if(x>0)o.x=x;
+// es = 고른 추가근무 항목 목록(여러 개). 예전 기록의 e(한 개)는 자동으로 es로 옮김
+const clean=r=>{const src=r?(Array.isArray(r.es)?r.es:(r.e?[r.e]:[])):[];const es=[...new Set(src)].filter(k=>TMAP[k]&&!TMAP[k].custom).sort((a,b)=>TYPES.findIndex(t=>t.k===a)-TYPES.findIndex(t=>t.k===b));const o={b:!!(r&&r.b),es,m:String((r&&r.m)||'').slice(0,200)};const x=clampX(r&&r.x);if(x>0)o.x=x;
   if(r&&LMAP[r.p]){o.p=r.p;if(r.p==='ETC'&&r.pt)o.pt=String(r.pt).slice(0,40)}
   if(r&&LEAVES[r.l]){o.l=r.l;o.b=r.l==='half'}
   return o};
@@ -468,12 +472,14 @@ function paidRows(o){const rows=[['평일 공휴일',o.hol],['연차',o.full],['
   return rows.map(([a,v])=>'<tr><td>'+a+'</td><td class="r">'+(v?fd(v):'-')+'</td></tr>').join('')+'<tr class="sum"><td>유급휴무 합계</td><td class="r">'+fd(o.total)+'</td></tr>'
     +(o.holWork?'<tr><td colspan="2" class="paidnote">공휴일에 근무한 날 '+o.holWork+'일은 유급휴무에서 빼고 근무일로 셌어요.</td></tr>':'')}
 const fd=n=>(Number.isInteger(n)?n:n.toFixed(1))+'일';
-const itemH=r=>r.e?TMAP[r.e].h:0;
+const ES=r=>r.es||[];
+const itemH=r=>ES(r).reduce((a,k)=>a+TMAP[k].h,0);
+const hasEx=r=>ES(r).length>0||r.x>0;
 const exH=r=>itemH(r)+(r.x||0);
 const tot=r=>baseH(r)+exH(r);
-const exLabel=r=>[r.e?TMAP[r.e].label+' +'+fh(itemH(r)):'',r.x?'추가 잔업 +'+fh(r.x):''].filter(Boolean).join(' · ');
+const exLabel=r=>{const a=ES(r).map(k=>TMAP[k].label+' +'+fh(TMAP[k].h));if(r.x)a.push('추가 잔업 +'+fh(r.x));return a.join(' · ')+(a.length>1?' (합계 +'+fh(exH(r))+')':'')};
 function summary(list){const c={},hh={};TYPES.forEach(t=>{c[t.k]=0;hh[t.k]=0});let base=0,extra=0,days=0,bd=0;
-  list.forEach(([,r])=>{if(r.b){base+=baseH(r);bd++}extra+=exH(r);if(r.e){c[r.e]++;hh[r.e]+=itemH(r)}if(r.x){c.EXTRA_OT++;hh.EXTRA_OT+=r.x}if(tot(r)>0)days++});
+  list.forEach(([,r])=>{if(r.b){base+=baseH(r);bd++}extra+=exH(r);ES(r).forEach(k=>{c[k]++;hh[k]+=TMAP[k].h});if(r.x){c.EXTRA_OT++;hh.EXTRA_OT+=r.x}if(tot(r)>0)days++});
   return{c,hh,base,extra,days,bd,total:base+extra}}
 const inMonth=ym=>Object.entries(recs).filter(([k])=>k.startsWith(ym)).sort();
 
@@ -488,7 +494,9 @@ function render(){
     const H=HOL[k];let cls='day'+(k===today?' today':'')+(H?' holi':'');let inner=H?'<span class="hol" title="'+H[1]+'">'+H[0]+'</span>':'';
     if(r){const t=tot(r);if(t===0){cls+=' off';inner+=r.l?'<span class="lv'+(LEAVES[r.l][2]?'':' vac')+'">'+({full:'연차',half:'반차',summer:'여름휴가',winter:'겨울휴가',family:'경조휴가'}[r.l]).replace('휴가','')+'</span>':(H?'':'<span class="s" style="color:var(--mute)">휴무</span>')}
       else{cls+=' on';if(r.l==='half')inner+='<span class="lv">반차</span>';
-        if(r.e||r.x)inner+='<span class="s" style="color:var(--ot)">'+(r.e?TMAP[r.e].short+(r.x?'+추':''):'추가잔업')+'</span><span class="he">+'+fh(exH(r))+'</span>';
+        if(hasEx(r)){const sh=ES(r).map(k=>TMAP[k].short);if(r.x)sh.push('추가'+fh(r.x));
+          const show=sh.length>3?[sh[0],sh[1],'외 '+(sh.length-2)+'개']:sh;
+          inner+=show.map(t=>'<span class="s" style="color:var(--ot)">'+t+'</span>').join('')+'<span class="he">+'+fh(exH(r))+'</span>'}
         }}
     h+='<button class="'+cls+'" data-k="'+k+'" aria-label="'+(M+1)+'월 '+d+'일'+(H?' '+H[1]:'')+'"><span class="n '+(w===0||H?'sun':w===6?'sat':'')+'">'+d+'</span>'+inner+'</button>'}
   $('grid').innerHTML=h;
@@ -502,7 +510,7 @@ function render(){
   $('sYear').innerHTML=[['근무일수',y.days+'일'],['기본근무',fh(y.base)],['추가근무',fh(y.extra)]].map(([a,b])=>'<tr><td>'+a+'</td><td class="r">'+b+'</td></tr>').join('')+'<tr class="sum"><td>총 근무시간</td><td class="r">'+fh(y.total)+'</td></tr>';
   const list=inMonth(ym);
   $('sDaily').innerHTML=list.length?list.map(([k,r])=>{const d=new Date(k+'T00:00');const w=d.getDay();
-    const parts=[];if(r.p)parts.push('<b>'+esc(locName(r))+'</b>');if(HOL[k])parts.push('<span style="color:var(--hol)">'+HOL[k][1]+'</span>');if(r.l)parts.push('<span style="color:var(--lv)">'+leaveName(r)+'</span>');if(r.b)parts.push('<span style="color:var(--basec)">기본 '+fh(baseH(r))+'</span>');if(r.e||r.x)parts.push('<span style="color:var(--ot)">'+exLabel(r)+'</span>');if(!r.b&&!r.e&&!r.x&&!r.l)parts.push('휴무');
+    const parts=[];if(r.p)parts.push('<b>'+esc(locName(r))+'</b>');if(HOL[k])parts.push('<span style="color:var(--hol)">'+HOL[k][1]+'</span>');if(r.l)parts.push('<span style="color:var(--lv)">'+leaveName(r)+'</span>');if(r.b)parts.push('<span style="color:var(--basec)">기본 '+fh(baseH(r))+'</span>');if(hasEx(r))parts.push('<span style="color:var(--ot)">'+exLabel(r)+'</span>');if(!r.b&&!hasEx(r)&&!r.l)parts.push('휴무');
     return '<tr><td class="'+(w===0?'sun':w===6?'sat':'')+'" style="white-space:nowrap">'+d.getDate()+'일('+DOW[w]+')</td><td>'+parts.join(' · ')+(r.m?'<span class="memo">'+esc(r.m)+'</span>':'')+'</td><td class="r"><strong>'+fh(tot(r))+'</strong></td></tr>'}).join('')
     :'<tr><td class="empty">이 달에 입력된 기록이 없어요.</td></tr>';
   {const ld=new Date(Y,M+1,0).getDate();$('sPaidTitle').textContent='유급휴무일 ('+(M+1)+'월)';$('sPaid').innerHTML=paidRows(paidOff(list,ym+'-01',ym+'-'+pad(ld)))}
@@ -521,8 +529,8 @@ function persist(ym){
 }
 
 // 편집 시트 (버튼을 누르면 바로 저장)
-let eKey=null,eB=true,eE=null,eX=1,eP=null,ePT='',eL=null,memoT;
-function openEdit(k){eKey=k;const r=recs[k];eB=r?r.b:true;eE=r?r.e:null;eX=(r&&r.x)||0;$('eX').value=eX;eP=(r&&r.p)||null;ePT=(r&&r.pt)||'';eL=(r&&r.l)||null;$('eLocText').value=ePT;
+let eKey=null,eB=true,eE=[],eX=1,eP=null,ePT='',eL=null,memoT;
+function openEdit(k){eKey=k;const r=recs[k];eB=r?r.b:true;eE=r?[...ES(r)]:[];eX=(r&&r.x)||0;$('eX').value=eX;eP=(r&&r.p)||null;ePT=(r&&r.pt)||'';eL=(r&&r.l)||null;$('eLocText').value=ePT;
   $('eLocs').innerHTML=LOCS.map(([k2,n])=>'<button class="lb" data-loc="'+k2+'">'+n+(k2==='ETC'?' (직접 입력)':'')+'</button>').join('');
   const d=new Date(k+'T00:00');$('eTitle').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')';
   $('eMemo').value=r?r.m:'';$('eSaved').textContent=r?'저장된 기록이에요 · 버튼을 누르면 바로 바뀌어요':'버튼을 누르면 바로 저장돼요';
@@ -534,9 +542,11 @@ function syncEdit(){$('eXrow').classList.toggle('on',eX>0);
   document.querySelectorAll('#eLocs [data-loc]').forEach(b=>b.setAttribute('aria-pressed',String(eP===b.dataset.loc)));$('eLocText').hidden=eP!=='ETC';
   document.querySelectorAll('[data-leave]').forEach(b=>b.setAttribute('aria-pressed',String((eL||'')===b.dataset.leave)));
   document.querySelectorAll('[data-base]').forEach(b=>b.setAttribute('aria-pressed',String(eB===(b.dataset.base==='1'))));
-  document.querySelectorAll('#eOpts [data-ex]').forEach(b=>b.setAttribute('aria-pressed',String((eE||'')===b.dataset.ex)));
-  $('eDel').hidden=!recs[eKey];$('eSum').textContent='합계 '+fh(tot({b:eB,e:eE,x:eX,l:eL}))}
-function commit(){if(!eKey)return;const k=eKey;recs[k]=clean({b:eB,e:eE,x:eX,p:eP,pt:$('eLocText').value.trim(),l:eL,m:$('eMemo').value.trim()});render();persist(k.slice(0,7));
+  document.querySelectorAll('#eOpts [data-ex]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ex?eE.includes(b.dataset.ex):eE.length===0)));
+  $('eDel').hidden=!recs[eKey];const cur={b:eB,es:eE,x:eX,l:eL};
+  $('eSum').textContent='합계 '+fh(tot(cur));
+  $('eExSum').innerHTML=hasEx(cur)?ES(cur).map(k=>'<span>'+TMAP[k].label+' <b>+'+fh(TMAP[k].h)+'</b></span>').join('')+(eX?'<span>추가 잔업 <b>+'+fh(eX)+'</b></span>':'')+'<span class="exs">잔업 합계 <b>+'+fh(exH(cur))+'</b></span>':'<span class="none">추가근무 없음</span>'}
+function commit(){if(!eKey)return;const k=eKey;recs[k]=clean({b:eB,es:eE,x:eX,p:eP,pt:$('eLocText').value.trim(),l:eL,m:$('eMemo').value.trim()});render();persist(k.slice(0,7));
   $('eSaved').textContent='저장됨 ✓';syncEdit()}
 function closeEdit(){clearTimeout(memoT);$('scrim').classList.remove('open');eKey=null}
 $('eX').oninput=()=>{const v=parseFloat($('eX').value);if(v>=0){eX=clampX(v);syncEdit();clearTimeout(memoT);memoT=setTimeout(commit,500)}};
@@ -545,7 +555,7 @@ document.querySelectorAll('[data-base]').forEach(b=>b.onclick=()=>{eB=b.dataset.
 document.querySelectorAll('[data-leave]').forEach(b=>b.onclick=()=>{eL=b.dataset.leave||null;if(eL)eB=eL==='half';else if(!eB)eB=true;commit()});
 $('eLocs').onclick=e=>{const b=e.target.closest('[data-loc]');if(!b)return;eP=eP===b.dataset.loc?null:b.dataset.loc;commit();if(eP==='ETC')$('eLocText').focus()};
 $('eLocText').addEventListener('input',()=>{clearTimeout(memoT);memoT=setTimeout(commit,600)});
-$('eOpts').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;const k=b.dataset.ex||null;eE=(k&&eE===k)?null:k;commit()};
+$('eOpts').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;const k=b.dataset.ex;if(!k)eE=[];else eE=eE.includes(k)?eE.filter(x=>x!==k):[...eE,k];commit()};
 $('eMemo').addEventListener('input',()=>{clearTimeout(memoT);memoT=setTimeout(commit,600)});
 $('eClose').onclick=()=>{const r0=recs[eKey]||{};if($('eMemo').value.trim()!==(r0.m||'')||(eP==='ETC'&&$('eLocText').value.trim()!==(r0.pt||'')))commit();closeEdit()};
 $('scrim').onclick=e=>{if(e.target.id==='scrim')$('eClose').onclick()};
@@ -571,7 +581,7 @@ function toCsv(list){let s='﻿날짜,요일,근무지역,휴일·휴가,기본�
   const x=summary(list);s+='\n합계,,,,'+fn(x.base)+',,'+fn(x.extra)+','+fn(x.total)+',\n';
   TYPES.filter(t=>!t.old||x.c[t.k]).forEach(t=>s+=t.label+',,,,,'+x.c[t.k]+'회,'+fn(x.hh[t.k])+',,\n');
   s+='\n근무지역,일수,시간\n';locStats(list).forEach(([n,d,h])=>s+=q(n)+','+d+','+fn(h)+'\n');return s}
-function toJson(){return JSON.stringify({app:'WorkTime',version:1,records:Object.entries(recs).sort().map(([k,r])=>({date:k,base:r.b,extra:r.e,extraHours:exH(r),addHours:r.x||0,loc:r.p||null,locText:r.pt||'',leave:r.l||null,memo:r.m})),leave:leaveData},null,2)}
+function toJson(){return JSON.stringify({app:'WorkTime',version:1,records:Object.entries(recs).sort().map(([k,r])=>({date:k,base:r.b,extra:ES(r)[0]||null,extras:ES(r),extraHours:exH(r),addHours:r.x||0,loc:r.p||null,locText:r.pt||'',leave:r.l||null,memo:r.m})),leave:leaveData},null,2)}
 let dl=null;
 async function offer(filename,data){
   if(dl){try{await dl.save({filename,data});toast('파일을 저장했어요');return}
@@ -583,7 +593,7 @@ $('bkSave').onclick=()=>offer('근무시간_백업_'+dKey(new Date())+'.json',to
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('copyText').value);toast('복사했어요')}catch(e){$('copyText').select();toast('길게 눌러 복사해 주세요')}};
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());if(!Array.isArray(o.records))throw 0;const touched=new Set();let n=0;
-    o.records.forEach(x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date||''))return;recs[x.date]=clean({b:x.base,e:x.extra,x:x.addHours!=null?x.addHours:(x.extra==='EXTRA_OT'?x.extraHours:0),p:x.loc,pt:x.locText,l:x.leave,m:x.memo});touched.add(x.date.slice(0,7));n++});
+    o.records.forEach(x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date||''))return;recs[x.date]=clean({b:x.base,es:Array.isArray(x.extras)?x.extras:undefined,e:x.extra,x:x.addHours!=null?x.addHours:(x.extra==='EXTRA_OT'?x.extraHours:0),p:x.loc,pt:x.locText,l:x.leave,m:x.memo});touched.add(x.date.slice(0,7));n++});
     if(o.leave&&o.leave.y){leaveData=cleanLeave(o.leave);saveLeave()}
     render();touched.forEach(persist);toast(n+'건의 기록을 불러왔어요')}
   catch(err){toast('올바른 백업 파일이 아니에요')}};
@@ -664,7 +674,7 @@ const cleanM=d=>{const o={full:d.full!==false};if(d.other!=null&&d.other!=='')o.
 const incOf=k=>pay.s.inc[k]!==false;
 function payCalc(y=Y,m=M){
   const ym=ymKey(y,m),pm=pay.m[ym]||{full:true};let otH=0,nightH=0;
-  inMonth(ym).forEach(([,r])=>{if(r.e&&incOf(r.e))otH+=itemH(r);if(r.x&&incOf('EXTRA_OT'))otH+=r.x;if(r.e==='NIGHT'||r.e==='NIGHT_4')nightH+=itemH(r)});
+  inMonth(ym).forEach(([,r])=>{ES(r).forEach(k=>{if(incOf(k))otH+=TMAP[k].h;if(k==='NIGHT'||k==='NIGHT_4')nightH+=TMAP[k].h});if(r.x&&incOf('EXTRA_OT'))otH+=r.x});
   const rate=pay.s.rate,ot=Math.round(otH*rate),night=Math.round(nightH*0.5*rate);
   const fullOn=pm.full!==false,full=fullOn?pay.s.full:0;
   const other=pm.other||0;

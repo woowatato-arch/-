@@ -31,7 +31,8 @@ class WorkRepository(context: Context) {
                     JSONObject()
                         .put("date", r.date.toString())
                         .put("base", r.baseWork)
-                        .put("extra", r.extra?.name ?: JSONObject.NULL)
+                        .put("extra", r.extras.firstOrNull()?.name ?: JSONObject.NULL)
+                        .put("extras", JSONArray(r.extras.map { it.name }))
                         .put("extraHours", r.extraHours)
                         .put("addHours", r.customHours)
                         .put("loc", r.location?.name ?: JSONObject.NULL)
@@ -56,8 +57,14 @@ class WorkRepository(context: Context) {
                 val date = LocalDate.parse(o.getString("date"))
                 val rawExtra = if (o.isNull("extra")) null
                 else runCatching { ExtraWork.valueOf(o.getString("extra")) }.getOrNull()
+                // 여러 개 고른 항목(extras). 예전 기록은 extra 하나 → 목록으로 옮김
                 // 예전 '추가 잔업' 선택 기록은 추가 시간으로 옮김
-                val extra = rawExtra?.takeIf { !it.custom }
+                val arrExtras = o.optJSONArray("extras")
+                val extras = if (arrExtras != null) {
+                    (0 until arrExtras.length()).mapNotNull { runCatching { ExtraWork.valueOf(arrExtras.getString(it)) }.getOrNull() }
+                } else {
+                    listOfNotNull(rawExtra)
+                }.filter { !it.custom }.distinct().sortedBy { it.ordinal }
                 val add = when {
                     o.has("addHours") -> o.optDouble("addHours", 0.0)
                     rawExtra?.custom == true -> o.optDouble("extraHours", 0.0)
@@ -66,7 +73,7 @@ class WorkRepository(context: Context) {
                 result[date] = DayRecord(
                     date = date,
                     baseWork = o.optBoolean("base", false),
-                    extra = extra,
+                    extras = extras,
                     memo = o.optString("memo", ""),
                     customHours = clampAddHours(add),
                     location = if (o.isNull("loc")) null
@@ -90,7 +97,7 @@ class WorkRepository(context: Context) {
                     .append(csv(r.locationName)).append(',')
                     .append(r.leave?.label ?: "").append(',')
                     .append(hoursNumber(r.baseHours)).append(',')
-                    .append(csv(listOfNotNull(r.extra?.label, if (r.customHours > 0) "추가 잔업 ${hoursNumber(r.customHours)}h" else null).joinToString(" + "))).append(',')
+                    .append(csv((r.extras.map { it.label } + listOfNotNull(if (r.customHours > 0) "추가 잔업 ${hoursNumber(r.customHours)}h" else null)).joinToString(" + "))).append(',')
                     .append(hoursNumber(r.extraHours)).append(',')
                     .append(hoursNumber(r.totalHours)).append(',')
                     .append(csv(r.memo)).append('\n')

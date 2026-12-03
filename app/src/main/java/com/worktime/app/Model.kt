@@ -8,7 +8,7 @@ const val BASE_HOURS = 8.0
 const val BASE_TIME_TEXT = "08:30 ~ 17:30"
 
 /**
- * 추가근무 항목 (하루에 하나만 선택)
+ * 추가근무 항목 (하루에 여러 개 선택 가능)
  * custom = 시간을 그날그날 직접 입력하는 항목
  * old = 예전 항목. 선택 목록에는 안 나오고 이미 입력한 기록 표시용
  */
@@ -69,7 +69,8 @@ enum class Leave(val label: String, val short: String, val days: Double, val ann
 data class DayRecord(
     val date: LocalDate,
     val baseWork: Boolean,
-    val extra: ExtraWork?,
+    /** 고른 추가근무 항목 (여러 개 가능) */
+    val extras: List<ExtraWork> = emptyList(),
     val memo: String = "",
     /** 추가 잔업 시간: 다른 항목과 함께 더해짐 */
     val customHours: Double = 0.0,
@@ -96,7 +97,8 @@ data class DayRecord(
     /** 유급휴가 일수 (모든 휴가) */
     val paidLeaveDays: Double get() = leave?.days ?: 0.0
     /** 고른 항목의 시간 (추가 잔업 제외) */
-    val itemHours: Double get() = if (extra == null || extra.custom) 0.0 else extra.hours
+    val itemHours: Double get() = extras.filter { !it.custom }.sumOf { it.hours }
+    val hasExtra: Boolean get() = extras.isNotEmpty() || customHours > 0
     val extraHours: Double get() = itemHours + customHours
     val totalHours: Double get() = baseHours + extraHours
 }
@@ -168,7 +170,7 @@ data class Summary(
     companion object {
         fun of(records: List<DayRecord>): Summary {
             val counts = ExtraWork.entries.associateWith { type ->
-                if (type.custom) records.count { it.customHours > 0 } else records.count { it.extra == type }
+                if (type.custom) records.count { it.customHours > 0 } else records.count { type in it.extras }
             }
             return Summary(
                 workDays = records.count { it.totalHours > 0 },
@@ -178,7 +180,7 @@ data class Summary(
                 extraCounts = counts,
                 extraHoursBy = ExtraWork.entries.associateWith { type ->
                     if (type.custom) records.sumOf { it.customHours }
-                    else records.filter { it.extra == type }.sumOf { it.itemHours }
+                    else records.count { type in it.extras } * type.hours
                 },
             )
         }

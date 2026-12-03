@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -65,7 +67,7 @@ enum class WorkGroup(val label: String, val color: Color) {
     OT("잔업", Color(0xFFE65100)),
     EARLY_OT("조출+잔업", Color(0xFFC62828)),
     CAN("캔 작업", Color(0xFF6A1B9A)),
-    SPECIAL("야간·휴무", Color(0xFF00695C)),
+    SPECIAL("야간·휴일", Color(0xFF00695C)),
     CUSTOM("직접 입력", Color(0xFF5D4037)),
 }
 
@@ -158,7 +160,7 @@ fun CalendarScreen(vm: WorkViewModel) {
         val days = month.lengthOfMonth()
         val rows = (offset + days + 6) / 7
         for (r in 0 until rows) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 for (c in 0 until 7) {
                     val day = r * 7 + c - offset + 1
                     if (day in 1..days) {
@@ -222,7 +224,8 @@ fun DayCell(
     }
     Column(
         modifier
-            .height(CELL_HEIGHT)
+            .heightIn(min = CELL_HEIGHT)
+            .fillMaxHeight()
             .padding(2.dp)
             .clip(shape)
             .background(bg)
@@ -252,15 +255,20 @@ fun DayCell(
             } else {
                 if (record.leave == Leave.HALF) Text("반차", fontSize = 10.sp, color = LeaveTeal, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
                 if (record.extraHours > 0) {
-                    val label = record.extra?.let { it.short + if (record.customHours > 0) "+추" else "" } ?: "추가잔업"
-                    Text(
-                        label,
-                        fontSize = 10.sp,
-                        color = OvertimeRed,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 12.sp,
-                        maxLines = 1,
-                    )
+                    // 잔업별로 한 줄씩 (4개 이상이면 2개 + '외 n개')
+                    val names = record.extras.map { it.short } +
+                        listOfNotNull(if (record.customHours > 0) "추가" + formatHours(record.customHours) else null)
+                    val shown = if (names.size > 3) names.take(2) + "외 ${names.size - 2}개" else names
+                    shown.forEach { label ->
+                        Text(
+                            label,
+                            fontSize = 10.sp,
+                            color = OvertimeRed,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 11.sp,
+                            maxLines = 1,
+                        )
+                    }
                     Text(
                         "+" + formatHours(record.extraHours),
                         fontSize = 12.sp,
@@ -315,7 +323,7 @@ fun DayEditDialog(
     onDelete: () -> Unit,
 ) {
     var baseWork by remember { mutableStateOf(existing?.baseWork ?: true) }
-    var extra by remember { mutableStateOf(existing?.extra) }
+    var extras by remember { mutableStateOf(existing?.extras ?: emptyList()) }
     var memo by remember { mutableStateOf(existing?.memo ?: "") }
     var customHours by remember {
         mutableStateOf(existing?.customHours ?: 0.0)
@@ -327,15 +335,16 @@ fun DayEditDialog(
     var savedMsg by remember {
         mutableStateOf(if (existing != null) "저장된 기록이에요 · 버튼을 누르면 바로 바뀌어요" else "버튼을 누르면 바로 저장돼요")
     }
-    val total = DayRecord(date, baseWork, extra, customHours = customHours, leave = leave).totalHours
-    val choices = ExtraWork.entries.filter { !it.custom && (!it.old || it == existing?.extra) }
+    val current = DayRecord(date, baseWork, extras, customHours = customHours, leave = leave)
+    val total = current.totalHours
+    val choices = ExtraWork.entries.filter { !it.custom && (!it.old || existing?.extras?.contains(it) == true) }
     val dow = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
 
     // 버튼을 누를 때마다 바로 저장
     fun commit() {
         onSave(
             DayRecord(
-                date, baseWork, extra, memo.trim(),
+                date, baseWork, extras.sortedBy { it.ordinal }, memo.trim(),
                 customHours = customHours,
                 location = location,
                 locationText = if (location == WorkLocation.ETC) locationText.trim().take(40) else "",
@@ -397,9 +406,9 @@ fun DayEditDialog(
                     }
                 }
 
-                Text("추가근무 (하나만 · 다시 누르면 해제)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                WorkButton("추가근무 없음", null, extra == null, Color.Gray, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    extra = null; commit()
+                Text("추가근무 (여러 개 선택 가능 · 다시 누르면 해제)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                WorkButton("추가근무 없음", null, extras.isEmpty(), Color.Gray, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    extras = emptyList(); commit()
                 }
                 WorkGroup.entries.forEach { g ->
                     val items = choices.filter { it.group() == g }
@@ -417,16 +426,44 @@ fun DayEditDialog(
                                     WorkButton(
                                         title = type.label,
                                         sub = if (type.custom) "직접 입력" else "+${formatHours(type.hours)}",
-                                        selected = extra == type,
+                                        selected = type in extras,
                                         color = g.color,
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        extra = if (extra == type) null else type
+                                        extras = if (type in extras) extras - type else extras + type
                                         commit()
                                     }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
+                        }
+                    }
+                }
+
+                if (current.hasExtra) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFFEBEE))
+                            .padding(10.dp)
+                    ) {
+                        extras.sortedBy { it.ordinal }.forEach { t ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(t.label, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text("+${formatHours(t.hours)}", fontSize = 13.sp, color = OvertimeRed)
+                            }
+                        }
+                        if (customHours > 0) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Text("추가 잔업", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text("+${formatHours(customHours)}", fontSize = 13.sp, color = OvertimeRed)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                            Text("잔업 합계", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("+${formatHours(current.extraHours)}", fontWeight = FontWeight.Bold, color = OvertimeRed)
                         }
                     }
                 }

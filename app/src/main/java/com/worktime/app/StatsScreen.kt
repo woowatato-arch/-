@@ -192,9 +192,10 @@ private fun DailyRow(r: DayRecord) {
                 if (r.locationName.isNotBlank()) add(r.locationName)
                 r.leave?.let { add(it.label) }
                 if (r.baseWork) add("기본 ${formatHours(r.baseHours)}")
-                r.extra?.let { add("${it.label} +${formatHours(r.itemHours)}") }
+                r.extras.forEach { add("${it.label} +${formatHours(it.hours)}") }
                 if (r.customHours > 0) add("추가 잔업 +${formatHours(r.customHours)}")
-                if (!r.baseWork && r.extra == null && r.customHours == 0.0 && r.leave == null) add("휴무")
+                if (r.extras.size + (if (r.customHours > 0) 1 else 0) > 1) add("잔업 합계 +${formatHours(r.extraHours)}")
+                if (!r.baseWork && !r.hasExtra && r.leave == null) add("휴무")
             }
             Text(parts.joinToString(" · "))
             if (r.memo.isNotBlank()) {
