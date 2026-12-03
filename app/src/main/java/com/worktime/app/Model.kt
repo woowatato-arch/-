@@ -27,7 +27,7 @@ enum class ExtraWork(
     EARLY_OVERTIME("조출+잔업(2h)", "조출잔2", 4.5),
     CAN_OVERTIME("캔잔업", "캔잔업", 3.5),
     EARLY_CAN("조출+캔잔업", "조출캔", 4.5),
-    NIGHT("야간근무(7h)", "야간7", 7.0),
+    NIGHT("야간근무(10.5h)", "야간10.5", 10.5),
     NIGHT_4("야간근무(4h)", "야간4", 4.0),
     HOLIDAY_WORK("휴일근무", "휴일근무", 12.0),
     EXTRA_OT("추가 잔업", "추가잔업", 0.0, custom = true),
