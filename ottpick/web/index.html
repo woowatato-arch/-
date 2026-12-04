@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘 뭐 볼까</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 극장 매표소 직원처럼 다정하고 빠르게. IDEA: 영화관 매표소와 입장권.
+   PICTURE: 붉은 막 위의 큰 제목, 유형은 커다란 네 글자, 추천작은 절취선 있는 티켓.
+   COLOUR/TYPE: 커튼 레드, 팝콘 옐로, 잉크. Black Han Sans(포스터 글씨) + Noto Sans KR.
+   LAYOUT: 3단계 화면, 한 열 중심, 넓으면 티켓 2열. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170f13);--ink:light-dark(#21171c,#f6eef1);--mute:light-dark(#6d6066,#b7a8ae);--line:light-dark(#eadfe3,#33252b);--card:light-dark(#fff,#21161b);--red:#a3122a;--red2:#7c0b1e;--pop:#ffc93c;--soft:light-dark(#fff4d6,#2c2210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.dsp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button,a.btn{font:inherit;cursor:pointer;min-height:44px;border-radius:12px}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(5vw,16px)}
+.go{background:var(--pop);color:#21171c;border:0;padding:12px 24px;font-weight:700;font-size:17px}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:none;border:1.5px solid var(--line);color:var(--ink);padding:10px 18px}
+[data-page]{display:none}[data-page].on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.steps{display:flex;gap:6px;justify-content:center;padding:12px 16px;background:var(--red2);color:#f4d5db;font-size:14px;flex-wrap:wrap}
+.steps a{color:inherit;text-decoration:none;padding:4px 12px;border-radius:99px}
+.steps a.on{background:var(--pop);color:#21171c;font-weight:700}
+.steps a[aria-disabled=true]{opacity:.5;pointer-events:none}
+</style>
+<nav class="steps" aria-label="단계">
+  <a href="#start" data-s="start">1 제목</a>
+  <a href="#type" data-s="type">2 MBTI 분석</a>
+  <a href="#picks" data-s="picks">3 OTT별 추천</a>
+</nav>
+
+<!-- 1. 제목 페이지 -->
+<style>
+.hero{background:radial-gradient(120% 90% at 50% 0%,#c8233e 0%,var(--red) 45%,var(--red2) 100%);color:#fff;position:relative;overflow:hidden;padding:clamp(40px,7vw,88px) 0 clamp(36px,5vw,64px);text-align:center}
+.hero::before,.hero::after{content:"";position:absolute;top:0;bottom:0;width:clamp(28px,7vw,90px);background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 10px,rgba(255,255,255,.05) 10px 22px)}
+.hero::before{left:0}.hero::after{right:0}
+.hero h1{font-size:clamp(48px,11vw,104px);letter-spacing:-.01em;color:#fff;text-shadow:0 4px 0 var(--red2)}
+.hero h1 span{display:block;font-size:.42em;color:var(--pop);text-shadow:none;margin-bottom:8px}
+.hero p{max-width:34em;margin:18px auto 0;color:#ffe3e8;font-size:17px}
+.pick{padding:36px 0 56px}
+.pick h2{font-size:28px;margin-bottom:6px}
+.pick .sub{color:var(--mute);margin:0 0 18px}
+.grid16{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:560px}
+.grid16 button{background:var(--card);border:1.5px solid var(--line);color:var(--ink);font-family:"Black Han Sans",sans-serif;font-size:20px;letter-spacing:.04em;padding:10px 0}
+.grid16 button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.quiz{margin-top:22px;border:1.5px dashed var(--line);border-radius:16px;padding:6px 18px;max-width:560px}
+.quiz summary{cursor:pointer;padding:12px 0;font-weight:700}
+.q{margin:6px 0 16px}.q p{margin:0 0 8px}
+.q .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q button{background:var(--card);border:1.5px solid var(--line);color:var(--ink);padding:8px 10px;font-size:15px;text-align:left}
+.q button[aria-pressed=true]{border-color:var(--red);background:var(--soft)}
+.startrow{display:flex;gap:14px;align-items:center;margin-top:24px;flex-wrap:wrap}
+.startrow small{color:var(--mute)}
+</style>
+<section data-page="start">
+  <header class="hero">
+    <div class="wrap">
+      <h1><span>내 성향으로 고르는 OTT 큐레이션</span>오늘 뭐 볼까</h1>
+      <p>MBTI 유형으로 시청 취향을 읽고, 넷플릭스·티빙·쿠팡플레이·디즈니+·웨이브에서 지금 볼 작품을 다섯 편씩 골라 드려요.</p>
+    </div>
+  </header>
+  <div class="wrap pick">
+    <h2>내 MBTI 고르기</h2>
+    <p class="sub">유형을 알고 있다면 바로 눌러 주세요.</p>
+    <div class="grid16" id="grid16"></div>
+    <details class="quiz" id="quiz">
+      <summary>MBTI를 모르겠어요, 네 문항으로 알아볼게요</summary>
+      <div id="qs"></div>
+    </details>
+    <div class="startrow">
+      <button class="go" id="toType" disabled>내 취향 분석하기</button>
+      <small id="chosen">아직 선택한 유형이 없어요</small>
+    </div>
+  </div>
+</section>
+
+<!-- 2. MBTI 분석 페이지 -->
+<style>
+.an{padding:clamp(28px,5vw,56px) 0 56px}
+.big{display:flex;gap:clamp(4px,1.5vw,12px);margin-bottom:14px}
+.big b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(56px,15vw,132px);line-height:1;background:var(--red);color:#fff;border-radius:14px;padding:.08em .16em;flex:1;text-align:center;max-width:150px}
+.big b:nth-child(even){background:var(--pop);color:#21171c}
+.an h2{font-size:clamp(32px,5vw,48px)}
+.an .lead{font-size:18px;margin:10px 0 28px;max-width:38em}
+.axes{display:grid;gap:12px;max-width:720px}
+.ax{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 16px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.ax b{font-size:17px}.ax span{color:var(--mute)}
+.ax .bar{grid-column:1/-1;display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line)}
+.ax .bar i{display:block;background:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 30px}
+.chips span{background:var(--soft);border:1.5px solid var(--pop);padding:6px 14px;border-radius:99px;font-weight:700}
+.an h3{margin:30px 0 0;font-size:19px}
+.note{color:var(--mute);font-size:14px}
+@media(max-width:600px){.ax{grid-template-columns:1fr}}
+</style>
+<section data-page="type">
+  <div class="wrap an">
+    <div class="big" id="big"></div>
+    <h2 id="nick"></h2>
+    <p class="lead" id="lead"></p>
+    <div class="axes" id="axes"></div>
+    <h3>잘 맞는 장르</h3>
+    <div class="chips" id="chips"></div>
+    <div class="startrow">
+      <button class="go" id="toPicks">OTT별 추천 보기</button>
+      <button class="ghost" id="back1">유형 다시 고르기</button>
+    </div>
+    <p class="note">MBTI는 재미로 보는 성향 지표예요. 별점을 매기면 추천 순서가 내 취향대로 바뀝니다.</p>
+  </div>
+</section>
+
+<!-- 3. OTT별 추천 페이지 -->
+<style>
+.pk{padding:clamp(24px,4vw,48px) 0 64px}
+.pk h2{font-size:clamp(30px,4.6vw,44px)}
+.pk .sub{color:var(--mute);margin:8px 0 18px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:18px}
+.tabs button{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tabs button i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr));gap:16px}
+.tk{display:grid;grid-template-columns:118px minmax(0,1fr);background:var(--card);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;position:relative}
+.tk.moved{animation:pop .5s ease}
+@keyframes pop{from{transform:translateY(-6px);box-shadow:0 0 0 3px var(--pop)}to{transform:none;box-shadow:none}}
+.ps{background:linear-gradient(160deg,var(--c),color-mix(in srgb,var(--c) 45%,#000));color:#fff;padding:12px 10px;display:flex;flex-direction:column;justify-content:space-between;border-right:2px dashed var(--bg);position:relative}
+.ps .rk{font-family:"Black Han Sans",sans-serif;font-size:36px;line-height:1}
+.ps .pt{font-family:"Black Han Sans",sans-serif;font-size:17px;line-height:1.2;word-break:keep-all}
+.ps .on{font-size:12px;opacity:.85}
+.bd{padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.bd h3{margin:0;font-size:19px;line-height:1.3;word-break:keep-all}
+.bd h3 small{font-weight:400;color:var(--mute);font-size:14px;margin-left:6px;white-space:nowrap}
+.bd p{margin:0;color:var(--mute);font-size:15px}
+.tg{display:flex;flex-wrap:wrap;gap:6px}.tg span{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+.rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;font-size:14px;margin-top:4px}
+.rows>span:nth-child(odd){color:var(--mute);white-space:nowrap}
+.st{position:relative;display:inline-block;font-size:18px;letter-spacing:2px;color:var(--line);white-space:nowrap}
+.st::after{content:"★★★★★";position:absolute;left:0;top:0;width:var(--v);overflow:hidden;color:var(--pop)}
+.st em{font-style:normal;color:var(--ink);font-size:14px;letter-spacing:0;margin-left:6px}
+.my{display:flex;align-items:center;flex-wrap:wrap}
+.my button{background:none;border:0;min-height:40px;width:34px;font-size:24px;color:var(--line);padding:0;border-radius:8px}
+.my button.f{color:var(--red)}
+.my small{color:var(--mute);margin-left:4px}
+.watch{margin-top:6px;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;background:var(--c);color:#fff;text-decoration:none;padding:10px 16px;font-weight:700}
+.foot{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+@media(max-width:420px){.tk{grid-template-columns:92px minmax(0,1fr)}.ps .pt{font-size:15px}}
+</style>
+<section data-page="picks">
+  <div class="wrap pk">
+    <h2 id="pkTitle"></h2>
+    <p class="sub">내 별점이 높은 순으로, 별점이 없으면 취향 적중도 순으로 정렬해요. 시청 버튼을 누르면 해당 OTT에서 작품을 바로 찾아 열어 줍니다.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <button class="ghost" id="clearR">내 별점 모두 지우기</button>
+      <button class="ghost" id="restart">처음으로</button>
+    </div>
+    <p class="note">작품 목록은 2026년 12월 기준으로 정리했어요. OTT 제공 여부는 계약에 따라 바뀔 수 있습니다.</p>
+  </div>
+</section>
+
+<script>
+{
+const OTT={
+  nf:{n:'넷플릭스',c:'#d40812',u:'https://www.netflix.com/search?q='},
+  tv:{n:'티빙',c:'#ff153c',u:'https://www.tving.com/search?keyword='},
+  cp:{n:'쿠팡플레이',c:'#3b3f4a',u:'https://www.coupangplay.com/search?query='},
+  dp:{n:'디즈니+',c:'#0b2f7a',u:'https://www.disneyplus.com/search?q='},
+  wv:{n:'웨이브',c:'#1351f9',u:'https://www.wavve.com/search?searchWord='}
+};
+const T=[
+['nf','오징어 게임',2021,'스릴러 드라마','벼랑 끝 사람들이 목숨을 건 게임에 들어선다'],
+['nf','더 글로리',2022,'스릴러 드라마','오랜 시간 준비한 학교폭력 피해자의 복수극'],
+['nf','킹덤',2019,'시대극 스릴러 판타지','역병이 번진 조선, 왕좌를 둘러싼 생존 싸움'],
+['nf','흑백요리사',2024,'예능 다큐','무명 셰프와 스타 셰프가 맞붙는 요리 서바이벌'],
+['nf','폭싹 속았수다',2025,'드라마 로맨스 시대극','제주에서 시작된 한 부부의 사계절 같은 일생'],
+['nf','이상한 변호사 우영우',2022,'직업물 드라마 코미디','자기만의 방식으로 사건을 푸는 신입 변호사'],
+['nf','기묘한 이야기',2016,'판타지 미스터리 청춘','작은 마을 아이들이 마주한 뒤집힌 세계'],
+['nf','웬즈데이',2022,'미스터리 코미디 판타지','기숙학교 연쇄 사건을 쫓는 시니컬한 소녀'],
+['nf','블랙 미러',2011,'판타지 스릴러','기술이 바꿔 놓은 가까운 미래의 섬뜩한 단편들'],
+['nf','케이팝 데몬 헌터스',2025,'애니 액션 판타지','무대 위 아이돌이자 밤에는 악령 사냥꾼'],
+['nf','피지컬: 100',2023,'예능','몸 하나로 겨루는 최강 피지컬 서바이벌'],
+['nf','퀸스 갬빗',2020,'드라마 시대극','체스 천재 소녀의 고독한 성장기'],
+['nf','나의 아저씨',2018,'드라마','지친 두 사람이 서로를 알아보고 버텨 내는 이야기'],
+['tv','환승연애',2021,'예능 로맨스','헤어진 연인들이 한 집에서 다시 마주한다'],
+['tv','여고추리반',2021,'예능 미스터리','학교에 숨은 비밀을 파헤치는 추리 예능'],
+['tv','술꾼도시여자들',2021,'코미디 드라마','하루 끝을 술 한잔으로 마무리하는 세 친구'],
+['tv','유미의 세포들',2021,'로맨스 코미디 애니','머릿속 세포들이 대신 들려주는 연애 이야기'],
+['tv','피라미드 게임',2024,'스릴러 청춘','투표로 계급이 정해지는 교실의 생존 게임'],
+['tv','선재 업고 튀어',2024,'로맨스 판타지 청춘','최애를 살리려 과거로 돌아간 팬의 이야기'],
+['tv','응답하라 1988',2015,'드라마 코미디 시대극','쌍문동 골목 다섯 가족의 그 시절'],
+['tv','슬기로운 의사생활',2020,'직업물 드라마','오래된 친구 다섯 의사의 병원 일상'],
+['tv','이재, 곧 죽습니다',2023,'판타지 스릴러 드라마','죽음을 열두 번 겪어야 하는 남자'],
+['tv','몸값',2022,'스릴러 범죄','지진으로 무너진 건물 안의 위험한 거래'],
+['tv','크라임씬 리턴즈',2024,'예능 미스터리','출연자 모두가 용의자인 추리 롤플레이'],
+['tv','비밀의 숲',2017,'범죄 미스터리 직업물','감정 없는 검사와 형사가 쫓는 부패의 고리'],
+['cp','SNL 코리아',2021,'예능 코미디','매주 바뀌는 호스트와 날 선 생방송 풍자'],
+['cp','소년시대',2023,'코미디 청춘 시대극','1989년 충청도, 얼떨결에 싸움짱이 된 소년'],
+['cp','안나',2022,'스릴러 드라마','작은 거짓말로 다른 사람의 삶을 살게 된 여자'],
+['cp','어느 날',2021,'범죄 직업물 미스터리','하룻밤 사이 살인 용의자가 된 대학생'],
+['cp','가족계획',2024,'액션 스릴러 코미디','특수 능력을 숨긴 가족의 수상한 응징'],
+['cp','직장인들',2025,'코미디 예능','회사 생활을 그대로 옮긴 즉흥 오피스 코미디'],
+['cp','미끼',2023,'범죄 스릴러','죽은 줄 알았던 사기꾼을 다시 쫓는 형사'],
+['cp','사랑 이후에 오는 것들',2024,'로맨스 드라마','도쿄와 서울, 헤어진 연인의 엇갈린 기억'],
+['cp','유니콘',2022,'코미디 직업물','스타트업 대표의 좌충우돌 시트콤'],
+['dp','무빙',2023,'액션 판타지 드라마','초능력을 숨긴 부모와 아이들의 이야기'],
+['dp','카지노',2022,'범죄 액션','필리핀 카지노 왕이 된 남자의 흥망'],
+['dp','킬러들의 쇼핑몰',2024,'액션 스릴러','삼촌이 남긴 쇼핑몰과 몰려드는 킬러들'],
+['dp','조명가게',2024,'미스터리 판타지 드라마','골목 끝 조명가게를 찾는 낯선 손님들'],
+['dp','삼식이 삼촌',2024,'시대극 드라마','전쟁 뒤 혼란기, 야망과 생존의 동행'],
+['dp','지배종',2024,'판타지 스릴러','인공 배양육 기업을 둘러싼 테러와 음모'],
+['dp','강남 비-사이드',2024,'범죄 스릴러','강남 뒷골목 실종 사건을 쫓는 세 사람'],
+['dp','쇼군',2024,'시대극 액션','전국시대 일본, 권력 다툼에 휘말린 이방인'],
+['dp','더 베어',2022,'드라마 직업물 코미디','형이 남긴 샌드위치 가게를 살리려는 셰프'],
+['dp','로키',2021,'판타지 액션 코미디','시간을 관리하는 기관에 붙잡힌 장난의 신'],
+['dp','만달로리안',2019,'판타지 액션','은하계 변두리를 떠도는 현상금 사냥꾼'],
+['dp','인사이드 아웃 2',2024,'애니 드라마 코미디','사춘기와 함께 찾아온 새로운 감정들'],
+['dp','엘리멘탈',2023,'애니 로맨스','불과 물, 섞일 수 없는 둘의 만남'],
+['wv','약한영웅 Class 1',2022,'청춘 액션 드라마','공부만 하던 모범생이 폭력에 맞서는 법'],
+['wv','거래',2023,'범죄 스릴러 청춘','친구를 납치한 스무 살들의 어긋난 계획'],
+['wv','박하경 여행기',2023,'드라마','토요일 하루만 떠나는 국어 교사의 여행'],
+['wv','피의 게임',2021,'예능 스릴러','배신과 연합이 오가는 두뇌 서바이벌'],
+['wv','국가수사본부',2023,'다큐 범죄','실제 강력 사건 현장을 따라가는 다큐'],
+['wv','모범택시',2021,'범죄 액션','법이 놓친 피해자를 대신하는 복수 대행'],
+['wv','열혈사제',2019,'코미디 범죄 액션','다혈질 신부의 거침없는 정의 구현'],
+['wv','악귀',2023,'미스터리 스릴러 판타지','악귀에 씐 청년과 그를 지키려는 교수'],
+['wv','런닝맨',2010,'예능 코미디','매주 새로운 미션, 이름표 떼기의 전설'],
+['wv','나 혼자 산다',2013,'예능','혼자 사는 스타들의 꾸밈없는 일상'],
+['wv','그것이 알고싶다',1992,'다큐 미스터리 범죄','풀리지 않은 사건을 끝까지 추적한다']
+].map(([o,t,y,g,d])=>({o,t,y,g:g.split(' '),d}));
+
+const LW={
+ E:{예능:3,코미디:2,액션:2,로맨스:1},I:{드라마:2,미스터리:2,판타지:1,다큐:1,애니:1},
+ S:{범죄:2,직업물:2,시대극:2,다큐:1,예능:1},N:{판타지:3,미스터리:2,애니:1,스릴러:1},
+ T:{스릴러:3,범죄:2,미스터리:1,직업물:1,다큐:2},F:{로맨스:3,드라마:3,청춘:2,애니:1},
+ J:{직업물:2,시대극:1,미스터리:1,다큐:1,범죄:1},P:{코미디:3,액션:2,청춘:1,예능:1,판타지:1}
+};
+const AX=[
+ ['E','I','에너지','함께 보며 수다 떨기 좋은 화제작과 예능','혼자 불 끄고 몰입하는 긴 호흡의 이야기'],
+ ['S','N','인식','현실에 발붙인 사실적인 설정과 디테일','상상력 넘치는 세계관과 숨은 상징'],
+ ['T','F','판단','논리가 맞는 전개와 두뇌 싸움','인물의 감정선과 관계의 변화'],
+ ['J','P','생활','짜임새 있게 완결되는 구조','예측불가 전개, 가볍게 즐기는 재미']
+];
+const NICK={
+ ISTJ:['기록하는 감상가','잘 짜인 직업물과 사건 해결극을 처음부터 끝까지 정주행하는 타입이에요.'],
+ ISFJ:['다정한 수호자','사람 냄새 나는 가족극과 일상 드라마에 마음이 머무는 타입이에요.'],
+ INFJ:['의미를 찾는 관객','여운이 긴 이야기를 좋아하고, 장면 속 상징을 오래 곱씹는 타입이에요.'],
+ INTJ:['치밀한 설계자','반전과 세계관 설정이 탄탄해야 끝까지 보는 타입이에요.'],
+ ISTP:['조용한 관찰자','군더더기 없는 범죄·액션물과 장인의 디테일에 끌리는 타입이에요.'],
+ ISFP:['감성 수집가','영상미와 분위기가 좋은 잔잔한 작품을 아껴 보는 타입이에요.'],
+ INFP:['다정한 몽상가','판타지 세계와 성장 서사에 깊이 빠져드는 타입이에요.'],
+ INTP:['설정 분석가','SF와 미스터리를 보며 떡밥과 설정을 파고드는 타입이에요.'],
+ ESTP:['스릴 승부사','속도감 있는 액션과 서바이벌에서 에너지를 얻는 타입이에요.'],
+ ESFP:['분위기 메이커','웃기고 신나는 예능과 코미디를 틀어 두는 타입이에요.'],
+ ENFP:['장르 탐험가','새로운 이야기라면 일단 눌러 보는, 로맨스와 판타지에 약한 타입이에요.'],
+ ENTP:['기발한 토론가','엉뚱한 설정과 풍자, 블랙코미디에 열광하는 타입이에요.'],
+ ESTJ:['정의로운 관리자','명쾌한 결말과 정의 구현이 있는 수사·법정물을 좋아하는 타입이에요.'],
+ ESFJ:['화제작 지킴이','다 같이 보고 이야기 나누기 좋은 로맨스와 가족극을 챙기는 타입이에요.'],
+ ENFJ:['따뜻한 이야기꾼','사람이 성장하고 서로 기대는 드라마에 울고 웃는 타입이에요.'],
+ ENTJ:['전략 지휘관','권력 게임과 치밀한 두뇌전을 즐기는 타입이에요.']
+};
+const QZ=[
+ ['주말 저녁, 더 끌리는 시청은?','친구들과 같이 보며 떠들기','혼자 불 끄고 몰입하기'],
+ ['작품을 고를 때 먼저 보는 건?','실화나 현실적인 배경','독특한 세계관과 설정'],
+ ['명작이라고 느끼는 순간은?','소름 돋는 반전과 논리','펑펑 울게 만드는 감정'],
+ ['평소 시청 습관은?','한 편씩 계획대로, 결말은 꼭 확인','끌리는 대로 이것저것 틀기']
+];
+
+let st={type:'',r:{},tab:'all'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('ottmbti')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('ottmbti',JSON.stringify({type:st.type,r:st.r}))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const key=x=>x.o+'|'+x.t;
+
+function weights(tp){const w={};for(const l of tp)for(const[g,v]of Object.entries(LW[l]))w[g]=(w[g]||0)+v;return w}
+function scored(tp){
+  const w=weights(tp);
+  const raw=T.map(x=>x.g.reduce((s,g)=>s+(w[g]||0),0)/Math.sqrt(x.g.length));
+  const lo=Math.min(...raw),hi=Math.max(...raw);
+  return T.map((x,i)=>({...x,m:Math.round((2.5+2.5*(raw[i]-lo)/(hi-lo||1))*2)/2}));
+}
+function picks(tp){
+  const all=scored(tp),out={};
+  for(const o in OTT)out[o]=all.filter(x=>x.o===o).sort((a,b)=>b.m-a.m||b.y-a.y).slice(0,5);
+  return out;
+}
+const pref=x=>st.r[key(x)]||x.m;
+const order=a=>a.slice().sort((p,q)=>pref(q)-pref(p)||(st.r[key(q)]?1:0)-(st.r[key(p)]?1:0)||q.m-p.m);
+
+/* 1. 제목 페이지 */
+const TYPES=['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'];
+$('grid16').innerHTML=TYPES.map(t=>`<button type="button" data-t="${t}" aria-pressed="false">${t}</button>`).join('');
+const ans=[null,null,null,null];
+$('qs').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="two">
+  <button type="button" data-q="${i}" data-a="0" aria-pressed="false">${q[1]}</button>
+  <button type="button" data-q="${i}" data-a="1" aria-pressed="false">${q[2]}</button></div></div>`).join('');
+function setType(t){
+  st.type=t;save();
+  for(const b of $('grid16').children)b.setAttribute('aria-pressed',b.dataset.t===t);
+  $('toType').disabled=!t;
+  $('chosen').textContent=t?`${t} · ${NICK[t][0]}`:'아직 선택한 유형이 없어요';
+  syncNav();
+}
+$('grid16').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setType(b.dataset.t)});
+$('qs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.dataset.q;ans[i]=+b.dataset.a;
+  for(const x of $('qs').querySelectorAll(`[data-q="${i}"]`))x.setAttribute('aria-pressed',x===b);
+  if(ans.every(a=>a!==null))setType(ans.map((a,k)=>AX[k][a]).join(''));
+});
+$('toType').addEventListener('click',()=>{location.hash='type'});
+
+/* 2. 분석 페이지 */
+function renderType(){
+  const t=st.type,[nick,lead]=NICK[t];
+  $('big').innerHTML=[...t].map(c=>`<b>${c}</b>`).join('');
+  $('nick').textContent=`${t}, ${nick}`;
+  $('lead').textContent=lead;
+  $('axes').innerHTML=AX.map(([a,b,name,da,db])=>{
+    const me=t.includes(a)?a:b,desc=me===a?da:db,pct=me===a?72:28;
+    return `<div class="ax"><b>${name} · ${me}</b><span>${desc}</span>
+      <div class="bar" aria-label="${a} 쪽 ${pct}%"><i style="width:${pct}%"></i></div></div>`;
+  }).join('');
+  const w=weights(t);
+  $('chips').innerHTML=Object.entries(w).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([g])=>`<span>${g}</span>`).join('');
+}
+$('toPicks').addEventListener('click',()=>{location.hash='picks'});
+$('back1').addEventListener('click',()=>{location.hash='start'});
+
+/* 3. 추천 페이지 */
+let P={};
+function renderTabs(){
+  const tabs=[['all','전체 TOP','#ffc93c'],...Object.entries(OTT).map(([k,v])=>[k,v.n,v.c])];
+  $('tabs').innerHTML=tabs.map(([k,n,c])=>`<button type="button" role="tab" data-k="${k}" style="--c:${c}" aria-selected="${st.tab===k}"><i></i>${n}</button>`).join('');
+}
+function card(x,i){
+  const o=OTT[x.o],my=st.r[key(x)]||0;
+  return `<article class="tk" data-id="${esc(key(x))}" style="--c:${o.c}">
+    <div class="ps"><span class="rk">${i+1}</span><span class="pt">${esc(x.t)}</span><span class="on">${o.n}</span></div>
+    <div class="bd">
+      <h3>${esc(x.t)}<small>${x.y}</small></h3>
+      <p>${esc(x.d)}</p>
+      <div class="tg">${x.g.map(g=>`<span>${g}</span>`).join('')}</div>
+      <div class="rows">
+        <span>취향 적중도</span><span class="st" style="--v:${x.m/5*100}%">★★★★★<em>${x.m.toFixed(1)}</em></span>
+        <span>내 별점</span><span class="my" data-k="${esc(key(x))}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=my?'f':''}" aria-label="${n}점 주기" aria-pressed="${n===my}">★</button>`).join('')}<small>${my?my+'점':'아직 없음'}</small></span>
+      </div>
+      <a class="btn watch" href="${o.u+encodeURIComponent(x.t)}" target="_blank" rel="noopener">${o.n}에서 보기</a>
+    </div></article>`;
+}
+let lastMoved='';
+function renderList(){
+  const arr=st.tab==='all'?Object.values(P).flat():P[st.tab];
+  const o=order(arr);
+  $('list').innerHTML=o.map(card).join('');
+  if(lastMoved){const el=[...$('list').children].find(c=>c.dataset.id===lastMoved);if(el)el.classList.add('moved');lastMoved=''}
+}
+function renderPicks(){
+  P=picks(st.type);
+  $('pkTitle').textContent=`${st.type} ${NICK[st.type][0]}에게 추천하는 작품`;
+  renderTabs();renderList();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.k;renderTabs();renderList()});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.my button');if(!b)return;
+  const k=b.parentElement.dataset.k,n=+b.dataset.n;
+  if(st.r[k]===n)delete st.r[k];else st.r[k]=n;
+  save();lastMoved=k;renderList();
+  const el=[...$('list').children].find(c=>c.dataset.id===k);
+  el?.querySelector(`.my button[data-n="${Math.min(n,5)}"]`)?.focus({preventScroll:true});
+  el?.scrollIntoView({block:'nearest',behavior:'smooth'});
+});
+$('clearR').addEventListener('click',()=>{st.r={};save();renderList()});
+$('restart').addEventListener('click',()=>{location.hash='start';scrollTo(0,0)});
+
+/* 화면 전환 */
+function syncNav(){
+  for(const a of document.querySelectorAll('.steps a')){
+    if(a.dataset.s!=='start')a.setAttribute('aria-disabled',!st.type);
+  }
+}
+function route(){
+  let h=location.hash.slice(1)||'start';
+  if(!['start','type','picks'].includes(h))h='start';
+  if(h!=='start'&&!st.type)h='start';
+  for(const s of document.querySelectorAll('[data-page]'))s.classList.toggle('on',s.dataset.page===h);
+  for(const a of document.querySelectorAll('.steps a'))a.classList.toggle('on',a.dataset.s===h);
+  if(h==='type')renderType();
+  if(h==='picks')renderPicks();
+  scrollTo(0,0);
+}
+addEventListener('hashchange',route);
+setType(st.type&&NICK[st.type]?st.type:'');
+route();
+}
+</script>
+</body>
+</html>
