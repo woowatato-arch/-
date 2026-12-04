@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F5F2EC">
-<title>펜노트 · 다이어트 주사 관리</title>
+<title>시환의 다이어트일기</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
@@ -119,7 +119,7 @@ svg text{font-family:inherit}
 </head>
 <body>
 <div class="app">
-  <header class="top"><h1 id="title">펜노트</h1><span class="sub" id="today"></span></header>
+  <header class="top"><h1 id="title">시환의 다이어트일기</h1><span class="sub" id="today"></span></header>
   <main id="view"></main>
 </div>
 <button class="fab" id="fab" aria-label="투약 기록"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -134,7 +134,7 @@ svg text{font-family:inherit}
 
 <script>
 /* =========================================================
-   펜노트 — 마운자로·위고비 개인 투약/펜 관리
+   시환의 다이어트일기 — 마운자로·위고비 개인 투약/펜 관리
    데이터는 이 기기(localStorage)에만 저장됩니다.
    ========================================================= */
 const KEY='pennote.v1';
@@ -239,7 +239,7 @@ function renderTabs(){document.getElementById('tabs').innerHTML=TABS.map(([k,l,i
 function go(k){tab=k;render();window.scrollTo(0,0);}
 function render(){
   const n=new Date();document.getElementById('today').textContent=`${n.getMonth()+1}월 ${n.getDate()}일 ${WK[n.getDay()]}요일`;
-  document.getElementById('title').textContent={home:S.settings.name?`${S.settings.name}님의 펜노트`:'펜노트',log:'기록',pens:'펜 관리',body:'인바디',stats:'사용 실적',set:'설정'}[tab];
+  document.getElementById('title').textContent={home:'시환의 다이어트일기',log:'기록',pens:'펜 관리',body:'인바디',stats:'사용 실적',set:'설정'}[tab];
   renderTabs();
   document.getElementById('view').innerHTML={home:vHome,log:vLog,pens:vPens,body:vBody,stats:vStats,set:vSet}[tab]();
   document.getElementById('fab').classList.toggle('hidden',tab==='set');
@@ -256,7 +256,7 @@ function vHome(){
    <li><span>체중 기록 <span class="faint">— 용량별 감량 실적에 쓰여요</span></span></li></ol>
    <div class="grid2"><button class="btn" onclick="penSheet()">펜 등록</button><button class="btn ghost" onclick="injSheet()">투약 기록</button></div>
    <button class="btn line block" style="margin-top:10px" onclick="loadDemo()">예시 데이터로 둘러보기</button></div>
-  <p class="note" style="padding:0 4px">펜노트는 기록용 도구이며 진단·처방을 대신하지 않아요. 용량 변경은 반드시 의료진과 상의하세요.</p>`;
+  <p class="note" style="padding:0 4px">시환의 다이어트일기는 기록용 도구이며 진단·처방을 대신하지 않아요. 용량 변경은 반드시 의료진과 상의하세요.</p>`;
   const due=nextDue(),now=new Date(),l=lastInj(),cp=currentPen();
   let hero;
   if(due){const pr=P(l.productId);const diff=dayDiff(due,now);const over=now>due;
@@ -466,7 +466,7 @@ function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
    <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
    <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="exportCSV()">투약·체중 CSV</button><button class="btn line" onclick="exportPensCSV()">펜 목록 CSV</button></div>
    <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
-  <div class="card"><h2>안내</h2><div class="note">펜노트는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>펜노트 v1.5</div></div>`;}
+  <div class="card"><h2>안내</h2><div class="note">시환의 다이어트일기는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>시환의 다이어트일기 v1.6</div></div>`;}
 function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
   return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
 function setS(k,v){S.settings[k]=v;save();}
@@ -858,7 +858,7 @@ function copySheet(name,text){window._exp=text;openSheet(`<h3>${esc(name)}</h3><
 function exportJSON(){download(`pennote-backup-${ymd(new Date())}.json`,JSON.stringify(S,null,1),'application/json');}
 function importJSON(f){if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.pens||!d.injections)throw 0;d.inbody=d.inbody||[];
   if(!await ask(`백업을 불러오면 지금 기록을 덮어써요.\n(펜 ${d.pens.length}개, 투약 ${d.injections.length}회, 체중 ${(d.weights||[]).length}건)`,'불러오기'))return;
-  S=Object.assign(blank(),d);save();render();toast('백업을 불러왔어요');}catch(e){toast('펜노트 백업 파일이 아니에요');}};r.readAsText(f);}
+  S=Object.assign(blank(),d);save();render();toast('백업을 불러왔어요');}catch(e){toast('시환의 다이어트일기 백업 파일이 아니에요');}};r.readAsText(f);}
 function exportCSV(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   let c='﻿구분,일시,제품,성분,용량(mg),부위,통증,식욕억제(1-5),부작용,체중(kg),허리(cm),약값(원),메모\n';
   injSorted().forEach(i=>{const p=P(i.productId);c+=['투약',i.at.replace('T',' ')+`(${WK[pd(i.at).getDay()]})`,p.name,p.ing,i.dose,siteName(i.site),['없음','약간','보통','심함'][i.pain||0],i.appetite||'',(i.side||[]).join('/'),'','',Math.round(injCost(i))||'',i.note].map(q).join(',')+'\n';});

@@ -8,7 +8,7 @@
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
-        android:label="펜노트"
+        android:label="시환의 다이어트일기"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <activity

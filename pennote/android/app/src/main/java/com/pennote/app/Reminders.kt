@@ -49,7 +49,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, Reminders.CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(intent.getStringExtra("title") ?: "펜노트")
+            .setContentTitle(intent.getStringExtra("title") ?: "시환의 다이어트일기")
             .setContentText(intent.getStringExtra("body") ?: "")
             .setStyle(NotificationCompat.BigTextStyle().bigText(intent.getStringExtra("body") ?: ""))
             .setContentIntent(open)
