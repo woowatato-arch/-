@@ -1,0 +1,74 @@
+# 온누리 사용처 찾기 APK 자동 빌드
+# 결과: Releases > "온누리 사용처 찾기 APK" 에서 onnuri.apk 를 내려받으세요.
+name: Build Onnuri APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'onnuri/**'
+      - '.github/workflows/onnuri-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download merchant data (data.go.kr)
+        id: data
+        continue-on-error: true
+        run: |
+          pip install requests
+          python onnuri/scripts/build_data.py onnuri_data.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Copy web app (and data) into assets
+        run: |
+          mkdir -p onnuri/android/app/src/main/assets
+          cp onnuri/web/index.html onnuri/android/app/src/main/assets/index.html
+          if [ -s onnuri_data.json ]; then cp onnuri_data.json onnuri/android/app/src/main/assets/; else echo "::warning::가맹점 데이터를 받지 못해 예시 데이터로 빌드합니다"; fi
+
+      - name: Build debug APK
+        working-directory: onnuri/android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Collect files
+        run: |
+          cp onnuri/android/app/build/outputs/apk/debug/app-debug.apk onnuri.apk
+          ls -la onnuri.apk onnuri_data.json || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnuri-apk
+          path: |
+            onnuri.apk
+            onnuri_data.json
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES="onnuri.apk"
+          [ -s onnuri_data.json ] && FILES="$FILES onnuri_data.json"
+          gh release delete onnuri -y --cleanup-tag || true
+          gh release create onnuri $FILES \
+            --title "온누리 사용처 찾기 APK" \
+            --notes "휴대폰에서 onnuri.apk 를 눌러 내려받아 설치하세요." \
+            --latest=false

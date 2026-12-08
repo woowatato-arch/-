@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>온누리 사용처 찾기</title>
+<meta name="claude:search" content="온누리상품권 가맹점을 동네·업종·지류/디지털 구분으로 찾아보고, 가맹점을 누르면 주소·취급품목·지도 링크를 보여 주는 앱입니다. 지류·모바일·카드 상품권 잔액과 사용 내역을 기록하면 기기 사이에서 실시간으로 맞춰집니다. 전통시장 차양 줄무늬의 파란색·노란색 화면으로, 가계부와 가맹점 검색기를 합친 형태입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 시장 아저씨처럼 친근하지만 숫자는 정확하게
+   IDEA: 전통시장 입구의 줄무늬 차양 + 영수증 지갑
+   PICTURE: 차양 아래 잔액 영수증, 그 아래 가게 목록
+   COLOUR/TYPE: 쪽빛 #1d3f8f, 볕 노랑 #ffc933, 흰 바탕 / Do Hyeon + Noto Sans KR
+   LAYOUT: 상단 탭 두 개(사용처 찾기·내 상품권), 모바일 한 줄 스택 */
+:root{color-scheme:light dark;--bg:light-dark(#f7f8fb,#0d1530);--card:light-dark(#fff,#16204a);--ink:light-dark(#141a2e,#eef1fb);--mut:light-dark(#5b6378,#a8b0cc);--blue:#1d3f8f;--blue2:light-dark(#1d3f8f,#8fb0ff);--yel:#ffc933;--line:light-dark(#e2e6ef,#29346a);--red:light-dark(#c8312b,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,14px)}
+.small{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.awn{height:26px;background:repeating-linear-gradient(90deg,var(--blue) 0 44px,#fff 44px 88px);-webkit-mask:radial-gradient(22px 14px at 22px 0,#000 98%,#0000) 0 0/44px 26px repeat-x;mask:radial-gradient(22px 14px at 22px 0,#000 98%,#0000) 0 0/44px 26px repeat-x}
+header{background:var(--blue);color:#fff;padding:18px 0 0}
+header h1{font-size:clamp(30px,6vw,44px)}
+header p{margin:4px 0 14px;color:#cfdbff;font-size:15px}
+.tabs{display:flex;gap:6px}
+.tabs button{border:0;border-radius:12px 12px 0 0;padding:12px 18px;min-height:44px;background:#ffffff22;color:#fff;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+ <div class="wrap">
+  <h1>온누리 사용처 찾기</h1>
+  <p>우리 동네 온누리상품권 가맹점 검색 · 내 상품권 잔액 관리</p>
+  <div class="tabs" role="tablist">
+   <button role="tab" id="tFind" aria-selected="true">사용처 찾기</button>
+   <button role="tab" id="tWal" aria-selected="false">내 상품권</button>
+  </div>
+ </div>
+</header>
+
+<style>
+.panel{padding:18px 0 40px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}}
+.fld{display:flex;flex-direction:column;gap:4px}
+.locbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+@media(max-width:600px){.locbox{grid-template-columns:minmax(0,1fr)}}
+.locbtn{min-height:44px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:700}
+.locmsg{grid-column:1/-1;margin:0;font-size:14px;color:var(--mut)}
+.locmsg b{color:var(--ink)}
+.km{font-size:12px;font-weight:700;color:var(--blue2);white-space:nowrap;margin-left:auto;padding-left:6px}
+.fld label{font-size:13px;color:var(--mut);font-weight:600}
+input[type=text],input[type=number],input[type=date],select{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips button{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;min-height:40px;font-size:15px;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chips.t button[aria-pressed=true]{background:var(--yel);border-color:var(--yel);color:#141a2e}
+.src{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0;padding:12px 14px;border-radius:12px;background:light-dark(#fff6d6,#2a2a14);font-size:14px}
+.src b{font-weight:800}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+.filebtn input{display:none}
+.src a{color:var(--blue2)}
+.cnt{margin:6px 0 8px;font-weight:600}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.shop{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;width:100%}
+.shop:hover{border-color:var(--blue2)}
+.ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-family:"Do Hyeon";font-size:18px;color:#fff}
+.shop h3{font-family:"Noto Sans KR";font-weight:800;font-size:16px}
+.shop p{margin:2px 0 0;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;margin:5px 4px 0 0;white-space:nowrap}
+.bd.p{background:light-dark(#fff1c2,#4a3d0f);color:light-dark(#6b4a00,#ffe08a)}
+.bd.d{background:light-dark(#dfe8ff,#22356f);color:light-dark(#1d3f8f,#c6d6ff)}
+.bd.s{background:light-dark(#eee,#333a55);color:var(--mut)}
+.more{display:block;margin:14px auto 0;min-height:44px;padding:8px 24px;border-radius:10px;border:1.5px solid var(--blue2);background:none;color:var(--blue2);font-weight:600}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+</style>
+<main>
+<section class="panel wrap" id="pFind" role="tabpanel">
+ <div class="seg" style="max-width:420px"><button id="mNear" aria-pressed="true">내 주변 (위치 기준)</button><button id="mReg" aria-pressed="false">특정 지역 지정</button></div>
+ <div class="locbox" id="bNear">
+  <button class="locbtn" id="gps">현재 위치 찾기</button>
+  <div class="fld"><label for="rad">거리 범위</label><select id="rad"><option value="0">같은 시·군·구만</option><option value="5">5km 이내</option><option value="10" selected>10km 이내</option><option value="20">20km 이내</option><option value="9999">거리순 전체</option></select></div>
+  <div class="fld"><label for="manual">위치를 직접 지정</label><select id="manual"></select></div>
+  <p class="locmsg" id="locmsg"></p>
+ </div>
+ <div class="locbox" id="bReg" hidden>
+  <div class="fld"><label for="rSido">시·도</label><select id="rSido"></select></div>
+  <div class="fld"><label for="rGu">시·군·구</label><select id="rGu"></select></div>
+  <div class="fld"><label for="rDong">읍·면·동 (선택)</label><input type="text" id="rDong" placeholder="예: 망원동"></div>
+ </div>
+ <div class="fld" style="margin-top:10px"><label for="q">가게명·시장명·취급품목 검색</label><input type="text" id="q" placeholder="예: 정육, 운동화, 망원시장"></div>
+ <div class="chips" id="cats" aria-label="업종 분류"></div>
+ <div class="chips t" id="types" aria-label="상품권 종류"></div>
+ <div class="src" id="src"></div>
+ <div class="cnt" id="cnt"></div>
+ <div class="list" id="list"></div>
+ <button class="more" id="more" hidden>더 보기</button>
+</section>
+
+<style>
+.wgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:760px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.rcpt{background:var(--card);border-radius:4px 4px 0 0;padding:22px 20px 30px;box-shadow:0 10px 30px #0b1a4a1f;position:relative;-webkit-mask:radial-gradient(9px 8px at 9px 100%,#0000 98%,#000) 0 0/18px 100% repeat-x;mask:radial-gradient(9px 8px at 9px 100%,#0000 98%,#000) 0 0/18px 100% repeat-x}
+.rcpt .lbl{font-size:14px;color:var(--mut);font-weight:600}
+.total{font-family:"Do Hyeon";font-size:clamp(40px,9vw,58px);line-height:1;margin:6px 0 4px;color:var(--blue2);white-space:nowrap}
+.live{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#9aa}
+.dot.on{background:#1fb36b;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;border-top:2px dashed var(--line);padding-top:14px}
+.kinds div{font-size:13px;color:var(--mut)}
+.kinds b{display:block;font-size:18px;color:var(--ink);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut)}
+.stats b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
+.box{background:var(--card);border-radius:14px;padding:16px;border:1px solid var(--line)}
+.box h2{font-size:24px;margin-bottom:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.seg button{border:0;background:none;min-height:44px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.frm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.frm .w{grid-column:1/-1}
+.go{grid-column:1/-1;min-height:48px;border:0;border-radius:10px;background:var(--yel);color:#141a2e;font-weight:800;font-size:17px}
+.catbar{margin-top:6px}
+.cr{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.cr i{display:block;height:12px;border-radius:6px;background:var(--blue2)}
+.cr span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .amt{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hist .neg{color:var(--red)}
+.hist .x{border:0;background:none;color:var(--mut);min-width:44px;min-height:44px;font-size:20px}
+</style>
+<section class="panel wrap" id="pWal" role="tabpanel" hidden>
+ <div class="wgrid">
+  <div>
+   <div class="rcpt">
+    <div class="lbl">온누리상품권 현재 잔액</div>
+    <div class="total" id="tot">0원</div>
+    <div class="live"><span class="dot" id="dot"></span><span id="sync">이 기기에만 저장 중</span></div>
+    <div class="kinds" id="kinds"></div>
+   </div>
+   <div class="stats" id="stats"></div>
+   <div class="box" style="margin-top:12px"><h2>업종별 사용실적</h2><div class="catbar" id="catbar"></div></div>
+  </div>
+  <div class="box">
+   <h2>기록하기</h2>
+   <div class="seg"><button id="mBuy" aria-pressed="true">충전·구매</button><button id="mUse" aria-pressed="false">사용</button></div>
+   <form class="frm" id="frm">
+    <div class="fld"><label for="fKind">상품권 종류</label><select id="fKind"><option value="paper">지류(종이)</option><option value="mobile">모바일(온누리페이)</option><option value="card">충전식 카드</option></select></div>
+    <div class="fld"><label for="fAmt">금액(원)</label><input type="number" id="fAmt" inputmode="numeric" min="1" step="1" required placeholder="10000"></div>
+    <div class="fld w" id="wShop"><label for="fShop">사용한 가게</label><input type="text" id="fShop" list="shopList" placeholder="가게 이름"><datalist id="shopList"></datalist></div>
+    <div class="fld" id="wCat"><label for="fCat">업종</label><select id="fCat"></select></div>
+    <div class="fld" id="wPay" hidden><label for="fPay">실제 낸 돈(할인 반영)</label><input type="number" id="fPay" inputmode="numeric" min="0" step="1" placeholder="선택"></div>
+    <div class="fld"><label for="fDate">날짜</label><input type="date" id="fDate" required></div>
+    <button class="go" type="submit" id="fGo">충전 기록</button>
+   </form>
+   <h2 style="margin-top:20px">최근 내역</h2>
+   <ul class="hist" id="hist"></ul>
+   <p class="small">온누리상품권 앱·은행의 실제 잔액은 공개 연동 방법이 없어 자동으로 불러올 수 없어요. 여기 기록한 내역으로 잔액을 계산하고, 로그인한 모든 기기에서 즉시 맞춰집니다.</p>
+  </div>
+ </div>
+</section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet[hidden]{display:none}
+.sbox{background:var(--card);width:min(560px,100%);border-radius:18px 18px 0 0;padding:20px 20px 28px;max-height:88vh;overflow:auto;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sbox h2{font-size:30px;margin:6px 0 4px}
+.dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px 10px;margin:16px 0;font-size:15px}
+.dl dt{color:var(--mut)}.dl dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts a,.acts button{flex:1 1 140px;display:inline-flex;justify-content:center;align-items:center;min-height:46px;border-radius:10px;font-weight:600;text-decoration:none;border:1.5px solid var(--blue2);color:var(--blue2);background:none}
+.acts .pri{background:var(--yel);border-color:var(--yel);color:#141a2e}
+.close{float:right;border:0;background:none;font-size:26px;min-width:44px;min-height:44px;color:var(--mut)}
+</style>
+<div class="sheet" id="sheet" hidden><div class="sbox" role="dialog" aria-modal="true" aria-labelledby="sName">
+ <button class="close" id="sClose" aria-label="닫기">×</button>
+ <div id="sCat"></div>
+ <h2 id="sName"></h2>
+ <div id="sBadges"></div>
+ <dl class="dl" id="sDl"></dl>
+ <div class="acts"><a id="sNaver" href="#" target="_blank" rel="noopener">네이버지도</a><a id="sKakao" href="#" target="_blank" rel="noopener">카카오맵</a><button class="pri" id="sUse">여기서 사용 기록</button></div>
+</div></div>
+
+<script>
+{
+const CATS=[
+ ['farm','농산물·과일','#2f8f4e',/청과|과일|채소|야채|농산|곡물|쌀|잡곡|버섯|나물|인삼|홍삼|견과|건어|떡|방앗간/],
+ ['sea','수산물','#1b7fb3',/수산|생선|횟집|회|건어물|젓갈|해산|김|멸치|어물/],
+ ['meat','정육·반찬','#b3402f',/정육|육류|축산|고기|한우|돼지|닭|계란|반찬|김치|두부|족발/],
+ ['food','음식점·카페','#d9792b',/음식|식당|분식|국밥|칼국수|치킨|피자|빵|베이커리|제과|카페|커피|호떡|만두|순대|식품|음료|주류/],
+ ['cloth','의류·잡화','#8a4fbf',/의류|옷|양품|한복|속옷|신발|구두|가방|잡화|모자|양말|침구|이불|원단|포목|주단|시계|안경|액세서리|귀금속|금은방/],
+ ['elec','전자·가전','#2b55c7',/전자|가전|전기|휴대폰|핸드폰|통신|컴퓨터|조명|카메라|전파사|음향/],
+ ['sport','스포츠·레저','#e0a400',/스포츠|운동|체육|골프|등산|자전거|낚시|헬스|레저|캠핑|아웃도어/],
+ ['life','생활·철물','#5d6b7a',/생활|철물|그릇|주방|화장품|문구|완구|꽃|화원|세탁|미용|이용|철물|공구|가구|인테리어|페인트|열쇠|애견|사료|종자|농약/],
+ ['health','건강·약국','#c23c74',/약국|한약|건강|의료|약재|한의/]
+];
+const CN=Object.fromEntries(CATS.map(c=>[c[0],c])); CN.etc=['etc','기타','#7b8194',/$^/];
+const catOf=s=>{for(const c of CATS)if(c[3].test(s))return c[0];return 'etc'};
+const KIND={paper:'지류',mobile:'모바일',card:'충전식 카드'};
+const won=n=>(Math.round(n)||0).toLocaleString('ko-KR')+'원';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+// 예시 데이터 (실제 가맹점 아님)
+const SAMPLE=[
+['햇살청과','예시중앙시장','서울특별시 마포구 망원동 예시로 1','과일, 채소','Y','Y'],
+['바다수산','예시중앙시장','서울특별시 마포구 망원동 예시로 3','생선, 조개, 건어물','Y','Y'],
+['한우정육점','예시중앙시장','서울특별시 마포구 망원동 예시로 5','한우, 돼지고기','Y','Y'],
+['엄마손반찬','예시중앙시장','서울특별시 마포구 망원동 예시로 7','반찬, 김치','Y','N'],
+['꿀호떡','예시중앙시장','서울특별시 마포구 망원동 예시로 9','호떡, 분식','N','Y'],
+['달리기스포츠','예시상점가','서울특별시 마포구 합정동 예시길 12','운동화, 스포츠의류, 등산용품','Y','Y'],
+['한빛전자','예시상점가','서울특별시 마포구 합정동 예시길 15','가전제품, 휴대폰 액세서리','N','Y'],
+['고운한복','예시상점가','서울특별시 마포구 합정동 예시길 18','한복, 원단','Y','N'],
+['튼튼철물','예시상점가','서울특별시 마포구 합정동 예시길 20','철물, 공구, 생활용품','Y','Y'],
+['온정약국','예시상점가','서울특별시 마포구 합정동 예시길 22','의약품, 건강식품','N','Y'],
+['씽씽자전거','예시남부시장','서울특별시 영등포구 대림동 예시로 30','자전거, 레저용품','Y','Y'],
+['풍년방앗간','예시남부시장','서울특별시 영등포구 대림동 예시로 32','떡, 참기름, 곡물','Y','Y'],
+['새벽커피','예시남부시장','서울특별시 영등포구 대림동 예시로 34','커피, 음료','N','Y'],
+['반짝금은방','예시남부시장','서울특별시 영등포구 대림동 예시로 36','귀금속, 시계','Y','N'],
+['대박전파사','예시남부시장','서울특별시 영등포구 대림동 예시로 38','전기, 조명, 가전수리','Y','Y']
+];
+const mk=(r,i,src)=>{const [n,m,a,it,p,d,y]=r;return{i,n,m,a,it,p:/y|o|가맹|1|true/i.test(p||''),d:/y|o|가맹|1|true/i.test(d||''),y:y||'',c:catOf((it||'')+' '+n),src}};
+let shops=SAMPLE.map((r,i)=>mk(r,i,'s')),srcInfo={kind:'sample'};
+
+// CSV 가져오기
+function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==','){row.push(f);f=''}else if(ch=='\n'){row.push(f);rows.push(row);row=[];f=''}else if(ch!='\r')f+=ch}if(f||row.length){row.push(f);rows.push(row)}return rows}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('euc-kr').decode(buf)}}
+function fromRows(rows){const h=rows[0].map(x=>x.replace(/^\uFEFF/,'').trim());const f=re=>h.findIndex(x=>re.test(x));
+ const ix=[f(/가맹점명|상호/),f(/시장|상점가/),f(/소재지|주소/),f(/취급|품목|업종/),f(/지류/),f(/디지털|모바일|전자|카드/),f(/년도|연도|등록/)];
+ if(ix[0]<0||ix[2]<0)throw new Error('가맹점명·소재지 열을 찾지 못했어요');
+ const out=[];for(let r=1;r<rows.length;r++){const x=rows[r];if(!x[ix[0]])continue;out.push(mk(ix.map(k=>k<0?'':(x[k]||'').trim()),out.length,'f'))}return out}
+function fromJSON(o){if(!o||!Array.isArray(o.m)||!Array.isArray(o.s))throw new Error('온누리 데이터 파일이 아니에요');
+ return o.s.map((r,i)=>{const M=o.m[r[1]]||[];const s={i,n:String(r[0]),m:String(M[1]||''),a:M[2]?String(M[2]):String(M[0]||''),it:String(r[2]||''),p:!!(r[3]&1),d:!!(r[3]&2),y:r[4]?String(r[4]):'',src:'f',sido:String(M[0]||'')};
+  if(M.length>2){s.la=+M[3];s.ln=+M[4];s.cyc=String(M[5]||'');s.park=M[6]?'있음':'없음';s.ma=String(M[2])}s.c=catOf(s.it+' '+s.n);return s})}
+const IDB={open(){return new Promise((ok,no)=>{try{const r=indexedDB.open('onnuri',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})},
+ async put(k,v){const d=await this.open();return new Promise(ok=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=ok;t.onerror=ok})},
+ async get(k){const d=await this.open();return new Promise(ok=>{const r=d.transaction('k').objectStore('k').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})}};
+
+// 시·군·구 중심 좌표 (대략값)
+const DT=`서울|종로구,37.573,126.979;중구,37.564,126.998;용산구,37.532,126.990;성동구,37.563,127.037;광진구,37.538,127.082;동대문구,37.574,127.040;중랑구,37.606,127.093;성북구,37.589,127.017;강북구,37.640,127.026;도봉구,37.669,127.047;노원구,37.654,127.056;은평구,37.603,126.929;서대문구,37.579,126.937;마포구,37.566,126.902;양천구,37.517,126.866;강서구,37.551,126.850;구로구,37.495,126.888;금천구,37.457,126.895;영등포구,37.526,126.896;동작구,37.512,126.940;관악구,37.478,126.952;서초구,37.484,127.033;강남구,37.517,127.047;송파구,37.515,127.106;강동구,37.530,127.124
+부산|중구,35.106,129.032;서구,35.098,129.024;동구,35.129,129.045;영도구,35.091,129.068;부산진구,35.163,129.053;동래구,35.205,129.084;남구,35.137,129.084;북구,35.197,128.990;해운대구,35.163,129.164;사하구,35.104,128.975;금정구,35.243,129.092;강서구,35.212,128.981;연제구,35.176,129.080;수영구,35.146,129.113;사상구,35.153,128.991;기장군,35.245,129.222
+대구|중구,35.869,128.606;동구,35.887,128.636;서구,35.872,128.559;남구,35.846,128.598;북구,35.886,128.583;수성구,35.858,128.631;달서구,35.830,128.533;달성군,35.775,128.431;군위군,36.243,128.573
+인천|중구,37.474,126.622;동구,37.474,126.643;미추홀구,37.463,126.650;연수구,37.410,126.678;남동구,37.447,126.731;부평구,37.507,126.722;계양구,37.537,126.738;서구,37.545,126.676;강화군,37.747,126.488;옹진군,37.447,126.437
+광주|동구,35.146,126.923;서구,35.152,126.890;남구,35.133,126.902;북구,35.174,126.912;광산구,35.140,126.794
+대전|동구,36.312,127.455;중구,36.326,127.421;서구,36.355,127.384;유성구,36.362,127.356;대덕구,36.347,127.416
+울산|중구,35.569,129.333;남구,35.544,129.330;동구,35.505,129.417;북구,35.583,129.361;울주군,35.522,129.243
+세종|세종시,36.480,127.289
+경기|수원시,37.263,127.029;성남시,37.420,127.127;의정부시,37.738,127.034;안양시,37.394,126.957;부천시,37.503,126.766;광명시,37.479,126.865;평택시,36.992,127.113;동두천시,37.904,127.061;안산시,37.322,126.831;고양시,37.658,126.832;과천시,37.429,126.988;구리시,37.594,127.130;남양주시,37.636,127.216;오산시,37.150,127.077;시흥시,37.380,126.803;군포시,37.362,126.935;의왕시,37.345,126.968;하남시,37.539,127.215;용인시,37.241,127.178;파주시,37.760,126.780;이천시,37.272,127.435;안성시,37.008,127.280;김포시,37.615,126.716;화성시,37.200,126.831;광주시,37.429,127.255;양주시,37.785,127.046;포천시,37.895,127.200;여주시,37.298,127.637;연천군,38.096,127.075;가평군,37.831,127.510;양평군,37.492,127.488
+강원|춘천시,37.881,127.730;원주시,37.342,127.920;강릉시,37.752,128.876;동해시,37.525,129.114;태백시,37.164,128.986;속초시,38.207,128.592;삼척시,37.450,129.165;홍천군,37.697,127.889;횡성군,37.492,127.985;영월군,37.184,128.462;평창군,37.371,128.390;정선군,37.381,128.661;철원군,38.147,127.313;화천군,38.106,127.708;양구군,38.110,127.990;인제군,38.070,128.170;고성군,38.381,128.468;양양군,38.075,128.619
+충북|청주시,36.642,127.489;충주시,36.991,127.926;제천시,37.133,128.191;보은군,36.489,127.729;옥천군,36.306,127.571;영동군,36.175,127.783;증평군,36.785,127.581;진천군,36.855,127.436;괴산군,36.815,127.787;음성군,36.940,127.690;단양군,36.985,128.366
+충남|천안시,36.815,127.114;공주시,36.447,127.119;보령시,36.333,126.613;아산시,36.790,127.002;서산시,36.785,126.450;논산시,36.187,127.099;계룡시,36.275,127.249;당진시,36.890,126.646;금산군,36.109,127.488;부여군,36.276,126.910;서천군,36.080,126.692;청양군,36.459,126.802;홍성군,36.601,126.661;예산군,36.683,126.845;태안군,36.746,126.298
+전북|전주시,35.824,127.148;군산시,35.968,126.737;익산시,35.948,126.958;정읍시,35.570,126.856;남원시,35.416,127.390;김제시,35.804,126.881;완주군,35.905,127.162;진안군,35.792,127.425;무주군,36.007,127.661;장수군,35.647,127.521;임실군,35.618,127.289;순창군,35.374,127.137;고창군,35.436,126.702;부안군,35.732,126.733
+전남|목포시,34.812,126.392;여수시,34.760,127.662;순천시,34.951,127.487;나주시,35.016,126.711;광양시,34.941,127.696;담양군,35.321,126.988;곡성군,35.282,127.292;구례군,35.202,127.463;고흥군,34.611,127.285;보성군,34.772,127.080;화순군,35.064,126.987;장흥군,34.682,126.907;강진군,34.642,126.767;해남군,34.573,126.599;영암군,34.800,126.697;무안군,34.990,126.482;함평군,35.066,126.517;영광군,35.277,126.512;장성군,35.302,126.785;완도군,34.311,126.755;진도군,34.487,126.263;신안군,34.833,126.351
+경북|포항시,36.019,129.343;경주시,35.856,129.225;김천시,36.140,128.114;안동시,36.568,128.730;구미시,36.120,128.344;영주시,36.806,128.624;영천시,35.973,128.939;상주시,36.411,128.159;문경시,36.587,128.187;경산시,35.825,128.741;의성군,36.353,128.697;청송군,36.436,129.057;영양군,36.667,129.112;영덕군,36.415,129.366;청도군,35.647,128.734;고령군,35.727,128.263;성주군,35.919,128.283;칠곡군,35.995,128.402;예천군,36.658,128.453;봉화군,36.893,128.733;울진군,36.993,129.400;울릉군,37.484,130.906
+경남|창원시,35.228,128.682;진주시,35.180,128.108;통영시,34.854,128.433;사천시,35.004,128.064;김해시,35.229,128.889;밀양시,35.504,128.747;거제시,34.880,128.621;양산시,35.335,129.037;의령군,35.322,128.262;함안군,35.273,128.406;창녕군,35.545,128.492;고성군,34.973,128.322;남해군,34.838,127.893;하동군,35.067,127.751;산청군,35.415,127.873;함양군,35.520,127.725;거창군,35.687,127.910;합천군,35.567,128.166
+제주|제주시,33.500,126.531;서귀포시,33.254,126.560`;
+const SIDO=[],DIST={};
+for(const line of DT.split('\n')){const [s,rest]=line.split('|');SIDO.push(s);for(const e of rest.split(';')){const [g,la,ln]=e.split(',');DIST[s+' '+g]={s,g,la:+la,ln:+ln}}}
+const SN={'서울특별시':'서울','부산광역시':'부산','대구광역시':'대구','인천광역시':'인천','광주광역시':'광주','대전광역시':'대전','울산광역시':'울산','세종특별자치시':'세종','경기도':'경기','강원도':'강원','강원특별자치도':'강원','충청북도':'충북','충청남도':'충남','전라북도':'전북','전북특별자치도':'전북','전라남도':'전남','경상북도':'경북','경상남도':'경남','제주특별자치도':'제주','제주도':'제주'};
+function distOf(addr){const t=(addr||'').trim().split(/\s+/);const s=SN[t[0]]||(SIDO.includes(t[0])?t[0]:null);if(!s)return null;return s=='세종'?'세종 세종시':(DIST[s+' '+t[1]]?s+' '+t[1]:null)}
+const hav=(a,b,c,d)=>{const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+function nearestDist(la,ln){let best=null,bd=1e9;for(const k in DIST){const d=hav(la,ln,DIST[k].la,DIST[k].ln);if(d<bd){bd=d;best=k}}return best}
+const sidoSet=s=>s=='전남광주'?['광주','전남']:(SN[s]?[SN[s]]:(SIDO.includes(s)?[s]:[]));
+function guessDist(sds,name){const nm=(name||'').replace(/\s/g,'');let best=null,bl=0;for(const s of sds)for(const d of Object.values(DIST))if(d.s==s){const b=d.g.replace(/(시|군|구)$/,'');if(b.length>=2&&b.length>bl&&nm.startsWith(b)){best=s+' '+d.g;bl=b.length}}return best}
+function locOf(x){if(x.dk!==undefined)return;const sd=x.sido||(x.a||'').split(/\s+/)[0];x.sds=sidoSet(sd);
+ x.dk=distOf(x.a)||(x.la?nearestDist(x.la,x.ln):null)||guessDist(x.sds,x.m);if(x.dk)x.sds=[DIST[x.dk].s]}
+
+// 사용처 찾기
+let cat='all',typ='all',lim=40;
+const q=$('q');
+let smode=ls.get('smode','near'),here=ls.get('here',null); // here: {k: '서울 마포구', la, ln, src:'gps'|'manual'}
+$('manual').innerHTML='<option value="">— 시·군·구 선택 —</option>'+SIDO.map(s=>`<optgroup label="${s}">`+Object.values(DIST).filter(d=>d.s==s).map(d=>`<option value="${s} ${d.g}">${s} ${d.g}</option>`).join('')+'</optgroup>').join('');
+$('rSido').innerHTML=SIDO.map(s=>`<option>${s}</option>`).join('');
+function fillGu(){const s=$('rSido').value;$('rGu').innerHTML='<option value="">전체</option>'+Object.values(DIST).filter(d=>d.s==s).map(d=>`<option>${d.g}</option>`).join('')}
+const reg=ls.get('reg',{s:'서울',g:'',d:''});$('rSido').value=reg.s;fillGu();$('rGu').value=reg.g;$('rDong').value=reg.d;$('rad').value=ls.get('rad','10');
+function saveReg(){ls.set('reg',{s:$('rSido').value,g:$('rGu').value,d:$('rDong').value.trim()})}
+$('rSido').onchange=()=>{fillGu();saveReg();lim=40;renderList()};
+$('rGu').onchange=$('rDong').oninput=()=>{saveReg();lim=40;renderList()};
+$('rad').onchange=()=>{ls.set('rad',$('rad').value);lim=40;renderList()};
+$('manual').onchange=()=>{const k=$('manual').value;if(!k)return;const d=DIST[k];here={k,la:d.la,ln:d.ln,src:'manual'};ls.set('here',here);lim=40;renderList()};
+function setSMode(m){smode=m;ls.set('smode',m);$('mNear').setAttribute('aria-pressed',m=='near');$('mReg').setAttribute('aria-pressed',m=='reg');$('bNear').hidden=m!='near';$('bReg').hidden=m!='reg';lim=40;renderList()}
+$('mNear').onclick=()=>setSMode('near');$('mReg').onclick=()=>setSMode('reg');
+$('gps').onclick=()=>{const msg=$('locmsg');const fail=t=>{msg.innerHTML=esc(t)+' <b>‘위치를 직접 지정’에서 동네를 고르면 그 위치 기준으로 찾아요.</b>'};
+ if(!navigator.geolocation)return fail('이 기기에서는 위치를 쓸 수 없어요.');
+ msg.textContent='위치 확인 중…';
+ try{navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude,ln=p.coords.longitude,k=nearestDist(la,ln);here={k,la,ln,src:'gps'};ls.set('here',here);lim=40;renderList()},
+  e=>fail(e.code==1?'위치 권한이 거부됐어요(이 보기 화면에서는 위치가 막혀 있을 수 있어요).':'위치를 찾지 못했어요.'),{enableHighAccuracy:false,timeout:10000,maximumAge:300000})}catch(e){fail('위치를 쓸 수 없는 화면이에요.')}};
+$('cats').innerHTML=[['all','전체']].concat([...CATS,CN.etc].map(c=>[c[0],c[1]])).map(([k,n])=>`<button data-k="${k}" aria-pressed="${k==cat}">${n}</button>`).join('');
+$('types').innerHTML=[['all','모든 상품권'],['paper','지류(종이) 사용처'],['digital','온라인·모바일·카드 사용처']].map(([k,n])=>`<button data-k="${k}" aria-pressed="${k==typ}">${n}</button>`).join('');
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.k;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x==b));lim=40;renderList()};
+$('types').onclick=e=>{const b=e.target.closest('button');if(!b)return;typ=b.dataset.k;[...$('types').children].forEach(x=>x.setAttribute('aria-pressed',x==b));lim=40;renderList()};
+let tm;const deb=()=>{clearTimeout(tm);tm=setTimeout(()=>{lim=40;renderList()},180)};
+q.oninput=deb;
+$('more').onclick=()=>{lim+=40;renderList()};
+
+function renderSrc(){const s=$('src');
+ const up='<label class="filebtn">데이터 파일 불러오기<input type="file" id="csv" accept=".csv,.json,text/csv,application/json"></label>';
+ const link='<a href="https://www.data.go.kr/data/3060079/fileData.do" target="_blank" rel="noopener">공공데이터포털 가맹점 현황 받기</a>';
+ s.innerHTML=srcInfo.kind=='file'
+  ?`<span><b>공식 가맹점 데이터</b> ${esc(srcInfo.name)} · ${shops.length.toLocaleString()}곳</span>${up}`
+  :srcInfo.kind=='load'?`<span>${esc(srcInfo.msg)}</span>`
+  :`<span><b>지금은 예시 데이터(실제 가맹점 아님)</b> — 전국 실제 목록은 onnuri_data.json 또는 공공데이터포털 CSV를 불러오세요.</span>${link}${up}`;
+ const f=$('csv');if(f)f.onchange=()=>loadFile(f.files[0])}
+async function loadFile(file){if(!file)return;srcInfo={kind:'load',msg:'읽는 중… '+(file.size/1048576).toFixed(1)+'MB'};renderSrc();
+ try{const buf=await file.arrayBuffer();srcInfo.msg='정리하는 중…';renderSrc();await new Promise(r=>setTimeout(r,30));
+  const txt=decode(buf);const list=/^\s*\{/.test(txt)?fromJSON(JSON.parse(txt)):fromRows(parseCSV(txt));if(!list.length)throw new Error('가맹점이 없어요');
+  shops=list;srcInfo={kind:'file',name:file.name};IDB.put('shops',{name:file.name,rows:list}).catch(()=>{});
+ }catch(e){srcInfo={kind:'sample'};alertMsg('불러오기 실패: '+e.message)}
+ lim=40;renderSrc();renderList();fillShopList()}
+function alertMsg(m){$('cnt').textContent=m}
+
+function filtered(){const qq=q.value.trim();
+ let r=shops.filter(s=>(cat=='all'||s.c==cat)&&(typ=='all'||(typ=='paper'?s.p:s.d))&&(!qq||(s.n+' '+s.m+' '+s.it).includes(qq)));
+ if(smode=='reg'){const s=$('rSido').value,g=$('rGu').value,d=$('rDong').value.trim();
+  r=r.filter(x=>{locOf(x);return x.sds.includes(s)&&(!g||x.dk==s+' '+g)&&(!d||(x.a+' '+x.m).includes(d))});
+  r.forEach(x=>x.km=null);return r}
+ if(!here){r.forEach(x=>x.km=null);return r}
+ const rad=+$('rad').value;
+ r=r.map(x=>{locOf(x);const D=x.dk&&DIST[x.dk];x.km=x.la?hav(here.la,here.ln,x.la,x.ln):D?(x.dk==here.k?0:hav(here.la,here.ln,D.la,D.ln)):null;return x})
+  .filter(x=>x.km!=null&&(rad==0?x.dk==here.k:(x.dk==here.k||x.km<=rad)));
+ r.sort((a,b)=>a.km-b.km);return r}
+function renderList(){const r=filtered();
+ let head;
+ if(smode=='reg'){const g=$('rGu').value,d=$('rDong').value.trim();head=`${$('rSido').value} ${g||'전체'}${d?' '+d:''} 사용처 ${r.length.toLocaleString()}곳`}
+ else if(here){head=`${here.k} 기준 사용처 ${r.length.toLocaleString()}곳 · 가까운 순`;$('locmsg').innerHTML=`<b>${esc(here.k)}</b> 기준 (${here.src=='gps'?'현재 위치':'직접 지정'}) · 거리는 시장 위치(없으면 시·군·구 중심) 기준`;$('manual').value=here.k}
+ else{head=`전국 사용처 ${r.length.toLocaleString()}곳`;if(!$('locmsg').textContent)$('locmsg').textContent='‘현재 위치 찾기’를 누르거나 위치를 직접 지정하세요.'}
+ $('cnt').textContent=head;
+ $('list').innerHTML=r.length?r.slice(0,lim).map(s=>{const c=CN[s.c];const km=s.km==null?'':`<span class="km">${s.km<1?(s.la&&here.src=='gps'?Math.round(s.km*1000)+'m':'우리 동네'):(s.km<10?s.km.toFixed(1):Math.round(s.km))+'km'}</span>`;return `<button class="shop" data-i="${s.i}"><span class="ic" style="background:${c[2]}">${esc(c[1][0])}</span><span style="flex:1"><span style="display:flex"><h3>${esc(s.n)}</h3>${km}</span><p>${esc(s.m)} · ${esc(s.a)}</p><p>${esc(s.it)}</p>${s.p?'<span class="bd p">지류</span>':''}${s.d?'<span class="bd d">온라인·모바일·카드</span>':''}${s.src=='s'?'<span class="bd s">예시</span>':''}</span></button>`}).join(''):'<div class="empty">조건에 맞는 사용처가 없어요. 거리 범위를 넓히거나 분류를 \'전체\'로 바꿔 보세요.</div>';
+ $('more').hidden=r.length<=lim}
+$('list').onclick=e=>{const b=e.target.closest('.shop');if(b)openShop(shops[+b.dataset.i])};
+
+let cur=null;
+function openShop(s){cur=s;const c=CN[s.c];
+ $('sCat').innerHTML=`<span class="bd" style="background:${c[2]};color:#fff">${esc(c[1])}</span>${s.src=='s'?'<span class="bd s">예시 데이터</span>':''}`;
+ $('sName').textContent=s.n;
+ $('sBadges').innerHTML=(s.p?'<span class="bd p">지류(종이) 상품권 사용 가능</span>':'<span class="bd s">지류 불가</span>')+(s.d?'<span class="bd d">온라인(모바일·카드) 사용 가능</span>':'<span class="bd s">온라인 불가</span>');
+ $('sDl').innerHTML=[['위치',s.ma||s.a+(s.src=='f'?' (시장 상세 주소 없음)':'')],...(s.km!=null&&here&&smode=='near'?[['거리','약 '+(s.km<10?s.km.toFixed(1):Math.round(s.km))+'km ('+(s.la?'시장 위치':'시·군·구 중심')+' 기준)']]:[]),...(s.cyc?[['시장 개장',s.cyc],['주차장',s.park]]:[]),['소속 시장',s.m],['주 판매상품',s.it||'정보 없음'],['업종 분류',c[1]],['가맹 등록',s.y?s.y+'년':'정보 없음']].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+ const qy=encodeURIComponent(s.a+' '+s.n);$('sNaver').href='https://map.naver.com/p/search/'+qy;$('sKakao').href='https://map.kakao.com/?q='+qy;
+ $('sheet').hidden=false;$('sClose').focus()}
+const closeS=()=>{$('sheet').hidden=true};
+$('sClose').onclick=closeS;$('sheet').onclick=e=>{if(e.target.id=='sheet')closeS()};
+document.addEventListener('keydown',e=>{if(e.key=='Escape')closeS()});
+$('sUse').onclick=()=>{closeS();tab('wal');setMode('use');$('fShop').value=cur.n;$('fCat').value=cur.c;if(!cur.d&&cur.p)$('fKind').value='paper';$('fAmt').focus()};
+
+// 탭
+function tab(w){$('tFind').setAttribute('aria-selected',w=='find');$('tWal').setAttribute('aria-selected',w=='wal');$('pFind').hidden=w!='find';$('pWal').hidden=w!='wal';ls.set('tab',w)}
+$('tFind').onclick=()=>tab('find');$('tWal').onclick=()=>tab('wal');
+
+// 내 상품권
+let tx=ls.get('tx',[]),mode='buy',db=null,col=null;
+$('fCat').innerHTML=[...CATS,CN.etc].map(c=>`<option value="${c[0]}">${c[1]}</option>`).join('');
+$('fDate').value=today();
+function fillShopList(){$('shopList').innerHTML=shops.slice(0,300).map(s=>`<option value="${esc(s.n)}">`).join('')}
+function setMode(m){mode=m;$('mBuy').setAttribute('aria-pressed',m=='buy');$('mUse').setAttribute('aria-pressed',m=='use');$('wShop').hidden=$('wCat').hidden=m!='use';$('wPay').hidden=m!='buy';$('fGo').textContent=m=='buy'?'충전 기록':'사용 기록'}
+$('mBuy').onclick=()=>setMode('buy');$('mUse').onclick=()=>setMode('use');
+$('fShop').onchange=()=>{const s=shops.find(x=>x.n==$('fShop').value);if(s)$('fCat').value=s.c};
+$('frm').onsubmit=async e=>{e.preventDefault();const amt=Math.round(+$('fAmt').value);if(!(amt>0))return;
+ const t={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:mode,kind:$('fKind').value,amt,date:$('fDate').value||today(),ts:Date.now()};
+ if(mode=='use'){t.shop=$('fShop').value.trim();t.cat=$('fCat').value}else{const p=$('fPay').value;if(p!=='')t.pay=Math.round(+p)}
+ tx=tx.concat(t);renderWal();ls.set('tx',tx);$('fAmt').value='';$('fPay').value='';
+ if(col)try{await col.doc(t.id).set(t)}catch(err){$('sync').textContent='저장 실패 — 이 기기에만 남아 있어요'}};
+$('hist').onclick=async e=>{const b=e.target.closest('.x');if(!b)return;const id=b.dataset.id;tx=tx.filter(t=>t.id!==id);renderWal();ls.set('tx',tx);if(col)try{await col.doc(id).delete()}catch(err){}};
+function renderWal(){const bal={paper:0,mobile:0,card:0};let used=0,month=0,saved=0;const m=today().slice(0,7),byCat={};
+ for(const t of tx){if(t.type=='buy'){bal[t.kind]+=t.amt;if(t.pay!=null)saved+=t.amt-t.pay}else{bal[t.kind]-=t.amt;used+=t.amt;if(t.date.startsWith(m))month+=t.amt;byCat[t.cat||'etc']=(byCat[t.cat||'etc']||0)+t.amt}}
+ $('tot').textContent=won(bal.paper+bal.mobile+bal.card);
+ $('kinds').innerHTML=Object.keys(KIND).map(k=>`<div>${KIND[k]}<b>${won(bal[k])}</b></div>`).join('');
+ $('stats').innerHTML=`<div>이번 달 사용<b>${won(month)}</b></div><div>누적 사용<b>${won(used)}</b></div><div>할인으로 아낀 돈<b>${won(saved)}</b></div>`;
+ const rows=Object.entries(byCat).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
+ $('catbar').innerHTML=rows.length?rows.map(([k,v])=>`<div class="cr"><span>${esc((CN[k]||CN.etc)[1])}</span><i style="width:${Math.max(3,v/mx*100)}%;background:${(CN[k]||CN.etc)[2]}"></i><span>${won(v)}</span></div>`).join(''):'<p class="small">아직 사용 기록이 없어요. 가맹점을 눌러 \'여기서 사용 기록\'을 해 보세요.</p>';
+ const h=tx.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,30);
+ $('hist').innerHTML=h.length?h.map(t=>`<li><span><b>${t.type=='buy'?'충전':esc(t.shop||'사용')}</b><br><span class="small">${esc(t.date)} · ${KIND[t.kind]||''}${t.pay!=null?' · 실결제 '+won(t.pay):''}</span></span><span class="amt ${t.type=='use'?'neg':''}">${t.type=='use'?'−':'+'}${won(t.amt)}</span><button class="x" data-id="${esc(t.id)}" aria-label="삭제">×</button></li>`).join(''):'<li class="small">기록이 없어요. 가지고 있는 상품권부터 충전으로 기록해 보세요.</li>'}
+
+async function connect(){try{db=await claude.use('db');const user=await claude.use('user');if(!db||!user)return;const id=await user.id();if(!id)return;
+ col=db.collection('data/users/'+id);
+ col.onSnapshot(snap=>{const remote=snap.docs.map(d=>d.data());
+  if(!snap.metadata?.fromCache){const ids=new Set(remote.map(r=>r.id));const local=tx.filter(t=>!ids.has(t.id));
+   if(local.length&&!ls.get('synced',false)){local.forEach(t=>col.doc(t.id).set(t).catch(()=>{}));ls.set('synced',true)}
+   tx=remote.concat(ls.get('synced',false)?[]:local);ls.set('tx',tx);renderWal()}
+  $('dot').classList.add('on');$('sync').textContent='실시간 동기화 중 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})},
+ err=>{$('dot').classList.remove('on');$('sync').textContent='동기화 끊김 — 이 기기에 저장 중'})}catch(e){}}
+
+renderSrc();setSMode(smode);fillShopList();setMode('buy');renderWal();tab(ls.get('tab','find'));
+async function loadBundled(){try{srcInfo={kind:'load',msg:'전국 가맹점 데이터를 여는 중…'};renderSrc();
+ const r=await fetch('onnuri_data.json');if(!r.ok)throw 0;const o=await r.json();const list=fromJSON(o);if(!list.length)throw 0;
+ shops=list;srcInfo={kind:'file',name:String(o.src||'공식 가맹점 데이터')};}catch(e){if(srcInfo.kind=='load')srcInfo={kind:'sample'}}
+ renderSrc();renderList();fillShopList()}
+IDB.get('shops').then(v=>{if(v&&v.rows&&v.rows.length){shops=v.rows;srcInfo={kind:'file',name:v.name};renderSrc();renderList();fillShopList()}else loadBundled()}).catch(()=>loadBundled());
+window.onnuriBack=()=>{if(!$('sheet').hidden){closeS();return true}if(!$('pWal').hidden){tab('find');return true}return false};
+if(window.claude&&claude.use)connect();
+}
+</script>
+</body>
+</html>
