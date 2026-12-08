@@ -97,6 +97,8 @@ label.f{display:block;color:var(--mut);font-size:14px;margin:12px 2px 6px}
 .ex .zh{font-size:20px}
 .xp p{margin:6px 0}
 .pill{display:inline-block;padding:2px 9px;border-radius:20px;background:var(--card2);color:var(--mut);font-size:12px;margin-left:6px}
+
+.spd{display:flex;align-items:center;gap:6px;margin-bottom:6px}.spd .seg{flex:1;margin:0;padding:3px}.seg.sm button{padding:6px 2px;font-size:13px}
 </style>
 </head>
 <body>
@@ -362,11 +364,14 @@ main.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v;
   if (a === 'say') { TTS.speak(v); return; }
   if (a === 'back') { pop(); return; }
+  if (a === 'spd') { S.set.rate = +v; save(); render(); toast('말 속도 ' + v + '×'); return; }
   if (A[a]) A[a](v, b, e);
 });
 main.addEventListener('change', e => { const b = e.target.closest('[data-c]'); if (b && A[b.dataset.c]) A[b.dataset.c](b.value, b, e); });
 main.addEventListener('input', e => { const b = e.target.closest('[data-i]'); if (b && A[b.dataset.i]) A[b.dataset.i](b.value, b, e); });
 const BACK = '<button class="back" data-a="back">← 돌아가기</button>';
+const SPEEDS = [[.6, '0.6'], [.75, '0.75'], [.9, '0.9'], [1, '1.0'], [1.15, '1.15']];
+const speedBar = () => `<div class="spd"><span class="mut small">🐢 말 속도</span><div class="seg sm">${SPEEDS.map(([v, l]) => `<button class="${Math.abs(v - S.set.rate) < .01 ? 'on' : ''}" data-a="spd" data-v="${v}">${l}×</button>`).join('')}</div><span class="mut small">🐇</span></div>`;
 const segHTML = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-a="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
 
 /* ===== 오늘 ===== */
@@ -653,7 +658,7 @@ function vShadow(list, title) {
     const v = list[i];
     const nx = () => { i++; res = null; render(); };
     return {
-      html: `${BACK}<div class="prog"><span>${esc(title)}</span><span>${i + 1} / ${list.length}</span></div><div class="card fc">${sentHTML(v, true)}<div style="margin-top:12px">${spk(v.z)}${spk(v.z, '🐢').replace('data-a="say"', 'data-a="slow"')}${STT.ok() ? '<button class="icon" data-a="mic">🎤</button>' : ''}</div>${res ? `<div class="memo">${res.html}<br><b style="font-size:20px;color:${res.score >= 85 ? 'var(--ok)' : res.score >= 60 ? 'var(--warn)' : 'var(--bad)'}">${res.score}점</b> <span class="mut">들린 말: ${esc(res.said)}</span></div>` : ''}</div>
+      html: `${BACK}<div class="prog"><span>${esc(title)}</span><span>${i + 1} / ${list.length}</span></div>${speedBar()}<div class="card fc">${sentHTML(v, true)}<div style="margin-top:12px">${spk(v.z)}${spk(v.z, '🐢').replace('data-a="say"', 'data-a="slow"')}${STT.ok() ? '<button class="icon" data-a="mic">🎤</button>' : ''}</div>${res ? `<div class="memo">${res.html}<br><b style="font-size:20px;color:${res.score >= 85 ? 'var(--ok)' : res.score >= 60 ? 'var(--warn)' : 'var(--bad)'}">${res.score}점</b> <span class="mut">들린 말: ${esc(res.said)}</span></div>` : ''}</div>
       ${STT.ok() ? `<button class="btn ${res ? '' : 'sec'}" data-a="nx">${res ? '다음 문장' : '건너뛰기'}</button>` : `<div class="row"><button class="btn sec" data-a="self" data-v="0">다시 할래요</button><button class="btn" data-a="self" data-v="1">잘 말했어요</button></div>`}`,
       after: () => { if (played !== i) { played = i; TTS.speak(v.z); } },
       act: {
@@ -676,7 +681,7 @@ function vRole(di, role) {
     const end = i >= L.length - 1 && (L[i].r !== role || show || res[i]);
     const myTurn = L[i].r === role && !show && !res[i];
     return {
-      html: `${BACK}<h2>${esc(d.n)} · ${role} 역할</h2>${bubbles}
+      html: `${BACK}<h2>${esc(d.n)} · ${role} 역할</h2>${speedBar()}${bubbles}
       ${myTurn ? `<div class="row">${STT.ok() ? '<button class="btn" data-a="mic">🎤 말하기</button>' : ''}<button class="btn sec" data-a="show">정답 보기</button></div>` : end ? `<div class="card" style="text-align:center"><b>대화 끝!</b>${scores.length ? `<div class="mut">평균 ${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}점</div>` : ''}</div><button class="btn" data-a="again">처음부터 다시</button><button class="btn sec" data-a="back">돌아가기</button>` : `<button class="btn" data-a="nx">다음 ▶</button>`}`,
       after: () => { if (played !== i) { played = i; if (L[i].r !== role) TTS.speak(L[i].z); } setTimeout(() => scrollTo(0, document.body.scrollHeight), 50); },
       act: {
@@ -757,7 +762,7 @@ function vDlgLesson(di) {
   return function () {
     return {
       html: `${BACK}<span class="tag">HSK ${d.lv} · 회화 레슨 ${di + 1}</span><h3>${esc(d.n)}</h3><p class="mut">${esc(d.d)}</p>
-      <div class="row"><button class="btn sm sec" data-a="all">▶ 전체 듣기</button><button class="btn sm sec" data-a="tp">${showP ? '병음 숨기기' : '병음 보기'}</button><button class="btn sm sec" data-a="tk">${showK ? '뜻 숨기기' : '뜻 보기'}</button></div>
+      <div class="row"><button class="btn sm sec" data-a="all">▶ 전체 듣기</button><button class="btn sm sec" data-a="tp">${showP ? '병음 숨기기' : '병음 보기'}</button><button class="btn sm sec" data-a="tk">${showK ? '뜻 숨기기' : '뜻 보기'}</button></div>${speedBar()}
       ${d.L.map((l, k) => `<div class="bub ${l.r}" data-a="say" data-v="${esc(l.z)}"><div class="who">${l.r}</div><div class="zh">${esc(l.z)}</div>${showP ? `<div class="py">${pyHTML(l.p)}</div>` : ''}${showK ? `<div class="k">${esc(l.k)}</div>` : ''}</div>`).join('')}
       <p class="mut small">말풍선을 누르면 그 문장을 들려줘요. 소리 내어 따라 읽은 뒤 연습 문제를 풀어 보세요.</p>
       <button class="btn" data-a="quiz">연습 문제 풀기 · ${Math.min(8, d.L.length + 2)}문제</button><button class="btn sec" data-a="role">롤플레이로 말해 보기</button>`,
@@ -1039,6 +1044,7 @@ function vCallHome() {
     <h2>대화 설정</h2>
     <div class="set"><span>주제</span>${sel('topic', CALL_TOPICS.map(x => [x[0], x[1]]), c.topic)}</div>
     <div class="set"><span>내 수준</span>${sel('lv', [1, 2, 3, 4, 5, 6].map(n => [n, 'HSK ' + n + '급']), c.lv)}</div>
+    <div class="set" style="display:block"><div style="margin-bottom:6px">샤오린 말 속도 <span class="mut small">(통화 중에도 바꿀 수 있어요)</span></div>${speedBar()}</div>
     <div class="set"><span>한국어 자막</span><label class="toggle"><input type="checkbox" data-c="ko" ${c.ko ? 'checked' : ''}><i></i></label></div>
     <div class="set"><span>AI 모델</span>${sel('model', CALL_MODELS, c.model)}</div>
     ${S.lt && S.lt.t ? `<p class="mut small">레벨테스트 회화 결과: HSK ${S.lt.t.lv}급</p>` : ''}
@@ -1110,8 +1116,9 @@ function vCall(mode) {
     return {
       html: `<div class="card" style="text-align:center;position:sticky;top:0;z-index:5"><b>小林 샤오린</b> <span class="mut" id="ctm">00:00</span><div class="small mut" id="cst">${esc(status)}</div></div>
       ${log.map((x, k) => `<div class="bub ${x.who === 'me' ? 'B' : 'A'}" ${x.who === 'ai' ? `data-a="say" data-v="${esc(x.zh)}"` : ''}><div class="who">${x.who === 'me' ? '나' : '小林'}</div><div class="zh">${esc(x.zh)}</div>${x.who === 'ai' && S.set.py !== 'hide' && (x.py || !autoPy(x.zh).includes('?')) ? `<div class="py small">${esc(x.py || autoPy(x.zh))}</div>` : ''}${x.ko && showKo ? `<div class="k">${esc(x.ko)}</div>` : ''}</div>`).join('')}
-      <div style="height:150px"></div>
-      <div style="position:fixed;left:0;right:0;bottom:64px;background:#111a2e;border-top:1px solid var(--line);padding:10px 14px;z-index:30">
+      <div style="height:200px"></div>
+      <div style="position:fixed;left:0;right:0;bottom:64px;background:#111a2e;border-top:1px solid var(--line);padding:8px 14px 10px;z-index:30">
+        ${speedBar()}
         <div class="row"><input id="ctx" placeholder="말 대신 입력 (중국어·한국어)" style="padding:10px"><button class="btn sm sec" style="flex:none;width:64px;margin:0" data-a="send">보내기</button></div>
         <div class="row" style="margin-top:8px"><button class="btn sm sec" data-a="mic" ${busy ? 'disabled' : ''}>🎤 말하기</button><button class="btn sm sec" data-a="ko">${showKo ? '자막 끄기' : '자막 켜기'}</button><button class="btn sm" style="background:var(--bad);color:#fff" data-a="hang">끊기</button></div>
       </div>`,
