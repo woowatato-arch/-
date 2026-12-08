@@ -1,0 +1,216 @@
+## 인사·안부|1
+你好！|Nǐ hǎo!|안녕하세요!
+您好！|Nín hǎo!|안녕하세요! (존칭)
+早上好！|Zǎoshang hǎo!|좋은 아침이에요!
+晚上好！|Wǎnshang hǎo!|안녕하세요! (저녁 인사)
+你最近怎么样？|Nǐ zuìjìn zěnmeyàng?|요즘 어떻게 지내요?
+我很好，你呢？|Wǒ hěn hǎo, nǐ ne?|저는 잘 지내요, 당신은요?
+还可以。|Hái kěyǐ.|그럭저럭이에요.
+好久不见！|Hǎojiǔ bú jiàn!|오랜만이에요!
+你身体好吗？|Nǐ shēntǐ hǎo ma?|건강은 괜찮으세요?
+最近有点儿忙。|Zuìjìn yǒudiǎnr máng.|요즘 좀 바빠요.
+再见！|Zàijiàn!|안녕히 가세요!
+明天见！|Míngtiān jiàn!|내일 봐요!
+一会儿见！|Yíhuìr jiàn!|이따 봐요!
+路上小心。|Lùshang xiǎoxīn.|조심히 가세요.
+谢谢你！|Xièxie nǐ!|고마워요!
+不客气。|Bú kèqi.|천만에요.
+对不起。|Duìbuqǐ.|미안해요.
+没关系。|Méi guānxi.|괜찮아요.
+## 자기소개|1
+你叫什么名字？|Nǐ jiào shénme míngzi?|이름이 뭐예요?
+我叫金民秀。|Wǒ jiào Jīn Mínxiù.|저는 김민수라고 해요.
+您贵姓？|Nín guì xìng?|성함이 어떻게 되세요?
+我姓李。|Wǒ xìng Lǐ.|저는 이씨예요.
+认识你很高兴。|Rènshi nǐ hěn gāoxìng.|만나서 반가워요.
+你是哪国人？|Nǐ shì nǎ guó rén?|어느 나라 사람이에요?
+我是韩国人。|Wǒ shì Hánguórén.|저는 한국인이에요.
+你住在哪儿？|Nǐ zhù zài nǎr?|어디에 살아요?
+我住在首尔。|Wǒ zhù zài Shǒu'ěr.|저는 서울에 살아요.
+你今年多大？|Nǐ jīnnián duō dà?|올해 몇 살이에요?
+我今年三十岁。|Wǒ jīnnián sānshí suì.|저는 올해 서른 살이에요.
+你做什么工作？|Nǐ zuò shénme gōngzuò?|무슨 일을 하세요?
+我在公司工作。|Wǒ zài gōngsī gōngzuò.|저는 회사에서 일해요.
+我是学生。|Wǒ shì xuésheng.|저는 학생이에요.
+你家有几口人？|Nǐ jiā yǒu jǐ kǒu rén?|가족이 몇 명이에요?
+我家有四口人。|Wǒ jiā yǒu sì kǒu rén.|우리 가족은 네 명이에요.
+我在学汉语。|Wǒ zài xué Hànyǔ.|저는 중국어를 배우고 있어요.
+我的汉语不太好。|Wǒ de Hànyǔ bú tài hǎo.|제 중국어는 그다지 좋지 않아요.
+## 식당|1
+欢迎光临！几位？|Huānyíng guānglín! Jǐ wèi?|어서 오세요! 몇 분이세요?
+我们两个人。|Wǒmen liǎng ge rén.|저희 두 명이에요.
+请给我菜单。|Qǐng gěi wǒ càidān.|메뉴판 좀 주세요.
+你想吃什么？|Nǐ xiǎng chī shénme?|뭐 먹고 싶어요?
+我要一碗面条。|Wǒ yào yì wǎn miàntiáo.|국수 한 그릇 주세요.
+这个菜辣不辣？|Zhège cài là bu là?|이 요리 매워요?
+不要太辣。|Búyào tài là.|너무 맵지 않게 해 주세요.
+我不吃香菜。|Wǒ bù chī xiāngcài.|저는 고수를 안 먹어요.
+来一瓶啤酒。|Lái yì píng píjiǔ.|맥주 한 병 주세요.
+有什么推荐的？|Yǒu shénme tuījiàn de?|추천해 줄 만한 거 있어요?
+太好吃了！|Tài hǎochī le!|정말 맛있어요!
+服务员，买单！|Fúwùyuán, mǎidān!|여기요, 계산할게요!
+可以打包吗？|Kěyǐ dǎbāo ma?|포장해 갈 수 있어요?
+我请客。|Wǒ qǐngkè.|제가 낼게요.
+我吃饱了。|Wǒ chībǎo le.|배불러요.
+再来一碗米饭。|Zài lái yì wǎn mǐfàn.|밥 한 공기 더 주세요.
+## 카페·음료|1
+我要一杯咖啡。|Wǒ yào yì bēi kāfēi.|커피 한 잔 주세요.
+要热的还是冰的？|Yào rè de háishi bīng de?|따뜻한 걸로 드릴까요, 차가운 걸로 드릴까요?
+冰的，谢谢。|Bīng de, xièxie.|차가운 걸로요, 고마워요.
+要大杯还是小杯？|Yào dà bēi háishi xiǎo bēi?|큰 컵으로 드릴까요, 작은 컵으로 드릴까요?
+少放糖。|Shǎo fàng táng.|설탕은 조금만 넣어 주세요.
+在这儿喝还是带走？|Zài zhèr hē háishi dàizǒu?|여기서 드세요, 가져가세요?
+带走。|Dàizǒu.|가져갈게요.
+有没有无线网？|Yǒu méiyǒu wúxiàn wǎng?|와이파이 있어요?
+密码是多少？|Mìmǎ shì duōshao?|비밀번호가 뭐예요?
+## 쇼핑·가격|1
+这个多少钱？|Zhège duōshao qián?|이거 얼마예요?
+三十五块。|Sānshíwǔ kuài.|35위안이에요.
+太贵了！|Tài guì le!|너무 비싸요!
+便宜一点儿吧。|Piányi yìdiǎnr ba.|좀 싸게 해 주세요.
+可以试试吗？|Kěyǐ shìshi ma?|입어 봐도 돼요?
+有没有大一点儿的？|Yǒu méiyǒu dà yìdiǎnr de?|좀 더 큰 거 있어요?
+有别的颜色吗？|Yǒu bié de yánsè ma?|다른 색깔 있어요?
+我只是看看。|Wǒ zhǐshì kànkan.|그냥 구경하는 거예요.
+我要这个。|Wǒ yào zhège.|이걸로 할게요.
+可以用手机付吗？|Kěyǐ yòng shǒujī fù ma?|휴대폰으로 결제할 수 있어요?
+可以刷卡吗？|Kěyǐ shuākǎ ma?|카드 돼요?
+一共多少钱？|Yígòng duōshao qián?|모두 얼마예요?
+请给我一个袋子。|Qǐng gěi wǒ yí ge dàizi.|봉투 하나 주세요.
+能退吗？|Néng tuì ma?|환불돼요?
+## 길 묻기|1
+请问，地铁站在哪儿？|Qǐngwèn, dìtiězhàn zài nǎr?|실례지만, 지하철역이 어디예요?
+一直往前走。|Yìzhí wǎng qián zǒu.|쭉 앞으로 가세요.
+到路口往左拐。|Dào lùkǒu wǎng zuǒ guǎi.|사거리에서 왼쪽으로 도세요.
+往右拐就到了。|Wǎng yòu guǎi jiù dào le.|오른쪽으로 돌면 바로 도착해요.
+离这儿远吗？|Lí zhèr yuǎn ma?|여기서 멀어요?
+不远，走路五分钟。|Bù yuǎn, zǒulù wǔ fēnzhōng.|안 멀어요, 걸어서 5분이에요.
+洗手间在哪儿？|Xǐshǒujiān zài nǎr?|화장실이 어디예요?
+就在银行旁边。|Jiù zài yínháng pángbiān.|바로 은행 옆에 있어요.
+附近有超市吗？|Fùjìn yǒu chāoshì ma?|근처에 슈퍼마켓 있어요?
+我迷路了。|Wǒ mílù le.|길을 잃었어요.
+怎么走？|Zěnme zǒu?|어떻게 가요?
+你能帮我看看地图吗？|Nǐ néng bāng wǒ kànkan dìtú ma?|지도 좀 봐 주실 수 있어요?
+## 교통·택시|2
+师傅，去机场。|Shīfu, qù jīchǎng.|기사님, 공항으로 가 주세요.
+到北京饭店多少钱？|Dào Běijīng Fàndiàn duōshao qián?|베이징 호텔까지 얼마예요?
+大概要多长时间？|Dàgài yào duō cháng shíjiān?|대략 얼마나 걸려요?
+请开快一点儿。|Qǐng kāi kuài yìdiǎnr.|좀 빨리 가 주세요.
+就在这儿停吧。|Jiù zài zhèr tíng ba.|여기서 세워 주세요.
+我坐地铁去上班。|Wǒ zuò dìtiě qù shàngbān.|저는 지하철 타고 출근해요.
+这路车去火车站吗？|Zhè lù chē qù huǒchēzhàn ma?|이 버스 기차역에 가요?
+在哪儿换车？|Zài nǎr huàn chē?|어디서 갈아타요?
+下一站是哪儿？|Xià yí zhàn shì nǎr?|다음 역은 어디예요?
+我要买一张去上海的票。|Wǒ yào mǎi yì zhāng qù Shànghǎi de piào.|상하이 가는 표 한 장 사고 싶어요.
+火车几点出发？|Huǒchē jǐ diǎn chūfā?|기차는 몇 시에 출발해요?
+路上堵车了。|Lùshang dǔchē le.|길이 막혀요.
+## 시간·약속|1
+现在几点？|Xiànzài jǐ diǎn?|지금 몇 시예요?
+现在三点半。|Xiànzài sān diǎn bàn.|지금 세 시 반이에요.
+今天星期几？|Jīntiān xīngqī jǐ?|오늘 무슨 요일이에요?
+今天几月几号？|Jīntiān jǐ yuè jǐ hào?|오늘 몇 월 며칠이에요?
+你明天有空吗？|Nǐ míngtiān yǒu kòng ma?|내일 시간 있어요?
+我们几点见面？|Wǒmen jǐ diǎn jiànmiàn?|우리 몇 시에 만날까요?
+我们在哪儿见？|Wǒmen zài nǎr jiàn?|우리 어디서 만날까요?
+下午两点怎么样？|Xiàwǔ liǎng diǎn zěnmeyàng?|오후 두 시 어때요?
+没问题。|Méi wèntí.|문제없어요.
+不好意思，我来晚了。|Bù hǎoyìsi, wǒ lái wǎn le.|죄송해요, 늦었어요.
+我们改天吧。|Wǒmen gǎitiān ba.|다음에 해요.
+周末你打算做什么？|Zhōumò nǐ dǎsuàn zuò shénme?|주말에 뭐 할 계획이에요?
+## 날씨|1
+今天天气怎么样？|Jīntiān tiānqì zěnmeyàng?|오늘 날씨 어때요?
+今天天气很好。|Jīntiān tiānqì hěn hǎo.|오늘 날씨가 좋아요.
+外面下雨了。|Wàimiàn xià yǔ le.|밖에 비가 와요.
+明天会下雪吗？|Míngtiān huì xià xuě ma?|내일 눈이 올까요?
+今天太热了！|Jīntiān tài rè le!|오늘 너무 더워요!
+今天比昨天冷。|Jīntiān bǐ zuótiān lěng.|오늘은 어제보다 추워요.
+别忘了带伞。|Bié wàng le dài sǎn.|우산 챙기는 거 잊지 마세요.
+北京的冬天很冷。|Běijīng de dōngtiān hěn lěng.|베이징의 겨울은 추워요.
+## 취미·여가|2
+你有什么爱好？|Nǐ yǒu shénme àihào?|취미가 뭐예요?
+我喜欢看电影。|Wǒ xǐhuan kàn diànyǐng.|저는 영화 보는 걸 좋아해요.
+我每天早上跑步。|Wǒ měi tiān zǎoshang pǎobù.|저는 매일 아침 달리기를 해요.
+你会游泳吗？|Nǐ huì yóuyǒng ma?|수영할 줄 알아요?
+我会一点儿。|Wǒ huì yìdiǎnr.|조금 할 줄 알아요.
+周末我常常去爬山。|Zhōumò wǒ chángcháng qù páshān.|주말에 저는 자주 등산 가요.
+我们一起去吃饭吧！|Wǒmen yìqǐ qù chīfàn ba!|우리 같이 밥 먹으러 가요!
+你看过这个电影吗？|Nǐ kànguo zhège diànyǐng ma?|이 영화 본 적 있어요?
+我没去过中国。|Wǒ méi qùguo Zhōngguó.|저는 중국에 가 본 적이 없어요.
+我想去中国旅游。|Wǒ xiǎng qù Zhōngguó lǚyóu.|저는 중국으로 여행 가고 싶어요.
+你喜欢听什么音乐？|Nǐ xǐhuan tīng shénme yīnyuè?|어떤 음악 듣는 걸 좋아해요?
+## 호텔|2
+我预订了一个房间。|Wǒ yùdìng le yí ge fángjiān.|방을 하나 예약했어요.
+我要办入住。|Wǒ yào bàn rùzhù.|체크인하려고요.
+请出示护照。|Qǐng chūshì hùzhào.|여권을 보여 주세요.
+早饭几点开始？|Zǎofàn jǐ diǎn kāishǐ?|아침 식사는 몇 시에 시작해요?
+房间里没有热水。|Fángjiān li méiyǒu rè shuǐ.|방에 뜨거운 물이 안 나와요.
+空调坏了。|Kōngtiáo huài le.|에어컨이 고장 났어요.
+可以换一个房间吗？|Kěyǐ huàn yí ge fángjiān ma?|방을 바꿀 수 있어요?
+几点退房？|Jǐ diǎn tuìfáng?|몇 시에 체크아웃해요?
+可以帮我叫一辆出租车吗？|Kěyǐ bāng wǒ jiào yí liàng chūzūchē ma?|택시 한 대 불러 주실 수 있어요?
+我的钥匙丢了。|Wǒ de yàoshi diū le.|열쇠를 잃어버렸어요.
+## 전화·연락|2
+喂，你好！|Wéi, nǐ hǎo!|여보세요, 안녕하세요!
+请问王老师在吗？|Qǐngwèn Wáng lǎoshī zài ma?|실례지만 왕 선생님 계세요?
+他不在，你等一下。|Tā bú zài, nǐ děng yíxià.|안 계세요, 잠깐 기다리세요.
+你打错了。|Nǐ dǎ cuò le.|전화 잘못 거셨어요.
+我一会儿给你打电话。|Wǒ yíhuìr gěi nǐ dǎ diànhuà.|이따 전화할게요.
+你的手机号是多少？|Nǐ de shǒujī hào shì duōshao?|휴대폰 번호가 뭐예요?
+我们加个微信吧。|Wǒmen jiā ge Wēixìn ba.|우리 위챗 친구 추가해요.
+请再说一遍。|Qǐng zài shuō yí biàn.|한 번 더 말씀해 주세요.
+请说慢一点儿。|Qǐng shuō màn yìdiǎnr.|좀 천천히 말해 주세요.
+我听不懂。|Wǒ tīng bu dǒng.|못 알아듣겠어요.
+## 병원·몸|2
+你哪儿不舒服？|Nǐ nǎr bù shūfu?|어디가 불편하세요?
+我头疼。|Wǒ tóu téng.|머리가 아파요.
+我感冒了。|Wǒ gǎnmào le.|감기에 걸렸어요.
+我发烧了。|Wǒ fāshāo le.|열이 나요.
+我肚子不舒服。|Wǒ dùzi bù shūfu.|배가 불편해요.
+附近有药店吗？|Fùjìn yǒu yàodiàn ma?|근처에 약국 있어요?
+一天吃三次药。|Yì tiān chī sān cì yào.|하루에 약을 세 번 드세요.
+多喝水，多休息。|Duō hē shuǐ, duō xiūxi.|물 많이 마시고 푹 쉬세요.
+你好点儿了吗？|Nǐ hǎo diǎnr le ma?|좀 나아졌어요?
+我已经好多了。|Wǒ yǐjīng hǎo duō le.|이미 많이 좋아졌어요.
+## 직장|3
+我今天要加班。|Wǒ jīntiān yào jiābān.|저 오늘 야근해야 해요.
+会议几点开始？|Huìyì jǐ diǎn kāishǐ?|회의는 몇 시에 시작해요?
+这件事我马上去办。|Zhè jiàn shì wǒ mǎshàng qù bàn.|이 일은 제가 바로 처리할게요.
+我明天请一天假。|Wǒ míngtiān qǐng yì tiān jià.|저 내일 하루 휴가 낼게요.
+请把文件发给我。|Qǐng bǎ wénjiàn fā gěi wǒ.|파일을 저에게 보내 주세요.
+我已经做完了。|Wǒ yǐjīng zuò wán le.|저는 이미 다 했어요.
+辛苦了！|Xīnkǔ le!|수고하셨어요!
+你下班了吗？|Nǐ xiàbān le ma?|퇴근했어요?
+## 감정·의견|2
+我觉得很有意思。|Wǒ juéde hěn yǒu yìsi.|저는 재미있다고 생각해요.
+真的吗？|Zhēn de ma?|정말요?
+太好了！|Tài hǎo le!|너무 잘됐네요!
+我同意。|Wǒ tóngyì.|동의해요.
+我不这么认为。|Wǒ bú zhème rènwéi.|저는 그렇게 생각하지 않아요.
+别担心。|Bié dānxīn.|걱정하지 마세요.
+没事儿。|Méi shìr.|괜찮아요. 별일 아니에요.
+加油！|Jiāyóu!|힘내요! 파이팅!
+我有点儿累。|Wǒ yǒudiǎnr lèi.|좀 피곤해요.
+你说得对。|Nǐ shuō de duì.|당신 말이 맞아요.
+我很喜欢这里。|Wǒ hěn xǐhuan zhèlǐ.|저는 여기가 정말 좋아요.
+真不好意思。|Zhēn bù hǎoyìsi.|정말 죄송해요.
+## 부탁·도움|2
+可以帮我一个忙吗？|Kěyǐ bāng wǒ yí ge máng ma?|좀 도와주실 수 있어요?
+你能帮我拍张照片吗？|Nǐ néng bāng wǒ pāi zhāng zhàopiàn ma?|사진 한 장 찍어 주실 수 있어요?
+这个用汉语怎么说？|Zhège yòng Hànyǔ zěnme shuō?|이거 중국어로 어떻게 말해요?
+这个字怎么读？|Zhège zì zěnme dú?|이 글자는 어떻게 읽어요?
+你能写一下吗？|Nǐ néng xiě yíxià ma?|좀 써 주실 수 있어요?
+我可以坐这儿吗？|Wǒ kěyǐ zuò zhèr ma?|여기 앉아도 돼요?
+请等一下。|Qǐng děng yíxià.|잠깐만 기다려 주세요.
+麻烦你了。|Máfan nǐ le.|번거롭게 해 드렸네요.
+非常感谢！|Fēicháng gǎnxiè!|정말 감사합니다!
+## 여행·관광|3
+门票多少钱一张？|Ménpiào duōshao qián yì zhāng?|입장권 한 장에 얼마예요?
+学生有优惠吗？|Xuésheng yǒu yōuhuì ma?|학생 할인 있어요?
+这里可以拍照吗？|Zhèlǐ kěyǐ pāizhào ma?|여기서 사진 찍어도 돼요?
+几点关门？|Jǐ diǎn guānmén?|몇 시에 문 닫아요?
+这儿的风景真美！|Zhèr de fēngjǐng zhēn měi!|여기 경치 정말 아름다워요!
+我是第一次来中国。|Wǒ shì dì-yī cì lái Zhōngguó.|저는 중국에 처음 왔어요.
+你去过长城吗？|Nǐ qùguo Chángchéng ma?|만리장성에 가 본 적 있어요?
+我想换钱。|Wǒ xiǎng huàn qián.|환전하고 싶어요.
+我的行李丢了。|Wǒ de xíngli diū le.|제 짐을 잃어버렸어요.
+请帮我推荐一个好地方。|Qǐng bāng wǒ tuījiàn yí ge hǎo dìfang.|좋은 곳 하나 추천해 주세요.

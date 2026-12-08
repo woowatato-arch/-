@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1424">
+<title>Shuō吧 · 중국어 회화</title>
+<style>:root{--bg:#0d1424;--card:#17213a;--card2:#1d2944;--line:#26324f;--tx:#e8edf7;--mut:#8f9bb8;--ac:#86a8ff;--ac2:#5f86f0;--ok:#57d18f;--bad:#ff7a7a;--warn:#f5c36b;
+--t1:#ff8a8a;--t2:#ffc066;--t3:#6fdc8c;--t4:#7fb2ff;--t0:#9aa4bd}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans KR","Noto Sans CJK KR","Noto Sans SC",sans-serif;font-size:16px;line-height:1.5}
+body{padding-bottom:72px}
+#top{display:flex;align-items:baseline;gap:10px;padding:18px 18px 6px}
+.logo{font-family:Georgia,"Times New Roman",serif;font-size:30px;font-weight:700;letter-spacing:.5px}
+.logo b{color:var(--ac);font-family:"Noto Serif SC","Noto Sans SC",serif;font-weight:700;margin-left:1px}
+.sub{color:var(--mut);font-size:14px}
+main{padding:8px 16px 24px;max-width:640px;margin:0 auto}
+nav#tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:#111a2e;border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+nav#tabs button{flex:1;background:none;border:0;color:var(--mut);font-size:15px;padding:16px 0 15px;border-top:3px solid transparent;font-family:inherit}
+nav#tabs button.on{color:var(--ac);font-weight:700;border-top-color:var(--ac)}
+h2{font-size:15px;color:var(--mut);font-weight:600;margin:22px 2px 10px}
+h3{margin:0 0 4px;font-size:19px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px}
+.stat b{font-size:34px;font-weight:800;display:block;line-height:1.1}.stat small{font-size:17px;font-weight:600;margin-left:2px}
+.stat span{color:var(--mut);font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:700;font-family:inherit;background:var(--ac);color:#0b1430;margin:10px 0;text-align:center}
+.btn.sec{background:var(--card);color:var(--tx);border:1px solid var(--line)}
+.btn.ghost{background:none;border:1px dashed var(--line);color:var(--ac)}
+.btn:disabled{opacity:.45}
+.btn.sm{padding:10px;font-size:15px;margin:6px 0}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:15px;display:block;margin:6px auto;font-family:inherit}
+.back{background:none;border:0;color:var(--ac);font-size:17px;padding:8px 0;margin:2px 0 6px;font-family:inherit;text-decoration:underline}
+.bar{height:6px;background:#26324f;border-radius:4px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);border-radius:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 14px;text-align:left;color:var(--tx);font-family:inherit}
+.tile b{display:block;font-size:19px;margin-bottom:4px}.tile span{color:var(--mut);font-size:14px;line-height:1.4;display:block}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;gap:4px;margin-bottom:8px}
+.seg button{flex:1;border:0;background:none;color:var(--tx);padding:11px 4px;border-radius:10px;font-size:16px;font-family:inherit}
+.seg button.on{background:var(--ac);color:#0b1430;font-weight:700}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--tx);font-family:inherit;font-size:17px;text-align:left}
+.li:first-child{border-top:0}
+.li .n{color:var(--mut);width:24px;text-align:right;font-size:15px}.li .t{flex:1}.li .r{color:var(--mut);font-size:14px;white-space:nowrap}
+.li .r.ok{color:var(--ok)}.li .r.nx{color:var(--ac);font-weight:700}.li .r.bad{color:var(--bad)}
+.toggle{position:relative;width:54px;height:32px;flex:none}
+.toggle input{display:none}.toggle i{position:absolute;inset:0;background:#3a4664;border-radius:20px;transition:.2s}
+.toggle i:after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.toggle input:checked+i{background:var(--ac2)}.toggle input:checked+i:after{left:26px}
+.deck{display:flex;gap:12px;align-items:center}.deck .t{flex:1}.deck b{font-size:19px}.deck .c{float:right;color:var(--mut);font-family:monospace;font-size:15px}
+.mut{color:var(--mut);font-size:14px}.small{font-size:13px}
+.chart{display:flex;align-items:flex-end;gap:8px;height:120px;padding:8px 4px 0}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.chart i{width:70%;background:var(--ac2);border-radius:5px 5px 0 0;min-height:2px}.chart span{font-size:13px;color:var(--mut)}.chart div.today span{color:var(--tx);font-weight:700}
+.chart em{font-style:normal;font-size:11px;color:var(--mut)}
+/* 카드 학습 */
+.fc{min-height:300px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:26px 18px}
+.fc .ko{font-size:22px;font-weight:600}
+.fc .zh{font-size:34px;font-weight:600;margin:14px 0 4px;font-family:"Noto Sans SC","Noto Sans CJK SC",sans-serif;letter-spacing:1px}
+.zh{font-family:"Noto Sans SC","Noto Sans CJK SC",sans-serif}
+.py{font-size:18px;letter-spacing:.3px}
+.py .t1{color:var(--t1)}.py .t2{color:var(--t2)}.py .t3{color:var(--t3)}.py .t4{color:var(--t4)}.py .t0{color:var(--t0)}
+.memo{color:var(--mut);font-size:14px;margin-top:10px}
+.tag{display:inline-block;font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:2px 10px;margin-bottom:10px}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grades button{border:0;border-radius:12px;padding:12px 2px;font-size:16px;font-weight:700;font-family:inherit;color:#0b1430}
+.grades button small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.g0{background:#ff8f8f}.g1{background:#f5c36b}.g2{background:#7ee0a5}.g3{background:#86a8ff}
+.icon{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:50%;width:48px;height:48px;font-size:21px;display:inline-flex;align-items:center;justify-content:center;margin:6px}
+.icon.on{background:var(--bad);color:#fff}
+.prog{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin:6px 2px}
+/* 문제 */
+.q{font-size:21px;margin:6px 0 4px}.q.zh{font-size:26px}
+.ch{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:15px 16px;margin:8px 0;font-size:19px;font-family:inherit}
+.ch.ok{border-color:var(--ok);background:#173a2c}.ch.bad{border-color:var(--bad);background:#3e1f26}
+.fb{border-radius:14px;padding:14px;margin:10px 0}.fb.ok{background:#173a2c}.fb.bad{background:#3e1f26}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:10px;border-radius:14px;background:var(--card);border:1px dashed var(--line);margin:8px 0}
+.tiles button{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:10px;padding:9px 13px;font-size:21px;font-family:"Noto Sans SC",sans-serif}
+.tiles.pool{background:none;border:0;padding:0}
+input,textarea,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--tx);padding:14px;font-size:17px;font-family:inherit}
+textarea{min-height:110px;resize:vertical}
+label.f{display:block;color:var(--mut);font-size:14px;margin:12px 2px 6px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:10px}
+.set select{width:auto;max-width:60%;background:none;border:0;font-weight:700;text-align:right;padding:4px}
+.set input[type=time]{width:auto;padding:6px 10px}
+.bub{border-radius:16px;padding:12px 14px;margin:8px 0;max-width:88%;background:var(--card);border:1px solid var(--line)}
+.bub.B{margin-left:auto;background:#1f2f55}
+.bub .who{font-size:12px;color:var(--mut)}.bub .zh{font-size:21px}.bub .k{color:var(--mut);font-size:14px}
+.bub.me{outline:2px solid var(--ac)}
+.diff .o{color:var(--ok)}.diff .x{color:var(--bad);text-decoration:underline}.diff .m{color:var(--warn);opacity:.8}
+.heat{display:grid;grid-template-columns:auto repeat(5,1fr);gap:4px;font-size:13px;text-align:center}
+.heat div{padding:8px 2px;border-radius:6px}.heat .h{color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b3a60;color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:.3s;pointer-events:none;z-index:50;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+.ex{padding:10px 0;border-top:1px solid var(--line)}.ex:first-child{border-top:0}
+.ex .zh{font-size:20px}
+.xp p{margin:6px 0}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;background:var(--card2);color:var(--mut);font-size:12px;margin-left:6px}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="logo">Shuō<b>吧</b></div><div class="sub">중국어 회화 반복학습</div>
+</header>
+<main id="main"></main>
+<nav id="tabs">
+  <button data-t="today">오늘</button><button data-t="practice">연습</button><button data-t="lesson">레슨</button><button data-t="mine">내 카드</button><button data-t="settings">설정</button>
+</nav>
+<div id="toast"></div>
+<script>/* 병음 도구: 음절 나누기, 성조, 한자와 맞추기 */
+const P = (() => {
+  const V = 'aeiouüāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ';
+  const TONE = { 'ā':1,'á':2,'ǎ':3,'à':4,'ē':1,'é':2,'ě':3,'è':4,'ī':1,'í':2,'ǐ':3,'ì':4,'ō':1,'ó':2,'ǒ':3,'ò':4,'ū':1,'ú':2,'ǔ':3,'ù':4,'ǖ':1,'ǘ':2,'ǚ':3,'ǜ':4 };
+  const PLAIN = { 'ā':'a','á':'a','ǎ':'a','à':'a','ē':'e','é':'e','ě':'e','è':'e','ī':'i','í':'i','ǐ':'i','ì':'i','ō':'o','ó':'o','ǒ':'o','ò':'o','ū':'u','ú':'u','ǔ':'u','ù':'u','ǖ':'ü','ǘ':'ü','ǚ':'ü','ǜ':'ü' };
+  const isV = c => V.includes(c.toLowerCase());
+  // 한 단어(공백 없는 덩어리)를 음절로 나눔
+  function sylls(w) {
+    const out = [];
+    for (const part of w.split(/['’\-]/)) {
+      if (!part) continue;
+      const cl = []; // 모음 덩어리 [시작, 끝]
+      for (let i = 0; i < part.length;) {
+        if (isV(part[i])) { let j = i; while (j < part.length && isV(part[j])) j++; cl.push([i, j]); i = j; } else i++;
+      }
+      if (!cl.length) { out.push(part); continue; }
+      let start = 0;
+      for (let k = 0; k < cl.length; k++) {
+        let end;
+        if (k === cl.length - 1) end = part.length;
+        else {
+          const a = cl[k][1], b = cl[k + 1][0], C = part.slice(a, b).toLowerCase();
+          let cut;
+          if (C.length <= 1) cut = 0;
+          else if (C.startsWith('ng') && C.length >= 3) cut = 2;
+          else if (C[0] === 'n' || C[0] === 'r') cut = 1;
+          else cut = 0;
+          end = a + cut;
+        }
+        out.push(part.slice(start, end)); start = end;
+      }
+    }
+    return out;
+  }
+  const tone = s => { for (const c of s) if (TONE[c.toLowerCase()]) return TONE[c.toLowerCase()]; return 0; };
+  const plain = s => [...s.toLowerCase()].map(c => PLAIN[c] || c).join('').replace(/v/g, 'ü');
+  const HZ = /[㐀-鿿]/;
+  // 한자 문장과 병음을 맞춤: [{w:한자단어, p:병음단어, s:[음절...]}] 또는 null
+  function align(z, p) {
+    const chars = [...z].filter(c => HZ.test(c));
+    const words = p.replace(/[，。！？、,.!?;；：:“”"()（）…—]/g, ' ').split(/\s+/).filter(Boolean);
+    const res = []; let i = 0;
+    for (const w of words) {
+      const s0 = sylls(w), s = [];
+      // 얼화(儿): 'diǎnr' → 'diǎn' + 'r' (한자 儿 하나에 대응)
+      for (const x of s0) {
+        const k = i + s.length;
+        if (x.length > 1 && /r$/i.test(x) && plain(x) !== 'er' && chars[k + 1] === '儿') s.push(x.slice(0, -1), 'r');
+        else s.push(x);
+      }
+      if (i + s.length > chars.length) return null;
+      res.push({ w: chars.slice(i, i + s.length).join(''), p: w, s });
+      i += s.length;
+    }
+    return i === chars.length ? res : null;
+  }
+  return { sylls, tone, plain, align, HZ };
+})();
+if (typeof module !== 'undefined') module.exports = P;
+</script>
+<script>const DATA={"vocab":[{"z":"我","p":"wǒ","k":"나","lv":1,"c":"사람"},{"z":"你","p":"nǐ","k":"너, 당신","lv":1,"c":"사람"},{"z":"您","p":"nín","k":"당신(존칭)","lv":1,"c":"사람"},{"z":"他","p":"tā","k":"그","lv":1,"c":"사람"},{"z":"她","p":"tā","k":"그녀","lv":1,"c":"사람"},{"z":"我们","p":"wǒmen","k":"우리","lv":1,"c":"사람"},{"z":"你们","p":"nǐmen","k":"너희","lv":1,"c":"사람"},{"z":"他们","p":"tāmen","k":"그들","lv":1,"c":"사람"},{"z":"大家","p":"dàjiā","k":"모두, 여러분","lv":2,"c":"사람"},{"z":"朋友","p":"péngyou","k":"친구","lv":1,"c":"사람"},{"z":"老师","p":"lǎoshī","k":"선생님","lv":1,"c":"사람"},{"z":"学生","p":"xuésheng","k":"학생","lv":1,"c":"사람"},{"z":"同学","p":"tóngxué","k":"학우, 반 친구","lv":1,"c":"사람"},{"z":"医生","p":"yīshēng","k":"의사","lv":1,"c":"사람"},{"z":"爸爸","p":"bàba","k":"아빠","lv":1,"c":"사람"},{"z":"妈妈","p":"māma","k":"엄마","lv":1,"c":"사람"},{"z":"哥哥","p":"gēge","k":"형, 오빠","lv":1,"c":"사람"},{"z":"姐姐","p":"jiějie","k":"누나, 언니","lv":1,"c":"사람"},{"z":"弟弟","p":"dìdi","k":"남동생","lv":1,"c":"사람"},{"z":"妹妹","p":"mèimei","k":"여동생","lv":1,"c":"사람"},{"z":"孩子","p":"háizi","k":"아이","lv":1,"c":"사람"},{"z":"儿子","p":"érzi","k":"아들","lv":1,"c":"사람"},{"z":"女儿","p":"nǚ'ér","k":"딸","lv":1,"c":"사람"},{"z":"丈夫","p":"zhàngfu","k":"남편","lv":2,"c":"사람"},{"z":"妻子","p":"qīzi","k":"아내","lv":2,"c":"사람"},{"z":"先生","p":"xiānsheng","k":"~씨(남성), 남편","lv":1,"c":"사람"},{"z":"小姐","p":"xiǎojiě","k":"아가씨, ~양","lv":1,"c":"사람"},{"z":"服务员","p":"fúwùyuán","k":"종업원","lv":1,"c":"사람"},{"z":"司机","p":"sījī","k":"운전기사","lv":2,"c":"사람"},{"z":"同事","p":"tóngshì","k":"동료","lv":2,"c":"사람"},{"z":"客人","p":"kèrén","k":"손님","lv":2,"c":"사람"},{"z":"名字","p":"míngzi","k":"이름","lv":1,"c":"사람"},{"z":"中国","p":"Zhōngguó","k":"중국","lv":1,"c":"장소"},{"z":"韩国","p":"Hánguó","k":"한국","lv":1,"c":"장소"},{"z":"中国人","p":"Zhōngguórén","k":"중국인","lv":1,"c":"사람"},{"z":"韩国人","p":"Hánguórén","k":"한국인","lv":1,"c":"사람"},{"z":"北京","p":"Běijīng","k":"베이징","lv":1,"c":"장소"},{"z":"上海","p":"Shànghǎi","k":"상하이","lv":1,"c":"장소"},{"z":"首尔","p":"Shǒu'ěr","k":"서울","lv":2,"c":"장소"},{"z":"一","p":"yī","k":"1, 하나","lv":1,"c":"숫자·시간"},{"z":"二","p":"èr","k":"2, 둘","lv":1,"c":"숫자·시간"},{"z":"两","p":"liǎng","k":"둘(수량)","lv":1,"c":"숫자·시간"},{"z":"三","p":"sān","k":"3, 셋","lv":1,"c":"숫자·시간"},{"z":"四","p":"sì","k":"4, 넷","lv":1,"c":"숫자·시간"},{"z":"五","p":"wǔ","k":"5, 다섯","lv":1,"c":"숫자·시간"},{"z":"六","p":"liù","k":"6, 여섯","lv":1,"c":"숫자·시간"},{"z":"七","p":"qī","k":"7, 일곱","lv":1,"c":"숫자·시간"},{"z":"八","p":"bā","k":"8, 여덟","lv":1,"c":"숫자·시간"},{"z":"九","p":"jiǔ","k":"9, 아홉","lv":1,"c":"숫자·시간"},{"z":"十","p":"shí","k":"10, 열","lv":1,"c":"숫자·시간"},{"z":"百","p":"bǎi","k":"백","lv":1,"c":"숫자·시간"},{"z":"千","p":"qiān","k":"천","lv":2,"c":"숫자·시간"},{"z":"万","p":"wàn","k":"만","lv":2,"c":"숫자·시간"},{"z":"几","p":"jǐ","k":"몇","lv":1,"c":"숫자·시간"},{"z":"多少","p":"duōshao","k":"얼마, 몇","lv":1,"c":"숫자·시간"},{"z":"个","p":"gè","k":"개(양사)","lv":1,"c":"숫자·시간"},{"z":"岁","p":"suì","k":"살, 세","lv":1,"c":"숫자·시간"},{"z":"点","p":"diǎn","k":"시(시각)","lv":1,"c":"숫자·시간"},{"z":"分钟","p":"fēnzhōng","k":"분(시간)","lv":1,"c":"숫자·시간"},{"z":"半","p":"bàn","k":"반, 30분","lv":1,"c":"숫자·시간"},{"z":"小时","p":"xiǎoshí","k":"시간","lv":2,"c":"숫자·시간"},{"z":"今天","p":"jīntiān","k":"오늘","lv":1,"c":"숫자·시간"},{"z":"明天","p":"míngtiān","k":"내일","lv":1,"c":"숫자·시간"},{"z":"昨天","p":"zuótiān","k":"어제","lv":1,"c":"숫자·시간"},{"z":"现在","p":"xiànzài","k":"지금","lv":1,"c":"숫자·시간"},{"z":"上午","p":"shàngwǔ","k":"오전","lv":1,"c":"숫자·시간"},{"z":"中午","p":"zhōngwǔ","k":"정오, 점심때","lv":1,"c":"숫자·시간"},{"z":"下午","p":"xiàwǔ","k":"오후","lv":1,"c":"숫자·시간"},{"z":"晚上","p":"wǎnshang","k":"저녁, 밤","lv":1,"c":"숫자·시간"},{"z":"早上","p":"zǎoshang","k":"아침","lv":2,"c":"숫자·시간"},{"z":"年","p":"nián","k":"년, 해","lv":1,"c":"숫자·시간"},{"z":"月","p":"yuè","k":"월, 달","lv":1,"c":"숫자·시간"},{"z":"号","p":"hào","k":"일(날짜), 번호","lv":1,"c":"숫자·시간"},{"z":"星期","p":"xīngqī","k":"주, 요일","lv":1,"c":"숫자·시간"},{"z":"周末","p":"zhōumò","k":"주말","lv":2,"c":"숫자·시간"},{"z":"时候","p":"shíhou","k":"때","lv":1,"c":"숫자·시간"},{"z":"以后","p":"yǐhòu","k":"이후, 나중에","lv":2,"c":"숫자·시간"},{"z":"以前","p":"yǐqián","k":"이전, 예전에","lv":2,"c":"숫자·시간"},{"z":"已经","p":"yǐjīng","k":"이미","lv":2,"c":"숫자·시간"},{"z":"马上","p":"mǎshàng","k":"곧, 바로","lv":2,"c":"숫자·시간"},{"z":"一会儿","p":"yíhuìr","k":"잠시, 잠깐","lv":2,"c":"숫자·시간"},{"z":"刚才","p":"gāngcái","k":"방금","lv":3,"c":"숫자·시간"},{"z":"最近","p":"zuìjìn","k":"최근, 요즘","lv":3,"c":"숫자·시간"},{"z":"每天","p":"měi tiān","k":"매일","lv":2,"c":"숫자·시간"},{"z":"吃","p":"chī","k":"먹다","lv":1,"c":"동작"},{"z":"喝","p":"hē","k":"마시다","lv":1,"c":"동작"},{"z":"看","p":"kàn","k":"보다","lv":1,"c":"동작"},{"z":"听","p":"tīng","k":"듣다","lv":1,"c":"동작"},{"z":"说","p":"shuō","k":"말하다","lv":1,"c":"동작"},{"z":"读","p":"dú","k":"읽다","lv":1,"c":"동작"},{"z":"写","p":"xiě","k":"쓰다","lv":1,"c":"동작"},{"z":"学习","p":"xuéxí","k":"공부하다","lv":1,"c":"동작"},{"z":"工作","p":"gōngzuò","k":"일하다, 일","lv":1,"c":"동작"},{"z":"做","p":"zuò","k":"하다, 만들다","lv":1,"c":"동작"},{"z":"去","p":"qù","k":"가다","lv":1,"c":"동작"},{"z":"来","p":"lái","k":"오다","lv":1,"c":"동작"},{"z":"回","p":"huí","k":"돌아가다","lv":1,"c":"동작"},{"z":"在","p":"zài","k":"~에 있다, ~에서","lv":1,"c":"동작"},{"z":"有","p":"yǒu","k":"있다, 가지다","lv":1,"c":"동작"},{"z":"是","p":"shì","k":"~이다","lv":1,"c":"동작"},{"z":"叫","p":"jiào","k":"~라고 부르다","lv":1,"c":"동작"},{"z":"买","p":"mǎi","k":"사다","lv":1,"c":"동작"},{"z":"卖","p":"mài","k":"팔다","lv":2,"c":"동작"},{"z":"开","p":"kāi","k":"열다, 운전하다","lv":1,"c":"동작"},{"z":"坐","p":"zuò","k":"앉다, (교통수단을) 타다","lv":1,"c":"동작"},{"z":"住","p":"zhù","k":"살다, 묵다","lv":1,"c":"동작"},{"z":"睡觉","p":"shuìjiào","k":"자다","lv":1,"c":"동작"},{"z":"起床","p":"qǐchuáng","k":"일어나다","lv":2,"c":"동작"},{"z":"打电话","p":"dǎ diànhuà","k":"전화하다","lv":1,"c":"동작"},{"z":"认识","p":"rènshi","k":"알다, 알게 되다","lv":1,"c":"동작"},{"z":"知道","p":"zhīdào","k":"알다","lv":2,"c":"동작"},{"z":"觉得","p":"juéde","k":"~라고 생각하다, 느끼다","lv":2,"c":"동작"},{"z":"想","p":"xiǎng","k":"~하고 싶다, 생각하다","lv":1,"c":"동작"},{"z":"要","p":"yào","k":"원하다, ~하려 하다","lv":2,"c":"동작"},{"z":"会","p":"huì","k":"~할 줄 알다, ~할 것이다","lv":1,"c":"동작"},{"z":"能","p":"néng","k":"~할 수 있다","lv":1,"c":"동작"},{"z":"可以","p":"kěyǐ","k":"~해도 된다","lv":2,"c":"동작"},{"z":"喜欢","p":"xǐhuan","k":"좋아하다","lv":1,"c":"동작"},{"z":"爱","p":"ài","k":"사랑하다","lv":1,"c":"동작"},{"z":"等","p":"děng","k":"기다리다","lv":2,"c":"동작"},{"z":"找","p":"zhǎo","k":"찾다","lv":2,"c":"동작"},{"z":"给","p":"gěi","k":"주다, ~에게","lv":2,"c":"동작"},{"z":"送","p":"sòng","k":"보내다, 선물하다, 배웅하다","lv":2,"c":"동작"},{"z":"问","p":"wèn","k":"묻다","lv":2,"c":"동작"},{"z":"告诉","p":"gàosu","k":"알려 주다","lv":2,"c":"동작"},{"z":"帮助","p":"bāngzhù","k":"돕다","lv":2,"c":"동작"},{"z":"帮","p":"bāng","k":"돕다","lv":3,"c":"동작"},{"z":"准备","p":"zhǔnbèi","k":"준비하다","lv":2,"c":"동작"},{"z":"介绍","p":"jièshào","k":"소개하다","lv":2,"c":"동작"},{"z":"走","p":"zǒu","k":"걷다, 떠나다","lv":2,"c":"동작"},{"z":"跑步","p":"pǎobù","k":"달리다, 조깅하다","lv":2,"c":"동작"},{"z":"游泳","p":"yóuyǒng","k":"수영하다","lv":2,"c":"동작"},{"z":"唱歌","p":"chàng gē","k":"노래하다","lv":2,"c":"동작"},{"z":"跳舞","p":"tiàowǔ","k":"춤추다","lv":2,"c":"동작"},{"z":"旅游","p":"lǚyóu","k":"여행하다","lv":2,"c":"동작"},{"z":"休息","p":"xiūxi","k":"쉬다","lv":2,"c":"동작"},{"z":"洗","p":"xǐ","k":"씻다, 빨다","lv":2,"c":"동작"},{"z":"穿","p":"chuān","k":"입다, 신다","lv":2,"c":"동작"},{"z":"完","p":"wán","k":"끝나다, 다하다","lv":2,"c":"동작"},{"z":"开始","p":"kāishǐ","k":"시작하다","lv":2,"c":"동작"},{"z":"懂","p":"dǒng","k":"이해하다","lv":2,"c":"동작"},{"z":"玩","p":"wán","k":"놀다","lv":2,"c":"동작"},{"z":"出发","p":"chūfā","k":"출발하다","lv":3,"c":"동작"},{"z":"到","p":"dào","k":"도착하다, ~까지","lv":2,"c":"동작"},{"z":"进","p":"jìn","k":"들어가다","lv":2,"c":"동작"},{"z":"出","p":"chū","k":"나가다","lv":2,"c":"동작"},{"z":"上班","p":"shàngbān","k":"출근하다","lv":2,"c":"동작"},{"z":"下班","p":"xiàbān","k":"퇴근하다","lv":2,"c":"동작"},{"z":"换","p":"huàn","k":"바꾸다","lv":3,"c":"동작"},{"z":"借","p":"jiè","k":"빌리다","lv":3,"c":"동작"},{"z":"还","p":"huán","k":"돌려주다","lv":3,"c":"동작"},{"z":"用","p":"yòng","k":"쓰다, 사용하다","lv":3,"c":"동작"},{"z":"带","p":"dài","k":"가지고 가다, 데리고 가다","lv":3,"c":"동작"},{"z":"需要","p":"xūyào","k":"필요하다","lv":3,"c":"동작"},{"z":"决定","p":"juédìng","k":"결정하다","lv":3,"c":"동작"},{"z":"希望","p":"xīwàng","k":"바라다, 희망","lv":2,"c":"동작"},{"z":"担心","p":"dānxīn","k":"걱정하다","lv":3,"c":"동작"},{"z":"忘记","p":"wàngjì","k":"잊어버리다","lv":3,"c":"동작"},{"z":"记得","p":"jìde","k":"기억하다","lv":3,"c":"동작"},{"z":"饭","p":"fàn","k":"밥","lv":1,"c":"음식"},{"z":"米饭","p":"mǐfàn","k":"쌀밥","lv":1,"c":"음식"},{"z":"菜","p":"cài","k":"요리, 반찬, 채소","lv":1,"c":"음식"},{"z":"面条","p":"miàntiáo","k":"국수","lv":2,"c":"음식"},{"z":"饺子","p":"jiǎozi","k":"만두","lv":2,"c":"음식"},{"z":"包子","p":"bāozi","k":"찐빵","lv":3,"c":"음식"},{"z":"水果","p":"shuǐguǒ","k":"과일","lv":1,"c":"음식"},{"z":"苹果","p":"píngguǒ","k":"사과","lv":1,"c":"음식"},{"z":"西瓜","p":"xīguā","k":"수박","lv":2,"c":"음식"},{"z":"鸡蛋","p":"jīdàn","k":"달걀","lv":2,"c":"음식"},{"z":"牛奶","p":"niúnǎi","k":"우유","lv":2,"c":"음식"},{"z":"羊肉","p":"yángròu","k":"양고기","lv":2,"c":"음식"},{"z":"水","p":"shuǐ","k":"물","lv":1,"c":"음식"},{"z":"茶","p":"chá","k":"차","lv":1,"c":"음식"},{"z":"咖啡","p":"kāfēi","k":"커피","lv":2,"c":"음식"},{"z":"啤酒","p":"píjiǔ","k":"맥주","lv":3,"c":"음식"},{"z":"早饭","p":"zǎofàn","k":"아침밥","lv":2,"c":"음식"},{"z":"午饭","p":"wǔfàn","k":"점심밥","lv":2,"c":"음식"},{"z":"晚饭","p":"wǎnfàn","k":"저녁밥","lv":2,"c":"음식"},{"z":"菜单","p":"càidān","k":"메뉴","lv":3,"c":"음식"},{"z":"好吃","p":"hǎochī","k":"맛있다","lv":2,"c":"음식"},{"z":"辣","p":"là","k":"맵다","lv":3,"c":"음식"},{"z":"甜","p":"tián","k":"달다","lv":3,"c":"음식"},{"z":"饿","p":"è","k":"배고프다","lv":3,"c":"음식"},{"z":"渴","p":"kě","k":"목마르다","lv":3,"c":"음식"},{"z":"家","p":"jiā","k":"집","lv":1,"c":"장소"},{"z":"学校","p":"xuéxiào","k":"학교","lv":1,"c":"장소"},{"z":"饭馆","p":"fànguǎn","k":"식당","lv":1,"c":"장소"},{"z":"饭店","p":"fàndiàn","k":"호텔, 식당","lv":1,"c":"장소"},{"z":"商店","p":"shāngdiàn","k":"상점","lv":1,"c":"장소"},{"z":"医院","p":"yīyuàn","k":"병원","lv":1,"c":"장소"},{"z":"火车站","p":"huǒchēzhàn","k":"기차역","lv":1,"c":"장소"},{"z":"机场","p":"jīchǎng","k":"공항","lv":2,"c":"장소"},{"z":"宾馆","p":"bīnguǎn","k":"호텔","lv":2,"c":"장소"},{"z":"公司","p":"gōngsī","k":"회사","lv":2,"c":"장소"},{"z":"教室","p":"jiàoshì","k":"교실","lv":2,"c":"장소"},{"z":"房间","p":"fángjiān","k":"방","lv":2,"c":"장소"},{"z":"厕所","p":"cèsuǒ","k":"화장실","lv":3,"c":"장소"},{"z":"洗手间","p":"xǐshǒujiān","k":"화장실","lv":3,"c":"장소"},{"z":"超市","p":"chāoshì","k":"슈퍼마켓","lv":3,"c":"장소"},{"z":"银行","p":"yínháng","k":"은행","lv":3,"c":"장소"},{"z":"地铁站","p":"dìtiězhàn","k":"지하철역","lv":3,"c":"장소"},{"z":"这儿","p":"zhèr","k":"여기","lv":1,"c":"장소"},{"z":"那儿","p":"nàr","k":"저기, 거기","lv":1,"c":"장소"},{"z":"哪儿","p":"nǎr","k":"어디","lv":1,"c":"장소"},{"z":"上","p":"shàng","k":"위","lv":1,"c":"장소"},{"z":"下","p":"xià","k":"아래","lv":1,"c":"장소"},{"z":"前面","p":"qiánmiàn","k":"앞","lv":1,"c":"장소"},{"z":"后面","p":"hòumiàn","k":"뒤","lv":1,"c":"장소"},{"z":"里","p":"lǐ","k":"안","lv":1,"c":"장소"},{"z":"外","p":"wài","k":"밖","lv":2,"c":"장소"},{"z":"旁边","p":"pángbiān","k":"옆","lv":2,"c":"장소"},{"z":"左边","p":"zuǒbian","k":"왼쪽","lv":2,"c":"장소"},{"z":"右边","p":"yòubian","k":"오른쪽","lv":2,"c":"장소"},{"z":"附近","p":"fùjìn","k":"근처","lv":3,"c":"장소"},{"z":"远","p":"yuǎn","k":"멀다","lv":2,"c":"장소"},{"z":"近","p":"jìn","k":"가깝다","lv":2,"c":"장소"},{"z":"出租车","p":"chūzūchē","k":"택시","lv":1,"c":"교통"},{"z":"飞机","p":"fēijī","k":"비행기","lv":1,"c":"교통"},{"z":"公共汽车","p":"gōnggòng qìchē","k":"버스","lv":2,"c":"교통"},{"z":"地铁","p":"dìtiě","k":"지하철","lv":3,"c":"교통"},{"z":"自行车","p":"zìxíngchē","k":"자전거","lv":3,"c":"교통"},{"z":"路","p":"lù","k":"길, (버스) 노선","lv":2,"c":"교통"},{"z":"票","p":"piào","k":"표","lv":2,"c":"교통"},{"z":"东西","p":"dōngxi","k":"물건","lv":1,"c":"쇼핑"},{"z":"钱","p":"qián","k":"돈","lv":1,"c":"쇼핑"},{"z":"块","p":"kuài","k":"위안(구어)","lv":1,"c":"쇼핑"},{"z":"元","p":"yuán","k":"위안","lv":3,"c":"쇼핑"},{"z":"衣服","p":"yīfu","k":"옷","lv":1,"c":"쇼핑"},{"z":"杯子","p":"bēizi","k":"컵","lv":1,"c":"쇼핑"},{"z":"桌子","p":"zhuōzi","k":"탁자, 책상","lv":1,"c":"쇼핑"},{"z":"椅子","p":"yǐzi","k":"의자","lv":1,"c":"쇼핑"},{"z":"电脑","p":"diànnǎo","k":"컴퓨터","lv":1,"c":"쇼핑"},{"z":"手机","p":"shǒujī","k":"휴대폰","lv":2,"c":"쇼핑"},{"z":"书","p":"shū","k":"책","lv":1,"c":"쇼핑"},{"z":"便宜","p":"piányi","k":"싸다","lv":2,"c":"쇼핑"},{"z":"贵","p":"guì","k":"비싸다","lv":2,"c":"쇼핑"},{"z":"颜色","p":"yánsè","k":"색깔","lv":2,"c":"쇼핑"},{"z":"红色","p":"hóngsè","k":"빨간색","lv":2,"c":"쇼핑"},{"z":"白色","p":"báisè","k":"흰색","lv":2,"c":"쇼핑"},{"z":"黑色","p":"hēisè","k":"검은색","lv":2,"c":"쇼핑"},{"z":"大","p":"dà","k":"크다","lv":1,"c":"형용사"},{"z":"小","p":"xiǎo","k":"작다","lv":1,"c":"형용사"},{"z":"多","p":"duō","k":"많다","lv":1,"c":"형용사"},{"z":"少","p":"shǎo","k":"적다","lv":1,"c":"형용사"},{"z":"好","p":"hǎo","k":"좋다","lv":1,"c":"형용사"},{"z":"热","p":"rè","k":"덥다, 뜨겁다","lv":1,"c":"형용사"},{"z":"冷","p":"lěng","k":"춥다, 차갑다","lv":1,"c":"형용사"},{"z":"高兴","p":"gāoxìng","k":"기쁘다","lv":1,"c":"형용사"},{"z":"漂亮","p":"piàoliang","k":"예쁘다","lv":1,"c":"형용사"},{"z":"快","p":"kuài","k":"빠르다","lv":2,"c":"형용사"},{"z":"慢","p":"màn","k":"느리다","lv":2,"c":"형용사"},{"z":"忙","p":"máng","k":"바쁘다","lv":2,"c":"형용사"},{"z":"累","p":"lèi","k":"피곤하다","lv":2,"c":"형용사"},{"z":"新","p":"xīn","k":"새롭다","lv":2,"c":"형용사"},{"z":"长","p":"cháng","k":"길다","lv":2,"c":"형용사"},{"z":"高","p":"gāo","k":"높다, 키가 크다","lv":2,"c":"형용사"},{"z":"对","p":"duì","k":"맞다","lv":2,"c":"형용사"},{"z":"错","p":"cuò","k":"틀리다","lv":2,"c":"형용사"},{"z":"难","p":"nán","k":"어렵다","lv":3,"c":"형용사"},{"z":"容易","p":"róngyì","k":"쉽다","lv":3,"c":"형용사"},{"z":"舒服","p":"shūfu","k":"편안하다","lv":3,"c":"형용사"},{"z":"干净","p":"gānjìng","k":"깨끗하다","lv":3,"c":"형용사"},{"z":"方便","p":"fāngbiàn","k":"편리하다","lv":3,"c":"형용사"},{"z":"有意思","p":"yǒu yìsi","k":"재미있다","lv":2,"c":"형용사"},{"z":"可爱","p":"kě'ài","k":"귀엽다","lv":3,"c":"형용사"},{"z":"重要","p":"zhòngyào","k":"중요하다","lv":3,"c":"형용사"},{"z":"天气","p":"tiānqì","k":"날씨","lv":1,"c":"날씨·생활"},{"z":"下雨","p":"xià yǔ","k":"비가 오다","lv":1,"c":"날씨·생활"},{"z":"雪","p":"xuě","k":"눈","lv":2,"c":"날씨·생활"},{"z":"晴","p":"qíng","k":"맑다","lv":2,"c":"날씨·생활"},{"z":"阴","p":"yīn","k":"흐리다","lv":2,"c":"날씨·생활"},{"z":"身体","p":"shēntǐ","k":"몸, 건강","lv":2,"c":"날씨·생활"},{"z":"生病","p":"shēngbìng","k":"병이 나다","lv":2,"c":"날씨·생활"},{"z":"药","p":"yào","k":"약","lv":2,"c":"날씨·생활"},{"z":"疼","p":"téng","k":"아프다","lv":3,"c":"날씨·생활"},{"z":"感冒","p":"gǎnmào","k":"감기(에 걸리다)","lv":3,"c":"날씨·생활"},{"z":"电影","p":"diànyǐng","k":"영화","lv":1,"c":"날씨·생활"},{"z":"电视","p":"diànshì","k":"텔레비전","lv":1,"c":"날씨·생활"},{"z":"汉语","p":"Hànyǔ","k":"중국어","lv":1,"c":"날씨·생활"},{"z":"中文","p":"Zhōngwén","k":"중국어","lv":1,"c":"날씨·생활"},{"z":"字","p":"zì","k":"글자","lv":1,"c":"날씨·생활"},{"z":"考试","p":"kǎoshì","k":"시험(보다)","lv":2,"c":"날씨·생활"},{"z":"问题","p":"wèntí","k":"문제, 질문","lv":2,"c":"날씨·생활"},{"z":"事情","p":"shìqing","k":"일, 사건","lv":2,"c":"날씨·생활"},{"z":"生日","p":"shēngrì","k":"생일","lv":2,"c":"날씨·생활"},{"z":"礼物","p":"lǐwù","k":"선물","lv":3,"c":"날씨·생활"},{"z":"爱好","p":"àihào","k":"취미","lv":3,"c":"날씨·생활"},{"z":"运动","p":"yùndòng","k":"운동(하다)","lv":2,"c":"날씨·생활"},{"z":"音乐","p":"yīnyuè","k":"음악","lv":3,"c":"날씨·생활"},{"z":"照片","p":"zhàopiàn","k":"사진","lv":3,"c":"날씨·생활"},{"z":"这","p":"zhè","k":"이","lv":1,"c":"기타"},{"z":"那","p":"nà","k":"그, 저","lv":1,"c":"기타"},{"z":"哪","p":"nǎ","k":"어느","lv":1,"c":"기타"},{"z":"什么","p":"shénme","k":"무엇","lv":1,"c":"기타"},{"z":"谁","p":"shéi","k":"누구","lv":1,"c":"기타"},{"z":"怎么","p":"zěnme","k":"어떻게, 왜","lv":1,"c":"기타"},{"z":"怎么样","p":"zěnmeyàng","k":"어때요","lv":1,"c":"기타"},{"z":"为什么","p":"wèi shénme","k":"왜","lv":2,"c":"기타"},{"z":"不","p":"bù","k":"아니다, 안","lv":1,"c":"기타"},{"z":"没","p":"méi","k":"없다, 안 했다","lv":1,"c":"기타"},{"z":"很","p":"hěn","k":"매우","lv":1,"c":"기타"},{"z":"太","p":"tài","k":"너무","lv":1,"c":"기타"},{"z":"都","p":"dōu","k":"모두","lv":1,"c":"기타"},{"z":"也","p":"yě","k":"~도","lv":2,"c":"기타"},{"z":"还","p":"hái","k":"아직, 또","lv":2,"c":"기타"},{"z":"再","p":"zài","k":"다시","lv":2,"c":"기타"},{"z":"就","p":"jiù","k":"곧, 바로","lv":2,"c":"기타"},{"z":"才","p":"cái","k":"겨우, 비로소","lv":3,"c":"기타"},{"z":"一起","p":"yìqǐ","k":"함께","lv":2,"c":"기타"},{"z":"一点儿","p":"yìdiǎnr","k":"조금","lv":1,"c":"기타"},{"z":"非常","p":"fēicháng","k":"매우","lv":2,"c":"기타"},{"z":"最","p":"zuì","k":"가장","lv":2,"c":"기타"},{"z":"真","p":"zhēn","k":"정말","lv":2,"c":"기타"},{"z":"一定","p":"yídìng","k":"반드시","lv":3,"c":"기타"},{"z":"和","p":"hé","k":"~와","lv":1,"c":"기타"},{"z":"但是","p":"dànshì","k":"그러나","lv":2,"c":"기타"},{"z":"因为","p":"yīnwèi","k":"왜냐하면","lv":2,"c":"기타"},{"z":"所以","p":"suǒyǐ","k":"그래서","lv":2,"c":"기타"},{"z":"如果","p":"rúguǒ","k":"만약","lv":3,"c":"기타"},{"z":"或者","p":"huòzhě","k":"또는(평서문)","lv":3,"c":"기타"},{"z":"还是","p":"háishi","k":"아니면(의문문)","lv":3,"c":"기타"},{"z":"比","p":"bǐ","k":"~보다","lv":2,"c":"기타"},{"z":"跟","p":"gēn","k":"~와, ~를 따라","lv":3,"c":"기타"},{"z":"从","p":"cóng","k":"~부터","lv":2,"c":"기타"},{"z":"离","p":"lí","k":"~에서(거리)","lv":2,"c":"기타"},{"z":"对不起","p":"duìbuqǐ","k":"미안합니다","lv":1,"c":"기타"},{"z":"没关系","p":"méi guānxi","k":"괜찮습니다","lv":1,"c":"기타"},{"z":"谢谢","p":"xièxie","k":"고맙습니다","lv":1,"c":"기타"},{"z":"不客气","p":"bú kèqi","k":"천만에요","lv":1,"c":"기타"},{"z":"再见","p":"zàijiàn","k":"안녕히 가세요","lv":1,"c":"기타"},{"z":"请","p":"qǐng","k":"~해 주세요, 초대하다","lv":1,"c":"기타"},{"z":"喂","p":"wèi","k":"여보세요","lv":1,"c":"기타"}],"phrases":[{"z":"你好！","p":"Nǐ hǎo!","k":"안녕하세요!","t":"인사·안부","lv":1},{"z":"您好！","p":"Nín hǎo!","k":"안녕하세요! (존칭)","t":"인사·안부","lv":1},{"z":"早上好！","p":"Zǎoshang hǎo!","k":"좋은 아침이에요!","t":"인사·안부","lv":1},{"z":"晚上好！","p":"Wǎnshang hǎo!","k":"안녕하세요! (저녁 인사)","t":"인사·안부","lv":1},{"z":"你最近怎么样？","p":"Nǐ zuìjìn zěnmeyàng?","k":"요즘 어떻게 지내요?","t":"인사·안부","lv":1},{"z":"我很好，你呢？","p":"Wǒ hěn hǎo, nǐ ne?","k":"저는 잘 지내요, 당신은요?","t":"인사·안부","lv":1},{"z":"还可以。","p":"Hái kěyǐ.","k":"그럭저럭이에요.","t":"인사·안부","lv":1},{"z":"好久不见！","p":"Hǎojiǔ bú jiàn!","k":"오랜만이에요!","t":"인사·안부","lv":1},{"z":"你身体好吗？","p":"Nǐ shēntǐ hǎo ma?","k":"건강은 괜찮으세요?","t":"인사·안부","lv":1},{"z":"最近有点儿忙。","p":"Zuìjìn yǒudiǎnr máng.","k":"요즘 좀 바빠요.","t":"인사·안부","lv":1},{"z":"再见！","p":"Zàijiàn!","k":"안녕히 가세요!","t":"인사·안부","lv":1},{"z":"明天见！","p":"Míngtiān jiàn!","k":"내일 봐요!","t":"인사·안부","lv":1},{"z":"一会儿见！","p":"Yíhuìr jiàn!","k":"이따 봐요!","t":"인사·안부","lv":1},{"z":"路上小心。","p":"Lùshang xiǎoxīn.","k":"조심히 가세요.","t":"인사·안부","lv":1},{"z":"谢谢你！","p":"Xièxie nǐ!","k":"고마워요!","t":"인사·안부","lv":1},{"z":"不客气。","p":"Bú kèqi.","k":"천만에요.","t":"인사·안부","lv":1},{"z":"对不起。","p":"Duìbuqǐ.","k":"미안해요.","t":"인사·안부","lv":1},{"z":"没关系。","p":"Méi guānxi.","k":"괜찮아요.","t":"인사·안부","lv":1},{"z":"你叫什么名字？","p":"Nǐ jiào shénme míngzi?","k":"이름이 뭐예요?","t":"자기소개","lv":1},{"z":"我叫金民秀。","p":"Wǒ jiào Jīn Mínxiù.","k":"저는 김민수라고 해요.","t":"자기소개","lv":1},{"z":"您贵姓？","p":"Nín guì xìng?","k":"성함이 어떻게 되세요?","t":"자기소개","lv":1},{"z":"我姓李。","p":"Wǒ xìng Lǐ.","k":"저는 이씨예요.","t":"자기소개","lv":1},{"z":"认识你很高兴。","p":"Rènshi nǐ hěn gāoxìng.","k":"만나서 반가워요.","t":"자기소개","lv":1},{"z":"你是哪国人？","p":"Nǐ shì nǎ guó rén?","k":"어느 나라 사람이에요?","t":"자기소개","lv":1},{"z":"我是韩国人。","p":"Wǒ shì Hánguórén.","k":"저는 한국인이에요.","t":"자기소개","lv":1},{"z":"你住在哪儿？","p":"Nǐ zhù zài nǎr?","k":"어디에 살아요?","t":"자기소개","lv":1},{"z":"我住在首尔。","p":"Wǒ zhù zài Shǒu'ěr.","k":"저는 서울에 살아요.","t":"자기소개","lv":1},{"z":"你今年多大？","p":"Nǐ jīnnián duō dà?","k":"올해 몇 살이에요?","t":"자기소개","lv":1},{"z":"我今年三十岁。","p":"Wǒ jīnnián sānshí suì.","k":"저는 올해 서른 살이에요.","t":"자기소개","lv":1},{"z":"你做什么工作？","p":"Nǐ zuò shénme gōngzuò?","k":"무슨 일을 하세요?","t":"자기소개","lv":1},{"z":"我在公司工作。","p":"Wǒ zài gōngsī gōngzuò.","k":"저는 회사에서 일해요.","t":"자기소개","lv":1},{"z":"我是学生。","p":"Wǒ shì xuésheng.","k":"저는 학생이에요.","t":"자기소개","lv":1},{"z":"你家有几口人？","p":"Nǐ jiā yǒu jǐ kǒu rén?","k":"가족이 몇 명이에요?","t":"자기소개","lv":1},{"z":"我家有四口人。","p":"Wǒ jiā yǒu sì kǒu rén.","k":"우리 가족은 네 명이에요.","t":"자기소개","lv":1},{"z":"我在学汉语。","p":"Wǒ zài xué Hànyǔ.","k":"저는 중국어를 배우고 있어요.","t":"자기소개","lv":1},{"z":"我的汉语不太好。","p":"Wǒ de Hànyǔ bú tài hǎo.","k":"제 중국어는 그다지 좋지 않아요.","t":"자기소개","lv":1},{"z":"欢迎光临！几位？","p":"Huānyíng guānglín! Jǐ wèi?","k":"어서 오세요! 몇 분이세요?","t":"식당","lv":1},{"z":"我们两个人。","p":"Wǒmen liǎng ge rén.","k":"저희 두 명이에요.","t":"식당","lv":1},{"z":"请给我菜单。","p":"Qǐng gěi wǒ càidān.","k":"메뉴판 좀 주세요.","t":"식당","lv":1},{"z":"你想吃什么？","p":"Nǐ xiǎng chī shénme?","k":"뭐 먹고 싶어요?","t":"식당","lv":1},{"z":"我要一碗面条。","p":"Wǒ yào yì wǎn miàntiáo.","k":"국수 한 그릇 주세요.","t":"식당","lv":1},{"z":"这个菜辣不辣？","p":"Zhège cài là bu là?","k":"이 요리 매워요?","t":"식당","lv":1},{"z":"不要太辣。","p":"Búyào tài là.","k":"너무 맵지 않게 해 주세요.","t":"식당","lv":1},{"z":"我不吃香菜。","p":"Wǒ bù chī xiāngcài.","k":"저는 고수를 안 먹어요.","t":"식당","lv":1},{"z":"来一瓶啤酒。","p":"Lái yì píng píjiǔ.","k":"맥주 한 병 주세요.","t":"식당","lv":1},{"z":"有什么推荐的？","p":"Yǒu shénme tuījiàn de?","k":"추천해 줄 만한 거 있어요?","t":"식당","lv":1},{"z":"太好吃了！","p":"Tài hǎochī le!","k":"정말 맛있어요!","t":"식당","lv":1},{"z":"服务员，买单！","p":"Fúwùyuán, mǎidān!","k":"여기요, 계산할게요!","t":"식당","lv":1},{"z":"可以打包吗？","p":"Kěyǐ dǎbāo ma?","k":"포장해 갈 수 있어요?","t":"식당","lv":1},{"z":"我请客。","p":"Wǒ qǐngkè.","k":"제가 낼게요.","t":"식당","lv":1},{"z":"我吃饱了。","p":"Wǒ chībǎo le.","k":"배불러요.","t":"식당","lv":1},{"z":"再来一碗米饭。","p":"Zài lái yì wǎn mǐfàn.","k":"밥 한 공기 더 주세요.","t":"식당","lv":1},{"z":"我要一杯咖啡。","p":"Wǒ yào yì bēi kāfēi.","k":"커피 한 잔 주세요.","t":"카페·음료","lv":1},{"z":"要热的还是冰的？","p":"Yào rè de háishi bīng de?","k":"따뜻한 걸로 드릴까요, 차가운 걸로 드릴까요?","t":"카페·음료","lv":1},{"z":"冰的，谢谢。","p":"Bīng de, xièxie.","k":"차가운 걸로요, 고마워요.","t":"카페·음료","lv":1},{"z":"要大杯还是小杯？","p":"Yào dà bēi háishi xiǎo bēi?","k":"큰 컵으로 드릴까요, 작은 컵으로 드릴까요?","t":"카페·음료","lv":1},{"z":"少放糖。","p":"Shǎo fàng táng.","k":"설탕은 조금만 넣어 주세요.","t":"카페·음료","lv":1},{"z":"在这儿喝还是带走？","p":"Zài zhèr hē háishi dàizǒu?","k":"여기서 드세요, 가져가세요?","t":"카페·음료","lv":1},{"z":"带走。","p":"Dàizǒu.","k":"가져갈게요.","t":"카페·음료","lv":1},{"z":"有没有无线网？","p":"Yǒu méiyǒu wúxiàn wǎng?","k":"와이파이 있어요?","t":"카페·음료","lv":1},{"z":"密码是多少？","p":"Mìmǎ shì duōshao?","k":"비밀번호가 뭐예요?","t":"카페·음료","lv":1},{"z":"这个多少钱？","p":"Zhège duōshao qián?","k":"이거 얼마예요?","t":"쇼핑·가격","lv":1},{"z":"三十五块。","p":"Sānshíwǔ kuài.","k":"35위안이에요.","t":"쇼핑·가격","lv":1},{"z":"太贵了！","p":"Tài guì le!","k":"너무 비싸요!","t":"쇼핑·가격","lv":1},{"z":"便宜一点儿吧。","p":"Piányi yìdiǎnr ba.","k":"좀 싸게 해 주세요.","t":"쇼핑·가격","lv":1},{"z":"可以试试吗？","p":"Kěyǐ shìshi ma?","k":"입어 봐도 돼요?","t":"쇼핑·가격","lv":1},{"z":"有没有大一点儿的？","p":"Yǒu méiyǒu dà yìdiǎnr de?","k":"좀 더 큰 거 있어요?","t":"쇼핑·가격","lv":1},{"z":"有别的颜色吗？","p":"Yǒu bié de yánsè ma?","k":"다른 색깔 있어요?","t":"쇼핑·가격","lv":1},{"z":"我只是看看。","p":"Wǒ zhǐshì kànkan.","k":"그냥 구경하는 거예요.","t":"쇼핑·가격","lv":1},{"z":"我要这个。","p":"Wǒ yào zhège.","k":"이걸로 할게요.","t":"쇼핑·가격","lv":1},{"z":"可以用手机付吗？","p":"Kěyǐ yòng shǒujī fù ma?","k":"휴대폰으로 결제할 수 있어요?","t":"쇼핑·가격","lv":1},{"z":"可以刷卡吗？","p":"Kěyǐ shuākǎ ma?","k":"카드 돼요?","t":"쇼핑·가격","lv":1},{"z":"一共多少钱？","p":"Yígòng duōshao qián?","k":"모두 얼마예요?","t":"쇼핑·가격","lv":1},{"z":"请给我一个袋子。","p":"Qǐng gěi wǒ yí ge dàizi.","k":"봉투 하나 주세요.","t":"쇼핑·가격","lv":1},{"z":"能退吗？","p":"Néng tuì ma?","k":"환불돼요?","t":"쇼핑·가격","lv":1},{"z":"请问，地铁站在哪儿？","p":"Qǐngwèn, dìtiězhàn zài nǎr?","k":"실례지만, 지하철역이 어디예요?","t":"길 묻기","lv":1},{"z":"一直往前走。","p":"Yìzhí wǎng qián zǒu.","k":"쭉 앞으로 가세요.","t":"길 묻기","lv":1},{"z":"到路口往左拐。","p":"Dào lùkǒu wǎng zuǒ guǎi.","k":"사거리에서 왼쪽으로 도세요.","t":"길 묻기","lv":1},{"z":"往右拐就到了。","p":"Wǎng yòu guǎi jiù dào le.","k":"오른쪽으로 돌면 바로 도착해요.","t":"길 묻기","lv":1},{"z":"离这儿远吗？","p":"Lí zhèr yuǎn ma?","k":"여기서 멀어요?","t":"길 묻기","lv":1},{"z":"不远，走路五分钟。","p":"Bù yuǎn, zǒulù wǔ fēnzhōng.","k":"안 멀어요, 걸어서 5분이에요.","t":"길 묻기","lv":1},{"z":"洗手间在哪儿？","p":"Xǐshǒujiān zài nǎr?","k":"화장실이 어디예요?","t":"길 묻기","lv":1},{"z":"就在银行旁边。","p":"Jiù zài yínháng pángbiān.","k":"바로 은행 옆에 있어요.","t":"길 묻기","lv":1},{"z":"附近有超市吗？","p":"Fùjìn yǒu chāoshì ma?","k":"근처에 슈퍼마켓 있어요?","t":"길 묻기","lv":1},{"z":"我迷路了。","p":"Wǒ mílù le.","k":"길을 잃었어요.","t":"길 묻기","lv":1},{"z":"怎么走？","p":"Zěnme zǒu?","k":"어떻게 가요?","t":"길 묻기","lv":1},{"z":"你能帮我看看地图吗？","p":"Nǐ néng bāng wǒ kànkan dìtú ma?","k":"지도 좀 봐 주실 수 있어요?","t":"길 묻기","lv":1},{"z":"师傅，去机场。","p":"Shīfu, qù jīchǎng.","k":"기사님, 공항으로 가 주세요.","t":"교통·택시","lv":2},{"z":"到北京饭店多少钱？","p":"Dào Běijīng Fàndiàn duōshao qián?","k":"베이징 호텔까지 얼마예요?","t":"교통·택시","lv":2},{"z":"大概要多长时间？","p":"Dàgài yào duō cháng shíjiān?","k":"대략 얼마나 걸려요?","t":"교통·택시","lv":2},{"z":"请开快一点儿。","p":"Qǐng kāi kuài yìdiǎnr.","k":"좀 빨리 가 주세요.","t":"교통·택시","lv":2},{"z":"就在这儿停吧。","p":"Jiù zài zhèr tíng ba.","k":"여기서 세워 주세요.","t":"교통·택시","lv":2},{"z":"我坐地铁去上班。","p":"Wǒ zuò dìtiě qù shàngbān.","k":"저는 지하철 타고 출근해요.","t":"교통·택시","lv":2},{"z":"这路车去火车站吗？","p":"Zhè lù chē qù huǒchēzhàn ma?","k":"이 버스 기차역에 가요?","t":"교통·택시","lv":2},{"z":"在哪儿换车？","p":"Zài nǎr huàn chē?","k":"어디서 갈아타요?","t":"교통·택시","lv":2},{"z":"下一站是哪儿？","p":"Xià yí zhàn shì nǎr?","k":"다음 역은 어디예요?","t":"교통·택시","lv":2},{"z":"我要买一张去上海的票。","p":"Wǒ yào mǎi yì zhāng qù Shànghǎi de piào.","k":"상하이 가는 표 한 장 사고 싶어요.","t":"교통·택시","lv":2},{"z":"火车几点出发？","p":"Huǒchē jǐ diǎn chūfā?","k":"기차는 몇 시에 출발해요?","t":"교통·택시","lv":2},{"z":"路上堵车了。","p":"Lùshang dǔchē le.","k":"길이 막혀요.","t":"교통·택시","lv":2},{"z":"现在几点？","p":"Xiànzài jǐ diǎn?","k":"지금 몇 시예요?","t":"시간·약속","lv":1},{"z":"现在三点半。","p":"Xiànzài sān diǎn bàn.","k":"지금 세 시 반이에요.","t":"시간·약속","lv":1},{"z":"今天星期几？","p":"Jīntiān xīngqī jǐ?","k":"오늘 무슨 요일이에요?","t":"시간·약속","lv":1},{"z":"今天几月几号？","p":"Jīntiān jǐ yuè jǐ hào?","k":"오늘 몇 월 며칠이에요?","t":"시간·약속","lv":1},{"z":"你明天有空吗？","p":"Nǐ míngtiān yǒu kòng ma?","k":"내일 시간 있어요?","t":"시간·약속","lv":1},{"z":"我们几点见面？","p":"Wǒmen jǐ diǎn jiànmiàn?","k":"우리 몇 시에 만날까요?","t":"시간·약속","lv":1},{"z":"我们在哪儿见？","p":"Wǒmen zài nǎr jiàn?","k":"우리 어디서 만날까요?","t":"시간·약속","lv":1},{"z":"下午两点怎么样？","p":"Xiàwǔ liǎng diǎn zěnmeyàng?","k":"오후 두 시 어때요?","t":"시간·약속","lv":1},{"z":"没问题。","p":"Méi wèntí.","k":"문제없어요.","t":"시간·약속","lv":1},{"z":"不好意思，我来晚了。","p":"Bù hǎoyìsi, wǒ lái wǎn le.","k":"죄송해요, 늦었어요.","t":"시간·약속","lv":1},{"z":"我们改天吧。","p":"Wǒmen gǎitiān ba.","k":"다음에 해요.","t":"시간·약속","lv":1},{"z":"周末你打算做什么？","p":"Zhōumò nǐ dǎsuàn zuò shénme?","k":"주말에 뭐 할 계획이에요?","t":"시간·약속","lv":1},{"z":"今天天气怎么样？","p":"Jīntiān tiānqì zěnmeyàng?","k":"오늘 날씨 어때요?","t":"날씨","lv":1},{"z":"今天天气很好。","p":"Jīntiān tiānqì hěn hǎo.","k":"오늘 날씨가 좋아요.","t":"날씨","lv":1},{"z":"外面下雨了。","p":"Wàimiàn xià yǔ le.","k":"밖에 비가 와요.","t":"날씨","lv":1},{"z":"明天会下雪吗？","p":"Míngtiān huì xià xuě ma?","k":"내일 눈이 올까요?","t":"날씨","lv":1},{"z":"今天太热了！","p":"Jīntiān tài rè le!","k":"오늘 너무 더워요!","t":"날씨","lv":1},{"z":"今天比昨天冷。","p":"Jīntiān bǐ zuótiān lěng.","k":"오늘은 어제보다 추워요.","t":"날씨","lv":1},{"z":"别忘了带伞。","p":"Bié wàng le dài sǎn.","k":"우산 챙기는 거 잊지 마세요.","t":"날씨","lv":1},{"z":"北京的冬天很冷。","p":"Běijīng de dōngtiān hěn lěng.","k":"베이징의 겨울은 추워요.","t":"날씨","lv":1},{"z":"你有什么爱好？","p":"Nǐ yǒu shénme àihào?","k":"취미가 뭐예요?","t":"취미·여가","lv":2},{"z":"我喜欢看电影。","p":"Wǒ xǐhuan kàn diànyǐng.","k":"저는 영화 보는 걸 좋아해요.","t":"취미·여가","lv":2},{"z":"我每天早上跑步。","p":"Wǒ měi tiān zǎoshang pǎobù.","k":"저는 매일 아침 달리기를 해요.","t":"취미·여가","lv":2},{"z":"你会游泳吗？","p":"Nǐ huì yóuyǒng ma?","k":"수영할 줄 알아요?","t":"취미·여가","lv":2},{"z":"我会一点儿。","p":"Wǒ huì yìdiǎnr.","k":"조금 할 줄 알아요.","t":"취미·여가","lv":2},{"z":"周末我常常去爬山。","p":"Zhōumò wǒ chángcháng qù páshān.","k":"주말에 저는 자주 등산 가요.","t":"취미·여가","lv":2},{"z":"我们一起去吃饭吧！","p":"Wǒmen yìqǐ qù chīfàn ba!","k":"우리 같이 밥 먹으러 가요!","t":"취미·여가","lv":2},{"z":"你看过这个电影吗？","p":"Nǐ kànguo zhège diànyǐng ma?","k":"이 영화 본 적 있어요?","t":"취미·여가","lv":2},{"z":"我没去过中国。","p":"Wǒ méi qùguo Zhōngguó.","k":"저는 중국에 가 본 적이 없어요.","t":"취미·여가","lv":2},{"z":"我想去中国旅游。","p":"Wǒ xiǎng qù Zhōngguó lǚyóu.","k":"저는 중국으로 여행 가고 싶어요.","t":"취미·여가","lv":2},{"z":"你喜欢听什么音乐？","p":"Nǐ xǐhuan tīng shénme yīnyuè?","k":"어떤 음악 듣는 걸 좋아해요?","t":"취미·여가","lv":2},{"z":"我预订了一个房间。","p":"Wǒ yùdìng le yí ge fángjiān.","k":"방을 하나 예약했어요.","t":"호텔","lv":2},{"z":"我要办入住。","p":"Wǒ yào bàn rùzhù.","k":"체크인하려고요.","t":"호텔","lv":2},{"z":"请出示护照。","p":"Qǐng chūshì hùzhào.","k":"여권을 보여 주세요.","t":"호텔","lv":2},{"z":"早饭几点开始？","p":"Zǎofàn jǐ diǎn kāishǐ?","k":"아침 식사는 몇 시에 시작해요?","t":"호텔","lv":2},{"z":"房间里没有热水。","p":"Fángjiān li méiyǒu rè shuǐ.","k":"방에 뜨거운 물이 안 나와요.","t":"호텔","lv":2},{"z":"空调坏了。","p":"Kōngtiáo huài le.","k":"에어컨이 고장 났어요.","t":"호텔","lv":2},{"z":"可以换一个房间吗？","p":"Kěyǐ huàn yí ge fángjiān ma?","k":"방을 바꿀 수 있어요?","t":"호텔","lv":2},{"z":"几点退房？","p":"Jǐ diǎn tuìfáng?","k":"몇 시에 체크아웃해요?","t":"호텔","lv":2},{"z":"可以帮我叫一辆出租车吗？","p":"Kěyǐ bāng wǒ jiào yí liàng chūzūchē ma?","k":"택시 한 대 불러 주실 수 있어요?","t":"호텔","lv":2},{"z":"我的钥匙丢了。","p":"Wǒ de yàoshi diū le.","k":"열쇠를 잃어버렸어요.","t":"호텔","lv":2},{"z":"喂，你好！","p":"Wéi, nǐ hǎo!","k":"여보세요, 안녕하세요!","t":"전화·연락","lv":2},{"z":"请问王老师在吗？","p":"Qǐngwèn Wáng lǎoshī zài ma?","k":"실례지만 왕 선생님 계세요?","t":"전화·연락","lv":2},{"z":"他不在，你等一下。","p":"Tā bú zài, nǐ děng yíxià.","k":"안 계세요, 잠깐 기다리세요.","t":"전화·연락","lv":2},{"z":"你打错了。","p":"Nǐ dǎ cuò le.","k":"전화 잘못 거셨어요.","t":"전화·연락","lv":2},{"z":"我一会儿给你打电话。","p":"Wǒ yíhuìr gěi nǐ dǎ diànhuà.","k":"이따 전화할게요.","t":"전화·연락","lv":2},{"z":"你的手机号是多少？","p":"Nǐ de shǒujī hào shì duōshao?","k":"휴대폰 번호가 뭐예요?","t":"전화·연락","lv":2},{"z":"我们加个微信吧。","p":"Wǒmen jiā ge Wēixìn ba.","k":"우리 위챗 친구 추가해요.","t":"전화·연락","lv":2},{"z":"请再说一遍。","p":"Qǐng zài shuō yí biàn.","k":"한 번 더 말씀해 주세요.","t":"전화·연락","lv":2},{"z":"请说慢一点儿。","p":"Qǐng shuō màn yìdiǎnr.","k":"좀 천천히 말해 주세요.","t":"전화·연락","lv":2},{"z":"我听不懂。","p":"Wǒ tīng bu dǒng.","k":"못 알아듣겠어요.","t":"전화·연락","lv":2},{"z":"你哪儿不舒服？","p":"Nǐ nǎr bù shūfu?","k":"어디가 불편하세요?","t":"병원·몸","lv":2},{"z":"我头疼。","p":"Wǒ tóu téng.","k":"머리가 아파요.","t":"병원·몸","lv":2},{"z":"我感冒了。","p":"Wǒ gǎnmào le.","k":"감기에 걸렸어요.","t":"병원·몸","lv":2},{"z":"我发烧了。","p":"Wǒ fāshāo le.","k":"열이 나요.","t":"병원·몸","lv":2},{"z":"我肚子不舒服。","p":"Wǒ dùzi bù shūfu.","k":"배가 불편해요.","t":"병원·몸","lv":2},{"z":"附近有药店吗？","p":"Fùjìn yǒu yàodiàn ma?","k":"근처에 약국 있어요?","t":"병원·몸","lv":2},{"z":"一天吃三次药。","p":"Yì tiān chī sān cì yào.","k":"하루에 약을 세 번 드세요.","t":"병원·몸","lv":2},{"z":"多喝水，多休息。","p":"Duō hē shuǐ, duō xiūxi.","k":"물 많이 마시고 푹 쉬세요.","t":"병원·몸","lv":2},{"z":"你好点儿了吗？","p":"Nǐ hǎo diǎnr le ma?","k":"좀 나아졌어요?","t":"병원·몸","lv":2},{"z":"我已经好多了。","p":"Wǒ yǐjīng hǎo duō le.","k":"이미 많이 좋아졌어요.","t":"병원·몸","lv":2},{"z":"我今天要加班。","p":"Wǒ jīntiān yào jiābān.","k":"저 오늘 야근해야 해요.","t":"직장","lv":3},{"z":"会议几点开始？","p":"Huìyì jǐ diǎn kāishǐ?","k":"회의는 몇 시에 시작해요?","t":"직장","lv":3},{"z":"这件事我马上去办。","p":"Zhè jiàn shì wǒ mǎshàng qù bàn.","k":"이 일은 제가 바로 처리할게요.","t":"직장","lv":3},{"z":"我明天请一天假。","p":"Wǒ míngtiān qǐng yì tiān jià.","k":"저 내일 하루 휴가 낼게요.","t":"직장","lv":3},{"z":"请把文件发给我。","p":"Qǐng bǎ wénjiàn fā gěi wǒ.","k":"파일을 저에게 보내 주세요.","t":"직장","lv":3},{"z":"我已经做完了。","p":"Wǒ yǐjīng zuò wán le.","k":"저는 이미 다 했어요.","t":"직장","lv":3},{"z":"辛苦了！","p":"Xīnkǔ le!","k":"수고하셨어요!","t":"직장","lv":3},{"z":"你下班了吗？","p":"Nǐ xiàbān le ma?","k":"퇴근했어요?","t":"직장","lv":3},{"z":"我觉得很有意思。","p":"Wǒ juéde hěn yǒu yìsi.","k":"저는 재미있다고 생각해요.","t":"감정·의견","lv":2},{"z":"真的吗？","p":"Zhēn de ma?","k":"정말요?","t":"감정·의견","lv":2},{"z":"太好了！","p":"Tài hǎo le!","k":"너무 잘됐네요!","t":"감정·의견","lv":2},{"z":"我同意。","p":"Wǒ tóngyì.","k":"동의해요.","t":"감정·의견","lv":2},{"z":"我不这么认为。","p":"Wǒ bú zhème rènwéi.","k":"저는 그렇게 생각하지 않아요.","t":"감정·의견","lv":2},{"z":"别担心。","p":"Bié dānxīn.","k":"걱정하지 마세요.","t":"감정·의견","lv":2},{"z":"没事儿。","p":"Méi shìr.","k":"괜찮아요. 별일 아니에요.","t":"감정·의견","lv":2},{"z":"加油！","p":"Jiāyóu!","k":"힘내요! 파이팅!","t":"감정·의견","lv":2},{"z":"我有点儿累。","p":"Wǒ yǒudiǎnr lèi.","k":"좀 피곤해요.","t":"감정·의견","lv":2},{"z":"你说得对。","p":"Nǐ shuō de duì.","k":"당신 말이 맞아요.","t":"감정·의견","lv":2},{"z":"我很喜欢这里。","p":"Wǒ hěn xǐhuan zhèlǐ.","k":"저는 여기가 정말 좋아요.","t":"감정·의견","lv":2},{"z":"真不好意思。","p":"Zhēn bù hǎoyìsi.","k":"정말 죄송해요.","t":"감정·의견","lv":2},{"z":"可以帮我一个忙吗？","p":"Kěyǐ bāng wǒ yí ge máng ma?","k":"좀 도와주실 수 있어요?","t":"부탁·도움","lv":2},{"z":"你能帮我拍张照片吗？","p":"Nǐ néng bāng wǒ pāi zhāng zhàopiàn ma?","k":"사진 한 장 찍어 주실 수 있어요?","t":"부탁·도움","lv":2},{"z":"这个用汉语怎么说？","p":"Zhège yòng Hànyǔ zěnme shuō?","k":"이거 중국어로 어떻게 말해요?","t":"부탁·도움","lv":2},{"z":"这个字怎么读？","p":"Zhège zì zěnme dú?","k":"이 글자는 어떻게 읽어요?","t":"부탁·도움","lv":2},{"z":"你能写一下吗？","p":"Nǐ néng xiě yíxià ma?","k":"좀 써 주실 수 있어요?","t":"부탁·도움","lv":2},{"z":"我可以坐这儿吗？","p":"Wǒ kěyǐ zuò zhèr ma?","k":"여기 앉아도 돼요?","t":"부탁·도움","lv":2},{"z":"请等一下。","p":"Qǐng děng yíxià.","k":"잠깐만 기다려 주세요.","t":"부탁·도움","lv":2},{"z":"麻烦你了。","p":"Máfan nǐ le.","k":"번거롭게 해 드렸네요.","t":"부탁·도움","lv":2},{"z":"非常感谢！","p":"Fēicháng gǎnxiè!","k":"정말 감사합니다!","t":"부탁·도움","lv":2},{"z":"门票多少钱一张？","p":"Ménpiào duōshao qián yì zhāng?","k":"입장권 한 장에 얼마예요?","t":"여행·관광","lv":3},{"z":"学生有优惠吗？","p":"Xuésheng yǒu yōuhuì ma?","k":"학생 할인 있어요?","t":"여행·관광","lv":3},{"z":"这里可以拍照吗？","p":"Zhèlǐ kěyǐ pāizhào ma?","k":"여기서 사진 찍어도 돼요?","t":"여행·관광","lv":3},{"z":"几点关门？","p":"Jǐ diǎn guānmén?","k":"몇 시에 문 닫아요?","t":"여행·관광","lv":3},{"z":"这儿的风景真美！","p":"Zhèr de fēngjǐng zhēn měi!","k":"여기 경치 정말 아름다워요!","t":"여행·관광","lv":3},{"z":"我是第一次来中国。","p":"Wǒ shì dì-yī cì lái Zhōngguó.","k":"저는 중국에 처음 왔어요.","t":"여행·관광","lv":3},{"z":"你去过长城吗？","p":"Nǐ qùguo Chángchéng ma?","k":"만리장성에 가 본 적 있어요?","t":"여행·관광","lv":3},{"z":"我想换钱。","p":"Wǒ xiǎng huàn qián.","k":"환전하고 싶어요.","t":"여행·관광","lv":3},{"z":"我的行李丢了。","p":"Wǒ de xíngli diū le.","k":"제 짐을 잃어버렸어요.","t":"여행·관광","lv":3},{"z":"请帮我推荐一个好地方。","p":"Qǐng bāng wǒ tuījiàn yí ge hǎo dìfang.","k":"좋은 곳 하나 추천해 주세요.","t":"여행·관광","lv":3}],"dialogues":[{"n":"첫 만남","lv":1,"d":"처음 만난 사람과 인사하고 이름·국적 묻기","L":[{"r":"A","z":"你好！我叫王明。你叫什么名字？","p":"Nǐ hǎo! Wǒ jiào Wáng Míng. Nǐ jiào shénme míngzi?","k":"안녕하세요! 저는 왕밍이에요. 이름이 뭐예요?"},{"r":"B","z":"你好！我叫金民秀。","p":"Nǐ hǎo! Wǒ jiào Jīn Mínxiù.","k":"안녕하세요! 저는 김민수예요."},{"r":"A","z":"你是哪国人？","p":"Nǐ shì nǎ guó rén?","k":"어느 나라 사람이에요?"},{"r":"B","z":"我是韩国人。你呢？","p":"Wǒ shì Hánguórén. Nǐ ne?","k":"저는 한국인이에요. 당신은요?"},{"r":"A","z":"我是中国人，我是北京人。","p":"Wǒ shì Zhōngguórén, wǒ shì Běijīngrén.","k":"저는 중국인이고, 베이징 사람이에요."},{"r":"B","z":"认识你很高兴！","p":"Rènshi nǐ hěn gāoxìng!","k":"만나서 반가워요!"},{"r":"A","z":"我也很高兴。","p":"Wǒ yě hěn gāoxìng.","k":"저도 반가워요."}]},{"n":"가족 소개","lv":1,"d":"사진을 보며 가족 이야기하기","L":[{"r":"A","z":"这是你家人的照片吗？","p":"Zhè shì nǐ jiārén de zhàopiàn ma?","k":"이거 가족사진이에요?"},{"r":"B","z":"对，这是我爸爸、妈妈和姐姐。","p":"Duì, zhè shì wǒ bàba, māma hé jiějie.","k":"네, 이분은 우리 아빠, 엄마, 그리고 누나예요."},{"r":"A","z":"你家有几口人？","p":"Nǐ jiā yǒu jǐ kǒu rén?","k":"가족이 몇 명이에요?"},{"r":"B","z":"我家有四口人。","p":"Wǒ jiā yǒu sì kǒu rén.","k":"우리 가족은 네 명이에요."},{"r":"A","z":"你姐姐做什么工作？","p":"Nǐ jiějie zuò shénme gōngzuò?","k":"누나는 무슨 일을 해요?"},{"r":"B","z":"她是医生，在医院工作。","p":"Tā shì yīshēng, zài yīyuàn gōngzuò.","k":"누나는 의사예요, 병원에서 일해요."}]},{"n":"식당에서 주문","lv":1,"d":"식당에서 자리 잡고 음식 주문하기","L":[{"r":"A","z":"欢迎光临！几位？","p":"Huānyíng guānglín! Jǐ wèi?","k":"어서 오세요! 몇 분이세요?"},{"r":"B","z":"两位。","p":"Liǎng wèi.","k":"두 명이요."},{"r":"A","z":"请坐，这是菜单。","p":"Qǐng zuò, zhè shì càidān.","k":"앉으세요, 메뉴판 여기 있습니다."},{"r":"B","z":"有什么推荐的？","p":"Yǒu shénme tuījiàn de?","k":"추천할 만한 거 있어요?"},{"r":"A","z":"我们的饺子很好吃。","p":"Wǒmen de jiǎozi hěn hǎochī.","k":"저희 만두가 맛있어요."},{"r":"B","z":"那来一盘饺子，两碗米饭。","p":"Nà lái yì pán jiǎozi, liǎng wǎn mǐfàn.","k":"그럼 만두 한 접시랑 밥 두 공기 주세요."},{"r":"A","z":"喝点儿什么？","p":"Hē diǎnr shénme?","k":"뭐 마실 것 드릴까요?"},{"r":"B","z":"两杯茶，谢谢。","p":"Liǎng bēi chá, xièxie.","k":"차 두 잔이요, 고마워요."}]},{"n":"카페에서","lv":1,"d":"커피 주문하고 포장 여부 말하기","L":[{"r":"A","z":"您好，您要喝什么？","p":"Nín hǎo, nín yào hē shénme?","k":"안녕하세요, 뭐 드시겠어요?"},{"r":"B","z":"我要一杯咖啡。","p":"Wǒ yào yì bēi kāfēi.","k":"커피 한 잔 주세요."},{"r":"A","z":"要热的还是冰的？","p":"Yào rè de háishi bīng de?","k":"따뜻한 걸로요, 차가운 걸로요?"},{"r":"B","z":"冰的。","p":"Bīng de.","k":"차가운 걸로요."},{"r":"A","z":"在这儿喝还是带走？","p":"Zài zhèr hē háishi dàizǒu?","k":"여기서 드세요, 가져가세요?"},{"r":"B","z":"带走。多少钱？","p":"Dàizǒu. Duōshao qián?","k":"가져갈게요. 얼마예요?"},{"r":"A","z":"二十八块。","p":"Èrshíbā kuài.","k":"28위안입니다."}]},{"n":"옷 가게 흥정","lv":2,"d":"옷을 입어 보고 가격 흥정하기","L":[{"r":"A","z":"这件衣服多少钱？","p":"Zhè jiàn yīfu duōshao qián?","k":"이 옷 얼마예요?"},{"r":"B","z":"两百块。","p":"Liǎngbǎi kuài.","k":"200위안이에요."},{"r":"A","z":"太贵了，便宜一点儿吧。","p":"Tài guì le, piányi yìdiǎnr ba.","k":"너무 비싸요, 좀 싸게 해 주세요."},{"r":"B","z":"一百八，不能再便宜了。","p":"Yìbǎi bā, bù néng zài piányi le.","k":"180위안, 더는 못 깎아 드려요."},{"r":"A","z":"我可以试试吗？","p":"Wǒ kěyǐ shìshi ma?","k":"입어 봐도 돼요?"},{"r":"B","z":"可以，试衣间在那儿。","p":"Kěyǐ, shìyījiān zài nàr.","k":"네, 탈의실은 저쪽이에요."},{"r":"A","z":"有没有大一点儿的？","p":"Yǒu méiyǒu dà yìdiǎnr de?","k":"좀 더 큰 거 있어요?"},{"r":"B","z":"有，您等一下。","p":"Yǒu, nín děng yíxià.","k":"있어요, 잠깐 기다리세요."}]},{"n":"길 묻기","lv":1,"d":"지하철역 가는 길 묻기","L":[{"r":"A","z":"请问，地铁站在哪儿？","p":"Qǐngwèn, dìtiězhàn zài nǎr?","k":"실례지만, 지하철역이 어디예요?"},{"r":"B","z":"一直往前走，到路口往右拐。","p":"Yìzhí wǎng qián zǒu, dào lùkǒu wǎng yòu guǎi.","k":"쭉 가다가 사거리에서 오른쪽으로 도세요."},{"r":"A","z":"离这儿远吗？","p":"Lí zhèr yuǎn ma?","k":"여기서 멀어요?"},{"r":"B","z":"不远，走路十分钟就到了。","p":"Bù yuǎn, zǒulù shí fēnzhōng jiù dào le.","k":"안 멀어요, 걸어서 10분이면 도착해요."},{"r":"A","z":"谢谢您！","p":"Xièxie nín!","k":"감사합니다!"},{"r":"B","z":"不客气。","p":"Bú kèqi.","k":"천만에요."}]},{"n":"택시 타기","lv":2,"d":"택시 기사에게 목적지와 시간 묻기","L":[{"r":"A","z":"师傅，去北京大学。","p":"Shīfu, qù Běijīng Dàxué.","k":"기사님, 베이징대학교로 가 주세요."},{"r":"B","z":"好的，请系好安全带。","p":"Hǎo de, qǐng jìhǎo ānquándài.","k":"네, 안전벨트 매 주세요."},{"r":"A","z":"大概要多长时间？","p":"Dàgài yào duō cháng shíjiān?","k":"대략 얼마나 걸려요?"},{"r":"B","z":"不堵车的话，二十分钟。","p":"Bù dǔchē dehuà, èrshí fēnzhōng.","k":"안 막히면 20분이요."},{"r":"A","z":"好的。就在前面停吧。","p":"Hǎo de. Jiù zài qiánmiàn tíng ba.","k":"알겠어요. 바로 앞에서 세워 주세요."},{"r":"B","z":"一共三十五块。","p":"Yígòng sānshíwǔ kuài.","k":"모두 35위안입니다."},{"r":"A","z":"可以用手机付吗？","p":"Kěyǐ yòng shǒujī fù ma?","k":"휴대폰으로 결제해도 돼요?"},{"r":"B","z":"可以，扫这个码。","p":"Kěyǐ, sǎo zhège mǎ.","k":"돼요, 이 코드 스캔하세요."}]},{"n":"약속 잡기","lv":1,"d":"친구와 주말 약속 정하기","L":[{"r":"A","z":"这个周末你有空吗？","p":"Zhège zhōumò nǐ yǒu kòng ma?","k":"이번 주말에 시간 있어요?"},{"r":"B","z":"星期六有空。怎么了？","p":"Xīngqīliù yǒu kòng. Zěnme le?","k":"토요일에 시간 있어요. 왜요?"},{"r":"A","z":"我们一起去看电影吧。","p":"Wǒmen yìqǐ qù kàn diànyǐng ba.","k":"우리 같이 영화 보러 가요."},{"r":"B","z":"好啊！几点见面？","p":"Hǎo a! Jǐ diǎn jiànmiàn?","k":"좋아요! 몇 시에 만나요?"},{"r":"A","z":"下午两点怎么样？","p":"Xiàwǔ liǎng diǎn zěnmeyàng?","k":"오후 두 시 어때요?"},{"r":"B","z":"没问题，在哪儿见？","p":"Méi wèntí, zài nǎr jiàn?","k":"좋아요, 어디서 만나요?"},{"r":"A","z":"在电影院门口见吧。","p":"Zài diànyǐngyuàn ménkǒu jiàn ba.","k":"영화관 입구에서 만나요."}]},{"n":"날씨 이야기","lv":1,"d":"오늘과 내일 날씨 이야기하기","L":[{"r":"A","z":"今天天气怎么样？","p":"Jīntiān tiānqì zěnmeyàng?","k":"오늘 날씨 어때요?"},{"r":"B","z":"今天很冷，比昨天冷多了。","p":"Jīntiān hěn lěng, bǐ zuótiān lěng duō le.","k":"오늘 추워요, 어제보다 훨씬 추워요."},{"r":"A","z":"明天会下雪吗？","p":"Míngtiān huì xià xuě ma?","k":"내일 눈 올까요?"},{"r":"B","z":"听说明天会下雪。","p":"Tīngshuō míngtiān huì xià xuě.","k":"내일 눈이 온대요."},{"r":"A","z":"那我要多穿点儿衣服。","p":"Nà wǒ yào duō chuān diǎnr yīfu.","k":"그럼 옷을 좀 더 입어야겠네요."}]},{"n":"취미 이야기","lv":2,"d":"서로의 취미와 운동 이야기하기","L":[{"r":"A","z":"你有什么爱好？","p":"Nǐ yǒu shénme àihào?","k":"취미가 뭐예요?"},{"r":"B","z":"我喜欢运动，特别是游泳。","p":"Wǒ xǐhuan yùndòng, tèbié shì yóuyǒng.","k":"저는 운동을 좋아해요, 특히 수영이요."},{"r":"A","z":"你常常去游泳吗？","p":"Nǐ chángcháng qù yóuyǒng ma?","k":"수영하러 자주 가요?"},{"r":"B","z":"一个星期去两次。你呢？","p":"Yí ge xīngqī qù liǎng cì. Nǐ ne?","k":"일주일에 두 번 가요. 당신은요?"},{"r":"A","z":"我不会游泳，我喜欢唱歌。","p":"Wǒ bú huì yóuyǒng, wǒ xǐhuan chàng gē.","k":"저는 수영을 못 해요, 노래하는 걸 좋아해요."},{"r":"B","z":"那我们下次一起去唱歌吧！","p":"Nà wǒmen xià cì yìqǐ qù chàng gē ba!","k":"그럼 다음에 같이 노래하러 가요!"}]},{"n":"호텔 체크인","lv":2,"d":"예약 확인하고 체크인하기","L":[{"r":"A","z":"您好，我预订了一个房间。","p":"Nín hǎo, wǒ yùdìng le yí ge fángjiān.","k":"안녕하세요, 방을 하나 예약했어요."},{"r":"B","z":"请问您叫什么名字？","p":"Qǐngwèn nín jiào shénme míngzi?","k":"성함이 어떻게 되세요?"},{"r":"A","z":"我叫金民秀。","p":"Wǒ jiào Jīn Mínxiù.","k":"김민수입니다."},{"r":"B","z":"请出示一下您的护照。","p":"Qǐng chūshì yíxià nín de hùzhào.","k":"여권을 보여 주세요."},{"r":"A","z":"给您。早饭几点开始？","p":"Gěi nín. Zǎofàn jǐ diǎn kāishǐ?","k":"여기요. 아침 식사는 몇 시에 시작해요?"},{"r":"B","z":"早上七点到十点。这是您的房卡。","p":"Zǎoshang qī diǎn dào shí diǎn. Zhè shì nín de fángkǎ.","k":"아침 7시부터 10시까지예요. 방 카드 여기 있습니다."},{"r":"A","z":"谢谢！","p":"Xièxie!","k":"감사합니다!"}]},{"n":"병원에서","lv":2,"d":"증상을 말하고 처방 듣기","L":[{"r":"A","z":"你哪儿不舒服？","p":"Nǐ nǎr bù shūfu?","k":"어디가 불편하세요?"},{"r":"B","z":"我头疼，还有点儿发烧。","p":"Wǒ tóu téng, hái yǒudiǎnr fāshāo.","k":"머리가 아프고, 열도 조금 나요."},{"r":"A","z":"从什么时候开始的？","p":"Cóng shénme shíhou kāishǐ de?","k":"언제부터 그랬어요?"},{"r":"B","z":"从昨天晚上开始的。","p":"Cóng zuótiān wǎnshang kāishǐ de.","k":"어젯밤부터요."},{"r":"A","z":"你感冒了。这个药一天吃三次。","p":"Nǐ gǎnmào le. Zhège yào yì tiān chī sān cì.","k":"감기예요. 이 약은 하루에 세 번 드세요."},{"r":"B","z":"好的，谢谢医生。","p":"Hǎo de, xièxie yīshēng.","k":"네, 감사합니다 선생님."},{"r":"A","z":"多喝水，多休息。","p":"Duō hē shuǐ, duō xiūxi.","k":"물 많이 마시고 푹 쉬세요."}]},{"n":"전화 통화","lv":2,"d":"전화로 사람 찾고 메시지 남기기","L":[{"r":"A","z":"喂，你好！请问李经理在吗？","p":"Wéi, nǐ hǎo! Qǐngwèn Lǐ jīnglǐ zài ma?","k":"여보세요! 실례지만 이 부장님 계세요?"},{"r":"B","z":"他现在不在，您是哪位？","p":"Tā xiànzài bú zài, nín shì nǎ wèi?","k":"지금 안 계세요, 누구세요?"},{"r":"A","z":"我是他的朋友，我叫张华。","p":"Wǒ shì tā de péngyou, wǒ jiào Zhāng Huá.","k":"저는 그분 친구 장화예요."},{"r":"B","z":"他一会儿回来，要不要给他留言？","p":"Tā yíhuìr huílai, yào bu yào gěi tā liúyán?","k":"곧 돌아오세요, 메시지 남기시겠어요?"},{"r":"A","z":"请让他给我回个电话。","p":"Qǐng ràng tā gěi wǒ huí ge diànhuà.","k":"저한테 전화 좀 달라고 전해 주세요."},{"r":"B","z":"好的，我一定告诉他。","p":"Hǎo de, wǒ yídìng gàosu tā.","k":"네, 꼭 전해 드릴게요."}]},{"n":"회사에서","lv":3,"d":"동료와 일정·업무 이야기하기","L":[{"r":"A","z":"下午的会议几点开始？","p":"Xiàwǔ de huìyì jǐ diǎn kāishǐ?","k":"오후 회의는 몇 시에 시작해요?"},{"r":"B","z":"三点，在三楼会议室。","p":"Sān diǎn, zài sān lóu huìyìshì.","k":"세 시, 3층 회의실이에요."},{"r":"A","z":"报告你写完了吗？","p":"Bàogào nǐ xiě wán le ma?","k":"보고서 다 썼어요?"},{"r":"B","z":"还没写完，我今天要加班。","p":"Hái méi xiě wán, wǒ jīntiān yào jiābān.","k":"아직 다 못 썼어요, 오늘 야근해야 해요."},{"r":"A","z":"需要我帮忙吗？","p":"Xūyào wǒ bāngmáng ma?","k":"제가 도와줄까요?"},{"r":"B","z":"太好了，谢谢你！","p":"Tài hǎo le, xièxie nǐ!","k":"너무 좋아요, 고마워요!"},{"r":"A","z":"不客气，辛苦了。","p":"Bú kèqi, xīnkǔ le.","k":"천만에요, 수고 많아요."}]},{"n":"기차표 사기","lv":2,"d":"매표소에서 기차표 사기","L":[{"r":"A","z":"我要买一张去上海的票。","p":"Wǒ yào mǎi yì zhāng qù Shànghǎi de piào.","k":"상하이 가는 표 한 장 사고 싶어요."},{"r":"B","z":"哪天的？","p":"Nǎ tiān de?","k":"며칠 거요?"},{"r":"A","z":"明天上午的。","p":"Míngtiān shàngwǔ de.","k":"내일 오전 거요."},{"r":"B","z":"九点的还有票，十一点的没有了。","p":"Jiǔ diǎn de hái yǒu piào, shíyī diǎn de méiyǒu le.","k":"9시 건 아직 있고, 11시 건 매진이에요."},{"r":"A","z":"那就要九点的吧。多少钱？","p":"Nà jiù yào jiǔ diǎn de ba. Duōshao qián?","k":"그럼 9시 걸로 할게요. 얼마예요?"},{"r":"B","z":"五百五十三块。","p":"Wǔbǎi wǔshísān kuài.","k":"553위안이에요."}]},{"n":"여행 계획","lv":3,"d":"방학 여행 계획 이야기하기","L":[{"r":"A","z":"放假以后你打算做什么？","p":"Fàngjià yǐhòu nǐ dǎsuàn zuò shénme?","k":"방학하고 나서 뭐 할 계획이에요?"},{"r":"B","z":"我打算去西安旅游。","p":"Wǒ dǎsuàn qù Xī'ān lǚyóu.","k":"시안으로 여행 갈 계획이에요."},{"r":"A","z":"你去过西安吗？","p":"Nǐ qùguo Xī'ān ma?","k":"시안에 가 본 적 있어요?"},{"r":"B","z":"没去过，所以想去看看。","p":"Méi qùguo, suǒyǐ xiǎng qù kànkan.","k":"가 본 적 없어서 가 보고 싶어요."},{"r":"A","z":"听说那儿的面条特别好吃。","p":"Tīngshuō nàr de miàntiáo tèbié hǎochī.","k":"거기 국수가 특히 맛있대요."},{"r":"B","z":"是吗？那我一定要尝尝。","p":"Shì ma? Nà wǒ yídìng yào chángchang.","k":"그래요? 그럼 꼭 먹어 봐야겠네요."},{"r":"A","z":"祝你玩得开心！","p":"Zhù nǐ wán de kāixīn!","k":"즐겁게 놀다 와요!"}]}],"grammar":[{"n":"是 문장 (A 是 B)","lv":1,"g":"기본 문장","x":["'A는 B이다'는 A 是 B. 부정은 不是, 是의 성조는 4성이에요.","주어와 명사를 이어 주는 역할만 하고, 형용사 앞에는 쓰지 않아요 (我是忙 ✗)."],"E":[{"z":"我是学生。","p":"Wǒ shì xuésheng.","k":"저는 학생이에요."},{"z":"他不是老师。","p":"Tā bú shì lǎoshī.","k":"그는 선생님이 아니에요."},{"z":"她是我妈妈。","p":"Tā shì wǒ māma.","k":"그녀는 우리 엄마예요."}],"Q":[{"q":"我＿韩国人。","a":"是","w":["在","有","很"],"k":"저는 한국인이에요."},{"q":"他＿是中国人。","a":"不","w":["没","很","也"],"k":"그는 중국인이 아니에요."},{"q":"这＿我的书。","a":"是","w":["在","很","叫"],"k":"이건 제 책이에요."},{"q":"你＿学生吗？","a":"是","w":["有","很","在"],"k":"당신은 학생이에요?"},{"q":"她不是医生，她是＿。","a":"老师","w":["很好","忙","高兴"],"k":"그녀는 의사가 아니라 선생님이에요."}]},{"n":"吗 의문문","lv":1,"g":"기본 문장","x":["평서문 끝에 吗만 붙이면 '예/아니요' 질문이 돼요. 어순은 바뀌지 않아요.","대답은 동사를 반복해서 해요: 你是学生吗? → 是 / 不是."],"E":[{"z":"你是中国人吗？","p":"Nǐ shì Zhōngguórén ma?","k":"당신은 중국인이에요?"},{"z":"你忙吗？","p":"Nǐ máng ma?","k":"바빠요?"},{"z":"你喜欢喝茶吗？","p":"Nǐ xǐhuan hē chá ma?","k":"차 마시는 거 좋아해요?"}],"Q":[{"q":"你是老师＿？","a":"吗","w":["呢","吧","了"],"k":"당신은 선생님이에요?"},{"q":"你好＿？","a":"吗","w":["呢","的","了"],"k":"잘 지내요?"},{"q":"他认识你＿？","a":"吗","w":["吧","的","呢"],"k":"그가 당신을 알아요?"},{"q":"A: 你喝咖啡吗？ B: 不＿。","a":"喝","w":["是","吗","有"],"k":"A: 커피 마셔요? B: 안 마셔요."},{"q":"明天你来＿？","a":"吗","w":["的","很","也"],"k":"내일 와요?"}]},{"n":"형용사 술어문 (很 + 형용사)","lv":1,"g":"기본 문장","x":["형용사는 是 없이 바로 술어가 돼요. 평서문에서는 보통 很을 붙여요 (뜻이 약한 '매우').","부정은 不 + 형용사: 我不忙."],"E":[{"z":"我很忙。","p":"Wǒ hěn máng.","k":"저는 바빠요."},{"z":"今天很冷。","p":"Jīntiān hěn lěng.","k":"오늘은 추워요."},{"z":"这个菜不好吃。","p":"Zhège cài bù hǎochī.","k":"이 요리는 맛이 없어요."}],"Q":[{"q":"我＿高兴。","a":"很","w":["是","在","有"],"k":"저는 기뻐요."},{"q":"他的汉语＿好。","a":"很","w":["是","有","在"],"k":"그의 중국어는 좋아요."},{"q":"今天不＿。","a":"热","w":["是","在","有"],"k":"오늘은 안 더워요."},{"q":"你累吗？——我不＿。","a":"累","w":["是","很","有"],"k":"피곤해요? —— 안 피곤해요."},{"q":"这儿的东西很＿。","a":"便宜","w":["是","在","买"],"k":"여기 물건은 싸요."}]},{"n":"의문사 의문문 (什么·谁·哪儿)","lv":1,"g":"기본 문장","x":["궁금한 자리에 의문사를 그대로 넣어요. 어순은 평서문과 같고 吗를 붙이지 않아요.","什么 무엇, 谁 누구, 哪儿 어디, 几 몇(10 이하), 多少 얼마, 怎么 어떻게."],"E":[{"z":"你叫什么名字？","p":"Nǐ jiào shénme míngzi?","k":"이름이 뭐예요?"},{"z":"他是谁？","p":"Tā shì shéi?","k":"그는 누구예요?"},{"z":"你去哪儿？","p":"Nǐ qù nǎr?","k":"어디 가요?"}],"Q":[{"q":"你吃＿？","a":"什么","w":["吗","哪","呢"],"k":"뭐 먹어요?"},{"q":"那个人是＿？","a":"谁","w":["什么","哪儿","几"],"k":"저 사람은 누구예요?"},{"q":"洗手间在＿？","a":"哪儿","w":["谁","什么","几"],"k":"화장실은 어디예요?"},{"q":"你家有＿口人？","a":"几","w":["什么","谁","哪"],"k":"가족이 몇 명이에요?"},{"q":"这个＿钱？","a":"多少","w":["几个","什么","怎么"],"k":"이거 얼마예요?"}]},{"n":"呢 되묻기·진행","lv":1,"g":"기본 문장","x":["명사/대명사 + 呢 = '~는요?' 앞의 질문을 되물을 때 써요: 我很好, 你呢?","물건이나 사람의 위치를 물을 때도 써요: 我的手机呢? (내 휴대폰은?)"],"E":[{"z":"我是韩国人，你呢？","p":"Wǒ shì Hánguórén, nǐ ne?","k":"저는 한국인이에요, 당신은요?"},{"z":"我的钥匙呢？","p":"Wǒ de yàoshi ne?","k":"내 열쇠는?"},{"z":"我喝茶，你呢？","p":"Wǒ hē chá, nǐ ne?","k":"저는 차 마실게요, 당신은요?"}],"Q":[{"q":"我很忙，你＿？","a":"呢","w":["吗","吧","了"],"k":"저는 바빠요, 당신은요?"},{"q":"爸爸在家，妈妈＿？","a":"呢","w":["吗","的","了"],"k":"아빠는 집에 있는데, 엄마는요?"},{"q":"我是老师，你＿？","a":"呢","w":["吗","吧","的"],"k":"저는 선생님이에요, 당신은요?"},{"q":"我的书＿？","a":"呢","w":["吗","吧","了"],"k":"내 책은?"},{"q":"我想去北京，你＿？","a":"呢","w":["吗","了","的"],"k":"저는 베이징 가고 싶은데, 당신은요?"}]},{"n":"的 소유·수식","lv":1,"g":"명사·수량","x":["명사/대명사 + 的 + 명사 = '~의 ~'. 我的书 (내 책).","가족·소속 관계는 的를 자주 생략해요: 我妈妈, 我们公司."],"E":[{"z":"这是我的手机。","p":"Zhè shì wǒ de shǒujī.","k":"이건 제 휴대폰이에요."},{"z":"他是我妈妈的朋友。","p":"Tā shì wǒ māma de péngyou.","k":"그는 우리 엄마의 친구예요."},{"z":"我们学校很大。","p":"Wǒmen xuéxiào hěn dà.","k":"우리 학교는 커요."}],"Q":[{"q":"这是老师＿书。","a":"的","w":["是","在","很"],"k":"이건 선생님의 책이에요."},{"q":"那是谁＿电脑？","a":"的","w":["是","吗","很"],"k":"저건 누구의 컴퓨터예요?"},{"q":"我＿名字叫金民秀。","a":"的","w":["是","很","在"],"k":"제 이름은 김민수예요."},{"q":"这是我＿，不是你的。","a":"的","w":["是","吗","很"],"k":"이건 내 거예요, 당신 거 아니에요."},{"q":"红色＿衣服很漂亮。","a":"的","w":["是","很","了"],"k":"빨간 옷이 예뻐요."}]},{"n":"숫자·양사 (个·本·杯…)","lv":1,"g":"명사·수량","x":["중국어는 숫자와 명사 사이에 양사가 꼭 들어가요: 一个人, 三本书, 两杯咖啡.","수량 '둘'은 二이 아니라 两: 两个人. 这/那 + 양사 + 명사: 这本书."],"E":[{"z":"我有两个哥哥。","p":"Wǒ yǒu liǎng ge gēge.","k":"저는 형이 두 명 있어요."},{"z":"我要一杯咖啡。","p":"Wǒ yào yì bēi kāfēi.","k":"커피 한 잔 주세요."},{"z":"这本书很有意思。","p":"Zhè běn shū hěn yǒu yìsi.","k":"이 책은 재미있어요."}],"Q":[{"q":"我买了三＿书。","a":"本","w":["个","杯","件"],"k":"저는 책 세 권을 샀어요."},{"q":"请给我一＿水。","a":"杯","w":["本","件","张"],"k":"물 한 잔 주세요."},{"q":"我家有＿个人。","a":"两","w":["二","俩个","双"],"k":"우리 집에는 두 사람이 있어요."},{"q":"这＿衣服多少钱？","a":"件","w":["本","杯","张"],"k":"이 옷 얼마예요?"},{"q":"我要买一＿票。","a":"张","w":["本","件","杯"],"k":"표 한 장 사고 싶어요."}]},{"n":"有 소유·존재","lv":1,"g":"기본 문장","x":["有 = 가지고 있다 / (장소에) ~이 있다. 부정은 반드시 没有 (不有 ✗).","장소 + 有 + 사물: 附近有超市. 사물 + 在 + 장소: 超市在附近."],"E":[{"z":"我有一个妹妹。","p":"Wǒ yǒu yí ge mèimei.","k":"저는 여동생이 한 명 있어요."},{"z":"我没有时间。","p":"Wǒ méiyǒu shíjiān.","k":"저는 시간이 없어요."},{"z":"附近有银行吗？","p":"Fùjìn yǒu yínháng ma?","k":"근처에 은행 있어요?"}],"Q":[{"q":"我＿有钱。","a":"没","w":["不","很","也"],"k":"저는 돈이 없어요."},{"q":"桌子上＿一本书。","a":"有","w":["是","在","很"],"k":"탁자 위에 책이 한 권 있어요."},{"q":"你＿没有中文名字？","a":"有","w":["是","在","没"],"k":"중국어 이름 있어요?"},{"q":"学校旁边＿一个饭馆。","a":"有","w":["在","是","去"],"k":"학교 옆에 식당이 하나 있어요."},{"q":"今天我没＿课。","a":"有","w":["是","在","很"],"k":"오늘 저는 수업이 없어요."}]},{"n":"在 위치·장소","lv":1,"g":"기본 문장","x":["사람/사물 + 在 + 장소 = '~에 있다'. 동사 앞 在 + 장소 = '~에서 (하다)'.","我在家. (집에 있어요) / 我在家吃饭. (집에서 밥 먹어요)"],"E":[{"z":"我在学校。","p":"Wǒ zài xuéxiào.","k":"저는 학교에 있어요."},{"z":"他在医院工作。","p":"Tā zài yīyuàn gōngzuò.","k":"그는 병원에서 일해요."},{"z":"你的手机在桌子上。","p":"Nǐ de shǒujī zài zhuōzi shang.","k":"당신 휴대폰은 탁자 위에 있어요."}],"Q":[{"q":"妈妈＿家。","a":"在","w":["有","是","去"],"k":"엄마는 집에 있어요."},{"q":"我＿公司工作。","a":"在","w":["有","是","很"],"k":"저는 회사에서 일해요."},{"q":"你现在＿哪儿？","a":"在","w":["有","是","很"],"k":"지금 어디에 있어요?"},{"q":"我们＿饭馆吃饭吧。","a":"在","w":["有","是","很"],"k":"우리 식당에서 밥 먹어요."},{"q":"书＿桌子上。","a":"在","w":["有","是","的"],"k":"책은 탁자 위에 있어요."}]},{"n":"시간·날짜 말하기","lv":1,"g":"명사·수량","x":["큰 단위 → 작은 단위 순서: 2026年12月8号 星期二 上午10点.","시간 표현은 주어 앞이나 뒤, 동사 앞에 와요: 我明天去 / 明天我去 (我去明天 ✗)."],"E":[{"z":"今天十二月八号。","p":"Jīntiān shí'èr yuè bā hào.","k":"오늘은 12월 8일이에요."},{"z":"我早上七点起床。","p":"Wǒ zǎoshang qī diǎn qǐchuáng.","k":"저는 아침 7시에 일어나요."},{"z":"现在差五分十点。","p":"Xiànzài chà wǔ fēn shí diǎn.","k":"지금 10시 5분 전이에요."}],"Q":[{"q":"我明天＿去北京。","a":"上午","w":["是","很","在"],"k":"저는 내일 오전에 베이징에 가요."},{"q":"现在两点＿。","a":"半","w":["个","分","多"],"k":"지금 두 시 반이에요."},{"q":"今天星期＿？","a":"几","w":["什么","多少","哪"],"k":"오늘 무슨 요일이에요?"},{"q":"我们＿见面吧。","a":"晚上七点","w":["七点晚上","在七点晚上","七点的晚上"],"k":"우리 저녁 7시에 만나요."},{"q":"你＿生日是几月几号？","a":"的","w":["是","在","有"],"k":"당신 생일은 몇 월 며칠이에요?"}]},{"n":"想·要·会·能·可以 (조동사)","lv":1,"g":"동사 표현","x":["想 ~하고 싶다, 要 ~하려 하다/해야 한다, 会 (배워서) 할 줄 안다, 能 (능력·조건상) 할 수 있다, 可以 해도 된다(허가).","조동사는 동사 앞: 我想去. 부정: 不想, 不会, 不能, 不可以. 要의 부정은 보통 不想 또는 不用."],"E":[{"z":"我想喝水。","p":"Wǒ xiǎng hē shuǐ.","k":"물 마시고 싶어요."},{"z":"你会说汉语吗？","p":"Nǐ huì shuō Hànyǔ ma?","k":"중국어 할 줄 알아요?"},{"z":"这里可以拍照吗？","p":"Zhèlǐ kěyǐ pāizhào ma?","k":"여기서 사진 찍어도 돼요?"}],"Q":[{"q":"我＿说一点儿汉语。","a":"会","w":["在","是","有"],"k":"저는 중국어를 조금 할 줄 알아요."},{"q":"我＿去中国旅游。","a":"想","w":["是","在","很"],"k":"저는 중국 여행을 가고 싶어요."},{"q":"我可以坐这儿吗？——＿，请坐。","a":"可以","w":["会","想","能是"],"k":"여기 앉아도 돼요? —— 그럼요, 앉으세요."},{"q":"我今天很忙，不＿去。","a":"能","w":["会","是","有"],"k":"저는 오늘 바빠서 갈 수 없어요."},{"q":"你＿游泳吗？——不会。","a":"会","w":["在","是","有"],"k":"수영할 줄 알아요? —— 못 해요."}]},{"n":"了 (완료·변화)","lv":2,"g":"시태","x":["동사 + 了 = 동작이 완료됨: 我吃了饭. 문장 끝 了 = 새로운 상황/변화: 下雨了, 我饿了.","완료의 부정은 没(有) + 동사, 了는 빼요: 我没吃 (我没吃了 ✗)."],"E":[{"z":"我买了一本书。","p":"Wǒ mǎi le yì běn shū.","k":"저는 책 한 권을 샀어요."},{"z":"下雨了。","p":"Xià yǔ le.","k":"비가 오기 시작했어요."},{"z":"我还没吃饭。","p":"Wǒ hái méi chī fàn.","k":"저는 아직 밥을 안 먹었어요."}],"Q":[{"q":"我已经吃＿。","a":"了","w":["过","着","的"],"k":"저는 이미 먹었어요."},{"q":"他昨天＿来。","a":"没","w":["不","没有了","别"],"k":"그는 어제 안 왔어요."},{"q":"我饿＿，我们去吃饭吧。","a":"了","w":["过","着","的"],"k":"배고파졌어요, 우리 밥 먹으러 가요."},{"q":"你买＿几件衣服？","a":"了","w":["过","着","得"],"k":"옷 몇 벌 샀어요?"},{"q":"天气冷＿。","a":"了","w":["过","的","着"],"k":"날씨가 추워졌어요."}]},{"n":"过 (경험)","lv":2,"g":"시태","x":["동사 + 过 = '~한 적이 있다'. 부정은 没(有) + 동사 + 过 (过는 남겨요).","의문: 你去过中国吗? / 你去没去过中国?"],"E":[{"z":"我去过上海。","p":"Wǒ qùguo Shànghǎi.","k":"저는 상하이에 가 본 적이 있어요."},{"z":"我没吃过北京烤鸭。","p":"Wǒ méi chīguo Běijīng kǎoyā.","k":"저는 베이징 오리구이를 먹어 본 적이 없어요."},{"z":"你看过这本书吗？","p":"Nǐ kànguo zhè běn shū ma?","k":"이 책 읽어 본 적 있어요?"}],"Q":[{"q":"我学＿汉语。","a":"过","w":["了过","着","在"],"k":"저는 중국어를 배운 적이 있어요."},{"q":"我＿去过中国。","a":"没","w":["不","别","没了"],"k":"저는 중국에 가 본 적이 없어요."},{"q":"你见＿他吗？","a":"过","w":["着","在","得"],"k":"그를 만나 본 적 있어요?"},{"q":"我没吃＿饺子。","a":"过","w":["了","着","的"],"k":"저는 만두를 먹어 본 적이 없어요."},{"q":"你以前来＿这儿吗？","a":"过","w":["着","得","在"],"k":"전에 여기 와 본 적 있어요?"}]},{"n":"在/正在 (진행)","lv":2,"g":"시태","x":["(正)在 + 동사 (+ 呢) = '~하고 있는 중이다'. 他在看书呢.","부정은 没在: 我没在看电视."],"E":[{"z":"我在学汉语。","p":"Wǒ zài xué Hànyǔ.","k":"저는 중국어를 배우고 있어요."},{"z":"他正在打电话呢。","p":"Tā zhèngzài dǎ diànhuà ne.","k":"그는 지금 전화하는 중이에요."},{"z":"你在做什么？","p":"Nǐ zài zuò shénme?","k":"뭐 하고 있어요?"}],"Q":[{"q":"妈妈正＿做饭。","a":"在","w":["了","过","着"],"k":"엄마는 밥을 하고 계세요."},{"q":"我在看电视＿。","a":"呢","w":["吗","吧","过"],"k":"저는 TV를 보고 있어요."},{"q":"你＿做什么呢？","a":"在","w":["了","过","得"],"k":"뭐 하고 있어요?"},{"q":"他没＿看书，他在睡觉。","a":"在","w":["了","过","着"],"k":"그는 책을 보고 있지 않아요, 자고 있어요."},{"q":"外面正在下＿呢。","a":"雨","w":["了","过","着"],"k":"밖에 비가 오고 있어요."}]},{"n":"吧 제안·추측","lv":1,"g":"어기 표현","x":["문장 끝 吧 = '~하자, ~해요'(제안) 또는 '~이죠?'(추측 확인).","我们走吧! / 你是韩国人吧?"],"E":[{"z":"我们一起去吧。","p":"Wǒmen yìqǐ qù ba.","k":"우리 같이 가요."},{"z":"你是金老师吧？","p":"Nǐ shì Jīn lǎoshī ba?","k":"김 선생님이시죠?"},{"z":"你累了吧？休息一下吧。","p":"Nǐ lèi le ba? Xiūxi yíxià ba.","k":"피곤하죠? 좀 쉬어요."}],"Q":[{"q":"我们吃饭＿！","a":"吧","w":["吗","呢","过"],"k":"우리 밥 먹어요!"},{"q":"你是新来的同学＿？","a":"吧","w":["呢","了","过"],"k":"새로 온 학우죠?"},{"q":"太晚了，我们回家＿。","a":"吧","w":["吗","呢","过"],"k":"너무 늦었어요, 우리 집에 가요."},{"q":"明天不会下雨＿？","a":"吧","w":["呢","了","过"],"k":"내일 비 안 오겠죠?"},{"q":"便宜一点儿＿。","a":"吧","w":["吗","呢","的"],"k":"좀 싸게 해 주세요."}]},{"n":"정반 의문문 (去不去)","lv":2,"g":"기본 문장","x":["동사/형용사의 긍정+부정을 나란히 쓰면 의문문: 你去不去? 好不好?","이때는 吗를 붙이지 않아요. 有는 有没有."],"E":[{"z":"你忙不忙？","p":"Nǐ máng bu máng?","k":"바빠요?"},{"z":"这个菜辣不辣？","p":"Zhège cài là bu là?","k":"이 요리 매워요?"},{"z":"你有没有时间？","p":"Nǐ yǒu méiyǒu shíjiān?","k":"시간 있어요?"}],"Q":[{"q":"你喝不＿咖啡？","a":"喝","w":["要","吗","有"],"k":"커피 마실래요?"},{"q":"你有＿有手机？","a":"没","w":["不","很","也"],"k":"휴대폰 있어요?"},{"q":"这件衣服贵不＿？","a":"贵","w":["吗","便宜","很"],"k":"이 옷 비싸요?"},{"q":"这儿可＿可以抽烟？","a":"不","w":["没","很","也"],"k":"여기서 담배 피워도 돼요?"},{"q":"他今天来不＿？","a":"来","w":["去","吗","了"],"k":"그는 오늘 와요?"}]},{"n":"还是 vs 或者 (선택)","lv":3,"g":"접속 표현","x":["의문문에서 'A 아니면 B?'는 还是: 你喝茶还是咖啡?","평서문에서 'A 또는 B'는 或者: 我喝茶或者咖啡都可以."],"E":[{"z":"你要热的还是冰的？","p":"Nǐ yào rè de háishi bīng de?","k":"따뜻한 걸로요, 차가운 걸로요?"},{"z":"周末我看书或者看电影。","p":"Zhōumò wǒ kàn shū huòzhě kàn diànyǐng.","k":"주말에 저는 책을 읽거나 영화를 봐요."},{"z":"你今天去还是明天去？","p":"Nǐ jīntiān qù háishi míngtiān qù?","k":"오늘 가요, 아니면 내일 가요?"}],"Q":[{"q":"你是中国人＿韩国人？","a":"还是","w":["或者","和","跟"],"k":"중국인이에요, 아니면 한국인이에요?"},{"q":"我们坐地铁＿坐出租车都行。","a":"或者","w":["还是","吗","和"],"k":"지하철을 타든 택시를 타든 다 괜찮아요."},{"q":"你喝茶＿喝咖啡？","a":"还是","w":["或者","和","也"],"k":"차 마실래요, 커피 마실래요?"},{"q":"星期六＿星期天，我都有空。","a":"或者","w":["还是","吗","呢"],"k":"토요일이든 일요일이든 저는 다 시간 있어요."},{"q":"你想吃米饭＿面条？","a":"还是","w":["或者","也","都"],"k":"밥 먹을래요, 국수 먹을래요?"}]},{"n":"比 비교문","lv":2,"g":"비교 표현","x":["A 比 B + 형용사 = A가 B보다 ~하다. 정도는 형용사 뒤에: 比他高一点儿 / 高多了.","比 문장에는 很·非常을 쓰지 않아요 (我比他很高 ✗). 부정: A 没有 B (那么) + 형용사."],"E":[{"z":"今天比昨天冷。","p":"Jīntiān bǐ zuótiān lěng.","k":"오늘은 어제보다 추워요."},{"z":"他比我高一点儿。","p":"Tā bǐ wǒ gāo yìdiǎnr.","k":"그는 저보다 키가 조금 커요."},{"z":"地铁没有出租车快。","p":"Dìtiě méiyǒu chūzūchē kuài.","k":"지하철은 택시만큼 빠르지 않아요."}],"Q":[{"q":"我＿他大两岁。","a":"比","w":["跟","和","在"],"k":"저는 그보다 두 살 많아요."},{"q":"这个比那个贵＿了。","a":"多","w":["很","非常","太"],"k":"이게 저것보다 훨씬 비싸요."},{"q":"北京＿上海冷吗？","a":"比","w":["跟","和","在"],"k":"베이징이 상하이보다 추워요?"},{"q":"我的汉语没有你＿好。","a":"那么","w":["比","很","太"],"k":"제 중국어는 당신만큼 좋지 않아요."},{"q":"今天比昨天热＿。","a":"一点儿","w":["很","非常","有点儿"],"k":"오늘은 어제보다 조금 더워요."}]},{"n":"得 정도보어","lv":2,"g":"보어","x":["동사 + 得 + 평가 = 동작을 '어떻게' 하는지: 他说得很快.","목적어가 있으면 동사를 반복: 他说汉语说得很好 / 他汉语说得很好."],"E":[{"z":"你说得很好。","p":"Nǐ shuō de hěn hǎo.","k":"말을 잘하시네요."},{"z":"他跑得很快。","p":"Tā pǎo de hěn kuài.","k":"그는 빨리 달려요."},{"z":"她唱歌唱得非常好。","p":"Tā chàng gē chàng de fēicháng hǎo.","k":"그녀는 노래를 아주 잘 불러요."}],"Q":[{"q":"你来＿太晚了。","a":"得","w":["的","地","了"],"k":"너무 늦게 왔어요."},{"q":"他写字写得很＿。","a":"漂亮","w":["了","得","过"],"k":"그는 글씨를 예쁘게 써요."},{"q":"你汉语说得怎么＿？","a":"样","w":["么","么样","个"],"k":"중국어 얼마나 잘해요?"},{"q":"昨天晚上我睡得不＿。","a":"好","w":["了","得","过"],"k":"어젯밤에 잠을 잘 못 잤어요."},{"q":"请说＿慢一点儿。","a":"得","w":["的","地","了"],"k":"좀 천천히 말해 주세요."}]},{"n":"결과보어 (完·好·懂·到)","lv":2,"g":"보어","x":["동사 + 결과보어 = 동작의 결과: 做完 다 하다, 听懂 알아듣다, 找到 찾아내다, 准备好 준비 다 하다.","부정은 没 + 동사 + 보어: 我没听懂."],"E":[{"z":"我听懂了。","p":"Wǒ tīng dǒng le.","k":"알아들었어요."},{"z":"作业你做完了吗？","p":"Zuòyè nǐ zuò wán le ma?","k":"숙제 다 했어요?"},{"z":"我找到我的手机了。","p":"Wǒ zhǎo dào wǒ de shǒujī le.","k":"휴대폰 찾았어요."}],"Q":[{"q":"老师的话你听＿了吗？","a":"懂","w":["过","着","在"],"k":"선생님 말씀 알아들었어요?"},{"q":"我已经吃＿饭了。","a":"完","w":["过","着","在"],"k":"저는 이미 밥을 다 먹었어요."},{"q":"你准备＿了吗？我们走吧。","a":"好","w":["过","着","在"],"k":"준비 다 됐어요? 가요."},{"q":"我买＿票了，我们进去吧。","a":"到","w":["过","着","在"],"k":"표 샀어요, 들어가요."},{"q":"我没看＿你。","a":"见","w":["过了","着","完了"],"k":"당신을 못 봤어요."}]},{"n":"방향보어 (来·去)","lv":2,"g":"보어","x":["동사 + 来/去 = 말하는 사람 쪽으로/멀어지는 방향: 进来 들어오다, 出去 나가다, 回来 돌아오다.","장소 목적어는 동사와 来/去 사이: 回家来, 进教室去."],"E":[{"z":"请进来。","p":"Qǐng jìnlai.","k":"들어오세요."},{"z":"他回家去了。","p":"Tā huí jiā qù le.","k":"그는 집에 돌아갔어요."},{"z":"你什么时候回来？","p":"Nǐ shénme shíhou huílai?","k":"언제 돌아와요?"}],"Q":[{"q":"外面很冷，快进＿吧。","a":"来","w":["去","过","着"],"k":"밖이 추워요, 어서 들어와요."},{"q":"他刚出＿了，不在办公室。","a":"去","w":["来","过","着"],"k":"그는 방금 나갔어요, 사무실에 없어요."},{"q":"他从楼上走下＿了。","a":"来","w":["过","着","得"],"k":"그가 위층에서 걸어 내려왔어요."},{"q":"老师走进教室＿了。","a":"来","w":["去过","着","得"],"k":"선생님이 교실로 들어오셨어요."},{"q":"你上＿吧，我在楼下等你。","a":"去","w":["来","过","着"],"k":"올라가세요, 아래층에서 기다릴게요."}]},{"n":"동사 중첩 (看看·试试)","lv":2,"g":"동사 표현","x":["동사를 두 번 쓰면 '좀 ~해 보다', 가볍고 부드러운 느낌: 看看, 试试, 休息休息.","동사 + 一下 도 비슷해요: 等一下, 介绍一下."],"E":[{"z":"我可以试试吗？","p":"Wǒ kěyǐ shìshi ma?","k":"입어 봐도 돼요?"},{"z":"你看看这个。","p":"Nǐ kànkan zhège.","k":"이것 좀 봐요."},{"z":"我介绍一下，这是我朋友。","p":"Wǒ jièshào yíxià, zhè shì wǒ péngyou.","k":"소개할게요, 제 친구예요."}],"Q":[{"q":"请等＿。","a":"一下","w":["一个","一点","一次"],"k":"잠깐만 기다리세요."},{"q":"你尝＿这个菜。","a":"尝","w":["一","了","过"],"k":"이 요리 좀 맛보세요."},{"q":"我们休息＿吧。","a":"一下","w":["一个","一次了","一点"],"k":"우리 좀 쉬어요."},{"q":"我只是看＿。","a":"看","w":["一","了","过"],"k":"그냥 좀 보는 거예요."},{"q":"你想＿再回答。","a":"想","w":["一","了","过"],"k":"좀 생각해 보고 대답하세요."}]},{"n":"因为…所以… (이유)","lv":2,"g":"접속 표현","x":["因为 A, 所以 B = A 때문에 그래서 B. 둘 중 하나만 써도 돼요.","이유를 물을 때는 为什么: 你为什么不来?"],"E":[{"z":"因为下雨，所以我不去了。","p":"Yīnwèi xià yǔ, suǒyǐ wǒ bú qù le.","k":"비가 와서 저는 안 갈래요."},{"z":"我很累，所以想早点儿睡觉。","p":"Wǒ hěn lèi, suǒyǐ xiǎng zǎo diǎnr shuìjiào.","k":"피곤해서 일찍 자고 싶어요."},{"z":"你为什么学汉语？","p":"Nǐ wèi shénme xué Hànyǔ?","k":"왜 중국어를 배워요?"}],"Q":[{"q":"＿我生病了，所以没去上班。","a":"因为","w":["所以","但是","如果"],"k":"아파서 출근을 못 했어요."},{"q":"因为太贵了，＿我没买。","a":"所以","w":["因为","但是","还是"],"k":"너무 비싸서 안 샀어요."},{"q":"你＿不吃饭？","a":"为什么","w":["因为","所以","怎么样"],"k":"왜 밥 안 먹어요?"},{"q":"我喜欢中国菜，＿我常去中国饭馆。","a":"所以","w":["因为","但是","或者"],"k":"중국 요리를 좋아해서 중국 식당에 자주 가요."},{"q":"＿明天有考试，所以今天要学习。","a":"因为","w":["所以","虽然","还是"],"k":"내일 시험이 있어서 오늘 공부해야 해요."}]},{"n":"虽然…但是… (양보)","lv":3,"g":"접속 표현","x":["虽然 A, 但是 B = 비록 A지만 B. 但是 대신 可是, 但도 써요."],"E":[{"z":"虽然很累，但是很高兴。","p":"Suīrán hěn lèi, dànshì hěn gāoxìng.","k":"피곤하지만 기뻐요."},{"z":"汉语虽然难，但是很有意思。","p":"Hànyǔ suīrán nán, dànshì hěn yǒu yìsi.","k":"중국어는 어렵지만 재미있어요."},{"z":"虽然下雨了，但是他还是来了。","p":"Suīrán xià yǔ le, dànshì tā háishi lái le.","k":"비가 왔지만 그는 그래도 왔어요."}],"Q":[{"q":"＿很贵，但是我很喜欢。","a":"虽然","w":["因为","所以","如果"],"k":"비싸지만 저는 정말 좋아요."},{"q":"虽然他是中国人，＿不会说上海话。","a":"但是","w":["所以","因为","或者"],"k":"그는 중국인이지만 상하이 말을 못 해요."},{"q":"这个菜虽然辣，＿很好吃。","a":"但是","w":["所以","因为","如果"],"k":"이 요리는 맵지만 맛있어요."},{"q":"＿我学了三年，但是说得不好。","a":"虽然","w":["因为","所以","如果"],"k":"3년 배웠지만 말을 잘 못해요."},{"q":"天气虽然冷，我们＿去爬山了。","a":"还是","w":["因为","所以","如果"],"k":"날씨가 추웠지만 우리는 그래도 등산 갔어요."}]},{"n":"如果…就… (가정)","lv":3,"g":"접속 표현","x":["如果 A, 就 B = 만약 A라면 B. 구어에서는 A的话 도 자주 써요: 有时间的话."],"E":[{"z":"如果明天下雨，我就不去了。","p":"Rúguǒ míngtiān xià yǔ, wǒ jiù bú qù le.","k":"내일 비가 오면 저는 안 갈래요."},{"z":"你有问题的话，就给我打电话。","p":"Nǐ yǒu wèntí dehuà, jiù gěi wǒ dǎ diànhuà.","k":"문제가 있으면 저에게 전화하세요."},{"z":"如果你喜欢，就买吧。","p":"Rúguǒ nǐ xǐhuan, jiù mǎi ba.","k":"마음에 들면 사세요."}],"Q":[{"q":"＿你累了，就休息一下吧。","a":"如果","w":["因为","虽然","所以"],"k":"피곤하면 좀 쉬어요."},{"q":"如果有时间，我＿去看你。","a":"就","w":["才","也","还"],"k":"시간이 있으면 보러 갈게요."},{"q":"你不舒服的＿，就别去上班了。","a":"话","w":["时","了","呢"],"k":"몸이 안 좋으면 출근하지 마세요."},{"q":"如果明天不下雨，我们＿去公园吧。","a":"就","w":["才","但是","所以"],"k":"내일 비가 안 오면 공원에 가요."},{"q":"＿便宜一点儿，我就买。","a":"如果","w":["因为","虽然","但是"],"k":"좀 싸게 해 주면 살게요."}]},{"n":"把 구문","lv":3,"g":"특수 구문","x":["주어 + 把 + 목적어 + 동사 + 결과 = '목적어를 어떻게 처리하다'. 동사 뒤에 결과가 꼭 있어야 해요.","请把门关上. / 我把作业做完了. 부정은 把 앞에: 我没把书带来."],"E":[{"z":"请把门关上。","p":"Qǐng bǎ mén guān shang.","k":"문 좀 닫아 주세요."},{"z":"我把手机忘在家里了。","p":"Wǒ bǎ shǒujī wàng zài jiā li le.","k":"휴대폰을 집에 두고 왔어요."},{"z":"你把这个文件发给我吧。","p":"Nǐ bǎ zhège wénjiàn fā gěi wǒ ba.","k":"이 파일을 저에게 보내 주세요."}],"Q":[{"q":"请＿窗户打开。","a":"把","w":["被","给","比"],"k":"창문 좀 열어 주세요."},{"q":"我把作业做＿了。","a":"完","w":["过","着","在"],"k":"저는 숙제를 다 했어요."},{"q":"他没＿钱带来。","a":"把","w":["被","比","给"],"k":"그는 돈을 안 가져왔어요."},{"q":"你把书放＿桌子上吧。","a":"在","w":["到了","着","过"],"k":"책을 탁자 위에 놓으세요."},{"q":"请把这句话翻译＿汉语。","a":"成","w":["在","完","着"],"k":"이 말을 중국어로 번역해 주세요."}]},{"n":"被 구문 (피동)","lv":3,"g":"특수 구문","x":["A + 被 + (B) + 동사 + 결과 = A가 (B에게) ~당하다. 주로 안 좋은 일에 써요.","我的自行车被偷了. / 蛋糕被弟弟吃了."],"E":[{"z":"我的手机被偷了。","p":"Wǒ de shǒujī bèi tōu le.","k":"제 휴대폰을 도둑맞았어요."},{"z":"蛋糕被弟弟吃完了。","p":"Dàngāo bèi dìdi chī wán le.","k":"케이크를 남동생이 다 먹어 버렸어요."},{"z":"我的伞被朋友借走了。","p":"Wǒ de sǎn bèi péngyou jiè zǒu le.","k":"제 우산은 친구가 빌려 갔어요."}],"Q":[{"q":"我的钱包＿偷了。","a":"被","w":["把","比","给"],"k":"제 지갑을 도둑맞았어요."},{"q":"我的电脑被弟弟用＿了。","a":"坏","w":["过","着","得"],"k":"제 컴퓨터를 남동생이 쓰다가 망가뜨렸어요."},{"q":"那本书＿他借走了。","a":"被","w":["把","比","从"],"k":"그 책은 그가 빌려 갔어요."},{"q":"我的自行车被弟弟骑＿了。","a":"走","w":["过","着","在"],"k":"제 자전거를 남동생이 타고 가 버렸어요."},{"q":"窗户被风吹＿了。","a":"开","w":["过","着","得"],"k":"창문이 바람에 열렸어요."}]},{"n":"是…的 강조","lv":3,"g":"특수 구문","x":["이미 일어난 일의 시간·장소·방법 등을 강조: 你是什么时候来的? 我是坐飞机来的.","부정은 不是…的."],"E":[{"z":"你是什么时候来的？","p":"Nǐ shì shénme shíhou lái de?","k":"언제 오셨어요?"},{"z":"我是坐飞机来的。","p":"Wǒ shì zuò fēijī lái de.","k":"저는 비행기 타고 왔어요."},{"z":"这件衣服是在北京买的。","p":"Zhè jiàn yīfu shì zài Běijīng mǎi de.","k":"이 옷은 베이징에서 산 거예요."}],"Q":[{"q":"你是怎么来＿？","a":"的","w":["了","过","着"],"k":"어떻게 오셨어요?"},{"q":"我＿去年来中国的。","a":"是","w":["在","有","了"],"k":"저는 작년에 중국에 왔어요."},{"q":"你是跟谁一起去＿？","a":"的","w":["了","过","吗"],"k":"누구랑 같이 갔어요?"},{"q":"这本书是在哪儿买＿？","a":"的","w":["了","过","着"],"k":"이 책은 어디서 산 거예요?"},{"q":"我不是坐地铁来的，是＿出租车来的。","a":"坐","w":["在","去","从"],"k":"지하철 말고 택시 타고 왔어요."}]},{"n":"快要…了·就要…了 (곧 ~하다)","lv":2,"g":"시태","x":["快(要) + 동사/형용사 + 了 = 곧 ~하려 하다. 구체적인 시간이 있으면 就要…了: 明天就要考试了."],"E":[{"z":"快要下雨了。","p":"Kuàiyào xià yǔ le.","k":"곧 비가 오겠어요."},{"z":"火车就要开了。","p":"Huǒchē jiù yào kāi le.","k":"기차가 곧 출발해요."},{"z":"快十二点了，我们吃饭吧。","p":"Kuài shí'èr diǎn le, wǒmen chī fàn ba.","k":"곧 열두 시예요, 밥 먹어요."}],"Q":[{"q":"电影快要开始＿。","a":"了","w":["过","着","的"],"k":"영화가 곧 시작해요."},{"q":"下个星期我们＿要放假了。","a":"就","w":["才","也","都"],"k":"다음 주면 우리는 방학이에요."},{"q":"＿要到了，准备下车吧。","a":"快","w":["很","太","才"],"k":"곧 도착해요, 내릴 준비해요."},{"q":"天快黑＿，我们回家吧。","a":"了","w":["过","着","得"],"k":"곧 어두워지겠어요, 집에 가요."},{"q":"明天＿要考试了。","a":"就","w":["快","才","很"],"k":"내일이면 시험이에요."}]},{"n":"一…就… (~하자마자)","lv":3,"g":"접속 표현","x":["一 A 就 B = A하자마자 B / A하기만 하면 B. 我一到家就给你打电话."],"E":[{"z":"我一到家就给你打电话。","p":"Wǒ yí dào jiā jiù gěi nǐ dǎ diànhuà.","k":"집에 도착하자마자 전화할게요."},{"z":"他一喝酒就脸红。","p":"Tā yì hē jiǔ jiù liǎn hóng.","k":"그는 술만 마시면 얼굴이 빨개져요."},{"z":"我一看就明白了。","p":"Wǒ yí kàn jiù míngbai le.","k":"보자마자 이해했어요."}],"Q":[{"q":"他一下课＿去打球。","a":"就","w":["才","也","都"],"k":"그는 수업이 끝나자마자 공 치러 가요."},{"q":"我＿听就知道是你。","a":"一","w":["就","才","也"],"k":"듣자마자 당신인 줄 알았어요."},{"q":"天气一冷，我＿感冒。","a":"就","w":["才","一","也"],"k":"날씨만 추워지면 저는 감기에 걸려요."},{"q":"你一到机场＿给我发微信。","a":"就","w":["才","一","都"],"k":"공항에 도착하자마자 위챗 보내 줘요."},{"q":"她＿看到我就笑了。","a":"一","w":["就","才","都"],"k":"그녀는 나를 보자마자 웃었어요."}]}]};</script>
+<script>/* ===== Shuō吧 중국어 회화 ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NA = window.ShuobaAndroid || null;
+const rnd = n => Math.floor(Math.random() * n);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[rnd(a.length)];
+const DAY = 864e5;
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dstr(new Date());
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove('on'), 2200); }
+
+/* ---------- 저장 ---------- */
+const KEY = 'shuoba_v1';
+const DEF = {
+  cards: {}, my: [], decks: { phr: true, voc: true, dlg: true, gram: true, my: true },
+  set: { newPerDay: 15, rate: 0.9, voice: '', goal: 30, remind: { on: false, t: '20:00' }, py: 'always', dir: 'ko2zh' },
+  log: {}, les: { d: {}, g: {} }, qs: {}, tp: {}, tone: {}, seq: 1
+};
+function load() {
+  let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
+  const s = JSON.parse(JSON.stringify(DEF));
+  for (const k in o) s[k] = (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign(s[k], o[k]) : o[k];
+  s.set.remind = Object.assign({}, DEF.set.remind, s.set.remind);
+  return s;
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 부족해요'); } }
+function logDay(d = today()) { return S.log[d] || (S.log[d] = { n: 0, nw: 0 }); }
+function bump(n = 1) { logDay().n += n; save(); }
+
+/* ---------- 데이터 ---------- */
+const { vocab: VOC, phrases: PHR, dialogues: DLG, grammar: GRM } = DATA;
+const CHARPY = {}; // 한자 → 가장 흔한 병음(성조 포함)
+(() => {
+  const cnt = {};
+  const add = (z, p) => { const a = P.align(z, p); if (!a) return; a.forEach(w => [...w.w].forEach((c, i) => { if (w.s[i] === 'r' && c === '儿') return; const k = c + '|' + w.s[i].toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; })); };
+  VOC.forEach(v => add(v.z, v.p)); PHR.forEach(v => add(v.z, v.p)); DLG.forEach(d => d.L.forEach(v => add(v.z, v.p))); GRM.forEach(g => g.E.forEach(v => add(v.z, v.p)));
+  const best = {};
+  for (const k in cnt) { const [c, s] = k.split('|'); if (!best[c] || cnt[k] > best[c][1]) best[c] = [s, cnt[k]]; }
+  for (const c in best) CHARPY[c] = best[c][0];
+})();
+const plainOf = c => CHARPY[c] ? P.plain(CHARPY[c]).replace(/ü/g, 'v') : c;
+function autoPy(z) { let out = [], buf = ''; for (const c of z) { if (P.HZ.test(c)) { if (buf) { out.push(buf); buf = ''; } out.push(CHARPY[c] || '?'); } else if (/[，。！？,.!?]/.test(c)) { out[out.length - 1] = (out[out.length - 1] || '') + ({ '，': ',', '。': '.', '！': '!', '？': '?' }[c] || c); } else if (c.trim()) buf += c; } if (buf) out.push(buf); return out.join(' '); }
+
+const DECKS = {
+  phr: { n: '회화 문장', d: `상황별 ${PHR.length}문장 · 한국어를 보고 중국어로 말하기` },
+  voc: { n: '핵심 단어', d: `HSK 1~3급 ${VOC.length}단어 · 뜻 보고 떠올리기` },
+  dlg: { n: '대화 레슨', d: '끝낸 회화 레슨의 대화 문장 · 레슨 탭에서 레슨을 끝내면 들어와요' },
+  gram: { n: '문법 포인트', d: '끝낸 문법 레슨의 연습 문제 · 간격을 두고 다시 나와요' },
+  my: { n: '내 카드', d: '직접 추가한 문장·단어 · 내 카드 탭에서 만들 수 있어요' }
+};
+function item(id) {
+  const t = id[0];
+  if (t === 'p') { const v = PHR[+id.slice(1)]; return v && { id, deck: 'phr', z: v.z, p: v.p, k: v.k, tag: v.t }; }
+  if (t === 'v') { const v = VOC[+id.slice(1)]; return v && { id, deck: 'voc', z: v.z, p: v.p, k: v.k, tag: `HSK ${v.lv} · ${v.c}` }; }
+  if (t === 'd') { const [a, b] = id.slice(1).split('_').map(Number); const v = DLG[a]?.L[b]; return v && { id, deck: 'dlg', z: v.z, p: v.p, k: v.k, tag: DLG[a].n }; }
+  if (t === 'g') { const [a, b] = id.slice(1).split('_').map(Number); const q = GRM[a]?.Q[b]; return q && { id, deck: 'gram', q, gi: a, tag: GRM[a].n }; }
+  if (t === 'm') { const v = S.my.find(x => x.id === id); return v && { id, deck: 'my', z: v.z, p: v.p, k: v.k, memo: v.memo, tag: v.g || '내 카드' }; }
+}
+function deckIds(dk) {
+  if (dk === 'phr') return PHR.map((_, i) => 'p' + i).sort((a, b) => PHR[+a.slice(1)].lv - PHR[+b.slice(1)].lv);
+  if (dk === 'voc') return VOC.map((_, i) => 'v' + i).sort((a, b) => VOC[+a.slice(1)].lv - VOC[+b.slice(1)].lv);
+  if (dk === 'dlg') return DLG.flatMap((d, i) => S.les.d[i] ? d.L.map((_, j) => `d${i}_${j}`) : []);
+  if (dk === 'gram') return GRM.flatMap((g, i) => S.les.g[i] ? g.Q.map((_, j) => `g${i}_${j}`) : []);
+  if (dk === 'my') return S.my.map(x => x.id);
+  return [];
+}
+
+/* ---------- 간격 반복 ---------- */
+function nextIvl(c, g) {
+  c = c || { ivl: 0, ease: 2.5, reps: 0 };
+  if (g === 0) return 0;
+  if (g === 1) return c.reps === 0 ? 1 : Math.max(1, Math.round(c.ivl * 1.2));
+  if (g === 2) return c.reps === 0 ? 1 : c.reps === 1 ? 3 : Math.max(c.ivl + 1, Math.round(c.ivl * c.ease));
+  return c.reps === 0 ? 3 : c.reps === 1 ? 5 : Math.max(c.ivl + 2, Math.round(c.ivl * c.ease * 1.3));
+}
+const ivlLabel = d => d === 0 ? '10분' : d < 30 ? d + '일' : d < 365 ? Math.round(d / 30) + '달' : (d / 365).toFixed(1) + '년';
+function grade(id, g) {
+  const now = Date.now(); const isNew = !S.cards[id];
+  const c = S.cards[id] || { ivl: 0, ease: 2.5, reps: 0, lapses: 0 };
+  const iv = nextIvl(c, g);
+  if (g === 0) { if (c.reps) c.lapses++; c.reps = 0; c.ease = Math.max(1.3, c.ease - .2); c.ivl = 0; c.due = now + 10 * 60e3; }
+  else {
+    if (g === 1) c.ease = Math.max(1.3, c.ease - .15); if (g === 3) c.ease = Math.min(3.2, c.ease + .15);
+    c.ivl = iv; c.reps++;
+    const d = new Date(); d.setHours(4, 0, 0, 0); c.due = d.getTime() + iv * DAY;
+  }
+  c.last = now; S.cards[id] = c;
+  const L = logDay(); L.n++; if (isNew) L.nw++;
+  save();
+}
+function dueIds() { const now = Date.now(); const out = []; for (const dk in S.decks) if (S.decks[dk]) for (const id of deckIds(dk)) { const c = S.cards[id]; if (c && c.due <= now) out.push(id); } return out.sort((a, b) => S.cards[a].due - S.cards[b].due); }
+function newLeft() { return Math.max(0, S.set.newPerDay - (logDay().nw || 0)); }
+function newIds(n) {
+  const lists = Object.keys(DECKS).filter(dk => S.decks[dk]).map(dk => deckIds(dk).filter(id => !S.cards[id]));
+  const out = []; let k = 0;
+  // 회화 문장을 중심으로, 다른 덱을 섞어 냄 (회화 2 : 나머지 1)
+  while (out.length < n && lists.some(l => l.length)) {
+    const order = lists.map((l, i) => i).filter(i => lists[i].length);
+    const i = order[k % order.length]; k++;
+    out.push(lists[i].shift());
+    if (i === 0 && lists[0].length && out.length < n && Object.keys(DECKS)[0] === 'phr' && S.decks.phr) out.push(lists[0].shift());
+  }
+  return out.slice(0, n);
+}
+function streak() {
+  let d = new Date(), n = 0;
+  if (!(S.log[dstr(d)]?.n > 0)) d = new Date(d.getTime() - DAY);
+  while (S.log[dstr(d)]?.n > 0) { n++; d = new Date(d.getTime() - DAY); }
+  return n;
+}
+
+/* ---------- 음성 ---------- */
+const TTS = {
+  voices: [],
+  init() {
+    if (NA) { try { this.voices = JSON.parse(NA.voices() || '[]'); } catch (e) { } window.onVoices = j => { try { this.voices = JSON.parse(j); if (tab === 'settings' && !stack.length) render(); } catch (e) { } }; }
+    else if (window.speechSynthesis) { const f = () => { this.voices = speechSynthesis.getVoices().filter(v => /^(zh|cmn|yue)/i.test(v.lang)).map(v => ({ name: v.name, locale: v.lang, network: !v.localService })); }; f(); speechSynthesis.onvoiceschanged = () => { f(); if (tab === 'settings' && !stack.length) render(); }; }
+  },
+  speak(t, rate) {
+    rate = rate || S.set.rate; t = String(t || '').replace(/＿+/g, '');
+    if (!t) return;
+    if (NA) { NA.speak(t, rate, S.set.voice || ''); return; }
+    if (!window.speechSynthesis) { toast('이 브라우저는 음성을 지원하지 않아요'); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = rate;
+    const v = speechSynthesis.getVoices().find(v => v.name === S.set.voice) || speechSynthesis.getVoices().find(v => /^zh[-_]CN/i.test(v.lang));
+    if (v) { u.voice = v; u.lang = v.lang; }
+    speechSynthesis.speak(u);
+  }
+};
+const STT = {
+  ok() { if (NA) return !!(NA.canListen && NA.canListen()); return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
+  listen(cb) {
+    if (NA) { window.onSpeech = (t, e) => cb(t, e); NA.listen('zh-CN'); return; }
+    const R = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    R.lang = 'zh-CN'; R.interimResults = false; R.maxAlternatives = 1;
+    let got = false;
+    R.onresult = e => { got = true; cb(e.results[0][0].transcript, null); };
+    R.onerror = e => { got = true; cb(null, e.error); };
+    R.onend = () => { if (!got) cb(null, 'no-speech'); };
+    R.start();
+  }
+};
+// 말한 문장 비교: 한자를 병음(성조 없이)으로 바꿔 비교 → 동음자(他/她)도 맞게 처리
+const NUM = { '0': '零', '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六', '7': '七', '8': '八', '9': '九' };
+const hz = s => [...String(s || '')].map(c => NUM[c] || c).filter(c => P.HZ.test(c));
+function lcsTable(a, b) { const m = a.length, n = b.length, T = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0)); for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) T[i][j] = a[i] === b[j] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]); return T; }
+function compare(target, said) {
+  const A = hz(target), B = hz(said); const a = A.map(plainOf), b = B.map(plainOf);
+  const T = lcsTable(a, b); const marks = new Array(A.length).fill(false);
+  let i = 0, j = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { marks[i] = true; i++; j++; } else if (T[i + 1][j] >= T[i][j + 1]) i++; else j++; }
+  const score = A.length + B.length ? Math.round(200 * T[0][0] / (A.length + B.length)) : 0;
+  const html = '<span class="diff zh">' + A.map((c, k) => `<span class="${marks[k] ? 'o' : 'x'}">${esc(c)}</span>`).join('') + '</span>';
+  return { score, html };
+}
+
+/* ---------- 표시 도우미 ---------- */
+function pyHTML(p) {
+  if (!p) return '';
+  return String(p).split(/(\s+|[，。！？,.!?;；:：“”"]+)/).map(tok => {
+    if (!tok || /^\s+$/.test(tok) || /^[，。！？,.!?;；:：“”"]+$/.test(tok)) return esc(tok);
+    return P.sylls(tok).map(s => `<span class="t${P.tone(s)}">${esc(s)}</span>`).join('');
+  }).join('');
+}
+const spk = (z, label = '🔊') => `<button class="icon" data-a="say" data-v="${esc(z)}">${label}</button>`;
+function sentHTML(v, big) { return `<div class="zh" style="font-size:${big ? 30 : 21}px">${esc(v.z)}</div>${S.set.py !== 'hide' && v.p ? `<div class="py">${pyHTML(v.p)}</div>` : ''}<div class="mut">${esc(v.k || '')}</div>`; }
+
+/* ---------- 화면 틀 ---------- */
+let tab = 'today', stack = [], A = {};
+const main = $('#main');
+function render() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  const v = stack.length ? stack[stack.length - 1] : TABS[tab];
+  A = {}; const out = v(); main.innerHTML = out.html; A = out.act || {}; out.after && out.after();
+}
+function go(t) { tab = t; stack = []; render(); scrollTo(0, 0); }
+function push(fn) { stack.push(fn); render(); scrollTo(0, 0); }
+function pop() { stack.pop(); render(); scrollTo(0, 0); }
+window.goBack = () => { if (window.speechSynthesis) speechSynthesis.cancel(); if (stack.length) { pop(); return 1; } if (tab !== 'today') { go('today'); return 1; } return 0; };
+document.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
+main.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, v = b.dataset.v;
+  if (a === 'say') { TTS.speak(v); return; }
+  if (a === 'back') { pop(); return; }
+  if (A[a]) A[a](v, b, e);
+});
+main.addEventListener('change', e => { const b = e.target.closest('[data-c]'); if (b && A[b.dataset.c]) A[b.dataset.c](b.value, b, e); });
+main.addEventListener('input', e => { const b = e.target.closest('[data-i]'); if (b && A[b.dataset.i]) A[b.dataset.i](b.value, b, e); });
+const BACK = '<button class="back" data-a="back">← 돌아가기</button>';
+const segHTML = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-a="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
+
+/* ===== 오늘 ===== */
+function vToday() {
+  const due = dueIds().length, nl = Math.min(newLeft(), newIds(newLeft()).length), L = logDay(), goal = S.set.goal;
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * DAY); days.push([d, S.log[dstr(d)]?.n || 0]); }
+  const max = Math.max(10, ...days.map(x => x[1]));
+  const left = due + nl;
+  const html = `
+  <div class="row"><div class="stat"><b>${due}</b><span>복습할 카드</span></div><div class="stat"><b>${nl}</b><span>오늘 새 카드</span></div><div class="stat"><b>${streak()}<small>일</small></b><span>연속 학습</span></div></div>
+  <div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-size:19px">오늘 목표 ${L.n} / ${goal}</b><span class="mut">카드·문제·말하기 합계</span></div><div class="bar"><i style="width:${Math.min(100, L.n / goal * 100)}%"></i></div></div>
+  <button class="btn" data-a="study" ${left ? '' : 'disabled'}>${left ? `이어서 하기 · 남은 ${left}장` : '오늘 카드 끝! 🎉'}</button>
+  ${left ? '' : `<button class="link" data-a="extra">새 카드 5장 더 하기</button>`}
+  <button class="btn sec" data-a="prac">다른 연습 · 레벨 문제 · 듣기 · 말하기 · 단어</button>
+  <h2>최근 7일</h2>
+  <div class="card"><div class="chart">${days.map(([d, n], i) => `<div class="${i === 6 ? 'today' : ''}"><em>${n || ''}</em><i style="height:${n / max * 100}%"></i><span>${'일월화수목금토'[d.getDay()]}</span></div>`).join('')}</div></div>
+  <h2>덱</h2>
+  ${Object.entries(DECKS).map(([k, d]) => { const ids = deckIds(k), seen = ids.filter(id => S.cards[id]).length; return `<div class="card deck"><div class="t"><b>${d.n}</b><span class="c">${seen}/${ids.length}</span><div class="mut">${d.d}</div><div class="bar"><i style="width:${ids.length ? seen / ids.length * 100 : 0}%"></i></div></div><label class="toggle"><input type="checkbox" data-c="deck" value="${k}" ${S.decks[k] ? 'checked' : ''}><i></i></label></div>`; }).join('')}
+  <p class="mut small" style="text-align:center">단어·문법 범위: HSK 3.0(2025 개정 「국제중국어교육 중국어수준등급표준」) 1~3급</p>`;
+  return {
+    html, act: {
+      study: () => push(vStudy()),
+      extra: () => { const L = logDay(); L.nw = Math.max(0, (L.nw || 0) - 5); save(); render(); },
+      prac: () => go('practice'),
+      deck: (v, el) => { S.decks[el.value] = el.checked; save(); render(); }
+    }
+  };
+}
+
+/* ===== 카드 학습 ===== */
+function vStudy() {
+  let q = [...dueIds(), ...newIds(newLeft())], i = 0, shown = false, said = null, dirZh = null, picked = null, spoken = -1; const chMap = {};
+  const total = q.length;
+  return function () {
+    if (i >= q.length) return { html: `${BACK}<div class="card fc"><div style="font-size:48px">🎉</div><h3>오늘 카드를 다 했어요</h3><p class="mut">${total}장 학습 · 오늘 목표 ${logDay().n}/${S.set.goal}</p></div><button class="btn" data-a="back">처음 화면으로</button>`, act: {} };
+    let it = item(q[i]);
+    while (!it && i < q.length) { i++; it = item(q[i]); }
+    if (!it) return { html: `${BACK}<div class="card fc"><h3>카드가 없어요</h3></div>`, act: {} };
+    const head = `${BACK}<div class="prog"><span>${esc(DECKS[it.deck].n)}</span><span>${i + 1} / ${q.length}</span></div>`;
+    const finish = g => { grade(it.id, g); if (g === 0) q.push(it.id); i++; shown = false; said = null; dirZh = null; picked = null; render(); };
+    if (it.deck === 'gram') {
+      const qq = it.q; const C = chMap[it.id] || (chMap[it.id] = shuffle([qq.a, ...qq.w]));
+      const full = qq.q.replace('＿', qq.a);
+      return {
+        html: `${head}<div class="card"><span class="tag">${esc(it.tag)}</span><div class="q zh">${esc(qq.q).replace('＿', '<u>&nbsp;＿＿&nbsp;</u>')}</div><div class="mut">${esc(qq.k)}</div></div>
+        ${C.map(c => `<button class="ch zh ${picked ? (c === qq.a ? 'ok' : c === picked ? 'bad' : '') : ''}" data-a="pick" data-v="${esc(c)}">${esc(c)}</button>`).join('')}
+        ${picked ? `<div class="fb ${picked === qq.a ? 'ok' : 'bad'}">${picked === qq.a ? '정답!' : '정답은 ' + esc(qq.a)} <div class="zh" style="font-size:20px;margin-top:6px">${esc(full)} ${spk(full)}</div></div><button class="btn" data-a="nx">다음</button>` : ''}`,
+        act: { pick: v => { if (picked) return; picked = v; TTS.speak(full); render(); }, nx: () => { delete chMap[it.id]; finish(picked === qq.a ? 2 : 0); } }
+      };
+    }
+    if (dirZh === null) dirZh = S.set.dir === 'zh2ko' || (S.set.dir === 'mix' && Math.random() < .5);
+    const c = S.cards[it.id];
+    const front = dirZh
+      ? `<div class="zh" style="font-size:34px">${esc(it.z)}</div>${(S.set.py === 'always' || shown) && it.p ? `<div class="py">${pyHTML(it.p)}</div>` : ''}${shown ? `<div class="ko" style="margin-top:14px">${esc(it.k)}</div>` : ''}`
+      : `<div class="ko">${esc(it.k)}</div>${shown ? `<div class="zh">${esc(it.z)}</div>${it.p && S.set.py !== 'hide' ? `<div class="py">${pyHTML(it.p)}</div>` : ''}` : ''}`;
+    const html = `${head}<div class="card fc"><div><span class="tag">${esc(it.tag)}${c ? '' : ' · 새 카드'}</span></div>${front}
+      ${shown && it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ''}
+      ${said ? `<div class="memo">내 발음 인식: ${said.html} <b>${said.score}점</b></div>` : ''}
+      <div style="margin-top:14px">${(shown || dirZh) ? spk(it.z) : ''}${!shown && !dirZh && STT.ok() ? '<button class="icon" data-a="mic" title="말해 보기">🎤</button>' : ''}</div></div>
+      ${shown ? `<div class="grades">${['다시', '어려움', '좋음', '쉬움'].map((l, g) => `<button class="g${g}" data-a="g" data-v="${g}">${l}<small>${ivlLabel(nextIvl(c, g))}</small></button>`).join('')}</div>`
+        : `<button class="btn" data-a="show">${dirZh ? '뜻 보기' : '정답 보기'}</button><p class="mut small" style="text-align:center">${dirZh ? '소리 내어 읽고 뜻을 떠올려 보세요' : '중국어로 소리 내어 말해 본 뒤 정답을 확인하세요' + (STT.ok() ? ' · 🎤로 발음 확인' : '')}</p>`}`;
+    return {
+      html, after: () => { if (dirZh && !shown && spoken !== i) { spoken = i; TTS.speak(it.z); } },
+      act: {
+        show: () => { shown = true; TTS.speak(it.z); render(); },
+        g: v => finish(+v),
+        mic: (v, b) => { b.classList.add('on'); STT.listen((t, e) => { if (e || !t) { toast('잘 못 들었어요. 다시 해 보세요'); b.classList.remove('on'); return; } said = compare(it.z, t); shown = true; TTS.speak(it.z); render(); }); }
+      }
+    };
+  };
+}
+
+/* ===== 퀴즈 엔진 ===== */
+function record(qid, topic, ok) {
+  S.qs[qid] = { ok, t: Date.now() };
+  if (topic) { const t = S.tp[topic] || (S.tp[topic] = { ok: 0, n: 0 }); t.n++; if (ok) t.ok++; }
+  logDay().n++; save();
+}
+function weight(qid) { const r = S.qs[qid]; if (!r) return 1.2; if (!r.ok) return 3; return .25 + Math.min(1, (Date.now() - r.t) / (7 * DAY)); }
+function wsample(arr, n, idf) { const pool = arr.slice(), out = []; while (out.length < n && pool.length) { const ws = pool.map(x => weight(idf(x))); let r = Math.random() * ws.reduce((a, b) => a + b, 0), k = 0; while (k < pool.length - 1 && (r -= ws[k]) > 0) k++; out.push(pool.splice(k, 1)[0]); } return out; }
+
+function vQuiz(title, qs, onDone) {
+  let i = 0, st = {}, score = 0, wrong = [];
+  return function () {
+    if (i >= qs.length) {
+      if (!st.fin) { st.fin = 1; onDone && onDone(score, qs.length); }
+      return { html: `${BACK}<div class="card fc"><div style="font-size:44px">${score / qs.length >= .8 ? '🎉' : score / qs.length >= .5 ? '👍' : '💪'}</div><h3>${esc(title)}</h3><p style="font-size:26px;font-weight:800;margin:6px">${score} / ${qs.length}</p><p class="mut">틀린 문제는 다음에 더 자주 나와요</p></div>${wrong.length ? '<button class="btn sec" data-a="again">틀린 문제 다시 풀기</button>' : ''}<button class="btn" data-a="back">돌아가기</button>`, act: { again: () => { stack[stack.length - 1] = vQuiz(title + ' · 다시', shuffle(wrong).map(q => Object.assign({}, q, { _c: null }))); render(); } } };
+    }
+    const q = qs[i];
+    const head = `${BACK}<div class="prog"><span>${esc(title)}</span><span>${i + 1} / ${qs.length} · ${score}점</span></div>`;
+    const done = ok => { if (st.done) return; st.done = true; st.ok = ok; if (ok) score++; else wrong.push(q); record(q.id, q.topic, ok); if (q.after) TTS.speak(q.after.z); render(); };
+    const next = () => { i++; st = {}; render(); scrollTo(0, 0); };
+    const fb = () => st.done ? `<div class="fb ${st.ok ? 'ok' : 'bad'}"><b>${st.ok ? '정답!' : '아쉬워요'}</b>${st.msg ? '<div>' + st.msg + '</div>' : ''}${q.after ? `<div style="margin-top:8px">${sentHTML(q.after)}</div><div>${spk(q.after.z)}${spk(q.after.z, '🐢').replace('data-a="say"', 'data-a="slow"')}</div>` : ''}${q.explain ? `<div class="mut small">${esc(q.explain)}</div>` : ''}</div><button class="btn" data-a="nx">${i + 1 < qs.length ? '다음' : '결과 보기'}</button>` : '';
+    const common = { nx: next, slow: v => TTS.speak(v, Math.max(.5, S.set.rate - .3)) };
+    if (q.type === 'mc') {
+      const C = q._c || (q._c = shuffle(q.choices));
+      return {
+        html: `${head}<div class="card">${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ''}${q.prompt}${q.audio ? `<div>${spk(q.audio)}</div>` : ''}</div>
+        ${C.map(c => `<button class="ch ${q.zhChoices ? 'zh' : ''} ${st.done ? (c === q.ans ? 'ok' : c === st.pick ? 'bad' : '') : ''}" data-a="pick" data-v="${esc(c)}">${esc(c)}</button>`).join('')}${fb()}`,
+        after: () => { if (q.audio && !st.played) { st.played = 1; TTS.speak(q.audio); } },
+        act: { ...common, pick: v => { if (st.done) return; st.pick = v; if (v !== q.ans) st.msg = '정답: ' + esc(q.ans); done(v === q.ans); } }
+      };
+    }
+    if (q.type === 'order') {
+      st.sel = st.sel || []; const T = q._c || (q._c = (() => { let t; do t = shuffle(q.words.map((w, k) => k)); while (q.words.length > 1 && t.every((x, k) => q.words[x] === q.words[k])); return t; })());
+      const built = st.sel.map(k => q.words[k]).join('');
+      return {
+        html: `${head}<div class="card"><span class="tag">${esc(q.topic || '어순 맞추기')}</span><div class="q">${esc(q.k)}</div><div class="mut small">단어를 눌러 중국어 순서대로 놓으세요</div></div>
+        <div class="tiles">${st.sel.map((k, n) => `<button data-a="un" data-v="${n}">${esc(q.words[k])}</button>`).join('')}</div>
+        <div class="tiles pool">${T.filter(k => !st.sel.includes(k)).map(k => `<button data-a="put" data-v="${k}">${esc(q.words[k])}</button>`).join('')}</div>
+        ${st.done ? fb() : `<button class="btn" data-a="chk" ${st.sel.length === q.words.length ? '' : 'disabled'}>확인</button>`}`,
+        act: { ...common, put: v => { if (st.done) return; st.sel.push(+v); render(); }, un: v => { if (st.done) return; st.sel.splice(+v, 1); render(); }, chk: () => { const ok = built === q.ans; if (!ok) st.msg = '내 답: <span class="zh">' + esc(built) + '</span>'; done(ok); } }
+      };
+    }
+    if (q.type === 'type') {
+      return {
+        html: `${head}<div class="card" style="text-align:center"><span class="tag">${esc(q.topic || '받아쓰기')}</span><div>${spk(q.ans.z)}${spk(q.ans.z, '🐢').replace('data-a="say"', 'data-a="slow"')}</div><p class="mut">들리는 문장을 한자 또는 병음으로 써 보세요</p>${st.hint ? `<div class="py">${pyHTML(q.ans.p)}</div>` : ''}</div>
+        <input id="ans" autocomplete="off" autocapitalize="off" placeholder="예: 你好 / ni hao" ${st.done ? 'disabled' : ''} value="${esc(st.val || '')}">
+        ${st.done ? fb() : `<div class="row"><button class="btn sec" data-a="hint">힌트(병음)</button><button class="btn" data-a="chk">확인</button></div><button class="link" data-a="skip">모르겠어요</button>`}`,
+        after: () => { if (!st.played) { st.played = 1; setTimeout(() => TTS.speak(q.ans.z), 250); } const e = $('#ans'); if (e && !st.done) e.focus(); },
+        act: {
+          ...common, hint: () => { st.val = $('#ans').value; st.hint = 1; render(); }, skip: () => { st.val = $('#ans').value; st.msg = ''; done(false); },
+          chk: () => {
+            const v = $('#ans').value.trim(); st.val = v; if (!v) return;
+            const nz = s => hz(s).join(''), np = s => P.plain(s).replace(/[^a-zü]/g, '');
+            let ok = /[㐀-鿿]/.test(v) ? compare(q.ans.z, v).score >= 100 : np(v) === np(q.ans.p);
+            if (!ok && /[㐀-鿿]/.test(v)) { const c = compare(q.ans.z, v); st.msg = `일치 ${c.score}% · ${c.html}`; ok = c.score >= 100; }
+            else if (!ok) st.msg = '병음은 성조 없이 써도 돼요 (예: ni hao)';
+            done(ok);
+          }
+        }
+      };
+    }
+    if (q.type === 'tone') {
+      const C = q._c || (q._c = shuffle(q.choices));
+      return {
+        html: `${head}<div class="card" style="text-align:center"><span class="tag">성조 듣기</span><div>${spk(q.z)}${spk(q.z, '🐢').replace('data-a="say"', 'data-a="slow"')}</div><p class="mut">몇 성인지 골라 보세요 (0 = 경성)</p>${st.done ? `<div class="zh" style="font-size:30px">${esc(q.z)}</div><div class="py">${pyHTML(q.p)}</div><div class="mut">${esc(q.k)}</div>` : ''}</div>
+        <div class="grid">${C.map(c => `<button class="ch ${st.done ? (c === q.ans ? 'ok' : c === st.pick ? 'bad' : '') : ''}" style="text-align:center" data-a="pick" data-v="${c}">${c.split('-').map(t => `<span class="py"><span class="t${t}">${['경', '1', '2', '3', '4'][t]}${t === '0' ? '' : '성'}</span></span>`).join(' + ')}</button>`).join('')}</div>
+        ${st.done ? `<button class="btn" data-a="nx">${i + 1 < qs.length ? '다음' : '결과 보기'}</button>` : ''}`,
+        after: () => { if (!st.played) { st.played = 1; setTimeout(() => TTS.speak(q.z), 250); } },
+        act: { ...common, pick: v => { if (st.done) return; st.pick = v; const ok = v === q.ans; const t = S.tone[q.ans] || (S.tone[q.ans] = { ok: 0, n: 0 }); t.n++; if (ok) t.ok++; st.done = true; st.ok = ok; if (ok) score++; else wrong.push(q); record(q.id, null, ok); TTS.speak(q.z); render(); } }
+      };
+    }
+  };
+}
+
+/* ---------- 문제 만들기 ---------- */
+const VOC_BY_Z = {}; VOC.forEach(v => { VOC_BY_Z[v.z] = v; });
+function qGram(gi, qi) {
+  const g = GRM[gi], x = g.Q[qi], full = x.q.replace('＿', x.a);
+  return { type: 'mc', id: `g${gi}_${qi}`, topic: g.n, lv: g.lv, zhChoices: true, prompt: `<div class="q zh">${esc(x.q).replace('＿', '<u>&nbsp;＿＿&nbsp;</u>')}</div><div class="mut">${esc(x.k)}</div>`, choices: [x.a, ...x.w], ans: x.a, after: { z: full, p: '', k: x.k } };
+}
+function qOrder(v, id, topic) {
+  const a = P.align(v.z, v.p); if (!a || a.length < 3) return null;
+  let words = a.map(w => w.w);
+  while (words.length > 8) { const k = rnd(words.length - 1); words.splice(k, 2, words[k] + words[k + 1]); }
+  return { type: 'order', id, topic, words, ans: words.join(''), k: v.k, after: v };
+}
+function qBlank(v, id, topic) {
+  const a = P.align(v.z, v.p); if (!a || a.length < 2) return null;
+  const cands = a.filter(w => VOC_BY_Z[w.w] && VOC.filter(x => x.c === VOC_BY_Z[w.w].c && x.z.length === w.w.length && !v.z.includes(x.z)).length >= 3);
+  if (!cands.length) return null;
+  const w = pick(cands), voc = VOC_BY_Z[w.w];
+  const dis = shuffle(VOC.filter(x => x.c === voc.c && x.z.length === w.w.length && !v.z.includes(x.z) && x.z !== w.w)).slice(0, 3).map(x => x.z);
+  const idx = v.z.indexOf(w.w); const shown = v.z.slice(0, idx) + '＿' + v.z.slice(idx + w.w.length);
+  return { type: 'mc', id, topic, zhChoices: true, prompt: `<div class="q zh">${esc(shown).replace('＿', '<u>&nbsp;＿＿&nbsp;</u>')}</div><div class="mut">${esc(v.k)}</div>`, choices: [w.w, ...dis], ans: w.w, after: v };
+}
+function qMeaning(v, id, topic, pool) {
+  const others = shuffle(pool.filter(x => x.k !== v.k)).slice(0, 3).map(x => x.k); if (others.length < 3) return null;
+  return { type: 'mc', id, topic, prompt: `<div class="q zh">${esc(v.z)}</div>${S.set.py === 'always' ? `<div class="py">${pyHTML(v.p)}</div>` : ''}<div class="mut small">알맞은 뜻을 고르세요</div>`, audio: v.z, choices: [v.k, ...others], ans: v.k, after: v };
+}
+function qReply(di, li) {
+  const d = DLG[di], a = d.L[li], b = d.L[li + 1]; if (!b) return null;
+  const others = shuffle(DLG.flatMap((x, i) => i === di ? [] : x.L).filter(x => x.z !== b.z)).slice(0, 3).map(x => x.z);
+  return { type: 'mc', id: `r${di}_${li}`, topic: '대화 이해', zhChoices: true, prompt: `<div class="mut small">${esc(d.n)} · 알맞은 대답을 고르세요</div><div class="q zh">${esc(a.z)}</div><div class="mut">${esc(a.k)}</div>`, audio: a.z, choices: [b.z, ...others], ans: b.z, after: b };
+}
+// 레벨 문제: 출처별 '문제 후보'(id + 만들기 함수) 목록
+function levelPool(lv, type, mode, topic) {
+  const C = [];
+  const gram = type !== 'talk', talk = type !== 'gram', bank = mode !== 'gen', gen = mode !== 'bank';
+  if (gram) GRM.forEach((g, gi) => {
+    if (g.lv !== lv || (topic && topic !== g.n)) return;
+    if (bank) g.Q.forEach((x, qi) => C.push({ id: `g${gi}_${qi}`, mk: () => qGram(gi, qi) }));
+    if (gen) g.E.forEach((e, ei) => C.push({ id: `go${gi}_${ei}`, mk: () => qOrder(e, `go${gi}_${ei}`, g.n) }));
+  });
+  if (talk) {
+    if (bank && (!topic || topic === '대화 이해')) DLG.forEach((d, di) => { if (d.lv !== lv) return; d.L.forEach((_, li) => { if (li + 1 < d.L.length) C.push({ id: `r${di}_${li}`, mk: () => qReply(di, li) }); }); });
+    if (gen) PHR.forEach((v, pi) => {
+      if (v.lv !== lv || (topic && topic !== v.t)) return;
+      const pool = PHR.filter(x => x.t === v.t);
+      C.push({ id: `pb${pi}`, mk: () => qBlank(v, `pb${pi}`, v.t) }, { id: `pm${pi}`, mk: () => qMeaning(v, `pm${pi}`, v.t, pool) }, { id: `po${pi}`, mk: () => qOrder(v, `po${pi}`, v.t) });
+    });
+  }
+  return C;
+}
+function buildQs(cands, n) { const out = []; for (const c of wsample(cands, Math.min(cands.length, n * 2), x => x.id)) { if (out.length >= n) break; const q = c.mk(); if (q) out.push(q); } return out; }
+function levelTopics(lv) { return [...GRM.filter(g => g.lv === lv).map(g => g.n), ...new Set(PHR.filter(p => p.lv === lv).map(p => p.t)), ...(DLG.some(d => d.lv === lv) ? ['대화 이해'] : [])]; }
+
+/* ===== 연습 ===== */
+const PR = { lv: 1, type: 'all', mode: 'mix', n: 20 };
+function vPractice() {
+  const T = (a, t, d) => `<button class="tile" data-a="${a}"><b>${t}</b><span>${d}</span></button>`;
+  return {
+    html: `<h2>문제 풀기</h2><div class="grid">
+      ${T('level', '레벨 문제', 'HSK 1·2·3 · 문법·회화 · 매번 새로 섞어요')}
+      ${T('order', '문장 조립', '단어 블록으로 어순 맞추기 · 10문제')}
+      ${T('dict', '듣기 · 받아쓰기', '원어민 음성으로 듣고 한자나 병음으로 쓰기')}
+      ${T('word', '단어 무작위', 'HSK 단어 뜻·한자 고르기')}</div>
+      <h2>말하기 · 발음</h2><div class="grid">
+      ${T('tone', '성조 연습', '듣고 1~4성·경성 맞히기 · 두 글자 성조 조합')}
+      ${T('shadow', '따라 말하기', '듣고 따라 말하면 🎤 음성 인식으로 점수')}
+      ${T('role', '상황 롤플레이', '대화 속 한 역할을 맡아 직접 말하기')}
+      ${T('compose', '작문 · 비교', '한국어 보고 중국어로 써서 모범 답과 비교')}</div>
+      <h2>점검</h2><div class="grid">${T('weak', '약점 지도', '주제별·성조별 정답률 · 약한 칸 바로 연습')}${T('vlist', '단어장', `HSK 1~3급 ${VOC.length}단어 찾아보기·듣기`)}</div>`,
+    act: {
+      level: () => push(vLevel), order: () => push(vPickLv('문장 조립', lv => buildQs(PHR.map((v, i) => ({ id: `po${i}`, v, i })).filter(x => !lv || x.v.lv === lv).map(x => ({ id: x.id, mk: () => qOrder(x.v, x.id, x.v.t) })), 10))),
+      dict: () => push(vPickLv('듣기 · 받아쓰기', lv => wsample(PHR.map((v, i) => ({ v, i })).filter(x => !lv || x.v.lv === lv), 10, x => `pd${x.i}`).map(x => ({ type: 'type', id: `pd${x.i}`, topic: x.v.t, ans: x.v, after: x.v })))),
+      word: () => push(vPickLv('단어 무작위', lv => wsample(VOC.map((v, i) => ({ v, i })).filter(x => !lv || x.v.lv === lv), 10, x => `w${x.i}`).map(({ v, i }) => {
+        const same = shuffle(VOC.filter(x => x.c === v.c && x.z !== v.z)); const pool = same.length >= 3 ? same : shuffle(VOC.filter(x => x.z !== v.z));
+        if (Math.random() < .5) return { type: 'mc', id: `w${i}`, topic: '단어 · ' + v.c, prompt: `<div class="q zh" style="font-size:36px">${esc(v.z)}</div>${S.set.py === 'always' ? `<div class="py">${pyHTML(v.p)}</div>` : ''}`, audio: v.z, choices: [v.k, ...pool.slice(0, 3).map(x => x.k)], ans: v.k, after: v };
+        return { type: 'mc', id: `w${i}`, topic: '단어 · ' + v.c, zhChoices: true, prompt: `<div class="q">${esc(v.k)}</div><div class="mut small">알맞은 중국어를 고르세요</div>`, choices: [v.z, ...pool.slice(0, 3).map(x => x.z)], ans: v.z, after: v };
+      }))),
+      tone: () => push(vPickLv('성조 연습', lv => toneQs(lv))),
+      shadow: () => push(vShadowPick), role: () => push(vRolePick), compose: () => push(vCompose()), weak: () => push(vWeak), vlist: () => push(vVocab())
+    }
+  };
+}
+function toneQs(lv) {
+  const C = VOC.map((v, i) => ({ v, i, a: P.align(v.z, v.p) })).filter(x => x.a && (!lv || x.v.lv === lv)).map(x => ({ ...x, s: x.a.flatMap(w => w.s).filter(s => s !== 'r') })).filter(x => x.s.length >= 1 && x.s.length <= 2);
+  // 약한 성조 조합을 더 자주
+  const w = x => { const key = x.s.map(P.tone).join('-'); const t = S.tone[key]; return t && t.n ? 1 + 2 * (1 - t.ok / t.n) : 1.5; };
+  const out = []; const pool = C.slice();
+  while (out.length < 10 && pool.length) { const ws = pool.map(w); let r = Math.random() * ws.reduce((a, b) => a + b, 0), k = 0; while (k < pool.length - 1 && (r -= ws[k]) > 0) k++; out.push(pool.splice(k, 1)[0]); }
+  return out.map(x => {
+    const ans = x.s.map(P.tone).join('-'), n = x.s.length, ch = new Set([ans]);
+    while (ch.size < 4) ch.add(Array.from({ length: n }, (_, k) => n === 2 && k === 1 ? rnd(5) : 1 + rnd(4)).join('-'));
+    return { type: 'tone', id: `t${x.i}`, z: x.v.z, p: x.v.p, k: x.v.k, ans, choices: [...ch] };
+  });
+}
+function vPickLv(title, mk) {
+  return () => ({ html: `${BACK}<h2>${esc(title)}</h2><div class="list">${[[0, '전체'], [1, 'HSK 1급'], [2, 'HSK 2급'], [3, 'HSK 3급']].map(([v, l]) => `<button class="li" data-a="go" data-v="${v}"><span class="t">${l}</span><span class="r">10문제 ›</span></button>`).join('')}</div>`, act: { go: v => { const qs = mk(+v); if (!qs.length) { toast('문제가 없어요'); return; } stack[stack.length - 1] = vQuiz(title, qs); render(); } } });
+}
+function vLevel() {
+  const tps = levelTopics(PR.lv);
+  const cnt = GRM.filter(g => g.lv === PR.lv).reduce((a, g) => a + g.Q.length, 0) + DLG.filter(d => d.lv === PR.lv).reduce((a, d) => a + d.L.length - 1, 0);
+  return {
+    html: `${BACK}<h2>레벨 문제</h2><p class="mut">HSK 3.0 등급 기준(2025 개정)에 맞춘 문법·회화 문제예요. 문법 문제은행과 회화 문장·대화로 매번 새로 만든 문제가 섞여 나오고, 틀린 문제와 오래 안 본 문제가 더 자주 나와요.</p>
+    <h2>레벨</h2>${segHTML('lv', [[1, 'HSK 1'], [2, 'HSK 2'], [3, 'HSK 3']], PR.lv)}
+    <h2>유형</h2>${segHTML('type', [['all', '전체'], ['gram', '문법'], ['talk', '회화']], PR.type)}
+    <h2>출제 방식</h2>${segHTML('mode', [['mix', '섞기'], ['gen', '매번 생성'], ['bank', '문제은행']], PR.mode)}
+    <p class="mut small">매번 생성: 회화 문장으로 빈칸·뜻·어순 문제를 새로 만들어요. 문제은행: 문법 ${GRM.filter(g => g.lv === PR.lv).length}과의 고정 문제와 대화 이해 문제 (HSK ${PR.lv}: ${cnt}개).</p>
+    <h2>문제 수</h2>${segHTML('n', [[10, '10'], [20, '20'], [30, '30']], PR.n)}
+    <button class="btn" data-a="start">HSK ${PR.lv}급 풀기</button>
+    <h2>HSK ${PR.lv}급 주제별 정답률</h2><div class="list">${tps.map(t => { const r = S.tp[t]; return `<button class="li" data-a="topic" data-v="${esc(t)}"><span class="t">${esc(t)}</span><span class="r ${r && r.n ? (r.ok / r.n >= .8 ? 'ok' : r.ok / r.n < .5 ? 'bad' : '') : ''}">${r && r.n ? Math.round(r.ok / r.n * 100) + '% · ' + r.n + '문제' : '아직'}</span></button>`; }).join('')}</div>
+    <p class="mut small">주제를 누르면 그 주제만 10문제 풀어요.</p>`,
+    act: {
+      lv: v => { PR.lv = +v; render(); }, type: v => { PR.type = v; render(); }, mode: v => { PR.mode = v; render(); }, n: v => { PR.n = +v; render(); },
+      start: () => { const qs = buildQs(levelPool(PR.lv, PR.type, PR.mode), PR.n); if (!qs.length) return toast('이 조건에는 문제가 없어요'); push(vQuiz(`HSK ${PR.lv}급 문제`, qs)); },
+      topic: v => { const qs = buildQs(levelPool(PR.lv, 'all', 'mix', v), 10); if (!qs.length) return toast('문제가 없어요'); push(vQuiz(v, qs)); }
+    }
+  };
+}
+
+/* 따라 말하기 */
+function vShadowPick() {
+  const tps = [...new Set(PHR.map(p => p.t))];
+  return { html: `${BACK}<h2>따라 말하기 · 주제 고르기</h2><p class="mut">문장을 듣고 그대로 따라 말해요. ${STT.ok() ? '🎤를 누르고 말하면 음성 인식으로 점수를 매겨요.' : '이 기기에서는 음성 인식을 쓸 수 없어서 스스로 평가해요.'}</p><div class="list">${tps.map(t => `<button class="li" data-a="go" data-v="${esc(t)}"><span class="t">${esc(t)}</span><span class="r">HSK ${PHR.find(p => p.t === t).lv} · ${PHR.filter(p => p.t === t).length}문장 ›</span></button>`).join('')}</div>`, act: { go: v => push(vShadow(PHR.filter(p => p.t === v), v)) } };
+}
+function vShadow(list, title) {
+  let i = 0, res = null, scores = [], played = -1;
+  return function () {
+    if (i >= list.length) { const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0; return { html: `${BACK}<div class="card fc"><div style="font-size:44px">🗣️</div><h3>${esc(title)} 완료</h3><p class="mut">${list.length}문장${scores.length ? ' · 평균 ' + avg + '점' : ''}</p></div><button class="btn" data-a="back">돌아가기</button>`, act: {} }; }
+    const v = list[i];
+    const nx = () => { i++; res = null; render(); };
+    return {
+      html: `${BACK}<div class="prog"><span>${esc(title)}</span><span>${i + 1} / ${list.length}</span></div><div class="card fc">${sentHTML(v, true)}<div style="margin-top:12px">${spk(v.z)}${spk(v.z, '🐢').replace('data-a="say"', 'data-a="slow"')}${STT.ok() ? '<button class="icon" data-a="mic">🎤</button>' : ''}</div>${res ? `<div class="memo">${res.html}<br><b style="font-size:20px;color:${res.score >= 85 ? 'var(--ok)' : res.score >= 60 ? 'var(--warn)' : 'var(--bad)'}">${res.score}점</b> <span class="mut">들린 말: ${esc(res.said)}</span></div>` : ''}</div>
+      ${STT.ok() ? `<button class="btn ${res ? '' : 'sec'}" data-a="nx">${res ? '다음 문장' : '건너뛰기'}</button>` : `<div class="row"><button class="btn sec" data-a="self" data-v="0">다시 할래요</button><button class="btn" data-a="self" data-v="1">잘 말했어요</button></div>`}`,
+      after: () => { if (played !== i) { played = i; TTS.speak(v.z); } },
+      act: {
+        slow: z => TTS.speak(z, Math.max(.5, S.set.rate - .3)), nx,
+        self: x => { bump(); if (+x) nx(); else TTS.speak(v.z); },
+        mic: (_, b) => { b.classList.add('on'); STT.listen((t, e) => { b.classList.remove('on'); if (e || !t) return toast('잘 못 들었어요. 다시 눌러 말해 보세요'); res = Object.assign(compare(v.z, t), { said: t }); scores.push(res.score); bump(); render(); }); }
+      }
+    };
+  };
+}
+/* 롤플레이 */
+function vRolePick() {
+  return { html: `${BACK}<h2>상황 롤플레이</h2><p class="mut">A나 B 역할을 골라요. 상대 대사는 음성으로 나오고, 내 차례에는 한국어 뜻을 보고 중국어로 말해요.</p><div class="list">${DLG.map((d, i) => `<div class="li"><span class="t">${esc(d.n)}<div class="mut small">HSK ${d.lv} · ${esc(d.d)}</div></span><button class="icon" style="width:auto;border-radius:12px;padding:0 12px;font-size:15px" data-a="go" data-v="${i}:A">A</button><button class="icon" style="width:auto;border-radius:12px;padding:0 12px;font-size:15px" data-a="go" data-v="${i}:B">B</button></div>`).join('')}</div>`, act: { go: v => { const [i, r] = v.split(':'); push(vRole(+i, r)); } } };
+}
+function vRole(di, role) {
+  const d = DLG[di]; let i = 0, show = false, res = {}, scores = [], played = -1;
+  return function () {
+    const L = d.L;
+    const bubbles = L.slice(0, i + 1).map((l, k) => { const me = l.r === role; const hidden = me && k === i && !show && !res[k]; return `<div class="bub ${l.r} ${me ? 'me' : ''}"><div class="who">${l.r}${me ? ' · 나' : ''}</div>${hidden ? `<div>${esc(l.k)}</div><div class="mut small">중국어로 말해 보세요</div>` : `<div class="zh">${esc(l.z)}</div>${S.set.py !== 'hide' ? `<div class="py">${pyHTML(l.p)}</div>` : ''}<div class="k">${esc(l.k)}</div>`}${res[k] ? `<div class="small">${res[k].html} <b>${res[k].score}점</b></div>` : ''}</div>`; }).join('');
+    const end = i >= L.length - 1 && (L[i].r !== role || show || res[i]);
+    const myTurn = L[i].r === role && !show && !res[i];
+    return {
+      html: `${BACK}<h2>${esc(d.n)} · ${role} 역할</h2>${bubbles}
+      ${myTurn ? `<div class="row">${STT.ok() ? '<button class="btn" data-a="mic">🎤 말하기</button>' : ''}<button class="btn sec" data-a="show">정답 보기</button></div>` : end ? `<div class="card" style="text-align:center"><b>대화 끝!</b>${scores.length ? `<div class="mut">평균 ${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}점</div>` : ''}</div><button class="btn" data-a="again">처음부터 다시</button><button class="btn sec" data-a="back">돌아가기</button>` : `<button class="btn" data-a="nx">다음 ▶</button>`}`,
+      after: () => { if (played !== i) { played = i; if (L[i].r !== role) TTS.speak(L[i].z); } setTimeout(() => scrollTo(0, document.body.scrollHeight), 50); },
+      act: {
+        nx: () => { i++; show = false; render(); },
+        show: () => { show = true; bump(); TTS.speak(L[i].z); render(); },
+        again: () => { i = 0; show = false; res = {}; scores = []; played = -1; render(); },
+        mic: (_, b) => { b.textContent = '🎤 듣는 중…'; STT.listen((t, e) => { if (e || !t) { b.textContent = '🎤 말하기'; return toast('잘 못 들었어요. 다시 해 보세요'); } res[i] = compare(L[i].z, t); scores.push(res[i].score); bump(); TTS.speak(L[i].z); render(); }); }
+      }
+    };
+  };
+}
+/* 작문 비교 */
+function vCompose() {
+  let v = null, out = null, n = 0;
+  const next = () => { const seen = PHR.filter((_, i) => S.cards['p' + i]); v = pick(seen.length >= 5 && Math.random() < .7 ? seen : PHR); out = null; };
+  next();
+  return function () {
+    return {
+      html: `${BACK}<h2>작문 · 비교 <span class="pill">${n}문장</span></h2><div class="card"><span class="tag">${esc(v.t)}</span><div class="q">${esc(v.k)}</div></div>
+      <textarea id="w" placeholder="중국어로 써 보세요 (한자 또는 병음)" ${out ? 'disabled' : ''}>${esc(out ? out.v : '')}</textarea>
+      ${out ? `<div class="card"><div class="mut small">모범 답 (빨간 글자 = 내 답에 없던 부분)</div><div style="font-size:24px;margin:6px 0">${out.html}</div><div class="py">${pyHTML(v.p)}</div><div style="margin-top:6px">${spk(v.z)} <b>${out.score}%</b> 일치</div><p class="mut small">표현이 달라도 뜻이 맞으면 맞은 거예요. 스스로 판단해 주세요.</p></div><div class="row"><button class="btn sec" data-a="self" data-v="0">틀렸어요</button><button class="btn" data-a="self" data-v="1">맞았어요</button></div>` : `<button class="btn" data-a="chk">비교하기</button><button class="link" data-a="skip">다른 문장</button>`}`,
+      act: {
+        chk: () => { const w = $('#w').value.trim(); if (!w) return; const c = /[㐀-鿿]/.test(w) ? compare(v.z, w) : (() => { const a = P.plain(v.p).replace(/[^a-zü ]/g, '').split(/\s+/).join(''), b = P.plain(w).replace(/[^a-zü]/g, ''); return { score: a === b ? 100 : 0, html: `<span class="zh">${esc(v.z)}</span>` }; })(); out = { ...c, v: w }; TTS.speak(v.z); render(); },
+        skip: () => { next(); render(); },
+        self: x => { record('c' + PHR.indexOf(v), v.t, !!+x); n++; next(); render(); }
+      }
+    };
+  };
+}
+/* 약점 지도 */
+function vWeak() {
+  const rows = Object.entries(S.tp).filter(([, r]) => r.n >= 1).map(([t, r]) => [t, r.ok / r.n, r.n]).sort((a, b) => a[1] - b[1]);
+  const col = p => p == null ? 'background:#1d2944;color:var(--mut)' : `background:hsl(${Math.round(p * 130)},55%,${28 + p * 6}%)`;
+  const keys = ['1', '2', '3', '4'], second = ['1', '2', '3', '4', '0'];
+  const cell = k => { const t = S.tone[k]; const p = t && t.n ? t.ok / t.n : null; return `<div style="${col(p)}">${p == null ? '·' : Math.round(p * 100)}</div>`; };
+  return {
+    html: `${BACK}<h2>약점 지도</h2><p class="mut">문제를 풀수록 채워져요. 빨간 칸이 약한 곳이에요.</p>
+    <h2>주제별 정답률 (낮은 순)</h2>${rows.length ? `<div class="list">${rows.slice(0, 25).map(([t, p, n]) => `<div class="li"><span class="t">${esc(t)}</span><span class="r" style="${col(p)};padding:3px 9px;border-radius:8px;color:#fff">${Math.round(p * 100)}%</span><span class="r">${n}문제</span></div>`).join('')}</div><button class="btn" data-a="weak">약한 주제로 10문제</button>` : '<div class="card mut">아직 푼 문제가 없어요. 연습 탭의 레벨 문제부터 풀어 보세요.</div>'}
+    <h2>성조 정답률 (한 글자·두 글자 조합)</h2>
+    <div class="card"><div class="heat"><div class="h"></div>${second.map(s => `<div class="h">+${s === '0' ? '경' : s}</div>`).join('')}${keys.map(a => `<div class="h">${a}성</div>${second.map(b => cell(a + '-' + b)).join('')}`).join('')}</div>
+    <div class="heat" style="margin-top:8px;grid-template-columns:auto repeat(4,1fr)"><div class="h">한 글자</div>${keys.map(k => cell(k)).join('')}</div></div>
+    <button class="btn sec" data-a="tone">성조 연습 10문제</button>`,
+    act: {
+      weak: () => { const weakT = rows.filter(r => r[1] < .85).slice(0, 5).map(r => r[0]); const C = [1, 2, 3].flatMap(lv => weakT.flatMap(t => levelPool(lv, 'all', 'mix', t))); const qs = buildQs(C, 10); if (!qs.length) return toast('약한 주제 문제가 없어요. 잘하고 있어요!'); push(vQuiz('약점 연습', qs)); },
+      tone: () => push(vQuiz('성조 연습', toneQs(0)))
+    }
+  };
+}
+/* 단어장 */
+function vVocab() {
+  let lv = 0, qy = '';
+  const rows = () => VOC.filter(v => (!lv || v.lv === lv) && (!qy || v.z.includes(qy) || v.k.includes(qy) || P.plain(v.p).replace(/\s/g, '').includes(P.plain(qy).replace(/\s/g, '')))).slice(0, 300).map(v => `<button class="li" data-a="say" data-v="${esc(v.z)}"><span class="zh" style="font-size:21px;min-width:72px">${esc(v.z)}</span><span class="t"><span class="py">${pyHTML(v.p)}</span><div class="mut small">${esc(v.k)}</div></span><span class="r">${v.lv}급</span></button>`).join('');
+  return function () {
+    return {
+      html: `${BACK}<h2>단어장 · HSK 1~3급</h2>${segHTML('lv', [[0, '전체'], [1, '1급'], [2, '2급'], [3, '3급']], lv)}<input placeholder="찾기: 한자·병음·뜻" data-i="q" value="${esc(qy)}"><div class="list" id="vl" style="margin-top:10px">${rows()}</div>`,
+      act: { lv: v => { lv = +v; render(); }, q: v => { qy = v.trim(); $('#vl').innerHTML = rows(); } }
+    };
+  };
+}
+
+/* ===== 레슨 ===== */
+let LS = 'd';
+function vLesson() {
+  const isD = LS === 'd'; const L = isD ? DLG : GRM; const done = isD ? S.les.d : S.les.g;
+  const nDone = L.filter((_, i) => done[i]).length; const nx = L.findIndex((_, i) => !done[i]);
+  const groups = [1, 2, 3].map(lv => [lv, L.map((x, i) => [x, i]).filter(([x]) => x.lv === lv)]).filter(g => g[1].length);
+  return {
+    html: `${segHTML('ls', [['d', '회화 레슨'], ['g', '문법 강좌']], LS)}
+    <div style="margin:14px 2px 0"><b style="font-size:42px">${nDone}</b> <span class="mut">/ ${L.length} 레슨 완료</span></div><div class="bar"><i style="width:${nDone / L.length * 100}%"></i></div>
+    ${nx >= 0 ? `<button class="btn" data-a="open" data-v="${nx}">${nDone ? '다음 레슨' : '첫 레슨 시작'} · ${esc(L[nx].n)}</button>` : '<div class="card" style="text-align:center;margin-top:12px">모든 레슨을 끝냈어요! 🎉</div>'}
+    <p class="mut small">${isD ? '대화를 듣고 연습 문제를 풀면, 대화 문장이 오늘 탭의 복습 카드로 들어가서 간격을 두고 다시 나와요.' : '설명을 읽고 연습 문제를 풀면, 그 문제들이 오늘 탭의 복습 카드로 들어가서 간격을 두고 다시 나와요. 순서대로 하는 걸 추천하지만 아무 레슨이나 열 수 있어요.'}</p>
+    ${groups.map(([lv, xs]) => `<h2>HSK ${lv}급 ${isD ? '회화' : '문법'} ${xs.filter(([, i]) => done[i]).length}/${xs.length}</h2><div class="list">${xs.map(([x, i]) => `<button class="li" data-a="open" data-v="${i}"><span class="n">${i + 1}</span><span class="t">${esc(x.n)}${isD ? '' : `<span class="pill">${esc(x.g)}</span>`}</span><span class="r ${done[i] ? 'ok' : i === nx ? 'nx' : ''}">${done[i] ? '✓ ' + done[i].s + '/' + done[i].n : i === nx ? '다음' : (isD ? x.L.length + '줄' : x.Q.length + 2 + '문제')}</span></button>`).join('')}</div>`).join('')}`,
+    act: { ls: v => { LS = v; render(); }, open: v => push(isD ? vDlgLesson(+v) : vGramLesson(+v)) }
+  };
+}
+function vDlgLesson(di) {
+  const d = DLG[di]; let showK = true, showP = S.set.py !== 'hide';
+  return function () {
+    return {
+      html: `${BACK}<span class="tag">HSK ${d.lv} · 회화 레슨 ${di + 1}</span><h3>${esc(d.n)}</h3><p class="mut">${esc(d.d)}</p>
+      <div class="row"><button class="btn sm sec" data-a="all">▶ 전체 듣기</button><button class="btn sm sec" data-a="tp">${showP ? '병음 숨기기' : '병음 보기'}</button><button class="btn sm sec" data-a="tk">${showK ? '뜻 숨기기' : '뜻 보기'}</button></div>
+      ${d.L.map((l, k) => `<div class="bub ${l.r}" data-a="say" data-v="${esc(l.z)}"><div class="who">${l.r}</div><div class="zh">${esc(l.z)}</div>${showP ? `<div class="py">${pyHTML(l.p)}</div>` : ''}${showK ? `<div class="k">${esc(l.k)}</div>` : ''}</div>`).join('')}
+      <p class="mut small">말풍선을 누르면 그 문장을 들려줘요. 소리 내어 따라 읽은 뒤 연습 문제를 풀어 보세요.</p>
+      <button class="btn" data-a="quiz">연습 문제 풀기 · ${Math.min(8, d.L.length + 2)}문제</button><button class="btn sec" data-a="role">롤플레이로 말해 보기</button>`,
+      act: {
+        tp: () => { showP = !showP; render(); }, tk: () => { showK = !showK; render(); },
+        all: () => { let k = 0; const play = () => { if (k >= d.L.length) return; TTS.speak(d.L[k].z); const ms = 900 + d.L[k].z.length * 330 / S.set.rate; k++; play.h = setTimeout(play, ms); }; clearTimeout(play.h); play(); },
+        role: () => push(vRole(di, 'B')),
+        quiz: () => {
+          const qs = [];
+          const lines = shuffle(d.L.map((l, k) => k));
+          lines.slice(0, 3).forEach(k => { const q = qOrder(d.L[k], `do${di}_${k}`, d.n); if (q) qs.push(q); });
+          shuffle(d.L.map((_, k) => k).filter(k => k + 1 < d.L.length)).slice(0, 3).forEach(k => { const q = qReply(di, k); if (q) { q.topic = d.n; qs.push(q); } });
+          lines.slice(3, 5).forEach(k => { const q = qMeaning(d.L[k], `dm${di}_${k}`, d.n, DLG.flatMap(x => x.L)); if (q) qs.push(q); });
+          push(vQuiz(d.n, shuffle(qs), (s, n) => { const first = !S.les.d[di]; S.les.d[di] = { s, n, t: Date.now() }; save(); if (first) toast(`대화 문장 ${d.L.length}개가 복습 카드에 들어갔어요`); }));
+        }
+      }
+    };
+  };
+}
+function vGramLesson(gi) {
+  const g = GRM[gi];
+  return () => ({
+    html: `${BACK}<span class="tag">HSK ${g.lv} · ${esc(g.g)} · 문법 ${gi + 1}</span><h3>${esc(g.n)}</h3>
+    <div class="card xp">${g.x.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    <h2>예문</h2><div class="card">${g.E.map(e => `<div class="ex" data-a="say" data-v="${esc(e.z)}">${sentHTML(e)}</div>`).join('')}</div>
+    <p class="mut small">예문을 누르면 들려줘요.</p>
+    <button class="btn" data-a="quiz">연습 문제 ${g.Q.length + 2}개 풀기</button>`,
+    act: {
+      quiz: () => {
+        const qs = g.Q.map((_, qi) => qGram(gi, qi));
+        shuffle(g.E.map((e, k) => k)).slice(0, 2).forEach(k => { const q = qOrder(g.E[k], `go${gi}_${k}`, g.n); if (q) qs.push(q); });
+        push(vQuiz(g.n, shuffle(qs), (s, n) => { const first = !S.les.g[gi]; S.les.g[gi] = { s, n, t: Date.now() }; save(); if (first) toast(`연습 문제 ${g.Q.length}개가 복습 카드에 들어갔어요`); }));
+      }
+    }
+  });
+}
+
+/* ===== 내 카드 ===== */
+let MS = 'add';
+const hasHz = s => /[㐀-鿿]/.test(s), hasKo = s => /[가-힣]/.test(s), isPy = s => /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/.test(s) || /^[a-zü\s'’,.!?0-9]+$/i.test(s.trim()) && /[aeiou]/i.test(s);
+function parseRow(cols) {
+  cols = cols.map(c => c.trim()); const zi = cols.findIndex(hasHz); if (zi < 0) return null;
+  const ki = cols.findIndex((c, i) => i !== zi && hasKo(c)); const pi = cols.findIndex((c, i) => i !== zi && i !== ki && c && !hasKo(c) && !hasHz(c) && isPy(c));
+  const rest = cols.filter((c, i) => i !== zi && i !== ki && i !== pi);
+  return { z: cols[zi], k: ki >= 0 ? cols[ki] : '', p: pi >= 0 ? cols[pi] : '', memo: rest[0] || '', g: rest[1] || '' };
+}
+function csvSplit(line) { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; }
+function addCards(rows) {
+  let n = 0; for (const r of rows) { if (!r || !r.z) continue; if (S.my.some(x => x.z === r.z && x.k === r.k)) continue; S.my.push({ id: 'm' + (S.seq++), z: r.z, k: r.k || '', p: r.p || autoPy(r.z), memo: r.memo || '', g: r.g || '', auto: !r.p }); n++; }
+  save(); return n;
+}
+function importText(t) {
+  const rows = t.split(/\r?\n/).filter(l => l.trim()).map(l => parseRow(l.includes('|') ? l.split('|') : l.includes('\t') ? l.split('\t') : csvSplit(l)));
+  return addCards(rows);
+}
+const VV = vVocab();
+function vMine() {
+  const groups = {}; S.my.forEach(x => (groups[x.g || '그룹 없음'] = groups[x.g || '그룹 없음'] || []).push(x));
+  if (MS === 'vocab') { const o = VV(); return { html: segHTML('ms', [['add', '카드 추가·관리'], ['vocab', '단어장']], MS) + o.html.replace(BACK, ''), act: { ...o.act, ms: v => { MS = v; render(); } } }; }
+  return {
+    html: `${segHTML('ms', [['add', '카드 추가·관리'], ['vocab', '단어장']], MS)}
+    ${`
+    <h2>CSV 파일로 한꺼번에</h2><p class="mut">엑셀·구글 시트·Anki에서 만든 CSV를 그대로 불러와요. 칸 순서는 한국어, 중국어, 메모, 그룹이고 병음 칸이 있으면 그것도 써요. 어느 칸이 한국어·중국어인지는 자동으로 찾아요.</p>
+    <label class="btn sec" style="cursor:pointer">CSV 파일 고르기<input type="file" accept=".csv,.txt,text/csv,text/plain" data-c="file" style="display:none"></label>
+    <h2>카드 한 장 추가</h2>
+    <label class="f">한국어 (문제)</label><input id="mk" placeholder="예: 오늘 날씨 정말 좋네요.">
+    <label class="f">중국어 (정답)</label><input id="mz" class="zh" placeholder="예: 今天天气真好。">
+    <label class="f">병음 (비워 두면 자동으로 채워요)</label><input id="mp" placeholder="예: Jīntiān tiānqì zhēn hǎo.">
+    <label class="f">메모 (선택)</label><input id="mm" placeholder="예: 真 = 정말">
+    <label class="f">그룹 (선택)</label><input id="mg" placeholder="예: 여행 표현">
+    <button class="btn" data-a="add">추가하기</button>
+    <h2>붙여넣기로 여러 장</h2><p class="mut">한 줄에 한 장씩 <b>한국어 | 중국어 | 메모 | 그룹</b>. CSV 내용을 그대로 붙여 넣어도 돼요.</p>
+    <textarea id="mt" placeholder="오늘은 비가 왔어요. | 今天下雨了。&#10;맛있어요 | 好吃 | 형용사 | 식당"></textarea>
+    <button class="btn sec" data-a="paste">줄마다 카드로 추가</button>
+    <h2>내 카드 ${S.my.length}</h2>
+    ${S.my.length ? Object.entries(groups).map(([g, xs]) => `<div class="mut small" style="margin:10px 4px 6px">${esc(g)} · ${xs.length}</div><div class="list">${xs.map(x => `<div class="li"><span class="t" data-a="say" data-v="${esc(x.z)}"><span class="zh" style="font-size:19px">${esc(x.z)}</span><div class="py small">${pyHTML(x.p)}${x.auto ? ' <span class="pill">자동 병음</span>' : ''}</div><div class="mut small">${esc(x.k)}${x.memo ? ' · ' + esc(x.memo) : ''}</div></span><button class="icon" style="width:38px;height:38px;font-size:16px" data-a="del" data-v="${x.id}">✕</button></div>`).join('')}</div>`).join('') : '<p class="mut">아직 없어요. CSV를 불러오거나 위에서 직접 추가하세요.</p>'}`}`,
+    act: {
+      ms: v => { MS = v; render(); },
+      add: () => { const z = $('#mz').value.trim(), k = $('#mk').value.trim(); if (!z || !hasHz(z)) return toast('중국어(한자)를 입력하세요'); const n = addCards([{ z, k, p: $('#mp').value.trim(), memo: $('#mm').value.trim(), g: $('#mg').value.trim() }]); toast(n ? '추가했어요' : '이미 있는 카드예요'); render(); },
+      paste: () => { const n = importText($('#mt').value); toast(n + '장 추가했어요'); render(); },
+      file: (v, el) => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const n = importText(String(r.result).replace(/^﻿/, '')); toast(n + '장 불러왔어요'); render(); }; r.readAsText(f, 'utf-8'); },
+      del: v => { const x = S.my.find(m => m.id === v); if (!x) return; if (A._armed !== v) { A._armed = v; toast('한 번 더 누르면 지워요'); return; } S.my = S.my.filter(m => m.id !== v); delete S.cards[v]; save(); render(); }
+    }
+  };
+}
+
+/* ===== 설정 ===== */
+function vSettings() {
+  const sel = (name, opts, cur) => `<select data-c="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const vs = TTS.voices.slice().sort((a, b) => (a.locale || '').localeCompare(b.locale || ''));
+  const vname = v => { const loc = (v.locale || '').replace('_', '-'); const reg = /TW|Hant/i.test(loc) ? '대만' : /HK|yue/i.test(loc) ? '홍콩(광둥어)' : '중국 표준'; return `${reg} · ${v.name}${v.network ? ' (온라인)' : ''}`; };
+  return {
+    html: `<h2>학습량</h2>
+    <div class="set"><span>하루 새 카드</span>${sel('newPerDay', [5, 10, 15, 20, 30, 50].map(n => [n, n + '장']), S.set.newPerDay)}</div>
+    <div class="set"><span>하루 목표</span>${sel('goal', [10, 20, 30, 50, 80, 120].map(n => [n, n + '개']), S.set.goal)}</div>
+    <div class="set"><span>카드 방향</span>${sel('dir', [['ko2zh', '한국어 → 중국어 (말하기)'], ['zh2ko', '중국어 → 한국어 (듣기·읽기)'], ['mix', '섞기']], S.set.dir)}</div>
+    <div class="set"><span>병음 표시</span>${sel('py', [['always', '항상'], ['after', '정답 볼 때만'], ['hide', '숨기기']], S.set.py)}</div>
+    <h2>중국어 목소리</h2>
+    <div class="set"><span>발음 속도</span>${sel('rate', [[.6, '아주 느리게'], [.75, '느리게'], [.9, '보통보다 살짝 느리게'], [1, '보통'], [1.15, '빠르게']], S.set.rate)}</div>
+    <div class="set"><span>목소리</span>${sel('voice', [['', '기본 (중국 표준어)'], ...vs.map(v => [v.name, vname(v)])], S.set.voice)}</div>
+    <button class="btn sec" data-a="test">🔊 미리 듣기 · 你好，很高兴认识你！</button>
+    <p class="mut small">${vs.length ? `이 기기에서 쓸 수 있는 중국어 목소리 ${vs.length}개. 대만 목소리(zh-TW)는 번체 지역 발음이에요.` : '중국어 목소리를 찾는 중이에요. 소리가 안 나면 휴대폰 설정 → 일반 → 텍스트 음성 변환에서 Google 음성 엔진의 중국어(중국 본토) 음성 데이터를 내려받아 주세요.'} 음성 인식(🎤): ${STT.ok() ? '사용 가능' : '이 기기에서 사용할 수 없음'}</p>
+    <h2>매일 알림</h2>
+    <div class="set"><span>학습 알림</span><label class="toggle"><input type="checkbox" data-c="rem" ${S.set.remind.on ? 'checked' : ''}><i></i></label></div>
+    <div class="set"><span>알림 시간</span><input type="time" data-c="remt" value="${esc(S.set.remind.t)}"></div>
+    <button class="btn sec" data-a="ntest">테스트 알림 보내기</button>
+    ${NA ? '' : '<p class="mut small">매일 알림은 안드로이드 앱에서만 울려요.</p>'}
+    <h2>백업</h2>
+    <div class="row"><button class="btn sec" data-a="exp">백업 파일 저장</button><label class="btn sec" style="cursor:pointer">백업 불러오기<input type="file" accept=".json,application/json" data-c="imp" style="display:none"></label></div>
+    <p class="mut small">학습 기록·내 카드·설정이 모두 들어 있어요. 앱을 지우기 전에 꼭 저장해 두세요.</p>
+    <button class="btn ghost" data-a="reset">학습 기록 초기화</button>
+    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.0 · 단어·문법 범위 HSK 3.0 1~3급 · 회화는 상황별 실용 표현</p>`,
+    act: {
+      newPerDay: v => { S.set.newPerDay = +v; save(); }, goal: v => { S.set.goal = +v; save(); }, dir: v => { S.set.dir = v; save(); }, py: v => { S.set.py = v; save(); },
+      rate: v => { S.set.rate = +v; save(); TTS.speak('你好'); }, voice: v => { S.set.voice = v; save(); TTS.speak('你好，很高兴认识你！'); },
+      test: () => TTS.speak('你好，很高兴认识你！'),
+      rem: (v, el) => { S.set.remind.on = el.checked; save(); syncReminder(true); },
+      remt: v => { S.set.remind.t = v || '20:00'; save(); syncReminder(true); },
+      ntest: () => {
+        if (NA) { NA.testNotify('Shuō吧 · 오늘의 중국어', '테스트 알림이에요. 매일 이렇게 알려 드릴게요! 加油！'); return; }
+        if (!('Notification' in window)) return toast('이 브라우저는 알림을 지원하지 않아요');
+        Notification.requestPermission().then(p => { if (p === 'granted') new Notification('Shuō吧 · 오늘의 중국어', { body: '테스트 알림이에요. 加油！' }); else toast('알림 권한이 없어요'); });
+      },
+      exp: () => { const name = `shuoba-backup-${today()}.json`, txt = JSON.stringify(S); if (NA && NA.saveFile) { NA.saveFile(name, txt, 'application/json'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; a.click(); },
+      imp: (v, el) => { const f = el.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (!o.cards || !o.set) throw 0; localStorage.setItem(KEY, JSON.stringify(o)); S = load(); toast('백업을 불러왔어요'); syncReminder(); go('today'); } catch (e) { toast('백업 파일이 아니에요'); } }; r.readAsText(f); },
+      reset: (v, b) => { if (!A._r) { A._r = 1; b.textContent = '정말 지울까요? 한 번 더 누르면 초기화돼요'; return; } const keep = { my: S.my, set: S.set, seq: S.seq }; S = load(); Object.assign(S, JSON.parse(JSON.stringify(DEF)), keep); save(); toast('학습 기록을 지웠어요 (내 카드·설정은 그대로)'); go('today'); }
+    }
+  };
+}
+function syncReminder(say) {
+  if (!NA || !NA.setReminder) return;
+  const [h, m] = (S.set.remind.t || '20:00').split(':').map(Number);
+  NA.setReminder(!!S.set.remind.on, h, m, 'Shuō吧 · 오늘의 중국어', '오늘 복습할 카드가 기다리고 있어요. 소리 내어 말해 봐요! 加油！');
+  if (say) toast(S.set.remind.on ? `매일 ${S.set.remind.t}에 알려 드릴게요` : '알림을 껐어요');
+}
+
+const TABS = { today: vToday, practice: vPractice, lesson: vLesson, mine: vMine, settings: vSettings };
+TTS.init(); syncReminder(); render();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !stack.length) render(); });
+</script>
+</body>
+</html>

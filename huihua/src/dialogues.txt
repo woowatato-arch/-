@@ -1,0 +1,124 @@
+## 첫 만남|1|처음 만난 사람과 인사하고 이름·국적 묻기
+A|你好！我叫王明。你叫什么名字？|Nǐ hǎo! Wǒ jiào Wáng Míng. Nǐ jiào shénme míngzi?|안녕하세요! 저는 왕밍이에요. 이름이 뭐예요?
+B|你好！我叫金民秀。|Nǐ hǎo! Wǒ jiào Jīn Mínxiù.|안녕하세요! 저는 김민수예요.
+A|你是哪国人？|Nǐ shì nǎ guó rén?|어느 나라 사람이에요?
+B|我是韩国人。你呢？|Wǒ shì Hánguórén. Nǐ ne?|저는 한국인이에요. 당신은요?
+A|我是中国人，我是北京人。|Wǒ shì Zhōngguórén, wǒ shì Běijīngrén.|저는 중국인이고, 베이징 사람이에요.
+B|认识你很高兴！|Rènshi nǐ hěn gāoxìng!|만나서 반가워요!
+A|我也很高兴。|Wǒ yě hěn gāoxìng.|저도 반가워요.
+## 가족 소개|1|사진을 보며 가족 이야기하기
+A|这是你家人的照片吗？|Zhè shì nǐ jiārén de zhàopiàn ma?|이거 가족사진이에요?
+B|对，这是我爸爸、妈妈和姐姐。|Duì, zhè shì wǒ bàba, māma hé jiějie.|네, 이분은 우리 아빠, 엄마, 그리고 누나예요.
+A|你家有几口人？|Nǐ jiā yǒu jǐ kǒu rén?|가족이 몇 명이에요?
+B|我家有四口人。|Wǒ jiā yǒu sì kǒu rén.|우리 가족은 네 명이에요.
+A|你姐姐做什么工作？|Nǐ jiějie zuò shénme gōngzuò?|누나는 무슨 일을 해요?
+B|她是医生，在医院工作。|Tā shì yīshēng, zài yīyuàn gōngzuò.|누나는 의사예요, 병원에서 일해요.
+## 식당에서 주문|1|식당에서 자리 잡고 음식 주문하기
+A|欢迎光临！几位？|Huānyíng guānglín! Jǐ wèi?|어서 오세요! 몇 분이세요?
+B|两位。|Liǎng wèi.|두 명이요.
+A|请坐，这是菜单。|Qǐng zuò, zhè shì càidān.|앉으세요, 메뉴판 여기 있습니다.
+B|有什么推荐的？|Yǒu shénme tuījiàn de?|추천할 만한 거 있어요?
+A|我们的饺子很好吃。|Wǒmen de jiǎozi hěn hǎochī.|저희 만두가 맛있어요.
+B|那来一盘饺子，两碗米饭。|Nà lái yì pán jiǎozi, liǎng wǎn mǐfàn.|그럼 만두 한 접시랑 밥 두 공기 주세요.
+A|喝点儿什么？|Hē diǎnr shénme?|뭐 마실 것 드릴까요?
+B|两杯茶，谢谢。|Liǎng bēi chá, xièxie.|차 두 잔이요, 고마워요.
+## 카페에서|1|커피 주문하고 포장 여부 말하기
+A|您好，您要喝什么？|Nín hǎo, nín yào hē shénme?|안녕하세요, 뭐 드시겠어요?
+B|我要一杯咖啡。|Wǒ yào yì bēi kāfēi.|커피 한 잔 주세요.
+A|要热的还是冰的？|Yào rè de háishi bīng de?|따뜻한 걸로요, 차가운 걸로요?
+B|冰的。|Bīng de.|차가운 걸로요.
+A|在这儿喝还是带走？|Zài zhèr hē háishi dàizǒu?|여기서 드세요, 가져가세요?
+B|带走。多少钱？|Dàizǒu. Duōshao qián?|가져갈게요. 얼마예요?
+A|二十八块。|Èrshíbā kuài.|28위안입니다.
+## 옷 가게 흥정|2|옷을 입어 보고 가격 흥정하기
+A|这件衣服多少钱？|Zhè jiàn yīfu duōshao qián?|이 옷 얼마예요?
+B|两百块。|Liǎngbǎi kuài.|200위안이에요.
+A|太贵了，便宜一点儿吧。|Tài guì le, piányi yìdiǎnr ba.|너무 비싸요, 좀 싸게 해 주세요.
+B|一百八，不能再便宜了。|Yìbǎi bā, bù néng zài piányi le.|180위안, 더는 못 깎아 드려요.
+A|我可以试试吗？|Wǒ kěyǐ shìshi ma?|입어 봐도 돼요?
+B|可以，试衣间在那儿。|Kěyǐ, shìyījiān zài nàr.|네, 탈의실은 저쪽이에요.
+A|有没有大一点儿的？|Yǒu méiyǒu dà yìdiǎnr de?|좀 더 큰 거 있어요?
+B|有，您等一下。|Yǒu, nín děng yíxià.|있어요, 잠깐 기다리세요.
+## 길 묻기|1|지하철역 가는 길 묻기
+A|请问，地铁站在哪儿？|Qǐngwèn, dìtiězhàn zài nǎr?|실례지만, 지하철역이 어디예요?
+B|一直往前走，到路口往右拐。|Yìzhí wǎng qián zǒu, dào lùkǒu wǎng yòu guǎi.|쭉 가다가 사거리에서 오른쪽으로 도세요.
+A|离这儿远吗？|Lí zhèr yuǎn ma?|여기서 멀어요?
+B|不远，走路十分钟就到了。|Bù yuǎn, zǒulù shí fēnzhōng jiù dào le.|안 멀어요, 걸어서 10분이면 도착해요.
+A|谢谢您！|Xièxie nín!|감사합니다!
+B|不客气。|Bú kèqi.|천만에요.
+## 택시 타기|2|택시 기사에게 목적지와 시간 묻기
+A|师傅，去北京大学。|Shīfu, qù Běijīng Dàxué.|기사님, 베이징대학교로 가 주세요.
+B|好的，请系好安全带。|Hǎo de, qǐng jìhǎo ānquándài.|네, 안전벨트 매 주세요.
+A|大概要多长时间？|Dàgài yào duō cháng shíjiān?|대략 얼마나 걸려요?
+B|不堵车的话，二十分钟。|Bù dǔchē dehuà, èrshí fēnzhōng.|안 막히면 20분이요.
+A|好的。就在前面停吧。|Hǎo de. Jiù zài qiánmiàn tíng ba.|알겠어요. 바로 앞에서 세워 주세요.
+B|一共三十五块。|Yígòng sānshíwǔ kuài.|모두 35위안입니다.
+A|可以用手机付吗？|Kěyǐ yòng shǒujī fù ma?|휴대폰으로 결제해도 돼요?
+B|可以，扫这个码。|Kěyǐ, sǎo zhège mǎ.|돼요, 이 코드 스캔하세요.
+## 약속 잡기|1|친구와 주말 약속 정하기
+A|这个周末你有空吗？|Zhège zhōumò nǐ yǒu kòng ma?|이번 주말에 시간 있어요?
+B|星期六有空。怎么了？|Xīngqīliù yǒu kòng. Zěnme le?|토요일에 시간 있어요. 왜요?
+A|我们一起去看电影吧。|Wǒmen yìqǐ qù kàn diànyǐng ba.|우리 같이 영화 보러 가요.
+B|好啊！几点见面？|Hǎo a! Jǐ diǎn jiànmiàn?|좋아요! 몇 시에 만나요?
+A|下午两点怎么样？|Xiàwǔ liǎng diǎn zěnmeyàng?|오후 두 시 어때요?
+B|没问题，在哪儿见？|Méi wèntí, zài nǎr jiàn?|좋아요, 어디서 만나요?
+A|在电影院门口见吧。|Zài diànyǐngyuàn ménkǒu jiàn ba.|영화관 입구에서 만나요.
+## 날씨 이야기|1|오늘과 내일 날씨 이야기하기
+A|今天天气怎么样？|Jīntiān tiānqì zěnmeyàng?|오늘 날씨 어때요?
+B|今天很冷，比昨天冷多了。|Jīntiān hěn lěng, bǐ zuótiān lěng duō le.|오늘 추워요, 어제보다 훨씬 추워요.
+A|明天会下雪吗？|Míngtiān huì xià xuě ma?|내일 눈 올까요?
+B|听说明天会下雪。|Tīngshuō míngtiān huì xià xuě.|내일 눈이 온대요.
+A|那我要多穿点儿衣服。|Nà wǒ yào duō chuān diǎnr yīfu.|그럼 옷을 좀 더 입어야겠네요.
+## 취미 이야기|2|서로의 취미와 운동 이야기하기
+A|你有什么爱好？|Nǐ yǒu shénme àihào?|취미가 뭐예요?
+B|我喜欢运动，特别是游泳。|Wǒ xǐhuan yùndòng, tèbié shì yóuyǒng.|저는 운동을 좋아해요, 특히 수영이요.
+A|你常常去游泳吗？|Nǐ chángcháng qù yóuyǒng ma?|수영하러 자주 가요?
+B|一个星期去两次。你呢？|Yí ge xīngqī qù liǎng cì. Nǐ ne?|일주일에 두 번 가요. 당신은요?
+A|我不会游泳，我喜欢唱歌。|Wǒ bú huì yóuyǒng, wǒ xǐhuan chàng gē.|저는 수영을 못 해요, 노래하는 걸 좋아해요.
+B|那我们下次一起去唱歌吧！|Nà wǒmen xià cì yìqǐ qù chàng gē ba!|그럼 다음에 같이 노래하러 가요!
+## 호텔 체크인|2|예약 확인하고 체크인하기
+A|您好，我预订了一个房间。|Nín hǎo, wǒ yùdìng le yí ge fángjiān.|안녕하세요, 방을 하나 예약했어요.
+B|请问您叫什么名字？|Qǐngwèn nín jiào shénme míngzi?|성함이 어떻게 되세요?
+A|我叫金民秀。|Wǒ jiào Jīn Mínxiù.|김민수입니다.
+B|请出示一下您的护照。|Qǐng chūshì yíxià nín de hùzhào.|여권을 보여 주세요.
+A|给您。早饭几点开始？|Gěi nín. Zǎofàn jǐ diǎn kāishǐ?|여기요. 아침 식사는 몇 시에 시작해요?
+B|早上七点到十点。这是您的房卡。|Zǎoshang qī diǎn dào shí diǎn. Zhè shì nín de fángkǎ.|아침 7시부터 10시까지예요. 방 카드 여기 있습니다.
+A|谢谢！|Xièxie!|감사합니다!
+## 병원에서|2|증상을 말하고 처방 듣기
+A|你哪儿不舒服？|Nǐ nǎr bù shūfu?|어디가 불편하세요?
+B|我头疼，还有点儿发烧。|Wǒ tóu téng, hái yǒudiǎnr fāshāo.|머리가 아프고, 열도 조금 나요.
+A|从什么时候开始的？|Cóng shénme shíhou kāishǐ de?|언제부터 그랬어요?
+B|从昨天晚上开始的。|Cóng zuótiān wǎnshang kāishǐ de.|어젯밤부터요.
+A|你感冒了。这个药一天吃三次。|Nǐ gǎnmào le. Zhège yào yì tiān chī sān cì.|감기예요. 이 약은 하루에 세 번 드세요.
+B|好的，谢谢医生。|Hǎo de, xièxie yīshēng.|네, 감사합니다 선생님.
+A|多喝水，多休息。|Duō hē shuǐ, duō xiūxi.|물 많이 마시고 푹 쉬세요.
+## 전화 통화|2|전화로 사람 찾고 메시지 남기기
+A|喂，你好！请问李经理在吗？|Wéi, nǐ hǎo! Qǐngwèn Lǐ jīnglǐ zài ma?|여보세요! 실례지만 이 부장님 계세요?
+B|他现在不在，您是哪位？|Tā xiànzài bú zài, nín shì nǎ wèi?|지금 안 계세요, 누구세요?
+A|我是他的朋友，我叫张华。|Wǒ shì tā de péngyou, wǒ jiào Zhāng Huá.|저는 그분 친구 장화예요.
+B|他一会儿回来，要不要给他留言？|Tā yíhuìr huílai, yào bu yào gěi tā liúyán?|곧 돌아오세요, 메시지 남기시겠어요?
+A|请让他给我回个电话。|Qǐng ràng tā gěi wǒ huí ge diànhuà.|저한테 전화 좀 달라고 전해 주세요.
+B|好的，我一定告诉他。|Hǎo de, wǒ yídìng gàosu tā.|네, 꼭 전해 드릴게요.
+## 회사에서|3|동료와 일정·업무 이야기하기
+A|下午的会议几点开始？|Xiàwǔ de huìyì jǐ diǎn kāishǐ?|오후 회의는 몇 시에 시작해요?
+B|三点，在三楼会议室。|Sān diǎn, zài sān lóu huìyìshì.|세 시, 3층 회의실이에요.
+A|报告你写完了吗？|Bàogào nǐ xiě wán le ma?|보고서 다 썼어요?
+B|还没写完，我今天要加班。|Hái méi xiě wán, wǒ jīntiān yào jiābān.|아직 다 못 썼어요, 오늘 야근해야 해요.
+A|需要我帮忙吗？|Xūyào wǒ bāngmáng ma?|제가 도와줄까요?
+B|太好了，谢谢你！|Tài hǎo le, xièxie nǐ!|너무 좋아요, 고마워요!
+A|不客气，辛苦了。|Bú kèqi, xīnkǔ le.|천만에요, 수고 많아요.
+## 기차표 사기|2|매표소에서 기차표 사기
+A|我要买一张去上海的票。|Wǒ yào mǎi yì zhāng qù Shànghǎi de piào.|상하이 가는 표 한 장 사고 싶어요.
+B|哪天的？|Nǎ tiān de?|며칠 거요?
+A|明天上午的。|Míngtiān shàngwǔ de.|내일 오전 거요.
+B|九点的还有票，十一点的没有了。|Jiǔ diǎn de hái yǒu piào, shíyī diǎn de méiyǒu le.|9시 건 아직 있고, 11시 건 매진이에요.
+A|那就要九点的吧。多少钱？|Nà jiù yào jiǔ diǎn de ba. Duōshao qián?|그럼 9시 걸로 할게요. 얼마예요?
+B|五百五十三块。|Wǔbǎi wǔshísān kuài.|553위안이에요.
+## 여행 계획|3|방학 여행 계획 이야기하기
+A|放假以后你打算做什么？|Fàngjià yǐhòu nǐ dǎsuàn zuò shénme?|방학하고 나서 뭐 할 계획이에요?
+B|我打算去西安旅游。|Wǒ dǎsuàn qù Xī'ān lǚyóu.|시안으로 여행 갈 계획이에요.
+A|你去过西安吗？|Nǐ qùguo Xī'ān ma?|시안에 가 본 적 있어요?
+B|没去过，所以想去看看。|Méi qùguo, suǒyǐ xiǎng qù kànkan.|가 본 적 없어서 가 보고 싶어요.
+A|听说那儿的面条特别好吃。|Tīngshuō nàr de miàntiáo tèbié hǎochī.|거기 국수가 특히 맛있대요.
+B|是吗？那我一定要尝尝。|Shì ma? Nà wǒ yídìng yào chángchang.|그래요? 그럼 꼭 먹어 봐야겠네요.
+A|祝你玩得开心！|Zhù nǐ wán de kāixīn!|즐겁게 놀다 와요!
