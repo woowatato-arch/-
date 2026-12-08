@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.pennote.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pennote.app"
