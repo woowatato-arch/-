@@ -240,7 +240,12 @@ class WorkViewModel(app: Application) : AndroidViewModel(app) {
                     cloud.migrated = false
                     sync(manual = true)
                 }
-                is SignUpResult.NeedConfirm -> onMessage("확인 메일을 보냈어요. 메일의 링크를 누른 다음 여기서 로그인해 주세요.")
+                is SignUpResult.NeedConfirm -> onMessage(
+                    "확인 메일을 보냈어요 (안 보이면 스팸함 확인).\n" +
+                        "① 메일의 'Confirm your mail' 링크를 누르세요. '사이트에 연결할 수 없음' 화면이 나와도 확인은 끝난 거예요.\n" +
+                        "② 앱으로 돌아와 '처음이에요'가 아니라 '로그인'을 누르세요."
+                )
+                is SignUpResult.AlreadyExists -> onMessage("이미 가입된 이메일이에요. '처음이에요'가 아니라 '로그인'을 눌러 주세요.")
                 is SignUpResult.Error -> onMessage(r.message)
             }
         }

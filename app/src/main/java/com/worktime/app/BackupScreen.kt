@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -138,6 +139,7 @@ private fun AccountCard(vm: WorkViewModel, toast: (String) -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var info by remember { mutableStateOf("") }
+    var showPw by remember { mutableStateOf(false) }
     val account = vm.account
 
     Card(Modifier.fillMaxWidth(), border = BorderStroke(2.dp, AppBlue)) {
@@ -157,7 +159,8 @@ private fun AccountCard(vm: WorkViewModel, toast: (String) -> Unit) {
                 OutlinedTextField(
                     value = password, onValueChange = { password = it },
                     label = { Text("비밀번호 (6자 이상)") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = { TextButton(onClick = { showPw = !showPw }) { Text(if (showPw) "숨기기" else "보기") } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -165,8 +168,7 @@ private fun AccountCard(vm: WorkViewModel, toast: (String) -> Unit) {
                     Button(enabled = !vm.busy, onClick = {
                         if (!email.contains('@')) { toast("이메일을 입력해 주세요"); return@Button }
                         info = ""
-                        vm.signIn(email, password) { toast(it) }
-                        password = ""
+                        vm.signIn(email, password) { info = it; toast(it) }
                     }) { Text("로그인") }
                     OutlinedButton(enabled = !vm.busy, onClick = {
                         if (!email.contains('@')) { toast("이메일을 입력해 주세요"); return@OutlinedButton }

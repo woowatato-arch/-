@@ -27,6 +27,8 @@ class CloudException(message: String, val auth: Boolean = false) : Exception(mes
 sealed class SignUpResult {
     object LoggedIn : SignUpResult()
     object NeedConfirm : SignUpResult()
+    /** 이미 가입된 이메일 (서버는 메일을 다시 보내지 않음) */
+    object AlreadyExists : SignUpResult()
     data class Error(val message: String) : SignUpResult()
 }
 
@@ -81,7 +83,10 @@ class CloudSync(context: Context) {
                 JSONObject().put("email", email).put("password", password).toString(), auth = false)
             if (r.code !in 200..299) return@withContext SignUpResult.Error(authMessage(r.body))
             val o = JSONObject(r.body)
-            if (o.has("access_token")) { saveSession(o); SignUpResult.LoggedIn } else SignUpResult.NeedConfirm
+            if (o.has("access_token")) { saveSession(o); return@withContext SignUpResult.LoggedIn }
+            // 이미 가입된 이메일이면 identities가 빈 목록으로 옴
+            val ids = (o.optJSONObject("user") ?: o).optJSONArray("identities")
+            if (ids != null && ids.length() == 0) SignUpResult.AlreadyExists else SignUpResult.NeedConfirm
         } catch (e: IOException) { SignUpResult.Error(NET_MSG) }
     }
 

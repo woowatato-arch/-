@@ -861,7 +861,8 @@ $('aSignup').onclick=async()=>{if(!sb)return;const email=$('aEmail').value.trim(
   if(password.length<6){toast('비밀번호는 6자 이상이어야 해요');$('aPw').focus();return}
   const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
   if(error){toast(authErr(error));return}
-  if(!data.session){$('acctMsg').textContent='확인 메일을 보냈어요. 메일의 링크를 누른 다음, 여기서 로그인을 눌러 주세요.';toast('확인 메일을 보냈어요')}};
+  if(data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){$('acctMsg').textContent="이미 가입된 이메일이에요. '처음이에요'가 아니라 '로그인'을 눌러 주세요.";toast('이미 가입된 이메일이에요');return}
+  if(!data.session){$('acctMsg').textContent="확인 메일을 보냈어요(안 보이면 스팸함). ① 메일의 'Confirm your mail' 링크를 누르세요. 연결할 수 없다는 화면이 나와도 확인은 끝난 거예요. ② 여기로 돌아와 '로그인'을 누르세요.";toast('확인 메일을 보냈어요')}};
 $('aSync').onclick=async()=>{lastEdit=0;await sync(false);toast('동기화했어요')};
 $('aLogout').onclick=async()=>{if(dirty().size){await sync(true);if(dirty().size){toast('아직 서버로 못 보낸 기록이 있어요. 인터넷 연결 후 다시 눌러 주세요');return}}
   await sb.auth.signOut();ls.del(CACHE);ls.del(DIRTY);location.reload()};
