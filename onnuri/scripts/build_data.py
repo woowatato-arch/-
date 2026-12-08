@@ -114,7 +114,7 @@ def main(out_path):
                 M.append([sd, mn])
         y = re.sub(r"\D", "", r[iY])
         S_.append([r[iN].strip(), idx[k], r[iI].strip(), (1 if r[iP].strip() == "Y" else 0) + (2 if r[iD].strip() == "Y" else 0), int(y) if y else 0])
-    src = f"소상공인시장진흥공단 {name}" + (" · 전국전통시장표준데이터" if mk else "")
+    src = (name if name.startswith("소상공인") else "소상공인시장진흥공단 " + name) + (" · 전국전통시장표준데이터" if mk else "")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"src": src, "m": M, "s": S_, "built": time.strftime("%Y-%m-%d")}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"shops={len(S_)} markets={len(M)} withCoords={sum(1 for m in M if len(m) > 2)} std={len(mk)}")

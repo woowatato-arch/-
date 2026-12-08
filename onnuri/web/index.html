@@ -277,8 +277,10 @@ const hav=(a,b,c,d)=>{const R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.c
 function nearestDist(la,ln){let best=null,bd=1e9;for(const k in DIST){const d=hav(la,ln,DIST[k].la,DIST[k].ln);if(d<bd){bd=d;best=k}}return best}
 const sidoSet=s=>s=='전남광주'?['광주','전남']:(SN[s]?[SN[s]]:(SIDO.includes(s)?[s]:[]));
 function guessDist(sds,name){const nm=(name||'').replace(/\s/g,'');let best=null,bl=0;for(const s of sds)for(const d of Object.values(DIST))if(d.s==s){const b=d.g.replace(/(시|군|구)$/,'');if(b.length>=2&&b.length>bl&&nm.startsWith(b)){best=s+' '+d.g;bl=b.length}}return best}
-function locOf(x){if(x.dk!==undefined)return;const sd=x.sido||(x.a||'').split(/\s+/)[0];x.sds=sidoSet(sd);
- x.dk=distOf(x.a)||(x.la?nearestDist(x.la,x.ln):null)||guessDist(x.sds,x.m);if(x.dk)x.sds=[DIST[x.dk].s]}
+const LC=new Map();
+function locOf(x){if(x.dk!==undefined)return;const key=(x.sido||'')+'|'+x.m+'|'+x.a;let v=LC.get(key);
+ if(!v){const sd=x.sido||(x.a||'').split(/\s+/)[0];let sds=sidoSet(sd);const dk=distOf(x.a)||(x.la?nearestDist(x.la,x.ln):null)||guessDist(sds,x.m);if(dk)sds=[DIST[dk].s];v={dk,sds};LC.set(key,v)}
+ x.dk=v.dk;x.sds=v.sds}
 
 // 사용처 찾기
 let cat='all',typ='all',lim=40;
@@ -331,7 +333,7 @@ function filtered(){const qq=q.value.trim();
   r.forEach(x=>x.km=null);return r}
  if(!here){r.forEach(x=>x.km=null);return r}
  const rad=+$('rad').value;
- r=r.map(x=>{locOf(x);const D=x.dk&&DIST[x.dk];x.km=x.la?hav(here.la,here.ln,x.la,x.ln):D?(x.dk==here.k?0:hav(here.la,here.ln,D.la,D.ln)):null;return x})
+ r=r.map(x=>{locOf(x);const D=x.dk&&DIST[x.dk];x.km=x.la?hav(here.la,here.ln,x.la,x.ln):D?hav(here.la,here.ln,D.la,D.ln):null;return x})
   .filter(x=>x.km!=null&&(rad==0?x.dk==here.k:(x.dk==here.k||x.km<=rad)));
  r.sort((a,b)=>a.km-b.km);return r}
 function renderList(){const r=filtered();
