@@ -15,7 +15,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 const KEY = 'shuoba_v1';
 const DEF = {
   cards: {}, my: [], decks: { phr: true, voc: true, dlg: true, gram: true, my: true },
-  set: { newPerDay: 15, rate: 0.9, voice: '', goal: 30, remind: { on: false, t: '20:00' }, py: 'always', dir: 'ko2zh' },
+  set: { newPerDay: 15, rate: 0.9, voice: '', goal: 30, remind: { on: false, t: '20:00' }, py: 'always', dir: 'ko2zh', call: { on: false, t: '21:00', days: [1, 2, 3, 4, 5], topic: 'free', lv: 3, model: 'gemini-3.1-flash-lite', ko: true } },
   log: {}, les: { d: {}, g: {} }, qs: {}, tp: {}, tone: {}, seq: 1
 };
 function load() {
@@ -23,6 +23,7 @@ function load() {
   const s = JSON.parse(JSON.stringify(DEF));
   for (const k in o) s[k] = (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign(s[k], o[k]) : o[k];
   s.set.remind = Object.assign({}, DEF.set.remind, s.set.remind);
+  s.set.call = Object.assign({}, DEF.set.call, s.set.call);
   return s;
 }
 let S = load();
@@ -119,18 +120,22 @@ const TTS = {
     if (NA) { try { this.voices = JSON.parse(NA.voices() || '[]'); } catch (e) { } window.onVoices = j => { try { this.voices = JSON.parse(j); if (tab === 'settings' && !stack.length) render(); } catch (e) { } }; }
     else if (window.speechSynthesis) { const f = () => { this.voices = speechSynthesis.getVoices().filter(v => /^(zh|cmn|yue)/i.test(v.lang)).map(v => ({ name: v.name, locale: v.lang, network: !v.localService })); }; f(); speechSynthesis.onvoiceschanged = () => { f(); if (tab === 'settings' && !stack.length) render(); }; }
   },
-  speak(t, rate) {
+  _cb: null,
+  speak(t, rate, cb) {
     rate = rate || S.set.rate; t = String(t || '').replace(/＿+/g, '');
-    if (!t) return;
+    this._cb = cb || null;
+    if (!t) { if (cb) cb(); return; }
     if (NA) { NA.speak(t, rate, S.set.voice || ''); return; }
     if (!window.speechSynthesis) { toast('이 브라우저는 음성을 지원하지 않아요'); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = rate;
     const v = speechSynthesis.getVoices().find(v => v.name === S.set.voice) || speechSynthesis.getVoices().find(v => /^zh[-_]CN/i.test(v.lang));
     if (v) { u.voice = v; u.lang = v.lang; }
+    u.onend = () => { const c = this._cb; if (c) { this._cb = null; c(); } };
     speechSynthesis.speak(u);
   }
 };
+window.onTtsDone = () => { const c = TTS._cb; if (c) { TTS._cb = null; c(); } };
 const STT = {
   ok() { if (NA) return !!(NA.canListen && NA.canListen()); return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
   listen(cb) {
@@ -176,10 +181,10 @@ function render() {
   const v = stack.length ? stack[stack.length - 1] : TABS[tab];
   A = {}; const out = v(); main.innerHTML = out.html; A = out.act || {}; out.after && out.after();
 }
-function go(t) { tab = t; stack = []; render(); scrollTo(0, 0); }
+function go(t) { const top = stack[stack.length - 1]; if (top && top._leave) top._leave(); tab = t; stack = []; render(); scrollTo(0, 0); }
 function push(fn) { stack.push(fn); render(); scrollTo(0, 0); }
 function pop() { stack.pop(); render(); scrollTo(0, 0); }
-window.goBack = () => { if (window.speechSynthesis) speechSynthesis.cancel(); if (stack.length) { pop(); return 1; } if (tab !== 'today') { go('today'); return 1; } return 0; };
+window.goBack = () => { if (window.speechSynthesis) speechSynthesis.cancel(); const top = stack[stack.length - 1]; if (top && top._leave) top._leave(); if (stack.length) { pop(); return 1; } if (tab !== 'today') { go('today'); return 1; } return 0; };
 document.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
 main.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
@@ -272,7 +277,7 @@ function record(qid, topic, ok) {
 function weight(qid) { const r = S.qs[qid]; if (!r) return 1.2; if (!r.ok) return 3; return .25 + Math.min(1, (Date.now() - r.t) / (7 * DAY)); }
 function wsample(arr, n, idf) { const pool = arr.slice(), out = []; while (out.length < n && pool.length) { const ws = pool.map(x => weight(idf(x))); let r = Math.random() * ws.reduce((a, b) => a + b, 0), k = 0; while (k < pool.length - 1 && (r -= ws[k]) > 0) k++; out.push(pool.splice(k, 1)[0]); } return out; }
 
-function vQuiz(title, qs, onDone) {
+function vQuiz(title, qs, onDone, hook) {
   let i = 0, st = {}, score = 0, wrong = [];
   return function () {
     if (i >= qs.length) {
@@ -281,14 +286,15 @@ function vQuiz(title, qs, onDone) {
     }
     const q = qs[i];
     const head = `${BACK}<div class="prog"><span>${esc(title)}</span><span>${i + 1} / ${qs.length} · ${score}점</span></div>`;
-    const done = ok => { if (st.done) return; st.done = true; st.ok = ok; if (ok) score++; else wrong.push(q); record(q.id, q.topic, ok); if (q.after) TTS.speak(q.after.z); render(); };
+    const done = ok => { if (st.done) return; st.done = true; st.ok = ok; if (ok) score++; else wrong.push(q); record(q.id, q.topic, ok); hook && hook(q, ok); if (q.after) TTS.speak(q.after.z); render(); };
+    const tagH = q.topic ? `<span class="tag">${esc(q.topic)}</span>` : q.lv ? `<span class="tag">HSK ${q.lv}급 구간</span>` : '';
     const next = () => { i++; st = {}; render(); scrollTo(0, 0); };
     const fb = () => st.done ? `<div class="fb ${st.ok ? 'ok' : 'bad'}"><b>${st.ok ? '정답!' : '아쉬워요'}</b>${st.msg ? '<div>' + st.msg + '</div>' : ''}${q.after ? `<div style="margin-top:8px">${sentHTML(q.after)}</div><div>${spk(q.after.z)}${spk(q.after.z, '🐢').replace('data-a="say"', 'data-a="slow"')}</div>` : ''}${q.explain ? `<div class="mut small">${esc(q.explain)}</div>` : ''}</div><button class="btn" data-a="nx">${i + 1 < qs.length ? '다음' : '결과 보기'}</button>` : '';
     const common = { nx: next, slow: v => TTS.speak(v, Math.max(.5, S.set.rate - .3)) };
     if (q.type === 'mc') {
       const C = q._c || (q._c = shuffle(q.choices));
       return {
-        html: `${head}<div class="card">${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ''}${q.prompt}${q.audio ? `<div>${spk(q.audio)}</div>` : ''}</div>
+        html: `${head}<div class="card">${tagH}${q.prompt}${q.audio ? `<div>${spk(q.audio)}</div>` : ''}</div>
         ${C.map(c => `<button class="ch ${q.zhChoices ? 'zh' : ''} ${st.done ? (c === q.ans ? 'ok' : c === st.pick ? 'bad' : '') : ''}" data-a="pick" data-v="${esc(c)}">${esc(c)}</button>`).join('')}${fb()}`,
         after: () => { if (q.audio && !st.played) { st.played = 1; TTS.speak(q.audio); } },
         act: { ...common, pick: v => { if (st.done) return; st.pick = v; if (v !== q.ans) st.msg = '정답: ' + esc(q.ans); done(v === q.ans); } }
@@ -322,6 +328,13 @@ function vQuiz(title, qs, onDone) {
             done(ok);
           }
         }
+      };
+    }
+    if (q.type === 'speak') {
+      return {
+        html: `${head}<div class="card fc">${tagH}<div class="mut small">소리 내어 읽어 보세요 (말하기)</div><div class="zh" style="font-size:26px;margin:8px 0">${esc(q.z)}</div>${q.p && S.set.py !== 'hide' ? `<div class="py">${pyHTML(q.p)}</div>` : ''}${q.k ? `<div class="mut">${esc(q.k)}</div>` : ''}${st.done ? `<div class="memo">${st.msg || ''}</div>` : `<div style="margin-top:10px"><button class="icon" data-a="mic">🎤</button></div>`}</div>
+        ${st.done ? `<div class="fb ${st.ok ? 'ok' : 'bad'}"><b>${st.ok ? '잘 말했어요!' : '조금 더 연습해요'}</b> ${spk(q.z)}</div><button class="btn" data-a="nx">${i + 1 < qs.length ? '다음' : '결과 보기'}</button>` : '<button class="link" data-a="skip">건너뛰기</button>'}`,
+        act: { ...common, skip: () => { st.msg = '건너뛰었어요'; done(false); }, mic: (_, b) => { b.classList.add('on'); STT.listen((t, e) => { b.classList.remove('on'); if (e || !t) return toast('잘 못 들었어요. 다시 눌러 말해 보세요'); const c = compare(q.z, t); st.msg = `${c.html} <b>${c.score}점</b><br><span class="mut">들린 말: ${esc(t)}</span>`; done(c.score >= 75); }); } }
       };
     }
     if (q.type === 'tone') {
@@ -394,7 +407,9 @@ const PR = { lv: 1, type: 'all', mode: 'mix', n: 20 };
 function vPractice() {
   const T = (a, t, d) => `<button class="tile" data-a="${a}"><b>${t}</b><span>${d}</span></button>`;
   return {
-    html: `<h2>문제 풀기</h2><div class="grid">
+    html: `<button class="card" style="width:100%;text-align:left;color:var(--tx);font-family:inherit" data-a="lt"><b style="font-size:20px">📋 레벨테스트</b><div class="mut">회화·문법·단어 실력을 HSK 1~6급과 관광통역안내사 기준으로 판정해요${S.lt && S.lt.v && S.lt.g && S.lt.t ? ` · 최근 종합 HSK ${ltOverall().hsk}급` : ''}</div></button>
+      <button class="card" style="width:100%;text-align:left;color:var(--tx);font-family:inherit" data-a="call"><b style="font-size:20px">📞 전화중국어</b><div class="mut">정한 시간에 AI 선생님이 전화를 걸어 와요. 끊을 때까지 중국어로 자유롭게 대화해요${S.set.call.on ? ` · ${callSummary()}` : ''}</div></button>
+      <h2>문제 풀기</h2><div class="grid">
       ${T('level', '레벨 문제', 'HSK 1·2·3 · 문법·회화 · 매번 새로 섞어요')}
       ${T('order', '문장 조립', '단어 블록으로 어순 맞추기 · 10문제')}
       ${T('dict', '듣기 · 받아쓰기', '원어민 음성으로 듣고 한자나 병음으로 쓰기')}
@@ -406,6 +421,7 @@ function vPractice() {
       ${T('compose', '작문 · 비교', '한국어 보고 중국어로 써서 모범 답과 비교')}</div>
       <h2>점검</h2><div class="grid">${T('weak', '약점 지도', '주제별·성조별 정답률 · 약한 칸 바로 연습')}${T('vlist', '단어장', `HSK 1~3급 ${VOC.length}단어 찾아보기·듣기`)}</div>`,
     act: {
+      lt: () => push(vLTHome), call: () => push(vCallHome),
       level: () => push(vLevel), order: () => push(vPickLv('문장 조립', lv => buildQs(PHR.map((v, i) => ({ id: `po${i}`, v, i })).filter(x => !lv || x.v.lv === lv).map(x => ({ id: x.id, mk: () => qOrder(x.v, x.id, x.v.t) })), 10))),
       dict: () => push(vPickLv('듣기 · 받아쓰기', lv => wsample(PHR.map((v, i) => ({ v, i })).filter(x => !lv || x.v.lv === lv), 10, x => `pd${x.i}`).map(x => ({ type: 'type', id: `pd${x.i}`, topic: x.v.t, ans: x.v, after: x.v })))),
       word: () => push(vPickLv('단어 무작위', lv => wsample(VOC.map((v, i) => ({ v, i })).filter(x => !lv || x.v.lv === lv), 10, x => `w${x.i}`).map(({ v, i }) => {
@@ -707,6 +723,239 @@ function syncReminder(say) {
   if (say) toast(S.set.remind.on ? `매일 ${S.set.remind.t}에 알려 드릴게요` : '알림을 껐어요');
 }
 
+/* ===== 레벨테스트 ===== */
+const LT = DATA.lt;
+const LTN = { v: '단어', g: '문법', t: '회화' };
+const LTD = { v: '뜻 고르기 · HSK 급별 핵심 어휘', g: '빈칸 채우기 · HSK 급별 문법', t: '듣고 대답 고르기 + 소리 내어 말하기' };
+const fillBlank = (q, a) => { const parts = a.split('…'); let k = 0; return q.replace(/＿/g, () => parts[Math.min(k++, parts.length - 1)]); };
+function ltItems(kind, lv) {
+  const id = x => `lt${kind}${lv}_${x}`;
+  if (kind === 'v') {
+    const pool = lv <= 3 ? VOC.filter(v => v.lv === lv) : LT.V[lv];
+    return shuffle(pool).slice(0, 4).map(v => ({ type: 'mc', id: id(v.z), lv, prompt: `<div class="q zh" style="font-size:34px">${esc(v.z)}</div><div class="mut small">알맞은 뜻을 고르세요</div>`, choices: [v.k, ...shuffle(pool.filter(x => x.k !== v.k)).slice(0, 3).map(x => x.k)], ans: v.k, after: v }));
+  }
+  if (kind === 'g') {
+    if (lv <= 3) return shuffle(GRM.flatMap((g, gi) => g.lv === lv ? g.Q.map((_, qi) => [gi, qi]) : [])).slice(0, 4).map(([gi, qi]) => Object.assign(qGram(gi, qi), { id: id(gi + '_' + qi), topic: null, lv }));
+    return shuffle(LT.G[lv]).slice(0, 4).map((x, k) => ({ type: 'mc', id: id(LT.G[lv].indexOf(x)), lv, zhChoices: true, prompt: `<div class="q zh">${esc(x.q).replace(/＿/g, '<u>&nbsp;＿＿&nbsp;</u>')}</div><div class="mut">${esc(x.k)}</div>`, choices: [x.a, ...x.w], ans: x.a, after: { z: fillBlank(x.q, x.a), p: '', k: x.k } }));
+  }
+  const nL = STT.ok() ? 3 : 4; let listen, speak;
+  const lp = '<div class="mut small">🎧 듣고 알맞은 대답을 고르세요</div>';
+  if (lv <= 3) {
+    const pairs = shuffle(DLG.flatMap((d, di) => d.lv === lv ? d.L.slice(0, -1).map((_, li) => [di, li]) : []));
+    listen = pairs.slice(0, nL).map(([di, li]) => Object.assign(qReply(di, li), { id: id(di + '_' + li), topic: null, lv, prompt: lp, after: DLG[di].L[li] }));
+    const ph = pick(PHR.filter(p => p.lv === lv)); speak = { type: 'speak', id: id('s'), lv, z: ph.z, p: ph.p, k: ph.k };
+  } else {
+    const T = shuffle(LT.T[lv]);
+    listen = T.slice(0, nL).map(x => ({ type: 'mc', id: id(LT.T[lv].indexOf(x)), lv, zhChoices: true, prompt: lp, audio: x.z, choices: [x.a, ...x.w], ans: x.a, after: { z: x.z, p: x.p, k: x.k } }));
+    const x = T[T.length - 1]; speak = { type: 'speak', id: id('s'), lv, z: x.a, p: '', k: '' };
+  }
+  return STT.ok() ? [...listen, speak] : listen;
+}
+const HSKK = lv => lv <= 0 ? '입문' : lv <= 2 ? '초급' : lv <= 4 ? '중급' : '고급';
+const CEFR = lv => ['Pre-A1', 'A1', 'A1~A2', 'A2', 'B1', 'B2', 'C1'][Math.max(0, Math.min(6, lv))];
+const LVD = {
+  0: 'HSK 1급 범위를 아직 다 익히지 못했어요. 인사·숫자·기본 단어부터 시작해요.',
+  1: '아주 간단한 단어와 문장을 이해하고 기본 인사를 할 수 있어요.',
+  2: '익숙한 일상 주제(가족·쇼핑·식사)로 짧고 간단한 대화를 할 수 있어요.',
+  3: '생활·여행에서 필요한 기본 의사소통을 할 수 있어요. 중국 여행은 혼자서도 해 볼 만해요.',
+  4: '꽤 넓은 주제로 비교적 자연스럽게 원어민과 대화할 수 있어요.',
+  5: '신문·영화를 대체로 이해하고, 긴 대화나 발표를 할 수 있어요. 관광통역안내사 어학 요건(HSK 5급) 수준이에요.',
+  6: '중국어로 생각을 자유롭고 정확하게 표현할 수 있어요. 통역·전문 업무 수준이에요.'
+};
+function ltOverall() {
+  const r = S.lt || {}; if (!(r.v && r.g && r.t)) return null;
+  const hsk = Math.round((r.v.lv + r.g.lv + r.t.lv) / 3);
+  const guideOk = hsk >= 5 && r.t.lv >= 3;
+  return { hsk, hskk: HSKK(r.t.lv), cefr: CEFR(hsk), guideOk, r };
+}
+function vLTHome() {
+  const r = S.lt || {}; const o = ltOverall();
+  const card = k => { const x = r[k]; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-size:19px">${LTN[k]} 테스트</b><div class="mut small">${LTD[k]}</div>${x ? `<div style="margin-top:4px"><b style="color:var(--ac)">HSK ${x.lv}급</b>${k === 't' ? ` · HSKK ${HSKK(x.lv)}` : ''} <span class="mut small">${dstr(new Date(x.t))}</span></div>` : ''}</div><button class="btn sm" style="width:auto;padding:10px 16px" data-a="go" data-v="${k}">${x ? '다시' : '시작'}</button></div></div>`; };
+  return {
+    html: `${BACK}<h2>레벨테스트</h2><p class="mut">세 테스트 모두 HSK 1급부터 시작해서 급마다 4문제씩 풀어요. 3문제 이상 맞히면 다음 급으로 올라가고, 못 넘으면 거기서 끝나요(최대 6급). ${STT.ok() ? '회화 테스트에는 🎤 말하기 문제가 급마다 하나씩 있어요.' : ''}</p>
+    ${card('t')}${card('g')}${card('v')}
+    ${o ? ltResultHTML(o) : '<div class="card mut">세 테스트를 모두 끝내면 종합 결과(HSK·HSKK·관광통역안내사 기준)가 나와요.</div>'}
+    <p class="mut small">기준: HSK 3.0 등급표준(2025 개정, 1~6급 범위), HSKK(회화) 초·중·고급, 관광통역안내사(중국어) 응시 요건은 한국산업인력공단 Q-net 공고 기준이에요. 이 앱의 결과는 연습용 추정치이고 공식 성적이 아니에요.</p>`,
+    act: { go: k => push(vLT(k)) }
+  };
+}
+function ltResultHTML(o) {
+  const r = o.r; const gap = Math.max(0, 5 - o.hsk);
+  return `<h2>종합 결과</h2><div class="card" style="text-align:center"><div class="mut">예상 수준</div><div style="font-size:40px;font-weight:800;color:var(--ac)">HSK ${o.hsk}급</div><div>회화(HSKK) <b>${o.hskk}</b> · 유럽 기준(CEFR) 약 <b>${o.cefr}</b></div><p class="mut" style="margin:8px 0 0">${LVD[o.hsk]}</p></div>
+  <div class="list">
+    <div class="li"><span class="t">회화</span><span class="r">HSK ${r.t.lv}급 · HSKK ${HSKK(r.t.lv)}</span></div>
+    <div class="li"><span class="t">문법</span><span class="r">HSK ${r.g.lv}급</span></div>
+    <div class="li"><span class="t">단어</span><span class="r">HSK ${r.v.lv}급</span></div>
+  </div>
+  <h2>관광통역안내사 (중국어) 기준</h2><div class="card">
+    <div>어학 요건 <b>HSK 5급 이상</b>${o.hsk >= 5 ? ' <span style="color:var(--ok)">✓ 도달</span>' : ` <span style="color:var(--bad)">· ${gap}급 더 필요</span>`}</div>
+    <div>회화(HSKK) <b>중급 이상</b> 권장${r.t.lv >= 3 ? ' <span style="color:var(--ok)">✓ 도달</span>' : ' <span style="color:var(--bad)">· 회화 3급 이상 필요</span>'}</div>
+    <div>면접(중국어 관광지 소개·상황 대응) 대비: 회화 <b>5급 이상</b>${r.t.lv >= 5 ? ' <span style="color:var(--ok)">✓</span>' : ''}</div>
+    <p class="mut small" style="margin:8px 0 0">중국어는 필기 외국어 과목을 공인 성적(HSK 5급 이상)으로 대신해요. 최근 Q-net 기준표에는 HSKK 중급 이상을 함께 요구하는 항목도 있으니 응시 전 공고를 꼭 확인하세요.</p>
+  </div>
+  <div class="card"><b>추천 공부</b><div class="mut">${o.hsk < 3 ? `레슨 탭의 HSK ${o.hsk + 1}급 회화·문법 레슨부터 차례대로 하세요.` : o.hsk < 5 ? '레슨을 다 끝냈다면 전화중국어로 매일 10분씩 말하고, 레벨 문제로 약점을 채우세요.' : '전화중국어에서 주제를 ‘관광통역 면접’으로 바꿔 실전처럼 연습해 보세요.'}</div></div>`;
+}
+function vLT(kind) {
+  const per = {}; let best = 0;
+  const qs = ltItems(kind, 1);
+  const hook = q => {
+    const block = qs.filter(x => x.lv === q.lv).length, r = per[q.lv] || (per[q.lv] = { ok: 0, n: 0 });
+    r.n++; if (S.qs[q.id] && S.qs[q.id].ok) r.ok++;
+    if (r.n === block && r.ok >= Math.ceil(block * .75)) { best = q.lv; if (q.lv < 6) qs.push(...ltItems(kind, q.lv + 1)); }
+  };
+  return vQuiz(`레벨테스트 · ${LTN[kind]}`, qs, () => {
+    S.lt = S.lt || {}; S.lt[kind] = { lv: best, per, t: Date.now() }; save();
+    setTimeout(() => { stack[stack.length - 1] = vLTResult(kind); render(); scrollTo(0, 0); }, 0);
+  }, hook);
+}
+function vLTResult(kind) {
+  return () => {
+    const x = S.lt[kind]; const nextK = ['t', 'g', 'v'].find(k => !(S.lt[k])); const o = ltOverall();
+    return {
+      html: `${BACK}<div class="card" style="text-align:center"><div class="mut">${LTN[kind]} 테스트 결과</div><div style="font-size:44px;font-weight:800;color:var(--ac)">HSK ${x.lv}급</div>${kind === 't' ? `<div>회화(HSKK) <b>${HSKK(x.lv)}</b></div>` : ''}<p class="mut">${LVD[x.lv]}</p></div>
+      <div class="list">${Object.entries(x.per).map(([lv, r]) => `<div class="li"><span class="t">HSK ${lv}급 구간</span><span class="r ${r.ok >= 3 ? 'ok' : 'bad'}">${r.ok} / ${r.n} ${r.ok >= 3 ? '통과' : ''}</span></div>`).join('')}</div>
+      ${nextK ? `<button class="btn" data-a="next" data-v="${nextK}">다음: ${LTN[nextK]} 테스트</button>` : ''}${o ? ltResultHTML(o) : ''}<button class="btn sec" data-a="back">레벨테스트 처음으로</button>`,
+      act: { next: k => { stack[stack.length - 1] = vLT(k); render(); } }
+    };
+  };
+}
+
+/* ===== 전화중국어 ===== */
+const KEYK = 'shuoba_gemini_key';
+const getKey = () => { try { return localStorage.getItem(KEYK) || ''; } catch (e) { return ''; } };
+const CALL_TOPICS = [['free', '자유 대화', '话题自由，从学生的日常生活、兴趣、最近的事情聊起。'], ['daily', '일상·안부', '聊日常生活：今天做了什么、吃了什么、工作学习、家人朋友、周末计划。'], ['travel', '여행·관광', '聊旅行：去过的地方、想去的中国城市、交通、酒店、美食、景点。'], ['shop', '식당·쇼핑', '模拟点菜、买东西、讨价还价、付款等场景，你扮演服务员或店员。'], ['guide', '관광통역 면접', '模拟韩国旅游翻译导游（관광통역안내사）中文面试：请学生介绍韩国的景点和文化，问处理游客问题的方法，并在每个回答后给出简短点评。']];
+const CALL_MODELS = [['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite (빠름 · 하루 500회 무료)'], ['gemma-4-26b-a4b-it', 'Gemma 4 26B (하루 1,500회 무료)']];
+const DAYN = '일월화수목금토';
+function callSummary() { const c = S.set.call; return `${c.days.length === 7 ? '매일' : c.days.slice().sort().map(d => DAYN[d]).join('·')} ${c.t}`; }
+function syncCall() { if (!NA || !NA.setCall) return; const c = S.set.call; const [h, m] = c.t.split(':').map(Number); NA.setCall(!!c.on, h, m, c.days.map(d => d + 1).join(',')); }
+function callSystem() {
+  const c = S.set.call, tp = CALL_TOPICS.find(x => x[0] === c.topic) || CALL_TOPICS[0];
+  return `你是「小林」，一位友好、有耐心的中文母语者，正在给一位韩国学生打电话，帮他练习中文口语。学生的中文水平大约是HSK ${c.lv}级。
+规则：
+- 这是电话聊天，只说自然的口语。每次只说一到三句短句，常常用一个问题让对话继续。
+- 用适合HSK ${c.lv}级的词汇和语法。学生听不懂或说“听不懂”时，换更简单的说法再说一遍。
+- 学生的话来自语音识别，可能有错字或同音字，请按最合理的意思理解，不要指出识别错误。
+- 学生的句子有明显的语法或用词错误时，先自然地回应内容，再用一句话温和地告诉他更自然的说法，例如：“你也可以说：……”。
+- 学生用韩语说话或说“모르겠어요”时，用很简单的中文解释，必要时可以加一句简单的韩语帮助他。
+- 话题：${tp[2]}
+- 学生说“再见”或想结束时，礼貌地道别。
+输出格式（必须遵守）：
+第一行：你要说的中文，只写汉字和标点，不要拼音、表情符号、括号说明或动作描写。
+第二行：以“PY: ”开头，写第一行的汉语拼音（带声调符号，按词分写）。
+第三行：以“KO: ”开头，写第一行的韩语翻译。`;
+}
+function parseReply(t) {
+  const lines = String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const tag = (k, x) => new RegExp('^\\**' + k + '\\**\\s*[:：]', 'i').test(x), strip = (k, x) => x ? x.replace(new RegExp('^\\**' + k + '\\**\\s*[:：]\\s*', 'i'), '').replace(/[*_#`]/g, '').trim() : '';
+  const koL = lines.find(x => tag('KO', x)), pyL = lines.find(x => tag('PY', x)); const zhL = lines.filter(x => !tag('KO', x) && !tag('PY', x)).join(' ');
+  return { zh: zhL.replace(/[*_#`]/g, '').replace(/\(.*?\)|（.*?）/g, '').trim(), py: strip('PY', pyL), ko: strip('KO', koL) };
+}
+function vCallHome() {
+  const c = S.set.call, key = getKey();
+  const sel = (name, opts, cur) => `<select data-c="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return {
+    html: `${BACK}<h2>📞 전화중국어</h2><p class="mut">정한 시간이 되면 휴대폰이 전화처럼 울려요. 받으면 AI 선생님 ‘샤오린(小林)’과 중국어로 자유롭게 대화하고, 끊을 때까지 계속돼요. 대화는 Google Gemini API 무료 등급을 써서 비용이 들지 않아요.</p>
+    <button class="btn" data-a="now" ${NA ? '' : 'disabled'}>지금 전화 받아 보기</button>${NA ? '' : '<p class="mut small">전화중국어는 안드로이드 앱에서만 돼요.</p>'}
+    <h2>무료 API 키</h2>
+    <div class="card"><div class="mut small">1) 구글 계정으로 <b>aistudio.google.com/apikey</b> 에 들어가 ‘API 키 만들기’를 눌러요. 2) 키를 복사해 아래에 붙여 넣어요. 키는 이 휴대폰에만 저장되고 백업 파일에도 들어가지 않아요.</div>
+    <input id="gk" type="password" placeholder="AIza…" value="${esc(key)}" style="margin-top:10px" autocomplete="off"><div class="row"><button class="btn sm sec" data-a="savek">키 저장</button><button class="btn sm sec" data-a="testk">연결 확인</button></div>
+    <p class="mut small">무료 등급에서는 구글이 대화 내용을 서비스 개선에 쓸 수 있어요. 이름·주소 같은 개인정보는 말하지 마세요. 무료 한도는 구글이 바꿀 수 있어요.</p></div>
+    <h2>전화 예약</h2>
+    <div class="set"><span>예약 전화</span><label class="toggle"><input type="checkbox" data-c="on" ${c.on ? 'checked' : ''}><i></i></label></div>
+    <div class="set"><span>시간</span><input type="time" data-c="t" value="${esc(c.t)}"></div>
+    <div class="seg">${[...DAYN].map((d, i) => `<button class="${c.days.includes(i) ? 'on' : ''}" data-a="day" data-v="${i}">${d}</button>`).join('')}</div>
+    ${NA && NA.fsiOk && !NA.fsiOk() ? '<div class="card"><div class="mut small">잠금 화면에서도 전화 화면이 뜨게 하려면 ‘전체 화면 알림’ 권한을 켜 주세요.</div><button class="btn sm sec" data-a="fsi">권한 설정 열기</button></div>' : ''}
+    <h2>대화 설정</h2>
+    <div class="set"><span>주제</span>${sel('topic', CALL_TOPICS.map(x => [x[0], x[1]]), c.topic)}</div>
+    <div class="set"><span>내 수준</span>${sel('lv', [1, 2, 3, 4, 5, 6].map(n => [n, 'HSK ' + n + '급']), c.lv)}</div>
+    <div class="set"><span>한국어 자막</span><label class="toggle"><input type="checkbox" data-c="ko" ${c.ko ? 'checked' : ''}><i></i></label></div>
+    <div class="set"><span>AI 모델</span>${sel('model', CALL_MODELS, c.model)}</div>
+    ${S.lt && S.lt.t ? `<p class="mut small">레벨테스트 회화 결과: HSK ${S.lt.t.lv}급</p>` : ''}
+    ${(S.calls || []).length ? `<h2>통화 기록</h2><div class="list">${S.calls.slice(-10).reverse().map(x => `<div class="li"><span class="t">${dstr(new Date(x.t))} ${pad(new Date(x.t).getHours())}:${pad(new Date(x.t).getMinutes())}</span><span class="r">${Math.round(x.dur / 60)}분 · ${x.n}번 말함</span></div>`).join('')}</div>` : ''}`,
+    act: {
+      now: () => startCall('ring'),
+      savek: () => { try { localStorage.setItem(KEYK, $('#gk').value.trim()); } catch (e) { } toast('키를 저장했어요'); },
+      testk: () => { const k = $('#gk').value.trim(); if (!k) return toast('키를 먼저 넣어 주세요'); try { localStorage.setItem(KEYK, k); } catch (e) { } toast('확인 중…'); window.onChat = (t, e) => toast(e ? '연결 실패: ' + chatErr(e) : '연결 성공! ' + parseReply(t).zh); NA && NA.chat(k, S.set.call.model, '只用中文回答，一句话。第二行以“PY: ”开头写拼音，第三行以“KO: ”开头写韩语翻译。', JSON.stringify([{ role: 'user', content: '你好' }])); },
+      on: (v, el) => { if (el.checked && !getKey()) { el.checked = false; return toast('무료 API 키를 먼저 저장해 주세요'); } c.on = el.checked; save(); syncCall(); toast(c.on ? `${callSummary()}에 전화할게요` : '예약 전화를 껐어요'); },
+      t: v => { c.t = v || '21:00'; save(); syncCall(); },
+      day: v => { v = +v; c.days = c.days.includes(v) ? c.days.filter(d => d !== v) : [...c.days, v]; if (!c.days.length) c.days = [v]; save(); syncCall(); render(); },
+      fsi: () => NA.openFsiSettings && NA.openFsiSettings(),
+      topic: v => { c.topic = v; save(); }, lv: v => { c.lv = +v; save(); }, model: v => { c.model = v; save(); },
+      ko: (v, el) => { c.ko = el.checked; save(); }
+    }
+  };
+}
+function chatErr(e) { return /^auth/.test(e) ? 'API 키를 확인해 주세요' : /^rate/.test(e) ? '오늘 무료 한도를 다 썼거나 너무 빨라요. 잠시 뒤에 다시 해 보세요' : /^net/.test(e) ? '인터넷 연결을 확인해 주세요' : e; }
+window.incomingCall = mode => { if (stack.length && stack[stack.length - 1]._call) return; tab = 'practice'; stack = []; startCall(mode || 'ring'); };
+function startCall(mode) {
+  if (!getKey()) { toast('전화중국어 설정에서 무료 API 키를 먼저 넣어 주세요'); push(vCallHome); return; }
+  const v = vCall(mode); v._call = 1; push(v);
+}
+function vCall(mode) {
+  let phase = mode === 'answer' ? 'talk' : 'ring', msgs = [], log = [], busy = false, status = '', t0 = 0, timer = null, silent = 0, spoke = 0, showKo = S.set.call.ko, ended = false;
+  const API = () => [{ role: 'user', content: '（电话接通了。请先用一句话打招呼，问问我今天怎么样。）' }, ...msgs];
+  const upd = () => { const e = $('#cst'); if (e) e.textContent = status; const tm = $('#ctm'); if (tm && t0) { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; } };
+  const scroll = () => setTimeout(() => scrollTo(0, document.body.scrollHeight), 30);
+  function listen() {
+    if (ended) return; status = '🎤 듣는 중… 중국어로 말해 보세요'; render(); scroll();
+    window.onCallSpeech = (t, e) => {
+      if (ended) return;
+      if (t) { silent = 0; spoke++; msgs.push({ role: 'user', content: t }); log.push({ who: 'me', zh: t }); bump(); ai(); return; }
+      if (e === 'silence' && silent < 1) { silent++; listen(); return; }
+      if (e === 'silence') { silent = 0; msgs.push({ role: 'user', content: '（学生没有说话。）' }); ai(); return; }
+      status = e === 'perm' ? '마이크 권한을 허용한 뒤 🎤를 눌러 주세요' : '🎤를 눌러 다시 말해 보세요'; render();
+    };
+    NA.callListen();
+  }
+  function ai() {
+    if (ended) return; busy = true; status = '💭 샤오린이 생각하는 중…'; render(); scroll();
+    window.onChat = (t, e) => {
+      if (ended) return; busy = false;
+      if (e) { status = '연결 문제: ' + chatErr(e); if (msgs.length && msgs[msgs.length - 1].role === 'user') { } render(); return; }
+      const r = parseReply(t); msgs.push({ role: 'assistant', content: t }); log.push({ who: 'ai', zh: r.zh, py: r.py, ko: r.ko });
+      status = '🔊 샤오린이 말하는 중…'; render(); scroll();
+      TTS.speak(r.zh, S.set.rate, () => listen());
+    };
+    NA.chat(getKey(), S.set.call.model, callSystem(), JSON.stringify(API()));
+  }
+  function answer() { NA && NA.ring(false); phase = 'talk'; t0 = Date.now(); timer = setInterval(upd, 1000); ai(); }
+  function hang() {
+    ended = true; NA && NA.ring(false); NA && NA.callStop && NA.callStop(); if (NA) NA.stop(); clearInterval(timer);
+    if (phase === 'talk') { S.calls = S.calls || []; S.calls.push({ t: t0 || Date.now(), dur: (Date.now() - t0) / 1000, n: spoke }); if (S.calls.length > 60) S.calls.shift(); save(); }
+    phase = 'end'; render();
+  }
+  const v = function () {
+    if (phase === 'ring') return {
+      html: `<div class="card fc" style="min-height:70vh"><div style="font-size:64px">📞</div><h3 style="font-size:26px">小林 샤오린</h3><p class="mut">중국어 전화가 왔어요 · ${esc((CALL_TOPICS.find(x => x[0] === S.set.call.topic) || CALL_TOPICS[0])[1])}</p><div class="row" style="margin-top:30px"><button class="btn" style="background:var(--bad);color:#fff" data-a="decline">거절</button><button class="btn" style="background:var(--ok)" data-a="ans">받기</button></div></div>`,
+      after: () => { if (NA && !v._rang) { v._rang = 1; NA.ring(true); } },
+      act: { ans: answer, decline: () => { ended = true; NA && NA.ring(false); pop(); } }
+    };
+    if (phase === 'end') return {
+      html: `${BACK}<div class="card fc"><div style="font-size:44px">☎️</div><h3>통화 종료</h3><p class="mut">${t0 ? Math.max(1, Math.round((Date.now() - t0) / 60000)) : 0}분 통화 · 내가 ${spoke}번 말했어요</p></div>
+      ${log.length ? `<button class="btn" data-a="cards">샤오린의 문장 ${log.filter(x => x.who === 'ai').length}개를 내 카드에 추가</button>` : ''}
+      ${log.map(x => `<div class="bub ${x.who === 'me' ? 'B' : 'A'}"><div class="who">${x.who === 'me' ? '나' : '小林'}</div><div class="zh">${esc(x.zh)}</div>${x.ko ? `<div class="k">${esc(x.ko)}</div>` : ''}</div>`).join('')}`,
+      act: { cards: () => { const g = '전화중국어 ' + today(); const n = addCards(log.filter(x => x.who === 'ai' && x.zh).map(x => ({ z: x.zh, p: x.py, k: x.ko, g }))); toast(n + '장 추가했어요'); } }
+    };
+    return {
+      html: `<div class="card" style="text-align:center;position:sticky;top:0;z-index:5"><b>小林 샤오린</b> <span class="mut" id="ctm">00:00</span><div class="small mut" id="cst">${esc(status)}</div></div>
+      ${log.map((x, k) => `<div class="bub ${x.who === 'me' ? 'B' : 'A'}" ${x.who === 'ai' ? `data-a="say" data-v="${esc(x.zh)}"` : ''}><div class="who">${x.who === 'me' ? '나' : '小林'}</div><div class="zh">${esc(x.zh)}</div>${x.who === 'ai' && S.set.py !== 'hide' && (x.py || !autoPy(x.zh).includes('?')) ? `<div class="py small">${esc(x.py || autoPy(x.zh))}</div>` : ''}${x.ko && showKo ? `<div class="k">${esc(x.ko)}</div>` : ''}</div>`).join('')}
+      <div style="height:150px"></div>
+      <div style="position:fixed;left:0;right:0;bottom:64px;background:#111a2e;border-top:1px solid var(--line);padding:10px 14px;z-index:30">
+        <div class="row"><input id="ctx" placeholder="말 대신 입력 (중국어·한국어)" style="padding:10px"><button class="btn sm sec" style="flex:none;width:64px;margin:0" data-a="send">보내기</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm sec" data-a="mic" ${busy ? 'disabled' : ''}>🎤 말하기</button><button class="btn sm sec" data-a="ko">${showKo ? '자막 끄기' : '자막 켜기'}</button><button class="btn sm" style="background:var(--bad);color:#fff" data-a="hang">끊기</button></div>
+      </div>`,
+      after: upd,
+      act: {
+        hang, mic: () => { if (!busy) { NA.stop(); listen(); } }, ko: () => { showKo = !showKo; render(); },
+        send: () => { const t = $('#ctx').value.trim(); if (!t || busy) return; NA.callStop && NA.callStop(); NA.stop(); spoke++; msgs.push({ role: 'user', content: t }); log.push({ who: 'me', zh: t }); bump(); ai(); }
+      }
+    };
+  };
+  v._leave = hang;
+  if (phase === 'talk') setTimeout(answer, 300);
+  return v;
+}
+
 const TABS = { today: vToday, practice: vPractice, lesson: vLesson, mine: vMine, settings: vSettings };
-TTS.init(); syncReminder(); render();
+TTS.init(); syncReminder(); syncCall(); render();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stack.length) render(); });

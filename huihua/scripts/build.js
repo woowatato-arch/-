@@ -24,6 +24,18 @@ for (const l of lines(S('grammar.txt'))) {
   else if (l.startsWith('E|')) { const [, z, p, k] = l.split('|'); g.E.push({ z, p, k }); }
   else if (l.startsWith('Q|')) { const [, q, a, w, k] = l.split('|'); if (!q.includes('＿')) throw 'no blank: ' + l; g.Q.push({ q, a, w: w.split(','), k }); }
 }
+// 레벨테스트 4~6급 문제
+const lt = { V: {}, G: {}, T: {} }; let cur = null;
+for (const l of lines(S('leveltest.txt'))) {
+  if (l.startsWith('##')) { const [k, lv] = l.slice(2).trim().split('|'); cur = (lt[k][lv] = []); continue; }
+  if (l.startsWith('#')) continue;
+  const f = l.split('|');
+  if (cur === null) throw 'no section: ' + l;
+  cur.push(f);
+}
+for (const lv in lt.G) lt.G[lv] = lt.G[lv].map(([q, a, w, k]) => { if (!q.includes('＿')) throw 'no blank ' + q; return { q, a, w: w.split(','), k }; });
+for (const lv in lt.V) lt.V[lv] = lt.V[lv].map(([z, p, k]) => ({ z, p, k }));
+for (const lv in lt.T) lt.T[lv] = lt.T[lv].map(([z, p, a, w, k]) => ({ z, p, a, w: w.split(','), k }));
 // 병음 음절 수 = 한자 수 검사
 let bad = 0;
 const check = (z, p, where) => { const r = P.align(z, p); if (!r) { bad++; console.error('정렬 실패', where, z, p); } };
@@ -31,9 +43,12 @@ vocab.forEach(v => check(v.z, v.p, 'vocab'));
 phrases.forEach(v => check(v.z, v.p, 'phrase'));
 dialogues.forEach(d => d.L.forEach(v => check(v.z, v.p, 'dlg ' + d.n)));
 grammar.forEach(g => g.E.forEach(v => check(v.z, v.p, 'gram ' + g.n)));
+for (const lv in lt.V) lt.V[lv].forEach(v => check(v.z, v.p, 'lt V'));
+for (const lv in lt.T) lt.T[lv].forEach(v => { check(v.z, v.p, 'lt T'); if (v.w.length !== 3) { bad++; console.error('오답 3개 아님', v.z); } });
+for (const lv in lt.G) lt.G[lv].forEach(v => { if (v.w.length !== 3) { bad++; console.error('오답 3개 아님', v.q); } });
 if (bad) { console.error(bad + '개 문장 병음 오류'); process.exit(1); }
 
-const DATA = { vocab, phrases, dialogues, grammar };
+const DATA = { vocab, phrases, dialogues, grammar, lt };
 let html = S('app.html')
   .replace('/*CSS*/', () => S('app.css'))
   .replace('/*PINYIN*/', () => S('pinyin.js'))

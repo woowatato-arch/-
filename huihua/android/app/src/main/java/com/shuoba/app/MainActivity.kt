@@ -5,6 +5,22 @@ import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.SpeechRecognizer
+import android.speech.tts.UtteranceProgressListener
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +49,16 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pageReady = false
+    private var pendingCall: String? = null
+    private var recog: SpeechRecognizer? = null
+    private var ringtone: Ringtone? = null
+    private var vib: Vibrator? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private val stopRing = Runnable { ringOff() }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startRecog() else callJs("onCallSpeech", null, "perm")
+    }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
@@ -66,6 +92,12 @@ class MainActivity : ComponentActivity() {
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
                 tts?.language = Locale.SIMPLIFIED_CHINESE
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { callJs("onTtsDone", null, null) }
+                    @Deprecated("old api")
+                    override fun onError(id: String?) { callJs("onTtsDone", null, null) }
+                })
                 callJs("onVoices", voicesJson(), null)
             }
         }
@@ -83,6 +115,10 @@ class MainActivity : ComponentActivity() {
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Bridge(), "ShuobaAndroid")
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                pageReady = true
+                deliverCall()
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
                 if (u.scheme == "file") return false
@@ -99,6 +135,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         initTts()
+        takeCall(intent)
         web.loadUrl("file:///android_asset/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -114,7 +151,142 @@ class MainActivity : ComponentActivity() {
         ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeCall(intent)
+        deliverCall()
+    }
+
+    private fun takeCall(i: Intent?) {
+        val mode = i?.getStringExtra("call") ?: return
+        i.removeExtra("call")
+        pendingCall = mode
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        getSystemService(NotificationManager::class.java).cancel(CallSchedule.NOTI_ID)
+    }
+
+    private fun deliverCall() {
+        val m = pendingCall ?: return
+        if (!pageReady) return
+        pendingCall = null
+        web.evaluateJavascript("window.incomingCall && window.incomingCall(${JSONObject.quote(m)})", null)
+    }
+
+    private fun ringOff() {
+        ui.removeCallbacks(stopRing)
+        try { ringtone?.stop() } catch (e: Exception) { }
+        ringtone = null
+        try { vib?.cancel() } catch (e: Exception) { }
+    }
+
+    private fun startRecog() {
+        runOnUiThread {
+            try {
+                if (!SpeechRecognizer.isRecognitionAvailable(this)) { callJs("onCallSpeech", null, "unavailable"); return@runOnUiThread }
+                recog?.destroy()
+                val r = SpeechRecognizer.createSpeechRecognizer(this)
+                recog = r
+                r.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(p: Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(v: Float) {}
+                    override fun onBufferReceived(b: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onPartialResults(p: Bundle?) {}
+                    override fun onEvent(t: Int, p: Bundle?) {}
+                    override fun onResults(b: Bundle?) {
+                        val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        if (t.isNullOrBlank()) callJs("onCallSpeech", null, "silence") else callJs("onCallSpeech", t, null)
+                    }
+                    override fun onError(e: Int) {
+                        val code = when (e) {
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "silence"
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "perm"
+                            SpeechRecognizer.ERROR_CLIENT -> return
+                            else -> "err$e"
+                        }
+                        callJs("onCallSpeech", null, code)
+                    }
+                })
+                val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "zh-CN")
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                r.startListening(i)
+            } catch (e: Exception) { callJs("onCallSpeech", null, "unavailable") }
+        }
+    }
+
+    private fun gemini(key: String, model: String, system: String, history: String): Pair<String?, String?> {
+        val arr = JSONArray(history)
+        val contents = JSONArray()
+        val gemma = model.startsWith("gemma")
+        var lastRole = ""
+        for (k in 0 until arr.length()) {
+            val o = arr.getJSONObject(k)
+            val role = if (o.optString("role") == "assistant") "model" else "user"
+            var text = o.optString("content")
+            if (gemma && k == 0) text = system + "\n\n" + text
+            if (role == lastRole && contents.length() > 0) {
+                val parts = contents.getJSONObject(contents.length() - 1).getJSONArray("parts")
+                parts.put(JSONObject().put("text", text))
+            } else {
+                contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text))))
+            }
+            lastRole = role
+        }
+        val body = JSONObject().put("contents", contents)
+            .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 400))
+        if (!gemma) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + URLEncoder.encode(model, "UTF-8") + ":generateContent")
+        val c = url.openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 15000
+            c.readTimeout = 45000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("x-goog-api-key", key.trim())
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val msg = try { JSONObject(txt).getJSONObject("error").optString("message") } catch (e: Exception) { txt.take(160) }
+                return when {
+                    code == 401 || code == 403 || msg.contains("API key", true) || msg.contains("API_KEY", true) -> null to "auth: $msg"
+                    code == 429 -> null to "rate: $msg"
+                    else -> null to "오류 $code: ${msg.take(160)}"
+                }
+            }
+            val j = JSONObject(txt)
+            val cand = j.optJSONArray("candidates")?.optJSONObject(0)
+                ?: return null to "응답이 비어 있어요"
+            val parts = cand.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+            val sb = StringBuilder()
+            for (k in 0 until parts.length()) {
+                val p = parts.getJSONObject(k)
+                if (p.optBoolean("thought", false)) continue
+                sb.append(p.optString("text"))
+            }
+            val out = sb.toString().trim()
+            return if (out.isEmpty()) null to "응답이 비어 있어요 (${cand.optString("finishReason")})" else out to null
+        } catch (e: IOException) {
+            return null to "net: ${e.message}"
+        } finally { c.disconnect() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
+    }
+
     override fun onDestroy() {
+        ringOff()
+        recog?.destroy()
         tts?.shutdown()
         super.onDestroy()
     }
@@ -183,6 +355,72 @@ class MainActivity : ComponentActivity() {
                 return
             }
             Reminders.show(this@MainActivity, title, body)
+        }
+
+        @JavascriptInterface
+        fun chat(key: String, model: String, system: String, history: String) {
+            Thread {
+                val r = try { gemini(key, model, system, history) } catch (e: Exception) { null to "오류: ${e.message}" }
+                callJs("onChat", r.first, r.second)
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun callListen() {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecog()
+            else runOnUiThread { askMic.launch(Manifest.permission.RECORD_AUDIO) }
+        }
+
+        @JavascriptInterface
+        fun callStop() { runOnUiThread { try { recog?.cancel(); recog?.destroy() } catch (e: Exception) { }; recog = null } }
+
+        @JavascriptInterface
+        fun ring(on: Boolean) {
+            runOnUiThread {
+                ringOff()
+                if (!on) return@runOnUiThread
+                try {
+                    val u = RingtoneManager.getActualDefaultRingtoneUri(this@MainActivity, RingtoneManager.TYPE_RINGTONE)
+                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                    val r = RingtoneManager.getRingtone(this@MainActivity, u)
+                    r?.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+                    if (Build.VERSION.SDK_INT >= 28) r?.isLooping = true
+                    r?.play()
+                    ringtone = r
+                } catch (e: Exception) { }
+                try {
+                    val v = getSystemService(Vibrator::class.java)
+                    v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 1200), 0))
+                    vib = v
+                } catch (e: Exception) { }
+                ui.postDelayed(stopRing, 60000)
+            }
+        }
+
+        @JavascriptInterface
+        fun setCall(on: Boolean, hour: Int, minute: Int, days: String) {
+            CallSchedule.save(this@MainActivity, on, hour, minute, days)
+            CallSchedule.schedule(this@MainActivity)
+            if (on && Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) runOnUiThread { askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+
+        @JavascriptInterface
+        fun fsiOk(): Boolean =
+            if (Build.VERSION.SDK_INT >= 34) getSystemService(NotificationManager::class.java).canUseFullScreenIntent() else true
+
+        @JavascriptInterface
+        fun openFsiSettings() {
+            if (Build.VERSION.SDK_INT < 34) return
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } catch (x: Exception) { }
+                }
+            }
         }
 
         @JavascriptInterface
