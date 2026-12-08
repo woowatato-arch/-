@@ -114,6 +114,7 @@ svg text{font-family:inherit}
 .titr div{flex:1;text-align:center;font-size:11px;font-weight:700;padding:6px 0;border-radius:8px;background:#F0EDE6;color:var(--ink3)}
 .titr div.done{background:var(--accent-soft);color:var(--accent)}.titr div.cur{background:var(--accent);color:#fff}
 .hidden{display:none!important}
+.input.ocr-ok{background:#EEF7F1;border-color:#9CCDAE}.input.ocr-chk{background:var(--warn-soft);border-color:#E2B66A}
 .btn:focus-visible,.chip:focus-visible,.input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
@@ -466,7 +467,7 @@ function vSet(){const st=S.settings;const nat=!!window.PenNoteAndroid;
    <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importJSON(this.files[0])">
    <div class="grid2" style="margin-top:8px"><button class="btn line" onclick="exportCSV()">투약·체중 CSV</button><button class="btn line" onclick="exportPensCSV()">펜 목록 CSV</button></div>
    <button class="btn danger block" style="margin-top:8px" onclick="resetAll()">모든 기록 지우기</button></div>
-  <div class="card"><h2>안내</h2><div class="note">시환의 다이어트일기는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>시환의 다이어트일기 v1.6</div></div>`;}
+  <div class="card"><h2>안내</h2><div class="note">시환의 다이어트일기는 투약 기록과 정보 정리를 위한 도구예요. 진단·처방·용량 결정을 대신하지 않아요. 보관·놓친 투약 기준은 한국릴리·노보노디스크 제품 안내를 바탕으로 했으며, 처방받은 제품의 설명서와 의료진 안내가 우선이에요.<br><br>시환의 다이어트일기 v1.7</div></div>`;}
 function bmiLine(){const h=+S.settings.heightCm/100,w=latestWeight();if(!h||!w)return '';const b=w.kg/(h*h);
   return `<div class="faint">현재 BMI <b style="color:var(--ink)">${num(b)}</b> (${b<18.5?'저체중':b<23?'정상':b<25?'비만 전 단계':b<30?'1단계 비만':b<35?'2단계 비만':'3단계 비만'} · 대한비만학회 기준)</div>`;}
 function setS(k,v){S.settings[k]=v;save();}
@@ -497,9 +498,9 @@ function vBody(){const R=ibSorted();
    <input type="file" id="ibImp" accept=".csv,text/csv,text/plain" class="hidden" onchange="importIbCSV(this.files[0])">`;
   if(!R.length)return `<div class="card hero"><div class="ring"></div><div class="label">인바디 기록</div><div class="big" style="font-size:26px;margin:8px 0">결과지를 쌓아두면<br>변화가 보여요</div>
    <div class="meta">체중이 줄 때 지방이 빠졌는지 근육이 빠졌는지, 세포외수분비·내장지방은 어떤지 분석하고 개선 방향을 알려드려요.</div>
-   <button class="btn light block" style="margin-top:14px" onclick="ibSheet()">결과지 입력</button></div>${io}`;
+   <button class="btn light block" style="margin-top:14px" onclick="ibUpdateSheet()">↻ 인바디 업데이트</button></div>${io}`;
   const L=R[R.length-1],Pv=R[R.length-2],F0=R[0],std=ibStd(L);
-  let h='';
+  let h=`<button class="btn block" style="margin-bottom:12px;padding:15px" onclick="ibUpdateSheet()">↻ 인바디 업데이트</button>`;
   // 1. 최근 결과
   const st=(k,lab,u,good)=>{const a=ibv(L,k);return `<div class="stat"><div class="k">${lab}</div><div class="v">${fmtV(k,a)}<small>${u}</small></div><div style="margin-top:4px">${Pv?dPill(k,a,ibv(Pv,k),good):''}</div></div>`;};
   const pbf=ibv(L,'pbf'),vfa=ibv(L,'vfa'),ecw=ibv(L,'ecw');
@@ -580,25 +581,169 @@ function ibTips(R){const L=R[R.length-1],Pv=R[R.length-2],F0=R[0],std=ibStd(L),T
     T.push({lv:'info',t:'검사 시간을 맞추면 더 정확해요',why:`최근 기록의 검사 시간이 ${R.slice(-6).map(r=>fmtT(pd(r.at))).join(', ')}로 달라요. 아침과 저녁은 몸속 수분이 달라 근육량·세포외수분비가 다르게 나올 수 있어요.`,do:['매번 같은 시간대(가능하면 아침 공복, 화장실 다녀온 뒤)에 재세요','운동·샤워 직후와 식사 직후는 피하세요']});
   const nx=new Date(+pd(L.at)+28*DAY);T.push({lv:'info',t:`다음 검사 권장: ${fmtD(nx)} 무렵`,why:'2~4주 간격으로 같은 기기·같은 조건에서 재면 변화를 정확히 볼 수 있어요.',do:[]});
   return T;}
-function ibSheet(id){const e=id?S.inbody.find(r=>r.id===id):null;const L=ibSorted().slice(-1)[0];
-  F=e?JSON.parse(JSON.stringify(e)):{at:ymdhm(new Date()),place:L?L.place:'',sex:L?L.sex:'M',age:L?L.age:'',height:L?L.height:(S.settings.heightCm||''),seg:{},segp:{}};
-  F.seg=F.seg||{};F.segp=F.segp||{};
-  const inp=(k,l,u)=>`<div class="field" style="margin-bottom:8px"><label>${l}${u?` <span class="faint">${u}</span>`:''}</label><input class="input" inputmode="decimal" value="${isNum(F[k])?F[k]:''}" onchange="F['${k}']=this.value===''?'':parseFloat(this.value)"></div>`;
+/* ---- 인바디 결과지 인식 (OCR 조각 → 항목) ----
+   items: [{t:문자열, x,y,w,h}] (이미지 픽셀 좌표). ML Kit·EasyOCR 등 줄/단어 단위 모두 처리 */
+function parseInbodyOCR(items){
+  const it=items.filter(c=>c&&c.t&&c.t.trim()).map(c=>({t:c.t.trim(),x:+c.x,y:+c.y,w:+c.w,h:+c.h}));
+  if(!it.length)return null;
+  const W=Math.max(...it.map(c=>c.x+c.w)),cy=c=>c.y+c.h/2,cx=c=>c.x+c.w/2;
+  const norm=s=>s.replace(/\s+/g,'');
+  const find=(re,f)=>it.filter(c=>re.test(norm(c.t))&&(!f||f(c))).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const first=(re,f)=>find(re,f)[0]||null;
+  // 숫자 해석: OCR 오인식(O→0, I/l/|→1) 보정, "40. 4"→40.4, "10 6"→10.6, 끝이 "."이면 뒷자리 잘림(불확실)
+  function num(t){let s=String(t).trim();if(/[~∼(]/.test(s))return null;
+    if(!/\d/.test(s))return null;s=s.replace(/\s*(kg\/m.*|kcal|kg|cm|L|%|°|점)$/i,'').trim();
+    s=s.replace(/[Oo]/g,'0').replace(/[Il|!]/g,'1').replace(/,/g,'.');
+    if(!/^[\d.\s]+$/.test(s))return null;
+    let sure=true;s=s.replace(/\.\s+/g,'.');
+    if(/^\d+\s\d+$/.test(s))s=s.replace(' ','.');
+    if(/\s/.test(s))return null;
+    if(/\.$/.test(s)){sure=false;s=s.slice(0,-1);}
+    if((s.match(/\./g)||[]).length>1)return null;
+    const v=parseFloat(s);return isNaN(v)?null:{v,sure};}
+  // 같은 줄의 숫자 조각 합치기: "2"+"88"→2.88, "0"+"391"→0.391, "19."+"4"→19.4
+  const nums=[];const used=new Set();
+  const sorted=[...it].sort((a,b)=>a.x-b.x);
+  sorted.forEach((c,i)=>{if(used.has(c))return;let n=num(c.t);if(!n)return;let box={x:c.x,y:c.y,w:c.w,h:c.h},txt=c.t.trim();
+    const nx=sorted.find(d=>d!==c&&!used.has(d)&&d.x>c.x+c.w-2&&d.x-(c.x+c.w)<c.h*0.9&&Math.abs(cy(d)-cy(c))<c.h*0.45&&/^\d{1,3}$/.test(d.t.trim()));
+    if(nx&&/^\d{1,3}\.?$/.test(txt.replace(/\s/g,''))&&!/\./.test(txt.replace(/\.$/,''))){
+      const a=txt.replace(/[.\s]/g,''),b=nx.t.trim();const v=parseFloat(a+'.'+b);if(!isNaN(v)){n={v,sure:/\.$/.test(txt)||true};used.add(nx);box={x:c.x,y:Math.min(c.y,nx.y),w:nx.x+nx.w-c.x,h:Math.max(c.h,nx.h)};}}
+    nums.push(Object.assign({v:n.v,sure:n.sure,src:c},box));});
+  const out={f:{},seg:{},segp:{}};
+  const put=(k,n,lo,hi,dst)=>{if(!n||n.v<lo||n.v>hi)return false;const d=dst||out.f;if(d[k]&&d[k].sure&&!n.sure)return false;if(d[k]&&d[k].sure&&n.sure)return false;d[k]={v:n.v,sure:n.sure};return true;};
+  // 구역 기준선
+  const A=re=>{const c=first(re);return c?c.y:null;};
+  const yComp=A(/^체성분분석|BodyComposition(?!History)/),yMF=A(/^골격근.?지방|Muscle-?Fat/),yOb=A(/^비만분석|Obesity/),ySeg=A(/^부위별근육|SegmentalLean/),yEcw=A(/^세포외수분비분석|ECWRatioAnalysis/),yHist=A(/^신체변화|CompositionHistory/);
+  const inY=(c,a,b)=>(a==null||c.y>=a-5)&&(b==null||c.y<b-5);
+  const left=c=>cx(c)<W*0.6,right=c=>c.x>W*0.58;
+  // 줄 값: 라벨 오른쪽, 라벨과 같은 높이대, 큰 글씨(눈금 숫자 제외)
+  function rowNums(L,{to,xMax,minRatio=0.6,band}={}){const top=L.y-L.h*0.45,bot=band||(L.y+L.h*1.15);
+    return nums.filter(n=>n.x>L.x+L.w*0.6&&cy(n)>=top&&cy(n)<=bot&&n.h>=L.h*minRatio&&(xMax==null||n.x<xMax)&&(to==null||n.x<to)).sort((a,b)=>a.x-b.x);}
+  // 머리글
+  const hd=re=>first(re,c=>c.y<(yComp||W*0.2));
+  const all=it.map(c=>c.t).join('\n');
+  const dm=all.replace(/\s+(?=\d)/g,' ').match(/(20\d{2})[.\-\/]\s?(\d{1,2})[.\-\/]\s?(\d{1,2})\.?\s+(\d{1,2})[:;](\d{2})/);
+  if(dm)out.at=`${dm[1]}-${String(dm[2]).padStart(2,'0')}-${String(dm[3]).padStart(2,'0')}T${String(dm[4]).padStart(2,'0')}:${dm[5]}`;
+  const below=(L,re)=>L&&it.filter(c=>c!==L&&c.y>L.y+L.h*0.5&&c.y<L.y+L.h*2.6&&Math.abs(c.x-L.x)<L.w*1.2).sort((a,b)=>a.y-b.y)[0];
+  const hL=hd(/^신장/);const hv=below(hL);if(hv){const m=hv.t.replace(/[Il|]/g,'1').replace(/[Oo]/g,'0').match(/(\d{3})/);if(m&&+m[1]>=100&&+m[1]<=230)out.height=+m[1];}
+  const aL=hd(/^연령|^나이/);const av=below(aL);if(av){const m=av.t.replace(/[Il|]/g,'1').match(/\d{1,3}/);if(m&&+m[0]>=5&&+m[0]<=110)out.age=+m[0];}
+  if(it.some(c=>/남성|남자/.test(c.t)&&(yComp==null||c.y<yComp)))out.sex='M';else if(it.some(c=>/여성|여자/.test(c.t)&&(yComp==null||c.y<yComp)))out.sex='F';
+  const pl=first(/(센터|체육|헬스|피트니스|병원|의원|클리닉|보건소|짐|GYM)/i,c=>c.y<(yComp||W*0.25)&&c.x>W*0.45);if(pl)out.place=pl.t.replace(/\s+/g,'');
+  const sc=all.match(/(\d{2,3})\s*\/\s*1[0O]{2}/);if(sc&&+sc[1]<=120)out.f.score={v:+sc[1],sure:true};
+  // 체성분분석 표
+  const comp=(re,k,lo,hi)=>{const L=first(re,c=>inY(c,yComp,yMF)&&c.x<W*0.3);if(!L)return;const r=rowNums(L,{xMax:L.x+W*0.27,band:L.y+L.h*1.0});if(r[0])put(k,r[0],lo,hi);};
+  comp(/^체수분/,'tbw',10,90);comp(/^단백질/,'protein',2,30);comp(/^무기질/,'mineral',0.8,10);comp(/^체지방$|^체지방\(/,'bfm',1,150);
+  const col=(re,k,lo,hi)=>{const H=first(re,c=>inY(c,yComp,yMF)&&c.x>W*0.3&&c.x<W*0.62);if(!H)return;
+    const r=nums.filter(n=>Math.abs(cx(n)-cx(H))<H.w*1.3&&n.y>H.y+H.h*0.6&&(yMF==null||n.y<yMF)&&n.h>=H.h*0.65).sort((a,b)=>a.y-b.y);if(r[0])put(k,r[0],lo,hi);};
+  col(/^제지방/,'ffm',10,150);col(/^체중$/,'weight',20,300);
+  // 골격근·지방분석
+  const mf=(re,k,lo,hi)=>{const L=first(re,c=>inY(c,yMF,yOb)&&left(c));if(!L)return;const r=rowNums(L,{xMax:W*0.6});const v=r.filter(n=>n.v>=lo&&n.v<=hi);if(v.length)put(k,v[v.length-1],lo,hi);};
+  mf(/^체중/,'weight',20,300);mf(/^골격근량/,'smm',5,80);mf(/^체지방량/,'bfm',1,150);
+  // 비만분석
+  const ob=(re,k,lo,hi,ticks)=>{const L=first(re,c=>inY(c,yOb,ySeg)&&left(c));if(!L)return;const r=rowNums(L,{xMax:W*0.6,minRatio:0.7,band:L.y+L.h*1.6}).filter(n=>!ticks.includes(n.v)||n.h>=L.h*0.75);const v=r.filter(n=>n.v>=lo&&n.v<=hi);if(v.length)put(k,v[v.length-1],lo,hi);};
+  ob(/^BM[I1l|]/i,'bmi',10,70,[10,15,18.5,22,23,30,35,40,45,50,55]);ob(/^체지방률/,'pbf',2,70,[0,5,10,15,20,25,30,35,40,45,50]);
+  // 부위별근육분석
+  const ecwH=first(/^세포외수분비$/,c=>inY(c,ySeg,yEcw)&&c.x>W*0.45&&c.x<W*0.62);const xE=ecwH?ecwH.x-10:W*0.53;
+  const SEGL=[['ra',/^오른팔/,0.3,12],['la',/^(왼|원|윈)팔/,0.3,12],['tr',/^몸통/,5,60],['rl',/^오른다리/,2,25],['ll',/^(왼|원|윈)다리/,2,25]];
+  const segL=SEGL.map(([k,re,lo,hi])=>[k,first(re,c=>inY(c,ySeg,yEcw)&&left(c)),lo,hi]);
+  segL.forEach(([k,L,lo,hi],i)=>{if(!L)return;const nxt=segL.slice(i+1).find(s=>s[1]);const bot=nxt?nxt[1].y-2:L.y+L.h*2.4;
+    const r=nums.filter(n=>n.x>L.x+L.w*0.6&&n.x<xE&&cy(n)>=L.y-L.h*0.2&&cy(n)<=bot&&n.h>=L.h*0.55&&n.v>=0.3).sort((a,b)=>cy(a)-cy(b));
+    const kg=r.find(n=>n.v>=lo&&n.v<=hi&&!Number.isInteger(n.v)||(n.v>=lo&&n.v<=hi&&!n.sure));const pc=r.filter(n=>n!==kg&&n.v>=40&&n.v<=250&&cy(n)>=(kg?cy(kg):0)).sort((a,b)=>cy(b)-cy(a))[0];
+    if(kg)put(k,kg,lo,hi,out.seg);if(pc)put(k,pc,40,250,out.segp);});
+  // 세포외수분비분석
+  const eL=first(/^세포외수분비$/,c=>inY(c,yEcw,yHist)&&left(c));
+  if(eL){const r=nums.filter(n=>n.x>eL.x+eL.w*0.6&&cy(n)>=eL.y-eL.h*0.3&&cy(n)<=eL.y+eL.h*2&&n.h>=eL.h*0.6&&n.v>0.25&&n.v<0.55);if(r.length)put('ecw',r.sort((a,b)=>cy(b)-cy(a))[0],0.25,0.55);}
+  // 오른쪽 열
+  const rc=(re,k,lo,hi,opt)=>{const L=first(re,c=>right(c));if(!L)return;const r=rowNums(L,Object.assign({minRatio:0.6},opt||{})).filter(n=>n.v>=lo&&n.v<=hi);if(r[0])put(k,r[0],lo,hi);};
+  rc(/^적정체중/,'target',20,300);rc(/^기초대사량/,'bmr',500,4000);rc(/^복부지방률/,'whr',0.5,1.5);rc(/^SMI/i,'smi',2,20);
+  const vL=first(/^내장지방단면적/,c=>right(c)),wcL=first(/^체중조절/,c=>right(c));
+  if(vL){const r=nums.filter(n=>n.y>vL.y+vL.h&&(!wcL||n.y<wcL.y)&&n.x>vL.x&&!Number.isInteger(n.v)&&n.v>5&&n.v<400);if(r[0])put('vfa',r[0],5,400);}
+  const pL=first(/위상각/,c=>right(c)),zL=first(/^임피던스/,c=>right(c));
+  if(pL){const r=nums.filter(n=>n.y>pL.y&&(!zL||n.y<zL.y)&&n.x>pL.x+pL.w*0.8&&n.v>=1&&n.v<=15&&!Number.isInteger(n.v)).sort((a,b)=>b.x-a.x);if(r[0])put('pa',r[0],1,15);}
+  // 신체변화(맨 오른쪽 = 최근값)로 보완·검증
+  const hist=(re,k,lo,hi)=>{const L=first(re,c=>inY(c,yHist,null)&&left(c));if(!L)return;const r=nums.filter(n=>n.x>L.x+L.w&&cy(n)>=L.y-L.h*0.4&&cy(n)<=L.y+L.h*1.6&&n.v>=lo&&n.v<=hi&&n.x<W*0.6).sort((a,b)=>b.x-a.x);
+    const h=r[0];if(!h)return;const cur=out.f[k];
+    if(!cur)out.f[k]={v:h.v,sure:false};else if(!cur.sure&&h.sure)out.f[k]={v:h.v,sure:Math.floor(h.v)===Math.floor(cur.v)};else if(cur.sure&&Math.abs(cur.v-h.v)<1e-6)cur.sure=true;};
+  hist(/^체중/,'weight',20,300);hist(/^골격근량/,'smm',5,80);hist(/^체지방률/,'pbf',2,70);hist(/^세포외수분비/,'ecw',0.25,0.55);
+  // 계산 검증: 체지방률 = 체지방량/체중
+  const f=out.f;
+  if(f.weight&&f.bfm&&!f.pbf)f.pbf={v:Math.round(f.bfm.v/f.weight.v*1000)/10,sure:f.weight.sure&&f.bfm.sure};
+  if(f.weight&&f.pbf&&f.bfm&&!f.bfm.sure){const c=Math.round(f.weight.v*f.pbf.v)/100;if(Math.abs(c-f.bfm.v)<1)f.bfm={v:Math.round(c*10)/10,sure:false};}
+  if(f.weight&&f.ffm&&f.bfm&&Math.abs(f.weight.v-f.bfm.v-f.ffm.v)>=0.15&&f.weight.sure&&f.ffm.sure){f.bfm={v:Math.round((f.weight.v-f.ffm.v)*10)/10,sure:false};}
+  if(f.weight&&f.bfm&&f.ffm&&Math.abs(f.weight.v-f.bfm.v-f.ffm.v)<0.15){f.weight.sure=true;f.bfm.sure=true;f.ffm.sure=true;}
+  out.count=Object.keys(out.f).length+Object.keys(out.seg).length+Object.keys(out.segp).length;
+  return out;}
+
+/* ---- 인바디 업데이트 (헬스 커넥트 / 결과지 사진) ---- */
+const NAT=()=>window.PenNoteAndroid||null;
+function ibUpdateSheet(){const n=NAT(),hc=n&&n.readHealth,oc=n&&n.ocrInbody;
+  openSheet(`<h3>인바디 업데이트</h3>
+   <div class="card" style="padding:14px"><b>인바디 앱 기록 가져오기</b><div class="faint" style="margin:3px 0 10px">휴대폰 인바디 앱 → 헬스 커넥트에 올라온 체중·체지방률·제지방량·기초대사량을 가져와요. 골격근량·세포외수분비는 헬스 커넥트에 없어서 결과지 사진으로 채워야 해요.</div>
+    <button class="btn block" ${hc?'':'disabled style="opacity:.5"'} onclick="ibHealth()">헬스 커넥트에서 가져오기</button>
+    ${hc?'':'<div class="note" style="margin-top:6px">안드로이드 앱에서만 쓸 수 있어요.</div>'}</div>
+   <div class="card" style="padding:14px"><b>결과지 사진으로 읽기</b><div class="faint" style="margin:3px 0 10px">인바디 결과지를 찍으면 체중·골격근량·체지방·세포외수분비·부위별 근육까지 읽어 채워요. 저장 전에 숫자를 확인할 수 있어요.</div>
+    <div class="grid2"><button class="btn" ${oc?'':'disabled style="opacity:.5"'} onclick="ibOCR('camera')">결과지 촬영</button><button class="btn ghost" ${oc?'':'disabled style="opacity:.5"'} onclick="ibOCR('gallery')">앨범에서 선택</button></div>
+    <div class="note" style="margin-top:6px">${oc?'결과지 전체가 화면에 들어오게, 평평하게 펴서 밝은 곳에서 찍으세요.':'안드로이드 앱에서만 쓸 수 있어요.'}</div></div>
+   <button class="btn line block" onclick="ibSheet()">직접 입력</button>`);}
+function ibHealth(){try{NAT().readHealth(400);toast('헬스 커넥트에서 가져오는 중…');}catch(e){toast('헬스 커넥트를 열 수 없어요');}}
+function ibOCR(m){try{NAT().ocrInbody(m);}catch(e){toast('카메라를 열 수 없어요');}}
+window.onHealthData=function(json,err){
+  if(err){toast(err==='unavailable'?'이 휴대폰은 헬스 커넥트를 지원하지 않아요':err==='update'?'헬스 커넥트 설치·업데이트 후 다시 눌러주세요':err==='denied'?'헬스 커넥트 권한이 필요해요':'헬스 커넥트를 읽지 못했어요');return;}
+  let rows=[];try{rows=JSON.parse(json)||[];}catch(e){}
+  if(rows.some(r=>/inbody/i.test(r.src||'')))rows=rows.filter(r=>/inbody/i.test(r.src||''));
+  rows.sort((a,b)=>a.t-b.t);const G=[];
+  rows.forEach(r=>{let g=G[G.length-1];if(!g||r.t-g.t0>15*60000){g={t0:r.t,v:{}};G.push(g);}if(g.v[r.type]==null)g.v[r.type]=r.v;});
+  let add=0,up=0;S.inbody=S.inbody||[];
+  G.filter(g=>g.v.weight&&(g.v.bodyfat!=null||g.v.lean!=null)).forEach(g=>{
+    const at=ymdhm(new Date(g.t0)),w=Math.round(g.v.weight*10)/10;
+    const o={weight:w};if(g.v.bodyfat!=null)o.pbf=Math.round(g.v.bodyfat*10)/10;if(g.v.lean!=null)o.ffm=Math.round(g.v.lean*10)/10;
+    if(o.pbf!=null)o.bfm=Math.round(w*o.pbf/10)/10;else if(o.ffm!=null)o.bfm=Math.round((w-o.ffm)*10)/10;
+    if(g.v.bmr!=null)o.bmr=Math.round(g.v.bmr);if(g.v.water!=null)o.tbw=Math.round(g.v.water*10)/10;if(g.v.height!=null)o.height=Math.round(g.v.height*1000)/10;
+    const ex=S.inbody.find(r=>Math.abs(pd(r.at)-g.t0)<3*HOUR);
+    if(ex){let ch=0;Object.keys(o).forEach(k=>{if(!isNum(ex[k])){ex[k]=o[k];ch++;}});if(ch)up++;}
+    else{const L=ibSorted().slice(-1)[0];S.inbody.push(Object.assign({id:uid(),at,place:'인바디 앱',sex:L?L.sex:'M',age:L?L.age:'',height:L?L.height:(S.settings.heightCm||''),seg:{},segp:{},src:'hc'},o));add++;}});
+  save();closeSheet();if(tab!=='body')tab='body';render();
+  ask(add||up?`헬스 커넥트에서 새 기록 ${add}건${up?`, 기존 기록 보완 ${up}건`:''}을 반영했어요.\n골격근량·세포외수분비는 결과지 사진으로 채워주세요.`:'가져올 새 인바디 기록이 없어요.\n인바디 앱 설정에서 헬스 커넥트(또는 삼성 헬스) 연동이 켜져 있는지 확인하세요.','확인').then(()=>{});};
+window.onInbodyOCR=function(json,err){
+  if(err){if(err!=='cancel')toast('사진을 읽지 못했어요');return;}
+  let items=[];try{items=JSON.parse(json)||[];}catch(e){}
+  const r=parseInbodyOCR(items);
+  if(!r||r.count<3||!r.f.weight){ask('인바디 결과지를 찾지 못했어요.\n결과지 전체가 보이게, 밝고 평평하게 다시 찍어주세요.','확인');return;}
+  const L=ibSorted().slice(-1)[0];
+  F={at:r.at||ymdhm(new Date()),place:(L&&L.place)||r.place||'',sex:r.sex||(L?L.sex:'M'),age:r.age||(L?L.age:''),height:r.height||(L?L.height:''),seg:{},segp:{},_ocr:{},_src:'ocr'};
+  const ex=S.inbody.find(x=>x.at===F.at||Math.abs(pd(x.at)-pd(F.at))<10*60000);
+  if(ex){F=Object.assign(JSON.parse(JSON.stringify(ex)),{_ocr:{},_src:'ocr'});F.seg=F.seg||{};F.segp=F.segp||{};
+    if(!F.age&&r.age)F.age=r.age;if(!F.height&&r.height)F.height=r.height;if(r.sex&&ex.src==='hc')F.sex=r.sex;
+    if(!F.place||F.place==='인바디 앱')F.place=(L&&L.place&&L.place!=='인바디 앱'?L.place:'')||r.place||F.place;}
+  const keepOld=!!ex;/* 같은 검사가 이미 있으면 빈 칸만 채움 */
+  Object.entries(r.f).forEach(([k,o])=>{if(keepOld&&isNum(F[k]))return;F[k]=o.v;F._ocr[k]=o.sure;});
+  Object.entries(r.seg).forEach(([k,o])=>{if(keepOld&&isNum(F.seg[k]))return;F.seg[k]=o.v;F._ocr['seg.'+k]=o.sure;});
+  Object.entries(r.segp).forEach(([k,o])=>{if(keepOld&&isNum(F.segp[k]))return;F.segp[k]=o.v;F._ocr['segp.'+k]=o.sure;});
+  if(keepOld&&!Object.keys(F._ocr).length){ask('이 결과지는 이미 모두 기록돼 있어요.','확인');return;}
+  ibSheet(F.id||null,true);};
+
+function ibSheet(id,keep){const e=id?S.inbody.find(r=>r.id===id):null;const L=ibSorted().slice(-1)[0];
+  if(!keep)F=e?JSON.parse(JSON.stringify(e)):{at:ymdhm(new Date()),place:L?L.place:'',sex:L?L.sex:'M',age:L?L.age:'',height:L?L.height:(S.settings.heightCm||''),seg:{},segp:{}};
+  F.seg=F.seg||{};F.segp=F.segp||{};const M=F._ocr||{};const mk=k=>M[k]===true?' ocr-ok':M[k]===false?' ocr-chk':'';
+  const inp=(k,l,u)=>`<div class="field" style="margin-bottom:8px"><label>${l}${u?` <span class="faint">${u}</span>`:''}</label><input class="input${mk(k)}" inputmode="decimal" value="${isNum(F[k])?F[k]:''}" onchange="F['${k}']=this.value===''?'':parseFloat(this.value)"></div>`;
   const grp=g=>`<div class="grid2">${IB_F.filter(f=>f[3]===g).map(f=>inp(f[0],f[1],f[2])).join('')}</div>`;
-  const sg=(o,u)=>`<div class="grid3">${SEG.map(([k,l])=>`<div class="field" style="margin-bottom:8px"><label>${l}</label><input class="input" inputmode="decimal" placeholder="${u}" value="${isNum(F[o][k])?F[o][k]:''}" onchange="F['${o}']['${k}']=this.value===''?'':parseFloat(this.value)"></div>`).join('')}</div>`;
-  openSheet(`<h3>${e?'인바디 기록 수정':'인바디 결과지 입력'}</h3>
+  const sg=(o,u)=>`<div class="grid3">${SEG.map(([k,l])=>`<div class="field" style="margin-bottom:8px"><label>${l}</label><input class="input${mk(o+'.'+k)}" inputmode="decimal" placeholder="${u}" value="${isNum(F[o][k])?F[o][k]:''}" onchange="F['${o}']['${k}']=this.value===''?'':parseFloat(this.value)"></div>`).join('')}</div>`;
+  const ocr=F._ocr?Object.keys(F._ocr).length:0,unsure=F._ocr?Object.values(F._ocr).filter(v=>v===false).length:0;
+  openSheet(`<h3>${F._src==='ocr'?'결과지에서 읽은 값':e?'인바디 기록 수정':'인바디 결과지 입력'}</h3>
+   ${ocr?`<div class="alert ${unsure?'warn':'info'}" style="display:block"><b>${ocr}개 항목을 읽었어요${F.id?' · 이미 있는 검사라 빈 칸만 채웠어요':''}</b>결과지와 숫자를 한 번 비교해 주세요. <span style="background:#E3F2E8;padding:0 4px;border-radius:4px">초록</span> 확실, <span style="background:var(--warn-soft);padding:0 4px;border-radius:4px">노랑</span> 확인 필요, 빈칸은 못 읽은 항목이에요.</div>`:''}
    <div class="grid2"><div class="field"><label>검사일시</label><input class="input" type="datetime-local" value="${F.at}" onchange="F.at=this.value"></div>
    <div class="field"><label>검사 장소</label><input class="input" value="${esc(F.place||'')}" onchange="F.place=this.value"></div></div>
    <div class="grid3"><div class="field"><label>성별</label><select class="input" onchange="F.sex=this.value"><option value="M" ${F.sex!=='F'?'selected':''}>남성</option><option value="F" ${F.sex==='F'?'selected':''}>여성</option></select></div>
    <div class="field"><label>나이</label><input class="input" inputmode="numeric" value="${F.age||''}" onchange="F.age=+this.value||''"></div>
    <div class="field"><label>신장(cm)</label><input class="input" inputmode="decimal" value="${F.height||''}" onchange="F.height=parseFloat(this.value)||''"></div></div>
    <div class="faint" style="margin:0 0 6px">핵심 4개만 넣어도 분석돼요 · 체지방량과 체지방률은 하나만 넣어도 돼요</div>${grp(1)}
-   <details ${e&&IB_F.some(f=>f[3]===2&&isNum(F[f[0]]))?'open':''} style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">점수·내장지방·세포외수분비</summary>${grp(2)}</details>
-   <details style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">체성분 상세·연구항목</summary>${grp(3)}</details>
-   <details style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">부위별 근육분석</summary><div class="faint" style="margin-bottom:6px">근육량(kg)</div>${sg('seg','kg')}<div class="faint" style="margin:4px 0 6px">표준 대비(%) — 결과지 아래쪽 막대 숫자</div>${sg('segp','%')}</details>
+   <details ${(e||ocr)&&IB_F.some(f=>f[3]===2&&isNum(F[f[0]]))?'open':''} style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">점수·내장지방·세포외수분비</summary>${grp(2)}</details>
+   <details ${ocr&&IB_F.some(f=>f[3]===3&&isNum(F[f[0]]))?'open':''} style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">체성분 상세·연구항목</summary>${grp(3)}</details>
+   <details ${ocr&&SEG.some(([k])=>isNum(F.seg[k])||isNum(F.segp[k]))?'open':''} style="margin:6px 0"><summary style="font-weight:700;padding:8px 0;cursor:pointer">부위별 근육분석</summary><div class="faint" style="margin-bottom:6px">근육량(kg)</div>${sg('seg','kg')}<div class="faint" style="margin:4px 0 6px">표준 대비(%) — 결과지 아래쪽 막대 숫자</div>${sg('segp','%')}</details>
    <button class="btn block" style="margin-top:8px" onclick="saveIb()">${e?'수정 저장':'기록 저장'}</button>
    ${e?`<button class="btn danger block" style="margin-top:8px" onclick="delIb('${e.id}')">이 기록 삭제</button>`:''}`);}
 function saveIb(){if(!F.at||!(+F.weight>20)){toast('검사일시와 체중을 입력하세요');return;}
+  delete F._ocr;delete F._src;
   S.inbody=S.inbody||[];if(F.id){const k=S.inbody.findIndex(r=>r.id===F.id);S.inbody[k]=F;}else{F.id=uid();S.inbody.push(F);}
   if(!S.settings.heightCm&&F.height)S.settings.heightCm=F.height;
   save();closeSheet();render();toast('인바디 기록을 저장했어요');}
