@@ -214,8 +214,8 @@ class MainActivity : ComponentActivity() {
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "zh-CN")
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                    .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
                 r.startListening(i)
             } catch (e: Exception) { callJs("onCallSpeech", null, "unavailable") }
         }
@@ -240,9 +240,12 @@ class MainActivity : ComponentActivity() {
             lastRole = role
         }
         val body = JSONObject().put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 400))
+            .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 300).apply {
+                if (model.startsWith("gemini-3")) put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
+                else if (model.startsWith("gemini-2.5")) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            })
         if (!gemma) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
-        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + URLEncoder.encode(model, "UTF-8") + ":generateContent")
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/" + URLEncoder.encode(model, "UTF-8") + ":streamGenerateContent?alt=sse")
         val c = url.openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -253,8 +256,8 @@ class MainActivity : ComponentActivity() {
             c.setRequestProperty("x-goog-api-key", key.trim())
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
-            val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) {
+                val txt = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 val msg = try { JSONObject(txt).getJSONObject("error").optString("message") } catch (e: Exception) { txt.take(160) }
                 return when {
                     code == 401 || code == 403 || msg.contains("API key", true) || msg.contains("API_KEY", true) -> null to "auth: $msg"
@@ -262,18 +265,31 @@ class MainActivity : ComponentActivity() {
                     else -> null to "오류 $code: ${msg.take(160)}"
                 }
             }
-            val j = JSONObject(txt)
-            val cand = j.optJSONArray("candidates")?.optJSONObject(0)
-                ?: return null to "응답이 비어 있어요"
-            val parts = cand.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
             val sb = StringBuilder()
-            for (k in 0 until parts.length()) {
-                val p = parts.getJSONObject(k)
-                if (p.optBoolean("thought", false)) continue
-                sb.append(p.optString("text"))
+            var firstSent = false
+            var finish = ""
+            c.inputStream.bufferedReader(Charsets.UTF_8).use { rd ->
+                while (true) {
+                    val line = rd.readLine() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val j = try { JSONObject(line.substring(5).trim()) } catch (e: Exception) { continue }
+                    val cand = j.optJSONArray("candidates")?.optJSONObject(0) ?: continue
+                    if (cand.has("finishReason")) finish = cand.optString("finishReason")
+                    val parts = cand.optJSONObject("content")?.optJSONArray("parts") ?: continue
+                    for (k in 0 until parts.length()) {
+                        val p = parts.getJSONObject(k)
+                        if (p.optBoolean("thought", false)) continue
+                        sb.append(p.optString("text"))
+                    }
+                    if (!firstSent) {
+                        val t = sb.toString().trimStart()
+                        val nl = t.indexOf('\n')
+                        if (nl > 0) { firstSent = true; callJs("onChatPart", t.substring(0, nl), null) }
+                    }
+                }
             }
             val out = sb.toString().trim()
-            return if (out.isEmpty()) null to "응답이 비어 있어요 (${cand.optString("finishReason")})" else out to null
+            return if (out.isEmpty()) null to "응답이 비어 있어요 ($finish)" else out to null
         } catch (e: IOException) {
             return null to "net: ${e.message}"
         } finally { c.disconnect() }
