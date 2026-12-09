@@ -47,7 +47,7 @@ function autoPy(z) { let out = [], buf = ''; for (const c of z) { if (P.HZ.test(
 
 const DECKS = {
   phr: { n: '회화 문장', d: `상황별 ${PHR.length}문장 · 한국어를 보고 중국어로 말하기` },
-  voc: { n: '핵심 단어', d: `HSK 1~3급 ${VOC.length}단어 · 뜻 보고 떠올리기` },
+  voc: { n: '핵심 단어', d: `HSK 1~6급 ${VOC.length}단어 · 뜻 보고 떠올리기` },
   dlg: { n: '대화 레슨', d: '끝낸 회화 레슨의 대화 문장 · 레슨 탭에서 레슨을 끝내면 들어와요' },
   gram: { n: '문법 포인트', d: '끝낸 문법 레슨의 연습 문제 · 간격을 두고 다시 나와요' },
   my: { n: '내 카드', d: '직접 추가한 문장·단어 · 내 카드 탭에서 만들 수 있어요' }
@@ -217,7 +217,7 @@ function vToday() {
   <div class="card"><div class="chart">${days.map(([d, n], i) => `<div class="${i === 6 ? 'today' : ''}"><em>${n || ''}</em><i style="height:${n / max * 100}%"></i><span>${'일월화수목금토'[d.getDay()]}</span></div>`).join('')}</div></div>
   <h2>덱</h2>
   ${Object.entries(DECKS).map(([k, d]) => { const ids = deckIds(k), seen = ids.filter(id => S.cards[id]).length; return `<div class="card deck"><div class="t"><b>${d.n}</b><span class="c">${seen}/${ids.length}</span><div class="mut">${d.d}</div><div class="bar"><i style="width:${ids.length ? seen / ids.length * 100 : 0}%"></i></div></div><label class="toggle"><input type="checkbox" data-c="deck" value="${k}" ${S.decks[k] ? 'checked' : ''}><i></i></label></div>`; }).join('')}
-  <p class="mut small" style="text-align:center">단어·문법 범위: HSK 3.0(2025 개정 「국제중국어교육 중국어수준등급표준」) 1~3급</p>`;
+  <p class="mut small" style="text-align:center">단어·문법 범위: HSK 3.0(2025 개정 「국제중국어교육 중국어수준등급표준」) 1~6급</p>`;
   return {
     html, act: {
       study: () => push(vStudy()),
@@ -413,7 +413,7 @@ function vPractice() {
     html: `<button class="card" style="width:100%;text-align:left;color:var(--tx);font-family:inherit" data-a="lt"><b style="font-size:20px">📋 레벨테스트</b><div class="mut">회화·문법·단어 실력을 HSK 1~6급과 관광통역안내사 기준으로 판정해요${S.lt && S.lt.v && S.lt.g && S.lt.t ? ` · 최근 종합 HSK ${ltOverall().hsk}급` : ''}</div></button>
       <button class="card" style="width:100%;text-align:left;color:var(--tx);font-family:inherit" data-a="call"><b style="font-size:20px">📞 전화중국어</b><div class="mut">정한 시간에 AI 선생님이 전화를 걸어 와요. 끊을 때까지 중국어로 자유롭게 대화해요${S.set.call.on ? ` · ${callSummary()}` : ''}</div></button>
       <h2>문제 풀기</h2><div class="grid">
-      ${T('level', '레벨 문제', 'HSK 1·2·3 · 문법·회화 · 매번 새로 섞어요')}
+      ${T('level', '레벨 문제', 'HSK 1~6급 · 문법·회화 · 매번 새로 섞어요')}
       ${T('order', '문장 조립', '단어 블록으로 어순 맞추기 · 10문제')}
       ${T('dict', '듣기 · 받아쓰기', '원어민 음성으로 듣고 한자나 병음으로 쓰기')}
       ${T('word', '단어 무작위', 'HSK 단어 뜻·한자 고르기')}</div>
@@ -422,7 +422,7 @@ function vPractice() {
       ${T('shadow', '따라 말하기', '듣고 따라 말하면 🎤 음성 인식으로 점수')}
       ${T('role', '상황 롤플레이', '대화 속 한 역할을 맡아 직접 말하기')}
       ${T('compose', '작문 · 비교', '한국어 보고 중국어로 써서 모범 답과 비교')}</div>
-      <h2>점검</h2><div class="grid">${T('weak', '약점 지도', '주제별·성조별 정답률 · 약한 칸 바로 연습')}${T('vlist', '단어장', `HSK 1~3급 ${VOC.length}단어 찾아보기·듣기`)}</div>`,
+      <h2>점검</h2><div class="grid">${T('weak', '약점 지도', '주제별·성조별 정답률 · 약한 칸 바로 연습')}${T('vlist', '단어장', `HSK 1~6급 ${VOC.length}단어 찾아보기·듣기`)}</div>`,
     act: {
       lt: () => push(vLTHome), call: () => push(vCallHome),
       level: () => push(vLevel), order: () => push(vPickLv('문장 조립', lv => buildQs(PHR.map((v, i) => ({ id: `po${i}`, v, i })).filter(x => !lv || x.v.lv === lv).map(x => ({ id: x.id, mk: () => qOrder(x.v, x.id, x.v.t) })), 10))),
@@ -450,14 +450,14 @@ function toneQs(lv) {
   });
 }
 function vPickLv(title, mk) {
-  return () => ({ html: `${BACK}<h2>${esc(title)}</h2><div class="list">${[[0, '전체'], [1, 'HSK 1급'], [2, 'HSK 2급'], [3, 'HSK 3급']].map(([v, l]) => `<button class="li" data-a="go" data-v="${v}"><span class="t">${l}</span><span class="r">10문제 ›</span></button>`).join('')}</div>`, act: { go: v => { const qs = mk(+v); if (!qs.length) { toast('문제가 없어요'); return; } stack[stack.length - 1] = vQuiz(title, qs); render(); } } });
+  return () => ({ html: `${BACK}<h2>${esc(title)}</h2><div class="list">${[[0, '전체'], ...[1, 2, 3, 4, 5, 6].map(n => [n, `HSK ${n}급`])].map(([v, l]) => `<button class="li" data-a="go" data-v="${v}"><span class="t">${l}</span><span class="r">10문제 ›</span></button>`).join('')}</div>`, act: { go: v => { const qs = mk(+v); if (!qs.length) { toast('문제가 없어요'); return; } stack[stack.length - 1] = vQuiz(title, qs); render(); } } });
 }
 function vLevel() {
   const tps = levelTopics(PR.lv);
   const cnt = GRM.filter(g => g.lv === PR.lv).reduce((a, g) => a + g.Q.length, 0) + DLG.filter(d => d.lv === PR.lv).reduce((a, d) => a + d.L.length - 1, 0);
   return {
     html: `${BACK}<h2>레벨 문제</h2><p class="mut">HSK 3.0 등급 기준(2025 개정)에 맞춘 문법·회화 문제예요. 문법 문제은행과 회화 문장·대화로 매번 새로 만든 문제가 섞여 나오고, 틀린 문제와 오래 안 본 문제가 더 자주 나와요.</p>
-    <h2>레벨</h2>${segHTML('lv', [[1, 'HSK 1'], [2, 'HSK 2'], [3, 'HSK 3']], PR.lv)}
+    <h2>레벨</h2>${segHTML('lv', [1, 2, 3, 4, 5, 6].map(n => [n, n + '급']), PR.lv)}
     <h2>유형</h2>${segHTML('type', [['all', '전체'], ['gram', '문법'], ['talk', '회화']], PR.type)}
     <h2>출제 방식</h2>${segHTML('mode', [['mix', '섞기'], ['gen', '매번 생성'], ['bank', '문제은행']], PR.mode)}
     <p class="mut small">매번 생성: 회화 문장으로 빈칸·뜻·어순 문제를 새로 만들어요. 문제은행: 문법 ${GRM.filter(g => g.lv === PR.lv).length}과의 고정 문제와 대화 이해 문제 (HSK ${PR.lv}: ${cnt}개).</p>
@@ -552,7 +552,7 @@ function vWeak() {
     <div class="heat" style="margin-top:8px;grid-template-columns:auto repeat(4,1fr)"><div class="h">한 글자</div>${keys.map(k => cell(k)).join('')}</div></div>
     <button class="btn sec" data-a="tone">성조 연습 10문제</button>`,
     act: {
-      weak: () => { const weakT = rows.filter(r => r[1] < .85).slice(0, 5).map(r => r[0]); const C = [1, 2, 3].flatMap(lv => weakT.flatMap(t => levelPool(lv, 'all', 'mix', t))); const qs = buildQs(C, 10); if (!qs.length) return toast('약한 주제 문제가 없어요. 잘하고 있어요!'); push(vQuiz('약점 연습', qs)); },
+      weak: () => { const weakT = rows.filter(r => r[1] < .85).slice(0, 5).map(r => r[0]); const C = [1, 2, 3, 4, 5, 6].flatMap(lv => weakT.flatMap(t => levelPool(lv, 'all', 'mix', t))); const qs = buildQs(C, 10); if (!qs.length) return toast('약한 주제 문제가 없어요. 잘하고 있어요!'); push(vQuiz('약점 연습', qs)); },
       tone: () => push(vQuiz('성조 연습', toneQs(0)))
     }
   };
@@ -563,7 +563,7 @@ function vVocab() {
   const rows = () => VOC.filter(v => (!lv || v.lv === lv) && (!qy || v.z.includes(qy) || v.k.includes(qy) || P.plain(v.p).replace(/\s/g, '').includes(P.plain(qy).replace(/\s/g, '')))).slice(0, 300).map(v => `<button class="li" data-a="say" data-v="${esc(v.z)}"><span class="zh" style="font-size:21px;min-width:72px">${esc(v.z)}</span><span class="t"><span class="py">${pyHTML(v.p)}</span><div class="mut small">${esc(v.k)}</div></span><span class="r">${v.lv}급</span></button>`).join('');
   return function () {
     return {
-      html: `${BACK}<h2>단어장 · HSK 1~3급</h2>${segHTML('lv', [[0, '전체'], [1, '1급'], [2, '2급'], [3, '3급']], lv)}<input placeholder="찾기: 한자·병음·뜻" data-i="q" value="${esc(qy)}"><div class="list" id="vl" style="margin-top:10px">${rows()}</div>`,
+      html: `${BACK}<h2>단어장 · HSK 1~6급</h2>${segHTML('lv', [[0, '전체'], ...[1, 2, 3, 4, 5, 6].map(n => [n, n + '급'])], lv)}<input placeholder="찾기: 한자·병음·뜻" data-i="q" value="${esc(qy)}"><div class="list" id="vl" style="margin-top:10px">${rows()}</div>`,
       act: { lv: v => { lv = +v; render(); }, q: v => { qy = v.trim(); $('#vl').innerHTML = rows(); } }
     };
   };
@@ -574,7 +574,7 @@ let LS = 'd';
 function vLesson() {
   const isD = LS === 'd'; const L = isD ? DLG : GRM; const done = isD ? S.les.d : S.les.g;
   const nDone = L.filter((_, i) => done[i]).length; const nx = L.findIndex((_, i) => !done[i]);
-  const groups = [1, 2, 3].map(lv => [lv, L.map((x, i) => [x, i]).filter(([x]) => x.lv === lv)]).filter(g => g[1].length);
+  const groups = [1, 2, 3, 4, 5, 6].map(lv => [lv, L.map((x, i) => [x, i]).filter(([x]) => x.lv === lv)]).filter(g => g[1].length);
   return {
     html: `${segHTML('ls', [['d', '회화 레슨'], ['g', '문법 강좌']], LS)}
     <div style="margin:14px 2px 0"><b style="font-size:42px">${nDone}</b> <span class="mut">/ ${L.length} 레슨 완료</span></div><div class="bar"><i style="width:${nDone / L.length * 100}%"></i></div>
@@ -701,7 +701,7 @@ function vSettings() {
     <div class="row"><button class="btn sec" data-a="exp">백업 파일 저장</button><label class="btn sec" style="cursor:pointer">백업 불러오기<input type="file" accept=".json,application/json" data-c="imp" style="display:none"></label></div>
     <p class="mut small">학습 기록·내 카드·설정이 모두 들어 있어요. 앱을 지우기 전에 꼭 저장해 두세요.</p>
     <button class="btn ghost" data-a="reset">학습 기록 초기화</button>
-    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.0 · 단어·문법 범위 HSK 3.0 1~3급 · 회화는 상황별 실용 표현</p>`,
+    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.3 · 단어·문법 범위 HSK 3.0 1~6급 · 회화는 상황별 실용 표현</p>`,
     act: {
       newPerDay: v => { S.set.newPerDay = +v; save(); }, goal: v => { S.set.goal = +v; save(); }, dir: v => { S.set.dir = v; save(); }, py: v => { S.set.py = v; save(); },
       rate: v => { S.set.rate = +v; save(); TTS.speak('你好'); }, voice: v => { S.set.voice = v; save(); TTS.speak('你好，很高兴认识你！'); },

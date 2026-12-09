@@ -122,3 +122,52 @@ B|没去过，所以想去看看。|Méi qùguo, suǒyǐ xiǎng qù kànkan.|가
 A|听说那儿的面条特别好吃。|Tīngshuō nàr de miàntiáo tèbié hǎochī.|거기 국수가 특히 맛있대요.
 B|是吗？那我一定要尝尝。|Shì ma? Nà wǒ yídìng yào chángchang.|그래요? 그럼 꼭 먹어 봐야겠네요.
 A|祝你玩得开心！|Zhù nǐ wán de kāixīn!|즐겁게 놀다 와요!
+## 회사 면접|4|면접에서 경력과 장점 말하기
+A|请先简单介绍一下你自己。|Qǐng xiān jiǎndān jièshào yíxià nǐ zìjǐ.|먼저 간단히 자기소개를 해 주세요.
+B|您好，我叫金民秀，去年大学毕业，专业是中文。|Nín hǎo, wǒ jiào Jīn Mínxiù, qùnián dàxué bìyè, zhuānyè shì Zhōngwén.|안녕하세요, 저는 김민수이고 작년에 대학을 졸업했어요. 전공은 중국어예요.
+A|你有没有相关的工作经验？|Nǐ yǒu méiyǒu xiāngguān de gōngzuò jīngyàn?|관련 업무 경험이 있어요?
+B|有，我在一家旅行社实习过半年，负责接待中国游客。|Yǒu, wǒ zài yì jiā lǚxíngshè shíxí guo bàn nián, fùzé jiēdài Zhōngguó yóukè.|네, 여행사에서 반년 동안 인턴을 하면서 중국 관광객 응대를 맡았어요.
+A|你觉得自己最大的优点是什么？|Nǐ juéde zìjǐ zuì dà de yōudiǎn shì shénme?|본인의 가장 큰 장점은 뭐라고 생각해요?
+B|我做事很认真，也很积极，跟别人交流没有问题。|Wǒ zuòshì hěn rènzhēn, yě hěn jījí, gēn biérén jiāoliú méiyǒu wèntí.|일을 성실하고 적극적으로 하고, 다른 사람과 소통하는 데 문제가 없어요.
+A|好的，我们下周会通知你结果。|Hǎo de, wǒmen xià zhōu huì tōngzhī nǐ jiéguǒ.|좋아요, 다음 주에 결과를 알려 드릴게요.
+B|谢谢您给我这个机会！|Xièxie nín gěi wǒ zhège jīhuì!|기회를 주셔서 감사합니다!
+## 출장 일정 바꾸기|4|동료와 출장 일정을 조정하기
+A|小李，下周的出差计划有变化吗？|Xiǎo Lǐ, xià zhōu de chūchāi jìhuà yǒu biànhuà ma?|샤오리, 다음 주 출장 계획에 변동 있어요?
+B|有，客户那边希望把会议推迟到周四。|Yǒu, kèhù nàbiān xīwàng bǎ huìyì tuīchí dào zhōusì.|네, 고객 쪽에서 회의를 목요일로 미루고 싶대요.
+A|那机票和酒店都得重新安排了。|Nà jīpiào hé jiǔdiàn dōu děi chóngxīn ānpái le.|그럼 비행기표랑 호텔을 다 다시 잡아야겠네요.
+B|别担心，我已经联系了旅行社，他们说没问题。|Bié dānxīn, wǒ yǐjīng liánxì le lǚxíngshè, tāmen shuō méi wèntí.|걱정 마세요, 여행사에 이미 연락했는데 문제없대요.
+A|太好了。资料准备得怎么样了？|Tài hǎo le. Zīliào zhǔnbèi de zěnmeyàng le?|잘됐네요. 자료 준비는 어떻게 돼 가요?
+B|差不多了，今天加班就能做完。|Chàbuduō le, jīntiān jiābān jiù néng zuò wán.|거의 다 됐어요. 오늘 야근하면 끝낼 수 있어요.
+A|辛苦了，这次出差就由你负责吧。|Xīnkǔ le, zhè cì chūchāi jiù yóu nǐ fùzé ba.|수고했어요. 이번 출장은 당신이 맡아 줘요.
+## 관광객 안내|5|가이드가 관광객에게 일정과 주의사항 설명하기
+A|各位游客，欢迎来到景福宫！|Gèwèi yóukè, huānyíng láidào Jǐngfú Gōng!|관광객 여러분, 경복궁에 오신 걸 환영해요!
+B|导游，这里一共要参观多长时间？|Dǎoyóu, zhèlǐ yígòng yào cānguān duō cháng shíjiān?|가이드님, 여기는 모두 얼마나 둘러봐요?
+A|大概一个半小时。十一点在门口集合，请大家准时回来。|Dàgài yí ge bàn xiǎoshí. Shíyī diǎn zài ménkǒu jíhé, qǐng dàjiā zhǔnshí huílai.|한 시간 반 정도요. 열한 시에 입구에서 모이니 제시간에 돌아와 주세요.
+B|听说这里可以穿韩服拍照，是真的吗？|Tīngshuō zhèlǐ kěyǐ chuān Hánfú pāizhào, shì zhēn de ma?|여기서 한복 입고 사진 찍을 수 있다던데 정말이에요?
+A|是的，穿韩服的游客还可以免费参观。|Shì de, chuān Hánfú de yóukè hái kěyǐ miǎnfèi cānguān.|네, 한복을 입은 관광객은 무료로 관람할 수도 있어요.
+B|太有特色了！附近有什么地道的小吃吗？|Tài yǒu tèsè le! Fùjìn yǒu shénme dìdao de xiǎochī ma?|정말 특색 있네요! 근처에 현지 간식이 있어요?
+A|有，参观完以后我带大家去尝尝韩国的传统小吃。|Yǒu, cānguān wán yǐhòu wǒ dài dàjiā qù chángchang Hánguó de chuántǒng xiǎochī.|있어요. 관람이 끝나면 한국 전통 간식을 맛보러 모시고 갈게요.
+## 호텔 불만 처리|5|프런트에서 손님의 불만을 듣고 해결하기
+A|你好，我想投诉一下，我房间的空调坏了。|Nǐ hǎo, wǒ xiǎng tóusù yíxià, wǒ fángjiān de kōngtiáo huài le.|안녕하세요, 항의할 게 있는데 방 에어컨이 고장 났어요.
+B|非常抱歉，给您带来了不便。请问您的房间号是多少？|Fēicháng bàoqiàn, gěi nín dàilái le búbiàn. Qǐngwèn nín de fángjiān hào shì duōshao?|불편을 드려 정말 죄송합니다. 방 번호가 어떻게 되세요?
+A|八零六。昨天晚上热得我一直睡不着。|Bā líng liù. Zuótiān wǎnshang rè de wǒ yìzhí shuì bu zháo.|806호요. 어젯밤에 너무 더워서 계속 못 잤어요.
+B|我们马上派人去处理。如果今天修不好，可以给您换一个房间。|Wǒmen mǎshàng pài rén qù chǔlǐ. Rúguǒ jīntiān xiū bu hǎo, kěyǐ gěi nín huàn yí ge fángjiān.|바로 사람을 보내 처리할게요. 오늘 못 고치면 방을 바꿔 드릴게요.
+A|换房间也可以，但是最好是安静一点儿的。|Huàn fángjiān yě kěyǐ, dànshì zuìhǎo shì ānjìng yìdiǎnr de.|방을 바꿔도 괜찮지만 조용한 방이면 좋겠어요.
+B|没问题。为了表示歉意，我们还为您准备了免费早餐。|Méi wèntí. Wèile biǎoshì qiànyì, wǒmen hái wèi nín zhǔnbèi le miǎnfèi zǎocān.|알겠습니다. 사과의 뜻으로 무료 조식도 준비해 드렸어요.
+A|好吧，谢谢你们处理得这么及时。|Hǎo ba, xièxie nǐmen chǔlǐ de zhème jíshí.|좋아요, 이렇게 빨리 처리해 줘서 고마워요.
+## 가격 협상|6|거래처와 가격을 협상하기
+A|贵公司的报价我们已经仔细研究过了。|Guì gōngsī de bàojià wǒmen yǐjīng zǐxì yánjiū guo le.|귀사의 견적은 이미 꼼꼼히 검토했습니다.
+B|不知道您对这个价格有什么看法？|Bù zhīdào nín duì zhège jiàgé yǒu shénme kànfǎ?|이 가격에 대해 어떻게 생각하시는지요?
+A|说实话，比我们的预算高了百分之十左右。|Shuō shíhuà, bǐ wǒmen de yùsuàn gāo le bǎi fēn zhī shí zuǒyòu.|솔직히 저희 예산보다 10% 정도 높습니다.
+B|考虑到产品质量和售后服务，这个价格是比较合理的。|Kǎolǜ dào chǎnpǐn zhìliàng hé shòuhòu fúwù, zhège jiàgé shì bǐjiào hélǐ de.|품질과 사후 서비스를 생각하면 비교적 합리적인 가격입니다.
+A|如果订购量增加一倍，能不能再优惠一些？|Rúguǒ dìnggòu liàng zēngjiā yí bèi, néng bu néng zài yōuhuì yìxiē?|주문량을 두 배로 늘리면 더 할인해 주실 수 있나요?
+B|这个我需要跟总部协商一下，明天之前务必给您答复。|Zhège wǒ xūyào gēn zǒngbù xiéshāng yíxià, míngtiān zhīqián wùbì gěi nín dáfù.|본사와 협의해 보고 내일까지 꼭 답변 드리겠습니다.
+A|好的，希望这次合作能够顺利。|Hǎo de, xīwàng zhè cì hézuò nénggòu shùnlì.|좋습니다. 이번 협력이 순조롭길 바랍니다.
+## 관광통역 면접|6|관광통역안내사 면접 질문에 중국어로 답하기
+A|请你用中文介绍一下韩国的一个旅游景点。|Qǐng nǐ yòng Zhōngwén jièshào yíxià Hánguó de yí ge lǚyóu jǐngdiǎn.|중국어로 한국의 관광지 하나를 소개해 보세요.
+B|我想介绍庆州。庆州是新罗王朝的首都，被称为没有围墙的博物馆。|Wǒ xiǎng jièshào Qìngzhōu. Qìngzhōu shì Xīnluó wángcháo de shǒudū, bèi chēng wéi méiyǒu wéiqiáng de bówùguǎn.|경주를 소개하고 싶어요. 경주는 신라의 수도였고, '담 없는 박물관'이라고 불려요.
+A|那里有哪些值得参观的地方？|Nàlǐ yǒu nǎxiē zhíde cānguān de dìfang?|거기에 가 볼 만한 곳이 어디 있어요?
+B|佛国寺和石窟庵已被列入世界文化遗产，非常值得一看。|Fóguó Sì hé Shíkū Ān yǐ bèi liè rù shìjiè wénhuà yíchǎn, fēicháng zhíde yí kàn.|불국사와 석굴암은 세계문화유산이라 꼭 볼 만해요.
+A|如果游客对行程不满意，你会怎么处理？|Rúguǒ yóukè duì xíngchéng bù mǎnyì, nǐ huì zěnme chǔlǐ?|관광객이 일정에 불만이 있으면 어떻게 처리하겠어요?
+B|我会先冷静地听取他们的意见，然后在不影响整体安排的前提下妥善调整。|Wǒ huì xiān lěngjìng de tīngqǔ tāmen de yìjiàn, ránhòu zài bù yǐngxiǎng zhěngtǐ ānpái de qiántí xià tuǒshàn tiáozhěng.|먼저 침착하게 의견을 듣고, 전체 일정에 영향이 없는 선에서 적절히 조정하겠어요.
+A|很好，你的回答很有条理。|Hěn hǎo, nǐ de huídá hěn yǒu tiáolǐ.|좋아요, 답변이 아주 조리 있네요.

@@ -214,3 +214,84 @@
 我想换钱。|Wǒ xiǎng huàn qián.|환전하고 싶어요.
 我的行李丢了。|Wǒ de xíngli diū le.|제 짐을 잃어버렸어요.
 请帮我推荐一个好地方。|Qǐng bāng wǒ tuījiàn yí ge hǎo dìfang.|좋은 곳 하나 추천해 주세요.
+## 직장·업무|4
+这个项目下周一之前必须完成。|Zhège xiàngmù xià zhōuyī zhīqián bìxū wánchéng.|이 프로젝트는 다음 주 월요일 전에 끝내야 해요.
+我今天要加班，不能和你吃饭了。|Wǒ jīntiān yào jiābān, bù néng hé nǐ chīfàn le.|오늘 야근해야 해서 같이 밥 못 먹겠어요.
+会议推迟到下午三点了。|Huìyì tuīchí dào xiàwǔ sān diǎn le.|회의가 오후 세 시로 미뤄졌어요.
+这件事由我来负责。|Zhè jiàn shì yóu wǒ lái fùzé.|이 일은 제가 맡을게요.
+我下个月要去上海出差。|Wǒ xià ge yuè yào qù Shànghǎi chūchāi.|다음 달에 상하이로 출장 가요.
+麻烦你把资料发到我的邮箱。|Máfan nǐ bǎ zīliào fā dào wǒ de yóuxiāng.|자료를 제 메일로 보내 주세요.
+我们最好提前安排好时间。|Wǒmen zuìhǎo tíqián ānpái hǎo shíjiān.|미리 시간을 잡아 두는 게 좋겠어요.
+不好意思，打扰一下。|Bù hǎoyìsi, dǎrǎo yíxià.|죄송한데 잠시 실례할게요.
+## 의견·토론|4
+我同意你的看法。|Wǒ tóngyì nǐ de kànfǎ.|당신 생각에 동의해요.
+我的看法跟你不太一样。|Wǒ de kànfǎ gēn nǐ bú tài yíyàng.|제 생각은 좀 달라요.
+你到底是怎么想的？|Nǐ dàodǐ shì zěnme xiǎng de?|도대체 어떻게 생각하는 거예요?
+这个办法比较符合实际情况。|Zhège bànfǎ bǐjiào fúhé shíjì qíngkuàng.|이 방법이 실제 상황에 더 잘 맞아요.
+我觉得我们不应该放弃。|Wǒ juéde wǒmen bù yīnggāi fàngqì.|우리가 포기하면 안 된다고 생각해요.
+说实话，我有点儿紧张。|Shuō shíhuà, wǒ yǒudiǎnr jǐnzhāng.|솔직히 좀 긴장돼요.
+对不起，是我误会你了。|Duìbuqǐ, shì wǒ wùhuì nǐ le.|미안해요, 제가 오해했어요.
+无论怎么样，我都支持你。|Wúlùn zěnmeyàng, wǒ dōu zhīchí nǐ.|어떻게 되든 당신을 응원해요.
+## 문제 해결|4
+我的护照好像丢了，怎么办？|Wǒ de hùzhào hǎoxiàng diū le, zěnme bàn?|여권을 잃어버린 것 같아요, 어떡하죠?
+路上堵车，我可能会晚到十分钟。|Lùshang dǔchē, wǒ kěnéng huì wǎn dào shí fēnzhōng.|길이 막혀서 10분쯤 늦을 것 같아요.
+请问在哪儿可以办签证？|Qǐngwèn zài nǎr kěyǐ bàn qiānzhèng?|비자는 어디서 받을 수 있어요?
+这个问题我们一起想办法解决吧。|Zhège wèntí wǒmen yìqǐ xiǎng bànfǎ jiějué ba.|이 문제는 같이 방법을 찾아 해결해요.
+如果有什么问题，随时联系我。|Rúguǒ yǒu shénme wèntí, suíshí liánxì wǒ.|문제가 있으면 언제든지 연락 주세요.
+手机没电了，能借我充电器吗？|Shǒujī méi diàn le, néng jiè wǒ chōngdiànqì ma?|휴대폰 배터리가 없는데 충전기 좀 빌려줄래요?
+我已经跟他道过歉了。|Wǒ yǐjīng gēn tā dào guo qiàn le.|그에게 이미 사과했어요.
+这家店的东西都是免费送货的。|Zhè jiā diàn de dōngxi dōu shì miǎnfèi sònghuò de.|이 가게 물건은 다 무료 배송이에요.
+## 관광 안내|5
+欢迎大家来到首尔，我是今天的导游。|Huānyíng dàjiā láidào Shǒu'ěr, wǒ shì jīntiān de dǎoyóu.|여러분 서울에 오신 걸 환영해요, 저는 오늘의 가이드예요.
+景福宫是朝鲜王朝最有代表性的宫殿。|Jǐngfú Gōng shì Cháoxiǎn wángcháo zuì yǒu dàibiǎoxìng de gōngdiàn.|경복궁은 조선 왕조의 가장 대표적인 궁궐이에요.
+请大家跟紧我，不要单独行动。|Qǐng dàjiā gēn jǐn wǒ, bú yào dāndú xíngdòng.|저를 잘 따라오시고 혼자 다니지 마세요.
+我们在这里停留四十分钟。|Wǒmen zài zhèlǐ tíngliú sìshí fēnzhōng.|여기서 40분 머물 거예요.
+这里可以体验韩国的传统文化。|Zhèlǐ kěyǐ tǐyàn Hánguó de chuántǒng wénhuà.|여기서 한국의 전통문화를 체험할 수 있어요.
+集合时间是下午两点，请准时回来。|Jíhé shíjiān shì xiàwǔ liǎng diǎn, qǐng zhǔnshí huílai.|모이는 시간은 오후 두 시예요, 제시간에 돌아와 주세요.
+据说这座桥已经有五百多年的历史了。|Jùshuō zhè zuò qiáo yǐjīng yǒu wǔbǎi duō nián de lìshǐ le.|이 다리는 500년이 넘는 역사를 가졌다고 해요.
+拍照的时候请注意安全。|Pāizhào de shíhou qǐng zhùyì ānquán.|사진 찍을 때 안전에 주의하세요.
+## 사회·생활|5
+最近物价涨得太快了。|Zuìjìn wùjià zhǎng de tài kuài le.|요즘 물가가 너무 빨리 올라요.
+为了节省时间，我一般坐地铁上班。|Wèile jiéshěng shíjiān, wǒ yìbān zuò dìtiě shàngbān.|시간을 아끼려고 보통 지하철로 출근해요.
+工作和生活要保持平衡。|Gōngzuò hé shēnghuó yào bǎochí pínghéng.|일과 생활의 균형을 지켜야 해요.
+每个国家都有自己的风俗习惯。|Měi ge guójiā dōu yǒu zìjǐ de fēngsú xíguàn.|나라마다 고유한 풍속과 습관이 있어요.
+年轻人的消费观念变化很大。|Niánqīngrén de xiāofèi guānniàn biànhuà hěn dà.|젊은이들의 소비 관념이 많이 바뀌었어요.
+我建议你先确认一下时间。|Wǒ jiànyì nǐ xiān quèrèn yíxià shíjiān.|먼저 시간을 확인해 보길 권해요.
+这件事的后果很严重。|Zhè jiàn shì de hòuguǒ hěn yánzhòng.|이 일의 결과는 심각해요.
+我很怀念大学时候的生活。|Wǒ hěn huáiniàn dàxué shíhou de shēnghuó.|대학 시절 생활이 그리워요.
+## 불만·대응|5
+我想投诉一下房间的卫生问题。|Wǒ xiǎng tóusù yíxià fángjiān de wèishēng wèntí.|방 위생 문제로 항의하고 싶어요.
+给您带来不便，真的非常抱歉。|Gěi nín dàilái búbiàn, zhēn de fēicháng bàoqiàn.|불편을 드려 정말 죄송합니다.
+我们会尽快帮您处理。|Wǒmen huì jǐnkuài bāng nín chǔlǐ.|최대한 빨리 처리해 드릴게요.
+这个要求不太合理。|Zhège yāoqiú bú tài hélǐ.|이 요구는 별로 합리적이지 않아요.
+我们可以给您换一个房间。|Wǒmen kěyǐ gěi nín huàn yí ge fángjiān.|방을 바꿔 드릴 수 있어요.
+请您先冷静一下，听我解释。|Qǐng nín xiān lěngjìng yíxià, tīng wǒ jiěshì.|우선 진정하시고 제 설명을 들어 주세요.
+我们一定尽量满足您的要求。|Wǒmen yídìng jǐnliàng mǎnzú nín de yāoqiú.|요구를 최대한 들어 드리겠습니다.
+预订的时候我已经说明了。|Yùdìng de shíhou wǒ yǐjīng shuōmíng le.|예약할 때 이미 말씀드렸어요.
+## 비즈니스·협상|6
+关于价格，我们还可以再协商。|Guānyú jiàgé, wǒmen hái kěyǐ zài xiéshāng.|가격은 더 협의할 수 있어요.
+我们需要权衡一下利弊。|Wǒmen xūyào quánhéng yíxià lìbì.|득실을 따져 봐야 해요.
+请务必在本周内给我们答复。|Qǐng wùbì zài běn zhōu nèi gěi wǒmen dáfù.|이번 주 안에 꼭 답변 주세요.
+双方的合作是相辅相成的。|Shuāngfāng de hézuò shì xiāngfǔ xiāngchéng de.|양측의 협력은 서로를 보완해요.
+这次合作对我们意义深远。|Zhè cì hézuò duì wǒmen yìyì shēnyuǎn.|이번 협력은 우리에게 의미가 깊어요.
+如有疏忽之处，敬请谅解。|Rú yǒu shūhu zhī chù, jìng qǐng liàngjiě.|소홀한 점이 있었다면 양해 부탁드립니다.
+感谢贵公司的热情款待。|Gǎnxiè guì gōngsī de rèqíng kuǎndài.|귀사의 따뜻한 환대에 감사드립니다.
+我们会妥善处理这件事。|Wǒmen huì tuǒshàn chǔlǐ zhè jiàn shì.|이 일을 적절히 처리하겠습니다.
+## 통역 면접|6
+请您用中文介绍一下济州岛。|Qǐng nín yòng Zhōngwén jièshào yíxià Jìzhōu Dǎo.|중국어로 제주도를 소개해 주세요.
+济州岛以独特的自然景观而闻名。|Jìzhōu Dǎo yǐ dútè de zìrán jǐngguān ér wénmíng.|제주도는 독특한 자연경관으로 유명해요.
+如果游客在旅途中生病了，你会怎么处理？|Rúguǒ yóukè zài lǚtú zhōng shēngbìng le, nǐ huì zěnme chǔlǐ?|여행 중 관광객이 아프면 어떻게 하겠어요?
+我会先把游客送到附近的医院，再联系旅行社。|Wǒ huì xiān bǎ yóukè sòng dào fùjìn de yīyuàn, zài liánxì lǚxíngshè.|먼저 가까운 병원으로 모시고 여행사에 연락하겠어요.
+导游不仅要介绍景点，还要弘扬本国文化。|Dǎoyóu bùjǐn yào jièshào jǐngdiǎn, hái yào hóngyáng běn guó wénhuà.|가이드는 관광지 소개뿐 아니라 자국 문화도 알려야 해요.
+韩服体现了韩国人的审美和生活智慧。|Hánfú tǐxiàn le Hánguórén de shěnměi hé shēnghuó zhìhuì.|한복은 한국인의 미적 감각과 생활의 지혜를 보여 줘요.
+泡菜文化已被列入人类非物质文化遗产名录。|Pàocài wénhuà yǐ bèi liè rù rénlèi fēi wùzhì wénhuà yíchǎn mínglù.|김장 문화는 유네스코 인류무형문화유산에 올랐어요.
+我希望成为一名让游客满意的导游。|Wǒ xīwàng chéngwéi yì míng ràng yóukè mǎnyì de dǎoyóu.|관광객이 만족하는 가이드가 되고 싶어요.
+## 격식 표현|6
+首先，请允许我代表公司致辞。|Shǒuxiān, qǐng yǔnxǔ wǒ dàibiǎo gōngsī zhìcí.|먼저 회사를 대표해 인사말을 드리겠습니다.
+这次活动受到了各界的广泛瞩目。|Zhè cì huódòng shòudào le gèjiè de guǎngfàn zhǔmù.|이번 행사는 각계의 큰 주목을 받았어요.
+我们一直致力于提高服务质量。|Wǒmen yìzhí zhìlì yú tígāo fúwù zhìliàng.|저희는 서비스 품질 향상에 늘 힘써 왔어요.
+这家餐厅真是名副其实。|Zhè jiā cāntīng zhēn shì míngfùqíshí.|이 식당은 정말 명성 그대로예요.
+中国文化博大精深，值得慢慢领略。|Zhōngguó wénhuà bódà jīngshēn, zhíde mànmàn lǐnglüè.|중국 문화는 넓고 깊어서 천천히 음미할 만해요.
+这一决定意味着双方关系进入了新阶段。|Zhè yí juédìng yìwèizhe shuāngfāng guānxi jìnrù le xīn jiēduàn.|이 결정은 양측 관계가 새 단계에 들어섰다는 뜻이에요.
+请大家遵守秩序，依次上车。|Qǐng dàjiā zūnshǒu zhìxù, yīcì shàngchē.|질서를 지켜 차례로 타 주세요.
+希望以此为契机，进一步加强交流。|Xīwàng yǐ cǐ wéi qìjī, jìnyíbù jiāqiáng jiāoliú.|이를 계기로 교류를 더 강화하길 바랍니다.
