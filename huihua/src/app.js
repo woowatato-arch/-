@@ -15,7 +15,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 const KEY = 'shuoba_v1';
 const DEF = {
   cards: {}, my: [], decks: { phr: true, voc: true, dlg: true, gram: true, my: true },
-  set: { newPerDay: 15, rate: 0.9, voice: '', goal: 30, remind: { on: false, t: '20:00' }, py: 'always', dir: 'ko2zh', call: { on: false, t: '21:00', days: [1, 2, 3, 4, 5], topic: 'free', lv: 3, model: 'gemini-3.1-flash-lite', ko: true } },
+  set: { newPerDay: 15, rate: 1, voice: '', goal: 30, remind: { on: false, t: '20:00' }, py: 'always', dir: 'ko2zh', call: { on: false, t: '21:00', days: [1, 2, 3, 4, 5], topic: 'free', lv: 6, model: 'gemini-3.1-flash-lite', ko: true } },
   log: {}, les: { d: {}, g: {} }, qs: {}, tp: {}, tone: {}, seq: 1
 };
 function load() {
@@ -24,6 +24,7 @@ function load() {
   for (const k in o) s[k] = (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign(s[k], o[k]) : o[k];
   s.set.remind = Object.assign({}, DEF.set.remind, s.set.remind);
   s.set.call = Object.assign({}, DEF.set.call, s.set.call);
+  if (!s.mig2) { s.mig2 = 1; if (s.set.rate === 0.9) s.set.rate = 1; if (s.set.call.lv === 3) s.set.call.lv = 6; }
   return s;
 }
 let S = load();
@@ -197,7 +198,7 @@ main.addEventListener('click', e => {
 main.addEventListener('change', e => { const b = e.target.closest('[data-c]'); if (b && A[b.dataset.c]) A[b.dataset.c](b.value, b, e); });
 main.addEventListener('input', e => { const b = e.target.closest('[data-i]'); if (b && A[b.dataset.i]) A[b.dataset.i](b.value, b, e); });
 const BACK = '<button class="back" data-a="back">← 돌아가기</button>';
-const SPEEDS = [[.6, '0.6'], [.75, '0.75'], [.9, '0.9'], [1, '1.0'], [1.15, '1.15']];
+const SPEEDS = [[.6, '0.6'], [.75, '0.75'], [.9, '0.9'], [1, '1.0'], [1.15, '1.15'], [1.3, '1.3']];
 const speedBar = () => `<div class="spd"><span class="mut small">🐢 말 속도</span><div class="seg sm">${SPEEDS.map(([v, l]) => `<button class="${Math.abs(v - S.set.rate) < .01 ? 'on' : ''}" data-a="spd" data-v="${v}">${l}×</button>`).join('')}</div><span class="mut small">🐇</span></div>`;
 const segHTML = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-a="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
 
@@ -688,7 +689,7 @@ function vSettings() {
     <div class="set"><span>카드 방향</span>${sel('dir', [['ko2zh', '한국어 → 중국어 (말하기)'], ['zh2ko', '중국어 → 한국어 (듣기·읽기)'], ['mix', '섞기']], S.set.dir)}</div>
     <div class="set"><span>병음 표시</span>${sel('py', [['always', '항상'], ['after', '정답 볼 때만'], ['hide', '숨기기']], S.set.py)}</div>
     <h2>중국어 목소리</h2>
-    <div class="set"><span>발음 속도</span>${sel('rate', [[.6, '아주 느리게'], [.75, '느리게'], [.9, '보통보다 살짝 느리게'], [1, '보통'], [1.15, '빠르게']], S.set.rate)}</div>
+    <div class="set"><span>발음 속도</span>${sel('rate', [[.6, '아주 느리게'], [.75, '느리게'], [.9, '살짝 느리게'], [1, '현지인 보통 (기본)'], [1.15, '현지인 빠르게'], [1.3, '아주 빠르게']], S.set.rate)}</div>
     <div class="set"><span>목소리</span>${sel('voice', [['', '기본 (중국 표준어)'], ...vs.map(v => [v.name, vname(v)])], S.set.voice)}</div>
     <button class="btn sec" data-a="test">🔊 미리 듣기 · 你好，很高兴认识你！</button>
     <p class="mut small">${vs.length ? `이 기기에서 쓸 수 있는 중국어 목소리 ${vs.length}개. 대만 목소리(zh-TW)는 번체 지역 발음이에요.` : '중국어 목소리를 찾는 중이에요. 소리가 안 나면 휴대폰 설정 → 일반 → 텍스트 음성 변환에서 Google 음성 엔진의 중국어(중국 본토) 음성 데이터를 내려받아 주세요.'} 음성 인식(🎤): ${STT.ok() ? '사용 가능' : '이 기기에서 사용할 수 없음'}</p>
@@ -701,7 +702,7 @@ function vSettings() {
     <div class="row"><button class="btn sec" data-a="exp">백업 파일 저장</button><label class="btn sec" style="cursor:pointer">백업 불러오기<input type="file" accept=".json,application/json" data-c="imp" style="display:none"></label></div>
     <p class="mut small">학습 기록·내 카드·설정이 모두 들어 있어요. 앱을 지우기 전에 꼭 저장해 두세요.</p>
     <button class="btn ghost" data-a="reset">학습 기록 초기화</button>
-    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.4 · 단어·문법 범위 HSK 3.0 1~6급 · 회화는 상황별 실용 표현</p>`,
+    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.5 · 단어·문법 범위 HSK 3.0 1~6급 · 회화는 상황별 실용 표현</p>`,
     act: {
       newPerDay: v => { S.set.newPerDay = +v; save(); }, goal: v => { S.set.goal = +v; save(); }, dir: v => { S.set.dir = v; save(); }, py: v => { S.set.py = v; save(); },
       rate: v => { S.set.rate = +v; save(); TTS.speak('你好'); }, voice: v => { S.set.voice = v; save(); TTS.speak('你好，很高兴认识你！'); },
@@ -836,7 +837,7 @@ function callSystem() {
   return `你是「小林」，一位友好、有耐心的中文母语者，正在给一位韩国学生打电话，帮他练习中文口语。学生的中文水平大约是HSK ${c.lv}级。
 规则：
 - 这是电话聊天，只说自然的口语。每次只说一到三句短句，常常用一个问题让对话继续。
-- 用适合HSK ${c.lv}级的词汇和语法。学生听不懂或说“听不懂”时，换更简单的说法再说一遍。
+${c.lv >= 6 ? '- 学生在中国工作生活过多年，请像跟中国本地朋友打电话一样说话：用地道的口语、常用俗语和网络流行语，正常语速，不要刻意简化。学生说“听不懂”时再换个说法。' : `- 用适合HSK ${c.lv}级的词汇和语法。学生听不懂或说“听不懂”时，换更简单的说法再说一遍。`}
 - 学生的话来自语音识别，可能有错字或同音字，请按最合理的意思理解，不要指出识别错误。
 - 学生的句子有明显的语法或用词错误时，先自然地回应内容，再用一句话温和地告诉他更自然的说法，例如：“你也可以说：……”。
 - 学生用韩语说话或说“모르겠어요”时，用很简单的中文解释，必要时可以加一句简单的韩语帮助他。
