@@ -100,17 +100,6 @@ class PayRepository(context: Context) {
         tax = if (p.contains("tax_$ym")) p.getLong("tax_$ym", 0) else null,
     )
 
-    /** 급여 설정을 한 번이라도 저장했는지 */
-    fun hasSettings(): Boolean = listOf("base", "rate", "full", "family", "union", "otherOn").any { p.contains(it) }
-
-    /** 저장된 모든 달별 입력 */
-    fun allMonths(): Map<YearMonth, PayMonth> {
-        val re = Regex("^(full|other|tax)_(\\d{4}-\\d{2})$")
-        return p.all.keys.mapNotNull { re.find(it)?.groupValues?.get(2) }.toSet()
-            .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-            .associateWith { loadMonth(it) }
-    }
-
     fun saveMonth(ym: YearMonth, m: PayMonth) {
         val e = p.edit().putBoolean("full_$ym", m.full)
         if (m.other == null) e.remove("other_$ym") else e.putLong("other_$ym", m.other)

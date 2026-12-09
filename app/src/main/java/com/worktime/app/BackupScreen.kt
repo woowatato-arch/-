@@ -1,12 +1,6 @@
 package com.worktime.app
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -78,8 +72,6 @@ fun BackupScreen(vm: WorkViewModel) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AccountCard(vm) { toast(it) }
-
         Text("저장된 기록: ${vm.records.size}일", color = Color.Gray)
 
         BackupCard(
@@ -130,65 +122,6 @@ fun BackupScreen(vm: WorkViewModel) {
                 TextButton(onClick = { confirmRestore = false }) { Text("취소") }
             },
         )
-    }
-}
-
-/** Supabase 계정: 로그인하면 웹앱과 같은 기록을 씀 */
-@Composable
-private fun AccountCard(vm: WorkViewModel, toast: (String) -> Unit) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
-    var showPw by remember { mutableStateOf(false) }
-    val account = vm.account
-
-    Card(Modifier.fillMaxWidth(), border = BorderStroke(2.dp, AppBlue)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("계정 · 동기화", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (account == null) {
-                Text(
-                    "로그인하면 기록이 인터넷(Supabase)에 저장돼서 웹앱(PC)과 같은 기록을 볼 수 있어요. 폰을 바꿔도 다시 로그인하면 그대로예요.",
-                    style = MaterialTheme.typography.bodyMedium, color = Color.DarkGray,
-                )
-                OutlinedTextField(
-                    value = email, onValueChange = { email = it.trim() },
-                    label = { Text("이메일") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it },
-                    label = { Text("비밀번호 (6자 이상)") }, singleLine = true,
-                    visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = { TextButton(onClick = { showPw = !showPw }) { Text(if (showPw) "숨기기" else "보기") } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !vm.busy, onClick = {
-                        if (!email.contains('@')) { toast("이메일을 입력해 주세요"); return@Button }
-                        info = ""
-                        vm.signIn(email, password) { info = it; toast(it) }
-                    }) { Text("로그인") }
-                    OutlinedButton(enabled = !vm.busy, onClick = {
-                        if (!email.contains('@')) { toast("이메일을 입력해 주세요"); return@OutlinedButton }
-                        if (password.length < 6) { toast("비밀번호는 6자 이상이어야 해요"); return@OutlinedButton }
-                        vm.signUp(email, password) { info = it }
-                    }) { Text("처음이에요 (가입)") }
-                }
-                if (info.isNotBlank()) Text(info, color = AppBlue, fontWeight = FontWeight.Bold)
-            } else {
-                Text("로그인됨: $account", fontWeight = FontWeight.Bold, color = AppBlue)
-                Text("웹앱(PC)에서도 같은 이메일로 로그인하면 기록이 똑같이 보여요.", style = MaterialTheme.typography.bodyMedium, color = Color.DarkGray)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !vm.busy, onClick = { vm.sync(manual = true) }) { Text(if (vm.busy) "동기화 중…" else "지금 동기화") }
-                    OutlinedButton(onClick = {
-                        if (!vm.signOut()) toast("아직 서버로 못 보낸 기록이 있어요. 인터넷 연결 후 '지금 동기화'를 먼저 눌러 주세요")
-                    }) { Text("로그아웃") }
-                }
-            }
-            if (vm.syncMessage.isNotBlank()) Text(vm.syncMessage, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-        }
     }
 }
 

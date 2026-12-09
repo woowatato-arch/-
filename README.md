@@ -26,8 +26,8 @@
 - **연차**: 연차 탭에서 기초 연차와 월별 계획을 입력하고, 달력에 연차·반차로 입력한 날로 사용실적·잔여를 자동 계산해요.
 - **공휴일·휴가**: 달력에 2025~2027년 공휴일(대체공휴일·선거일 포함)이 빨간색으로 나와요. 연차·반차·여름휴가·겨울휴가·경조휴가를 고를 수 있고, 평일 공휴일과 휴가를 유급휴무일로 집계해요. 급여 탭에서 만근 여부를 자동으로 확인해 줘요.
 - **급여**: 이번 달 예상 급여(세전). 기본급 + 연장근무수당(연장시간 × 단가 × 1.5 12,003원) + 야간근로수당(야간시간 × 0.5 × 단가) + 만근수당(만근한 달) + 기타장려수당(받는 경우). 금액과 단가, 연장수당에 넣을 항목은 급여 화면의 설정에서 바꿀 수 있어요.
+- **사용법·공유**: 위쪽 '사용법' 버튼에 앱 설명서, '공유' 버튼으로 카카오톡/문자에 설치 주소와 설치 방법을 보냄 (설치 안내는 `.github/install-guide.md` → Releases `latest` 설명에 표시)
 - **백업**: CSV 내보내기(이번 달/전체, 엑셀에서 한글 정상 표시), JSON 백업 저장·복원.
-- **계정·동기화 (Supabase)**: 백업 탭에서 이메일로 가입·로그인하면 기록·급여 설정·연차가 Supabase에 저장돼요. 웹앱(https://woowatato-arch.github.io/-/)과 폰 앱이 같은 기록을 써요. 처음 로그인할 때 폰에만 있던 기록은 계정으로 옮겨지고, 인터넷이 끊겼을 때 저장한 기록은 연결되면 자동으로 보내져요.
 
 ## 빌드 방법
 1. Android Studio(Ladybug 이상)를 설치합니다.
@@ -41,17 +41,11 @@
 
 ## 요구 사항
 - Android 8.0(API 26) 이상
-- 로그인하지 않으면 기록은 휴대폰 내부에만 저장됩니다. 앱을 지우면 기록도 지워지니 로그인하거나 백업을 해두세요.
-
-## Supabase
-- 프로젝트: `shinyoung-worktime` (서울 리전, ref `qffuorrsmnhslmgcrfla`)
-- 표 `public.docs (user_id, id, data jsonb, updated_at)` — 행 보안(RLS)으로 각자 자기 문서만 읽고 씀
-- 문서 id: `m2026-12`(그달 기록 `{days:{"07":{b,es,x,p,pt,l,m}}}`), `settings`(급여 설정), `pay-2026-12`(달별 급여 입력), `leave`(연차 `{y:{"2026":{base,plan}}}`)
-- 접속 주소·공개 키: 안드로이드 `CloudSync.kt`의 `CloudConfig`, 웹앱 `SB_URL`·`SB_KEY` (공개 키라 코드에 있어도 괜찮아요. 데이터는 RLS로 보호)
+- 기록은 휴대폰 내부에 저장됩니다. 앱을 지우면 기록도 지워지니 백업을 해두세요.
 
 ## 저장소 구성
 - `app/` : 안드로이드 앱 (Kotlin + Jetpack Compose)
-- `web/index.html` : 같은 기능의 웹앱. main에 올리면 `.github/workflows/web-pages.yml`이 `gh-pages` 브랜치로 게시 → https://woowatato-arch.github.io/-/
+- `web/index.html` : 같은 기능의 웹앱 (claude.ai 아티팩트로 게시된 버전의 원본)
 - `.github/workflows/build-apk.yml` : main에 올리면 APK를 자동 빌드해 Releases의 `latest`에 `shinyoung-worktime.apk`로 올림 (web/, *.md만 바뀌면 빌드 안 함)
 
 ## 수정할 때

@@ -59,7 +59,6 @@ main{padding:14px max(3vw,10px)}
 .sun{color:var(--sun)}.sat{color:var(--sat)}
 .blank{height:84px}
 .hint{color:var(--mute);font-size:14px;margin:12px 4px 0}
-#acct .field{display:block;width:100%;margin-top:8px}#acctMsg b{color:var(--basec)}.status{cursor:pointer}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .tabs button{border:0;background:none;padding:10px 0 12px;font-size:13px;font-weight:600;color:var(--mute);min-height:58px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .tabs button[aria-selected=true]{color:light-dark(#1747a6,#9cc2ff)}
@@ -330,15 +329,6 @@ textarea.field{min-height:120px;font-size:13px}
   </section>
 
   <section id="vBackup" hidden class="stack-g">
-    <div class="card" id="acct"><h3>계정 · 동기화</h3>
-      <p id="acctMsg">로그인하면 기록이 인터넷(Supabase)에 저장돼서 휴대폰 앱과 PC에서 같은 기록을 볼 수 있어요.</p>
-      <form id="acctForm">
-        <input class="field" id="aEmail" type="email" autocomplete="email" placeholder="이메일" required>
-        <input class="field" id="aPw" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" minlength="6" required>
-        <div class="btns"><button class="btn pri" id="aLogin" type="submit">로그인</button><button class="btn" id="aSignup" type="button">처음이에요 (가입)</button></div>
-      </form>
-      <div id="acctIn" hidden><div class="btns"><button class="btn pri" id="aSync" type="button">지금 동기화</button><button class="btn del" id="aLogout" type="button">로그아웃</button></div></div>
-    </div>
     <div class="card"><h3>CSV 내보내기</h3><p>엑셀에서 열 수 있는 표 파일이에요. 합계와 항목별 횟수가 함께 들어가요.</p>
       <div class="btns"><button class="btn pri" id="csvMonth"></button><button class="btn" id="csvAll">전체 기록</button></div></div>
     <div class="card"><h3>백업 파일 저장</h3><p>모든 기록을 JSON 파일로 저장해요. 안드로이드 앱 버전과 같은 형식이라 서로 옮길 수 있어요.</p>
@@ -391,7 +381,6 @@ textarea.field{min-height:120px;font-size:13px}
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 {
 // 표지 화면: 2.5초 뒤 또는 누르면 닫힘
@@ -536,7 +525,7 @@ function saveLocal(){try{localStorage.setItem('worktime',JSON.stringify(recs))}c
 function persist(ym){
   const days={};for(const [k,r] of inMonth(ym))days[k.slice(8)]=r;
   const run=async()=>{if(store){await store.doc('m'+ym).set({days})}else saveLocal()};
-  queues[ym]=(queues[ym]||Promise.resolve()).then(run).catch(e=>{if(e&&e.code==='offline')return;toast(e&&e.code==='quota_exceeded'?'저장 공간이 가득 찼어요':'저장에 실패했어요. 다시 시도해 주세요')});
+  queues[ym]=(queues[ym]||Promise.resolve()).then(run).catch(e=>{toast(e&&e.code==='quota_exceeded'?'저장 공간이 가득 찼어요':'저장에 실패했어요. 다시 시도해 주세요')});
 }
 
 // 편집 시트 (버튼을 누르면 바로 저장)
@@ -592,12 +581,11 @@ function toCsv(list){let s='﻿날짜,요일,근무지역,휴일·휴가,기본�
   const x=summary(list);s+='\n합계,,,,'+fn(x.base)+',,'+fn(x.extra)+','+fn(x.total)+',\n';
   TYPES.filter(t=>!t.old||x.c[t.k]).forEach(t=>s+=t.label+',,,,,'+x.c[t.k]+'회,'+fn(x.hh[t.k])+',,\n');
   s+='\n근무지역,일수,시간\n';locStats(list).forEach(([n,d,h])=>s+=q(n)+','+d+','+fn(h)+'\n');return s}
-function toJson(){return JSON.stringify({app:'WorkTime',version:1,records:Object.entries(recs).sort().map(([k,r])=>({date:k,base:r.b,extra:ES(r)[0]||null,extras:ES(r),extraHours:exH(r),addHours:r.x||0,loc:r.p||null,locText:r.pt||'',leave:r.l||null,memo:r.m})),leave:leaveData,pay},null,2)}
+function toJson(){return JSON.stringify({app:'WorkTime',version:1,records:Object.entries(recs).sort().map(([k,r])=>({date:k,base:r.b,extra:ES(r)[0]||null,extras:ES(r),extraHours:exH(r),addHours:r.x||0,loc:r.p||null,locText:r.pt||'',leave:r.l||null,memo:r.m})),leave:leaveData},null,2)}
 let dl=null;
 async function offer(filename,data){
   if(dl){try{await dl.save({filename,data});toast('파일을 저장했어요');return}
     catch(e){if(e&&e.code==='declined')return;if(e&&e.code==='rate_limited'){toast('잠시 후 다시 눌러 주세요');return}}}
-  if(!dl){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('파일을 저장했어요');return}catch(e){}}
   $('copyTitle').textContent=filename;$('copyText').value=data.replace(/^﻿/,'');$('copyBox').hidden=false;$('copyBox').scrollIntoView({behavior:'smooth'})}
 $('csvMonth').onclick=()=>offer('근무시간_'+ymKey(Y,M)+'.csv',toCsv(inMonth(ymKey(Y,M))));
 $('csvAll').onclick=()=>offer('근무시간_전체.csv',toCsv(Object.entries(recs).sort()));
@@ -607,7 +595,6 @@ $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   try{const o=JSON.parse(await f.text());if(!Array.isArray(o.records))throw 0;const touched=new Set();let n=0;
     o.records.forEach(x=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date||''))return;recs[x.date]=clean({b:x.base,es:Array.isArray(x.extras)?x.extras:undefined,e:x.extra,x:x.addHours!=null?x.addHours:(x.extra==='EXTRA_OT'?x.extraHours:0),p:x.loc,pt:x.locText,l:x.leave,m:x.memo});touched.add(x.date.slice(0,7));n++});
     if(o.leave&&o.leave.y){leaveData=cleanLeave(o.leave);saveLeave()}
-    if(o.pay&&o.pay.s){pay.s=cleanS(o.pay.s);savePay('settings');for(const k in o.pay.m||{})if(/^\d{4}-\d{2}$/.test(k)){pay.m[k]=cleanM(o.pay.m[k]);savePay('pay-'+k)}}
     render();touched.forEach(persist);toast(n+'건의 기록을 불러왔어요')}
   catch(err){toast('올바른 백업 파일이 아니에요')}};
 
@@ -629,7 +616,7 @@ function cleanLeave(d){const o={y:{}};for(const yy in (d&&d.y)||{}){if(!/^\d{4}$
 let leaveT;
 function saveLeave(){clearTimeout(leaveT);leaveT=setTimeout(()=>{const body=JSON.parse(JSON.stringify(leaveData));
   const run=async()=>{if(store)await store.doc('leave').set(body);else{try{localStorage.setItem('worktime_leave',JSON.stringify(body))}catch(e){}}};
-  queues.leave=(queues.leave||Promise.resolve()).then(run).catch(e=>{if(!(e&&e.code==='offline'))toast('저장에 실패했어요')})},500)}
+  queues.leave=(queues.leave||Promise.resolve()).then(run).catch(()=>toast('저장에 실패했어요'))},500)}
 const ly=()=>leaveData.y[Y]||(leaveData.y[Y]={base:0,plan:{}});
 function renderLeave(){
   const L=ly();$('lTitle').textContent=Y+'년 연차';
@@ -754,7 +741,7 @@ const payTimers={};
 function savePay(id){clearTimeout(payTimers[id]);payTimers[id]=setTimeout(()=>{
   const body=id==='settings'?pay.s:(pay.m[id.slice(4)]||{full:true});
   const run=async()=>{if(store)await store.doc(id).set(JSON.parse(JSON.stringify(body)));else{try{localStorage.setItem('worktime_pay',JSON.stringify(pay))}catch(e){}}};
-  queues[id]=(queues[id]||Promise.resolve()).then(run).catch(e=>{if(!(e&&e.code==='offline'))toast('저장에 실패했어요')})},500)}
+  queues[id]=(queues[id]||Promise.resolve()).then(run).catch(()=>toast('저장에 실패했어요'))},500)}
 const bindNum=(id,f)=>$(id).addEventListener('input',()=>{f(num($(id).value));render()});
 bindNum('sBasePay',v=>{pay.s.base=v;savePay('settings')});
 bindNum('sRate',v=>{pay.s.rate=v;savePay('settings')});
@@ -777,105 +764,35 @@ $('otherOff').onclick=e=>{e.preventDefault();pay.s.otherOn=false;savePay('settin
 $('sIncl').onchange=e=>{const k=e.target.dataset.inc;if(!k)return;if(e.target.checked)delete pay.s.inc[k];else pay.s.inc[k]=false;savePay('settings');render()};
 try{const c=JSON.parse(localStorage.getItem('worktime_pay')||'null');if(c){pay.s=cleanS(c.s||{});for(const k in c.m||{})if(/^\d{4}-\d{2}$/.test(k))pay.m[k]=cleanM(c.m[k])}}catch(e){}
 
-// 시작: 이 기기 기록 먼저 보여주고, Supabase 계정 연결
+// 시작: 로컬 캐시 먼저 보여주고, 계정 저장소 연결
 try{const c=JSON.parse(localStorage.getItem('worktime')||'{}');for(const k in c)if(/^\d{4}-\d{2}-\d{2}$/.test(k))recs[k]=clean(c[k])}catch(e){}
 render();
-// ===== Supabase 계정 저장소 =====
-// 문서(docs 표): m2026-12 {days:{'07':기록}}, settings(급여 설정), pay-2026-12(달별 입력), leave(연차)
-const SB_URL='https://qffuorrsmnhslmgcrfla.supabase.co',SB_KEY='sb_publishable_b_5NbAS6SM4gfTNKu7xAQg_ptpnTRuV';
-const CACHE='worktime_sb_cache',DIRTY='worktime_sb_dirty';
-let sb=null,uid=null,pending=0,lastEdit=0,syncing=null;
-const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-const dirty=()=>{try{return new Set(JSON.parse(ls.get(DIRTY)||'[]'))}catch(e){return new Set()}};
-const setDirty=d=>{if(d.size)ls.set(DIRTY,JSON.stringify([...d]));else ls.del(DIRTY)};
-function saveCache(){if(uid)ls.set(CACHE,JSON.stringify({uid,recs,pay,leave:leaveData}))}
-function docBody(id){
-  if(id==='settings')return pay.s;
-  if(id==='leave')return leaveData;
-  if(id.startsWith('pay-'))return pay.m[id.slice(4)]||{full:true};
-  const days={};for(const [k,r] of inMonth(id.slice(1)))days[k.slice(8)]=r;return{days}}
-async function upsert(id,body){
-  const {error}=await sb.from('docs').upsert({user_id:uid,id,data:JSON.parse(JSON.stringify(body))},{onConflict:'user_id,id'});
-  if(error)throw error}
-function makeStore(){return{doc:id=>({set:async body=>{
-  lastEdit=Date.now();saveCache();pending++;
-  try{await upsert(id,body);const d=dirty();if(d.delete(id))setDirty(d)}
-  catch(e){const d=dirty();d.add(id);setDirty(d);setStatus('인터넷 연결이 안 돼 이 기기에 먼저 저장했어요 · 연결되면 자동으로 보내요');throw{code:'offline'}}
-  finally{pending--}}})}}
-// 저장 함수에 '방금 고침' 표시 (고치는 중에 서버 내용으로 덮어쓰지 않도록)
-{const p=persist,sp=savePay,sl=saveLeave;persist=ym=>{lastEdit=Date.now();if(uid)saveCache();p(ym)};savePay=id=>{lastEdit=Date.now();sp(id)};saveLeave=()=>{lastEdit=Date.now();sl()}}
-
-function setStatus(t){$('status').textContent=t}
-function readDocs(rows){const nr={},pm={};let ps=null,lv=null;
-  rows.forEach(d=>{const body=d.data||{};
-    if(d.id==='settings'){ps=cleanS(body);return}
-    if(d.id.startsWith('pay-')){pm[d.id.slice(4)]=cleanM(body);return}
-    if(d.id==='leave'){lv=cleanLeave(body);return}
-    if(!/^m\d{4}-\d{2}$/.test(d.id))return;const ym=d.id.slice(1),days=body.days||{};for(const dd in days)if(/^\d{2}$/.test(dd))nr[ym+'-'+dd]=clean(days[dd])});
-  return{nr,pm,ps,lv}}
-// 로그인 전에 이 기기에만 저장했던 기록을 계정으로 옮김 (계정에 없는 날짜만)
-function migrateLocal(r){const up=new Set();
-  try{const c=JSON.parse(ls.get('worktime')||'{}');for(const k in c)if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&!r.nr[k]){r.nr[k]=clean(c[k]);up.add('m'+k.slice(0,7))}}catch(e){}
-  try{const c=JSON.parse(ls.get('worktime_pay')||'null');if(c){if(!r.ps&&c.s){r.ps=cleanS(c.s);up.add('settings')}
-    for(const k in c.m||{})if(/^\d{4}-\d{2}$/.test(k)&&!r.pm[k]){r.pm[k]=cleanM(c.m[k]);up.add('pay-'+k)}}}catch(e){}
-  try{const c=JSON.parse(ls.get('worktime_leave')||'null');if(c&&!r.lv){r.lv=cleanLeave(c);up.add('leave')}}catch(e){}
-  return up}
-async function sync(quiet){
-  if(!uid)return;if(syncing)return syncing;
-  syncing=(async()=>{
-    try{
-      for(const id of dirty()){await upsert(id,docBody(id));const d=dirty();d.delete(id);setDirty(d)}
-      if(pending||Date.now()-lastEdit<4000)return;
-      const {data,error}=await sb.from('docs').select('id,data');if(error)throw error;
-      if(pending||Date.now()-lastEdit<4000)return;
-      const r=readDocs(data||[]);const up=migrateLocal(r);
-      recs=r.nr;if(r.ps)pay.s=r.ps;pay.m=Object.assign({},pay.m,r.pm);if(r.lv)leaveData=r.lv;
-      render();saveCache();
-      for(const id of up)await upsert(id,docBody(id));
-      ['worktime','worktime_pay','worktime_leave'].forEach(ls.del);
-      if(up.size)toast('이 기기에 있던 기록을 계정으로 옮겼어요');
-      setStatus('계정에 저장됨 · 휴대폰 앱과 PC에서 같은 기록');
-    }catch(e){if(!quiet||dirty().size)setStatus('서버에 연결하지 못했어요 · 이 기기에 저장해 두고 다시 보내요')}
-    finally{syncing=null}})();
-  return syncing}
-
-function showAcct(email){
-  $('acctForm').hidden=!!email;$('acctIn').hidden=!email;
-  if(email){$('acctMsg').innerHTML='';$('acctMsg').append('로그인됨: ');const b=document.createElement('b');b.textContent=email;$('acctMsg').append(b,' · 휴대폰 앱에서도 같은 이메일로 로그인하면 기록이 똑같이 보여요.');
-    $('storeNote').textContent='기록은 내 계정(Supabase)에 저장돼요. 다른 사람에게는 보이지 않아요.'}
-  else{$('acctMsg').textContent='로그인하면 기록이 인터넷(Supabase)에 저장돼서 휴대폰 앱과 PC에서 같은 기록을 볼 수 있어요.';
-    $('storeNote').textContent='지금은 이 브라우저에만 저장돼요. 로그인하거나 정기적으로 백업 파일을 저장해 두세요.'}}
-async function signedIn(user){
-  if(uid===user.id)return;uid=user.id;store=makeStore();showAcct(user.email||'');setStatus('계정에서 불러오는 중…');
-  try{const c=JSON.parse(ls.get(CACHE)||'null');if(c&&c.uid===uid){recs={};for(const k in c.recs||{})recs[k]=clean(c.recs[k]);
-    if(c.pay&&c.pay.s){pay.s=cleanS(c.pay.s);pay.m={};for(const k in c.pay.m||{})pay.m[k]=cleanM(c.pay.m[k])}if(c.leave)leaveData=cleanLeave(c.leave);render()}}catch(e){}
-  await sync(false)}
-function signedOut(){uid=null;store=null;showAcct('');setStatus('이 기기에만 저장돼요 · 백업 탭에서 로그인하면 폰·PC 동기화')}
-const authErr=e=>{const m=(e&&e.message)||'';
-  return /Invalid login/i.test(m)?'이메일 또는 비밀번호가 맞지 않아요':/not confirmed/i.test(m)?'가입 확인 메일의 링크를 먼저 눌러 주세요':/already registered/i.test(m)?'이미 가입된 이메일이에요. 로그인을 눌러 주세요':/Password/i.test(m)?'비밀번호는 6자 이상이어야 해요':/rate limit/i.test(m)?'잠시 후 다시 시도해 주세요':'연결하지 못했어요. 인터넷을 확인해 주세요'};
-$('acctForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;
-  const {error}=await sb.auth.signInWithPassword({email:$('aEmail').value.trim(),password:$('aPw').value});
-  if(error)toast(authErr(error));else $('aPw').value=''});
-$('aSignup').onclick=async()=>{if(!sb)return;const email=$('aEmail').value.trim(),password=$('aPw').value;
-  if(!/^\S+@\S+\.\S+$/.test(email)){toast('이메일을 입력해 주세요');$('aEmail').focus();return}
-  if(password.length<6){toast('비밀번호는 6자 이상이어야 해요');$('aPw').focus();return}
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
-  if(error){toast(authErr(error));return}
-  if(data.user&&Array.isArray(data.user.identities)&&!data.user.identities.length){$('acctMsg').textContent="이미 가입된 이메일이에요. '처음이에요'가 아니라 '로그인'을 눌러 주세요.";toast('이미 가입된 이메일이에요');return}
-  if(!data.session){$('acctMsg').textContent="확인 메일을 보냈어요(안 보이면 스팸함). ① 메일의 'Confirm your mail' 링크를 누르세요. 연결할 수 없다는 화면이 나와도 확인은 끝난 거예요. ② 여기로 돌아와 '로그인'을 누르세요.";toast('확인 메일을 보냈어요')}};
-$('aSync').onclick=async()=>{lastEdit=0;await sync(false);toast('동기화했어요')};
-$('aLogout').onclick=async()=>{if(dirty().size){await sync(true);if(dirty().size){toast('아직 서버로 못 보낸 기록이 있어요. 인터넷 연결 후 다시 눌러 주세요');return}}
-  await sb.auth.signOut();ls.del(CACHE);ls.del(DIRTY);location.reload()};
-$('status').onclick=()=>document.querySelector('.tabs [data-v=vBackup]').click();
-
 (async()=>{
+  let db=null,uid=null;
+  try{db=await window.claude?.use('db');const u=await window.claude?.use('user');uid=u?await u.id():null}catch(e){}
   try{dl=await window.claude?.use('downloads')}catch(e){}
-  if(!window.supabase){signedOut();setStatus('서버에 연결하지 못해 이 기기에만 저장돼요');return}
-  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>{if(s&&s.user)signedIn(s.user);else if(ev==='SIGNED_OUT'||ev==='INITIAL_SESSION')signedOut()},0)});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(true)});
-  window.addEventListener('online',()=>sync(true));
-  setInterval(()=>{if(!document.hidden)sync(true)},60000);
+  if(!db||!uid){$('status').textContent='이 기기에만 저장돼요 (로그인하면 계정에 저장)';$('storeNote').textContent='지금은 이 브라우저에만 저장돼요. 정기적으로 백업 파일을 저장해 두세요.';return}
+  store=db.collection('data/users/'+uid);
+  $('storeNote').textContent='기록은 내 Claude 계정에 저장돼서 휴대폰·PC 어디서 열어도 같아요. 다른 사람에게는 보이지 않아요.';
+  const timer=setTimeout(()=>{$('status').textContent='저장소에 연결하는 중… 잠시만 기다려 주세요'},10000);
+  let first=true;
+  store.onSnapshot(snap=>{
+    const nr={},pm={};let ps=null,lv=null;snap.docs.forEach(d=>{const body=d.data()||{};
+      if(d.id==='settings'){ps=cleanS(body);return}
+      if(d.id.startsWith('pay-')){pm[d.id.slice(4)]=cleanM(body);return}
+      if(d.id==='leave'){lv=cleanLeave(body);return}
+      if(!/^m\d{4}-\d{2}$/.test(d.id))return;const ym=d.id.slice(1),days=body.days||{};for(const dd in days)if(/^\d{2}$/.test(dd))nr[ym+'-'+dd]=clean(days[dd])});
+    const applyPay=()=>{if(ps)pay.s=ps;pay.m=Object.assign({},pay.m,pm);if(lv)leaveData=lv};
+    if(first&&!snap.metadata.fromCache){first=false;clearTimeout(timer);
+      // 처음 연결 시: 이 기기에만 있던 기록을 계정으로 옮김
+      const add=new Set();for(const k in recs)if(!nr[k]){nr[k]=recs[k];add.add(k.slice(0,7))}
+      const localPay=JSON.parse(JSON.stringify(pay));applyPay();
+      if(!ps&&localStorage.getItem('worktime_pay')){pay.s=localPay.s;savePay('settings')}
+      if(!lv&&localStorage.getItem('worktime_leave')){try{leaveData=cleanLeave(JSON.parse(localStorage.getItem('worktime_leave')));saveLeave()}catch(e){}}
+      for(const k in localPay.m)if(!pm[k]){pay.m[k]=localPay.m[k];savePay('pay-'+k)}
+      recs=nr;render();add.forEach(persist);try{localStorage.removeItem('worktime');localStorage.removeItem('worktime_pay');localStorage.removeItem('worktime_leave')}catch(e){}$('status').textContent='계정에 저장됨 · 어느 기기에서든 같은 기록';return}
+    if(!snap.metadata.fromCache){recs=nr;applyPay();render()}
+  },err=>{clearTimeout(timer);store=null;$('status').textContent='계정 저장소에 연결하지 못해 이 기기에만 저장돼요'});
 })();
 }
 </script>

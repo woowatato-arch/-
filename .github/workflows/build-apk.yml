@@ -50,7 +50,7 @@ jobs:
           gh release delete latest -y --cleanup-tag || true
           gh release create latest shinyoung-worktime.apk \
             --title "신영엘에스 근무기록 APK" \
-            --notes "휴대폰에서 shinyoung-worktime.apk 를 눌러 내려받아 설치하세요."
+            --notes-file .github/install-guide.md
 
       - name: Save APK to apk branch
         run: |
