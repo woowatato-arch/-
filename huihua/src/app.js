@@ -702,7 +702,7 @@ function vSettings() {
     <div class="row"><button class="btn sec" data-a="exp">백업 파일 저장</button><label class="btn sec" style="cursor:pointer">백업 불러오기<input type="file" accept=".json,application/json" data-c="imp" style="display:none"></label></div>
     <p class="mut small">학습 기록·내 카드·설정이 모두 들어 있어요. 앱을 지우기 전에 꼭 저장해 두세요.</p>
     <button class="btn ghost" data-a="reset">학습 기록 초기화</button>
-    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.10 · 단어·문법 범위 HSK 3.0 1~6급 · 회화는 상황별 실용 표현</p>`,
+    <p class="mut small" style="text-align:center;margin-top:20px">Shuō吧 v1.11 · 단어·문법 범위 HSK 3.0 1~6급 · 회화는 상황별 실용 표현</p>`,
     act: {
       newPerDay: v => { S.set.newPerDay = +v; save(); }, goal: v => { S.set.goal = +v; save(); }, dir: v => { S.set.dir = v; save(); }, py: v => { S.set.py = v; save(); },
       rate: v => { S.set.rate = +v; save(); TTS.speak('你好'); }, voice: v => { S.set.voice = v; save(); TTS.speak('你好，很高兴认识你！'); },

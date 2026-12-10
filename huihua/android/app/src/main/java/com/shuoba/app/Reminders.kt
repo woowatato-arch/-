@@ -291,7 +291,7 @@ class CallRingService : Service() {
             val am = ctx.getSystemService(android.media.AudioManager::class.java)
             val st = STREAM
             val cur = am.getStreamVolume(st); val max = am.getStreamMaxVolume(st)
-            val want = (max * 0.7).toInt().coerceAtLeast(1)
+            val want = max  // 울리는 동안은 최대 볼륨, 끝나면 원래대로
             if (cur < want) try { am.setStreamVolume(st, want, 0) } catch (e: Exception) { }
             try {
                 am.requestAudioFocus(android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -330,7 +330,8 @@ class CallRingService : Service() {
                         mp.isLooping = loop
                         mp.prepare()
                         mp.start()
-                        return Sound(mp, null).also { it.src = "MediaPlayer " + u.lastPathSegment }
+                        val fx = try { android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(1200); enabled = true } } catch (e: Exception) { null }
+                        return Sound(mp, null).also { it.src = "MediaPlayer " + u.lastPathSegment; it.fx = fx }
                     } catch (e: Exception) { errs.append(u.lastPathSegment).append(':').append(e.javaClass.simpleName).append(' '); mp.release() }
                 } catch (e: Exception) { }
             }
@@ -379,10 +380,12 @@ class CallDeclineReceiver : BroadcastReceiver() {
 
 class Sound(private val mp: MediaPlayer?, private val rt: android.media.Ringtone?, private val tg: android.media.ToneGenerator? = null) {
     var src = ""
+    var fx: android.media.audiofx.LoudnessEnhancer? = null
     var oldVol = -1
     var ctx: Context? = null
     fun stop() {
         ctx?.let { CallRingService.restore(it, oldVol) }; oldVol = -1
+        try { fx?.release() } catch (e: Exception) { }
         try { mp?.stop() } catch (e: Exception) { }
         try { mp?.release() } catch (e: Exception) { }
         try { rt?.stop() } catch (e: Exception) { }
