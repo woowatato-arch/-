@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     private var pageReady = false
     private var pendingCall: String? = null
     private var recog: SpeechRecognizer? = null
-    private var ringPlayer: android.media.MediaPlayer? = null
+    private var ringPlayer: Sound? = null
     private var vib: Vibrator? = null
     private val ui = Handler(Looper.getMainLooper())
     private val stopRing = Runnable { ringOff() }
@@ -178,7 +178,7 @@ class MainActivity : ComponentActivity() {
 
     private fun ringOff() {
         ui.removeCallbacks(stopRing)
-        try { ringPlayer?.stop(); ringPlayer?.release() } catch (e: Exception) { }
+        ringPlayer?.stop()
         ringPlayer = null
         try { vib?.cancel() } catch (e: Exception) { }
     }

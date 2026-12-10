@@ -28,7 +28,7 @@ import java.util.Calendar
 
 object Reminders {
     private const val PREF = "shuoba_reminder"
-    const val CHANNEL = "daily"
+    const val CHANNEL = "daily2"
 
     fun save(ctx: Context, on: Boolean, h: Int, m: Int, title: String, body: String) =
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
@@ -53,12 +53,23 @@ object Reminders {
             set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
-        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, c.timeInMillis, AlarmManager.INTERVAL_DAY, pi(ctx))
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi(ctx))
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi(ctx))
+        } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi(ctx)) }
     }
 
     fun show(ctx: Context, title: String?, body: String?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "매일 학습 알림", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "매일 학습 알림", NotificationManager.IMPORTANCE_HIGH).apply {
+            // 알람 볼륨으로 소리 내기 (무음·진동 모드에서도 들리게)
+            setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true)
+        })
+        try { nm.deleteNotificationChannel("daily") } catch (e: Exception) { }
         val p = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val t = title ?: p.getString("title", null) ?: "Shuō吧 · 오늘의 중국어"
         val b = body ?: p.getString("body", null) ?: "오늘도 소리 내어 말해 봐요!"
@@ -80,7 +91,10 @@ object Reminders {
 }
 
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) = Reminders.show(ctx, null, null)
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Reminders.show(ctx, null, null)
+        Reminders.schedule(ctx)
+    }
 }
 
 class BootReceiver : BroadcastReceiver() {
@@ -207,7 +221,7 @@ object CallSchedule {
 }
 
 class CallRingService : Service() {
-    private var player: MediaPlayer? = null
+    private var player: Sound? = null
     private var vib: Vibrator? = null
     private val ui = Handler(Looper.getMainLooper())
 
@@ -232,8 +246,7 @@ class CallRingService : Service() {
 
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
-        try { player?.stop() } catch (e: Exception) { }
-        try { player?.release() } catch (e: Exception) { }
+        player?.stop()
         player = null
         try { vib?.cancel() } catch (e: Exception) { }
         getSystemService(NotificationManager::class.java).cancel(CallSchedule.NOTI_ID)
@@ -241,22 +254,48 @@ class CallRingService : Service() {
     }
 
     companion object {
-        fun ringUri(ctx: Context): Uri =
-            RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        // 삼성 등에서 내 벨소리 파일을 직접 못 읽는 경우가 있어 여러 소리를 차례로 시도
+        private fun uris(ctx: Context): List<Uri> = listOfNotNull(
+            android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI,
+            android.provider.Settings.System.DEFAULT_RINGTONE_URI,
+            RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE),
+            android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
+        )
+
+        private val ALARM_ATTR: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
         // 알람 볼륨(USAGE_ALARM)으로 울려서 무음·진동 모드에서도 들리게
-        fun start(ctx: Context, loop: Boolean): MediaPlayer? = try {
-            MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                setDataSource(ctx, ringUri(ctx))
-                isLooping = loop
-                prepare()
-                start()
+        fun start(ctx: Context, loop: Boolean): Sound? {
+            for (u in uris(ctx)) {
+                try {
+                    val mp = MediaPlayer()
+                    try {
+                        mp.setAudioAttributes(ALARM_ATTR)
+                        mp.setDataSource(ctx, u)
+                        mp.isLooping = loop
+                        mp.prepare()
+                        mp.start()
+                        return Sound(mp, null)
+                    } catch (e: Exception) { mp.release() }
+                } catch (e: Exception) { }
             }
-        } catch (e: Exception) { null }
+            for (u in uris(ctx)) {
+                try {
+                    val r = RingtoneManager.getRingtone(ctx, u) ?: continue
+                    r.audioAttributes = ALARM_ATTR
+                    if (Build.VERSION.SDK_INT >= 28) r.isLooping = loop
+                    r.play()
+                    return Sound(null, r)
+                } catch (e: Exception) { }
+            }
+            return try {
+                val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+                tg.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 60000)
+                Sound(null, null, tg)
+            } catch (e: Exception) { null }
+        }
 
         fun vibrate(ctx: Context): Vibrator? = try {
             val v = ctx.getSystemService(Vibrator::class.java)
@@ -267,7 +306,7 @@ class CallRingService : Service() {
 
         fun playOnce(ctx: Context) {
             val p = start(ctx, true) ?: return
-            Handler(Looper.getMainLooper()).postDelayed({ try { p.stop(); p.release() } catch (e: Exception) { } }, 30000)
+            Handler(Looper.getMainLooper()).postDelayed({ p.stop() }, 30000)
         }
     }
 }
@@ -282,5 +321,14 @@ class CallReceiver : BroadcastReceiver() {
 class CallDeclineReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         CallSchedule.stop(ctx)
+    }
+}
+
+class Sound(private val mp: MediaPlayer?, private val rt: android.media.Ringtone?, private val tg: android.media.ToneGenerator? = null) {
+    fun stop() {
+        try { mp?.stop() } catch (e: Exception) { }
+        try { mp?.release() } catch (e: Exception) { }
+        try { rt?.stop() } catch (e: Exception) { }
+        try { tg?.stopTone(); tg?.release() } catch (e: Exception) { }
     }
 }
