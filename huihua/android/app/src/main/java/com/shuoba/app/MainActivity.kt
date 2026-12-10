@@ -166,7 +166,8 @@ class MainActivity : ComponentActivity() {
         i.removeExtra("call")
         pendingCall = mode
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        CallSchedule.stop(this)
+        // 벨이 울리는 중이면 서비스가 계속 울리게 두고, 받기를 누른 경우만 멈춤
+        if (mode == "answer" || !CallRingService.running) CallSchedule.stop(this)
     }
 
     private fun deliverCall() {
@@ -398,7 +399,8 @@ class MainActivity : ComponentActivity() {
         fun ring(on: Boolean) {
             runOnUiThread {
                 ringOff()
-                if (!on) return@runOnUiThread
+                if (!on) { CallSchedule.stop(this@MainActivity); return@runOnUiThread }
+                if (CallRingService.running) return@runOnUiThread
                 ringPlayer = CallRingService.start(this@MainActivity, true)
                 vib = CallRingService.vibrate(this@MainActivity)
                 ui.postDelayed(stopRing, 60000)
@@ -413,6 +415,9 @@ class MainActivity : ComponentActivity() {
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) runOnUiThread { askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
+
+        @JavascriptInterface
+        fun soundDiag(): String = getSharedPreferences("shuoba_call", MODE_PRIVATE).getString("diag", "") ?: ""
 
         @JavascriptInterface
         fun testCall() { CallSchedule.test(this@MainActivity, 10000) }

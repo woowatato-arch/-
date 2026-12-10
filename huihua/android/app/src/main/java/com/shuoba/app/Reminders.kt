@@ -228,6 +228,7 @@ class CallRingService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        running = true
         val n = CallSchedule.notification(this)
         try {
             ServiceCompat.startForeground(this, CallSchedule.NOTI_ID, n,
@@ -245,6 +246,7 @@ class CallRingService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         ui.removeCallbacksAndMessages(null)
         player?.stop()
         player = null
@@ -254,8 +256,11 @@ class CallRingService : Service() {
     }
 
     companion object {
+        @Volatile var running = false
+
         // 삼성 등에서 내 벨소리 파일을 직접 못 읽는 경우가 있어 여러 소리를 차례로 시도
         private fun uris(ctx: Context): List<Uri> = listOfNotNull(
+            Uri.parse("android.resource://" + ctx.packageName + "/" + R.raw.ring),
             android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI,
             android.provider.Settings.System.DEFAULT_RINGTONE_URI,
             RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM),
@@ -267,7 +272,44 @@ class CallRingService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
         // 알람 볼륨(USAGE_ALARM)으로 울려서 무음·진동 모드에서도 들리게
+        fun diag(ctx: Context, msg: String) {
+            ctx.getSharedPreferences("shuoba_call", Context.MODE_PRIVATE).edit().putString("diag", msg).apply()
+        }
+
+        // 알람 볼륨이 너무 작거나 0이면 잠깐 올렸다가 끝나면 되돌림
+        private fun boost(ctx: Context): Int {
+            val am = ctx.getSystemService(android.media.AudioManager::class.java)
+            val st = android.media.AudioManager.STREAM_ALARM
+            val cur = am.getStreamVolume(st); val max = am.getStreamMaxVolume(st)
+            val want = (max * 0.7).toInt().coerceAtLeast(1)
+            if (cur < want) try { am.setStreamVolume(st, want, 0) } catch (e: Exception) { }
+            try {
+                am.requestAudioFocus(android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(ALARM_ATTR).build())
+            } catch (e: Exception) { }
+            return cur
+        }
+
+        fun restore(ctx: Context, vol: Int) {
+            if (vol < 0) return
+            try { ctx.getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_ALARM, vol, 0) } catch (e: Exception) { }
+        }
+
         fun start(ctx: Context, loop: Boolean): Sound? {
+            val am = ctx.getSystemService(android.media.AudioManager::class.java)
+            val before = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+            val old = boost(ctx)
+            val after = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+            val info = "알람볼륨 ${before}→${after}/${am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)}, 벨소리볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_RING)}, 미디어볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}, 모드 ${am.ringerMode}"
+            val errs = StringBuilder()
+            val snd = start0(ctx, loop, errs)
+            snd?.oldVol = if (old != after) old else -1
+            diag(ctx, "${java.text.SimpleDateFormat("MM-dd HH:mm:ss").format(java.util.Date())} · ${snd?.src ?: "소리 재생 실패"} · $info${if (errs.isNotEmpty()) " · 오류: " + errs.toString().take(300) else ""}")
+            snd?.ctx = ctx.applicationContext
+            return snd
+        }
+
+        private fun start0(ctx: Context, loop: Boolean, errs: StringBuilder): Sound? {
             for (u in uris(ctx)) {
                 try {
                     val mp = MediaPlayer()
@@ -277,8 +319,8 @@ class CallRingService : Service() {
                         mp.isLooping = loop
                         mp.prepare()
                         mp.start()
-                        return Sound(mp, null)
-                    } catch (e: Exception) { mp.release() }
+                        return Sound(mp, null).also { it.src = "MediaPlayer " + u.lastPathSegment }
+                    } catch (e: Exception) { errs.append(u.lastPathSegment).append(':').append(e.javaClass.simpleName).append(' '); mp.release() }
                 } catch (e: Exception) { }
             }
             for (u in uris(ctx)) {
@@ -287,13 +329,13 @@ class CallRingService : Service() {
                     r.audioAttributes = ALARM_ATTR
                     if (Build.VERSION.SDK_INT >= 28) r.isLooping = loop
                     r.play()
-                    return Sound(null, r)
+                    return Sound(null, r).also { it.src = "Ringtone " + u.lastPathSegment }
                 } catch (e: Exception) { }
             }
             return try {
                 val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
                 tg.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 60000)
-                Sound(null, null, tg)
+                Sound(null, null, tg).also { it.src = "ToneGenerator" }
             } catch (e: Exception) { null }
         }
 
@@ -325,7 +367,11 @@ class CallDeclineReceiver : BroadcastReceiver() {
 }
 
 class Sound(private val mp: MediaPlayer?, private val rt: android.media.Ringtone?, private val tg: android.media.ToneGenerator? = null) {
+    var src = ""
+    var oldVol = -1
+    var ctx: Context? = null
     fun stop() {
+        ctx?.let { CallRingService.restore(it, oldVol) }; oldVol = -1
         try { mp?.stop() } catch (e: Exception) { }
         try { mp?.release() } catch (e: Exception) { }
         try { rt?.stop() } catch (e: Exception) { }
