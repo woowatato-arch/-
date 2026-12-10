@@ -1063,7 +1063,7 @@ function vCallHome() {
     }
   };
 }
-function chatErr(e) { return /^auth/.test(e) ? 'API 키를 확인해 주세요' : /^rate/.test(e) ? '오늘 무료 한도를 다 썼거나 너무 빨라요. 잠시 뒤에 다시 해 보세요' : /^net/.test(e) ? '인터넷 연결을 확인해 주세요' : e; }
+function chatErr(e) { return /^credit/.test(e) ? 'API 크레딧이 소진되었어요. aistudio.google.com 결제(Billing)에서 충전한 뒤 다시 사용해 주세요' : /^auth/.test(e) ? 'API 키를 확인해 주세요' : /^rate/.test(e) ? '오늘 무료 한도를 다 썼거나 너무 빨라요. 잠시 뒤에 다시 해 보세요' : /^net/.test(e) ? '인터넷 연결을 확인해 주세요' : e; }
 window.incomingCall = mode => { if (stack.length && stack[stack.length - 1]._call) return; tab = 'practice'; stack = []; startCall(mode || 'ring'); };
 function startCall(mode) {
   if (!getKey()) { toast('전화중국어 설정에서 무료 API 키를 먼저 넣어 주세요'); push(vCallHome); return; }

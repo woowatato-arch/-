@@ -263,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 val txt = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 val msg = try { JSONObject(txt).getJSONObject("error").optString("message") } catch (e: Exception) { txt.take(160) }
                 return when {
+                    code == 402 || Regex("credit|billing|prepa|insufficient|balance|quota", RegexOption.IGNORE_CASE).containsMatchIn(msg) -> null to "credit: $msg"
                     code == 401 || code == 403 || msg.contains("API key", true) || msg.contains("API_KEY", true) -> null to "auth: $msg"
                     code == 429 -> null to "rate: $msg"
                     else -> null to "오류 $code: ${msg.take(160)}"
