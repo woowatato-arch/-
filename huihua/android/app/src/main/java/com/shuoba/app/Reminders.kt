@@ -2,7 +2,18 @@ package com.shuoba.app
 
 import android.app.AlarmManager
 import android.app.Notification
+import android.app.Service
+import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import android.media.RingtoneManager
 import android.os.Build
 import android.app.NotificationChannel
@@ -130,20 +141,20 @@ object CallSchedule {
         }
     }
 
-    fun ring(ctx: Context) {
+    const val CH_SILENT = "call_ring2"
+
+    fun notification(ctx: Context): Notification {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val ch = NotificationChannel(CHANNEL, "전화중국어 수신", NotificationManager.IMPORTANCE_HIGH).apply {
+        // 소리·진동은 CallRingService가 알람 볼륨으로 직접 울리므로 채널 자체는 무음
+        val ch = NotificationChannel(CH_SILENT, "전화중국어 수신", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "정해진 시간에 샤오린이 전화를 걸어요"
-            setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            )
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 800, 1200, 800, 1200)
+            setSound(null, null)
+            enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setBypassDnd(true)
         }
         nm.createNotificationChannel(ch)
+        try { nm.deleteNotificationChannel(CHANNEL) } catch (e: Exception) { }
         fun act(mode: String, code: Int) = PendingIntent.getActivity(
             ctx, code,
             Intent(ctx, MainActivity::class.java).putExtra("call", mode)
@@ -154,7 +165,7 @@ object CallSchedule {
             ctx, 12, Intent(ctx, CallDeclineReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        return NotificationCompat.Builder(ctx, CH_SILENT)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("📞 小林 샤오린")
             .setContentText("중국어 전화가 왔어요. 받아 보세요!")
@@ -162,16 +173,102 @@ object CallSchedule {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setAutoCancel(true)
-            .setTimeoutAfter(60000)
             .setColor(0xFF86A8FF.toInt())
             .setContentIntent(act("ring", 10))
             .setFullScreenIntent(act("ring", 13), true)
             .addAction(0, "거절", decline)
             .addAction(0, "받기", act("answer", 11))
             .build()
-        n.flags = n.flags or Notification.FLAG_INSISTENT
-        try { NotificationManagerCompat.from(ctx).notify(NOTI_ID, n) } catch (e: SecurityException) { }
+    }
+
+    fun test(ctx: Context, delay: Long) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val p = PendingIntent.getBroadcast(ctx, 14, Intent(ctx, CallReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val show = PendingIntent.getActivity(ctx, 9, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        try { am.setAlarmClock(AlarmManager.AlarmClockInfo(System.currentTimeMillis() + delay, show), p) }
+        catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delay, p) }
+    }
+
+    fun ring(ctx: Context) {
+        try {
+            ContextCompat.startForegroundService(ctx, Intent(ctx, CallRingService::class.java))
+        } catch (e: Exception) {
+            // 서비스를 못 띄우면 알림만이라도 띄우고 소리는 별도로
+            try { NotificationManagerCompat.from(ctx).notify(NOTI_ID, notification(ctx)) } catch (x: SecurityException) { }
+            CallRingService.playOnce(ctx)
+        }
+    }
+
+    fun stop(ctx: Context) {
+        try { ctx.stopService(Intent(ctx, CallRingService::class.java)) } catch (e: Exception) { }
+        ctx.getSystemService(NotificationManager::class.java).cancel(NOTI_ID)
+    }
+}
+
+class CallRingService : Service() {
+    private var player: MediaPlayer? = null
+    private var vib: Vibrator? = null
+    private val ui = Handler(Looper.getMainLooper())
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val n = CallSchedule.notification(this)
+        try {
+            ServiceCompat.startForeground(this, CallSchedule.NOTI_ID, n,
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+        } catch (e: Exception) {
+            try { NotificationManagerCompat.from(this).notify(CallSchedule.NOTI_ID, n) } catch (x: SecurityException) { }
+        }
+        if (player == null) {
+            player = start(this, true)
+            vib = vibrate(this)
+        }
+        ui.removeCallbacksAndMessages(null)
+        ui.postDelayed({ stopSelf() }, 60000)
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        ui.removeCallbacksAndMessages(null)
+        try { player?.stop() } catch (e: Exception) { }
+        try { player?.release() } catch (e: Exception) { }
+        player = null
+        try { vib?.cancel() } catch (e: Exception) { }
+        getSystemService(NotificationManager::class.java).cancel(CallSchedule.NOTI_ID)
+        super.onDestroy()
+    }
+
+    companion object {
+        fun ringUri(ctx: Context): Uri =
+            RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getActualDefaultRingtoneUri(ctx, RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+
+        // 알람 볼륨(USAGE_ALARM)으로 울려서 무음·진동 모드에서도 들리게
+        fun start(ctx: Context, loop: Boolean): MediaPlayer? = try {
+            MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                setDataSource(ctx, ringUri(ctx))
+                isLooping = loop
+                prepare()
+                start()
+            }
+        } catch (e: Exception) { null }
+
+        fun vibrate(ctx: Context): Vibrator? = try {
+            val v = ctx.getSystemService(Vibrator::class.java)
+            v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 1200), 0),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            v
+        } catch (e: Exception) { null }
+
+        fun playOnce(ctx: Context) {
+            val p = start(ctx, true) ?: return
+            Handler(Looper.getMainLooper()).postDelayed({ try { p.stop(); p.release() } catch (e: Exception) { } }, 30000)
+        }
     }
 }
 
@@ -184,6 +281,6 @@ class CallReceiver : BroadcastReceiver() {
 
 class CallDeclineReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        ctx.getSystemService(NotificationManager::class.java).cancel(CallSchedule.NOTI_ID)
+        CallSchedule.stop(ctx)
     }
 }

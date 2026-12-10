@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     private var pageReady = false
     private var pendingCall: String? = null
     private var recog: SpeechRecognizer? = null
-    private var ringtone: Ringtone? = null
+    private var ringPlayer: android.media.MediaPlayer? = null
     private var vib: Vibrator? = null
     private val ui = Handler(Looper.getMainLooper())
     private val stopRing = Runnable { ringOff() }
@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
         i.removeExtra("call")
         pendingCall = mode
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        getSystemService(NotificationManager::class.java).cancel(CallSchedule.NOTI_ID)
+        CallSchedule.stop(this)
     }
 
     private fun deliverCall() {
@@ -178,8 +178,8 @@ class MainActivity : ComponentActivity() {
 
     private fun ringOff() {
         ui.removeCallbacks(stopRing)
-        try { ringtone?.stop() } catch (e: Exception) { }
-        ringtone = null
+        try { ringPlayer?.stop(); ringPlayer?.release() } catch (e: Exception) { }
+        ringPlayer = null
         try { vib?.cancel() } catch (e: Exception) { }
     }
 
@@ -399,21 +399,8 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 ringOff()
                 if (!on) return@runOnUiThread
-                try {
-                    val u = RingtoneManager.getActualDefaultRingtoneUri(this@MainActivity, RingtoneManager.TYPE_RINGTONE)
-                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                    val r = RingtoneManager.getRingtone(this@MainActivity, u)
-                    r?.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-                    if (Build.VERSION.SDK_INT >= 28) r?.isLooping = true
-                    r?.play()
-                    ringtone = r
-                } catch (e: Exception) { }
-                try {
-                    val v = getSystemService(Vibrator::class.java)
-                    v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 1200), 0))
-                    vib = v
-                } catch (e: Exception) { }
+                ringPlayer = CallRingService.start(this@MainActivity, true)
+                vib = CallRingService.vibrate(this@MainActivity)
                 ui.postDelayed(stopRing, 60000)
             }
         }
@@ -425,6 +412,25 @@ class MainActivity : ComponentActivity() {
             if (on && Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) runOnUiThread { askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+
+        @JavascriptInterface
+        fun testCall() { CallSchedule.test(this@MainActivity, 10000) }
+
+        @JavascriptInterface
+        fun batteryOk(): Boolean = try {
+            getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) { true }
+
+        @JavascriptInterface
+        fun openBattery() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (x: Exception) { }
+                }
+            }
         }
 
         @JavascriptInterface
