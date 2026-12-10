@@ -108,6 +108,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         setContentView(web)
+        // 앱을 쓰는 동안 화면이 꺼지지 않게 유지
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        web.keepScreenOn = true
         web.setBackgroundColor(0xFF0D1424.toInt())
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
