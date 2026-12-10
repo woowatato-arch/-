@@ -420,6 +420,17 @@ class MainActivity : ComponentActivity() {
         fun soundDiag(): String = getSharedPreferences("shuoba_call", MODE_PRIVATE).getString("diag", "") ?: ""
 
         @JavascriptInterface
+        fun soundTest(media: Boolean): String {
+            getSharedPreferences("shuoba_call", MODE_PRIVATE).edit().putBoolean("media", media).commit()
+            val snd = CallRingService.start(this@MainActivity, true)
+            ui.postDelayed({ snd?.stop() }, 3000)
+            return getSharedPreferences("shuoba_call", MODE_PRIVATE).getString("diag", "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun soundMedia(): Boolean = getSharedPreferences("shuoba_call", MODE_PRIVATE).getBoolean("media", false)
+
+        @JavascriptInterface
         fun testCall() { CallSchedule.test(this@MainActivity, 10000) }
 
         @JavascriptInterface

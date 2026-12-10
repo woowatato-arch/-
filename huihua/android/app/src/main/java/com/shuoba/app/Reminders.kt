@@ -268,8 +268,18 @@ class CallRingService : Service() {
             android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
         )
 
-        private val ALARM_ATTR: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+        private var ALARM_ATTR: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        private var STREAM = android.media.AudioManager.STREAM_ALARM
+
+        // 설정에서 '미디어 볼륨'을 고르면 음악과 같은 볼륨으로 울림
+        private fun pickStream(ctx: Context) {
+            val media = ctx.getSharedPreferences("shuoba_call", Context.MODE_PRIVATE).getBoolean("media", false)
+            STREAM = if (media) android.media.AudioManager.STREAM_MUSIC else android.media.AudioManager.STREAM_ALARM
+            ALARM_ATTR = AudioAttributes.Builder()
+                .setUsage(if (media) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM)
+                .setContentType(if (media) AudioAttributes.CONTENT_TYPE_MUSIC else AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        }
 
         // 알람 볼륨(USAGE_ALARM)으로 울려서 무음·진동 모드에서도 들리게
         fun diag(ctx: Context, msg: String) {
@@ -279,7 +289,7 @@ class CallRingService : Service() {
         // 알람 볼륨이 너무 작거나 0이면 잠깐 올렸다가 끝나면 되돌림
         private fun boost(ctx: Context): Int {
             val am = ctx.getSystemService(android.media.AudioManager::class.java)
-            val st = android.media.AudioManager.STREAM_ALARM
+            val st = STREAM
             val cur = am.getStreamVolume(st); val max = am.getStreamMaxVolume(st)
             val want = (max * 0.7).toInt().coerceAtLeast(1)
             if (cur < want) try { am.setStreamVolume(st, want, 0) } catch (e: Exception) { }
@@ -292,15 +302,16 @@ class CallRingService : Service() {
 
         fun restore(ctx: Context, vol: Int) {
             if (vol < 0) return
-            try { ctx.getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_ALARM, vol, 0) } catch (e: Exception) { }
+            try { ctx.getSystemService(android.media.AudioManager::class.java).setStreamVolume(STREAM, vol, 0) } catch (e: Exception) { }
         }
 
         fun start(ctx: Context, loop: Boolean): Sound? {
+            pickStream(ctx)
             val am = ctx.getSystemService(android.media.AudioManager::class.java)
-            val before = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
+            val before = am.getStreamVolume(STREAM)
             val old = boost(ctx)
-            val after = am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
-            val info = "알람볼륨 ${before}→${after}/${am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)}, 벨소리볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_RING)}, 미디어볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}, 모드 ${am.ringerMode}"
+            val after = am.getStreamVolume(STREAM)
+            val info = "${if (STREAM == android.media.AudioManager.STREAM_MUSIC) "미디어" else "알람"}볼륨 ${before}→${after}/${am.getStreamMaxVolume(STREAM)}, 알람볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_ALARM)}, 벨소리볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_RING)}, 미디어볼륨 ${am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)}, 모드 ${am.ringerMode}, 방해금지 ${ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter}"
             val errs = StringBuilder()
             val snd = start0(ctx, loop, errs)
             snd?.oldVol = if (old != after) old else -1
@@ -333,7 +344,7 @@ class CallRingService : Service() {
                 } catch (e: Exception) { }
             }
             return try {
-                val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+                val tg = android.media.ToneGenerator(STREAM, 100)
                 tg.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 60000)
                 Sound(null, null, tg).also { it.src = "ToneGenerator" }
             } catch (e: Exception) { null }
