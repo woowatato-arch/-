@@ -12,6 +12,7 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:
