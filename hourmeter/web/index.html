@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>운행시간 기록</title>
+<meta name="claude:search" content="장비 운행시간계(아워미터) 숫자를 출근과 퇴근 때 사진으로 기록하고 하루 운행시간을 계산하는 휴대폰용 앱. 사진을 찍으면 숫자를 읽어 주고, 직전 퇴근 숫자와 비교해 오늘 운행시간과 월 누적을 보여 준다. 결과를 문자나 카카오톡으로 보낼 수 있다. 주황색 헤더와 큰 숫자, 하단 탭(오늘·기록·설정) 구성.">
 <style>
 :root{--bg:#f4f1ec;--card:#fff;--ink:#1d1b18;--sub:#6b665e;--line:#e4ded4;--main:#d9480f;--main2:#fff0e6;--ok:#2b8a3e;--warn:#c92a2a;--blue:#1c63b8}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -130,7 +131,8 @@ tr.click{cursor:pointer}
   </div>
   <div class="card">
     <h2>백업</h2>
-    <div class="row"><button class="btn gray sm" id="bExport">내보내기</button><button class="btn gray sm" id="bImport">가져오기</button></div>
+    <div class="row"><button class="btn gray sm" id="bExport">내보내기(복사)</button><button class="btn gray sm" id="bImport">가져오기</button></div>
+    <textarea id="impTxt" placeholder="가져오기: 내보내기 했던 글을 여기에 붙여넣고 [가져오기]를 누르세요" style="width:100%;margin-top:8px;min-height:70px;font-size:14px;padding:10px;border:1px solid var(--line);border-radius:10px;font-family:inherit"></textarea>
     <div class="sub" style="margin-top:6px">기록은 이 휴대폰에만 저장돼요. 휴대폰을 바꿀 때 내보내기 글을 복사해 두세요.</div>
   </div>
   <div class="card help">
@@ -172,6 +174,7 @@ tr.click{cursor:pointer}
   <button class="btn gray sm hidden" id="bDel" style="margin-top:10px;color:var(--warn)">이 날 기록 지우기</button>
 </div></div>
 
+<div id="ask" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:15;padding:20px"><div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px"><p id="askT" style="font-size:16px;line-height:1.5;margin-bottom:14px;white-space:pre-wrap"></p><div class="row"><button class="btn gray sm" id="askNo">취소</button><button class="btn sm" id="askYes">확인</button></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -201,6 +204,7 @@ function sd(s){var d=pd(s);return (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getD
 function fmt(v){return v==null?'—':(st.set.dec?v.toFixed(1):String(Math.round(v)))}
 function fh(h){return (Math.round(h*10)/10).toFixed(1)+'시간'}
 function rnd(v){return Math.round(v*10)/10}
+function ask(t,yes){$('askT').textContent=t;$('ask').classList.remove('hidden');$('askYes').onclick=function(){$('ask').classList.add('hidden');yes()};$('askNo').onclick=function(){$('ask').classList.add('hidden')}}
 function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200)}
 
 /* 보이는 숫자 → 시간 */
@@ -326,8 +330,7 @@ $('bSave').onclick=function(){
   toast(mode==='start'?'출근 숫자 저장':'퇴근 숫자 저장');
 };
 $('bDel').onclick=function(){
-  if(!confirm(kd(curDay)+' 기록을 지울까요?'))return;
-  delete st.rec[curDay];save();closeSheet();renderToday();renderList();toast('지웠어요');
+  ask(kd(curDay)+' 기록을 지울까요?',function(){delete st.rec[curDay];save();closeSheet();renderToday();renderList();toast('지웠어요')});
 };
 
 /* 사진 → 축소 → 인식 */
@@ -395,7 +398,7 @@ function share(text){
 function copy(text){
   var done=function(){toast('복사했어요. 카톡에 붙여넣기 하세요')};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback()})}else fallback();
-  function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){prompt('복사해서 보내세요',text)}t.remove()}
+  function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('복사하지 못했어요')}t.remove()}
 }
 $('bSms').onclick=function(){if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요')}sendSms(message(curDay))};
 $('bShare').onclick=function(){share(message(curDay))};
@@ -443,18 +446,16 @@ $('bKeyTest').onclick=function(){
   toast('확인 중…');
   fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model),{headers:{'x-goog-api-key':key}})
    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);return j})})
-   .then(function(){alert('연결됐어요 ('+model+')')}).catch(function(e){alert('연결 실패: '+(e.message||e))});
+   .then(function(){ask('연결됐어요 ('+model+')',function(){})}).catch(function(e){ask('연결 실패: '+(e.message||e),function(){})});
 };
 $('bExport').onclick=function(){
   var t=JSON.stringify({rec:st.rec,dec:st.set.dec});
   copy(t);
 };
 $('bImport').onclick=function(){
-  var t=prompt('내보내기 했던 글을 붙여넣으세요');if(!t)return;
-  try{var o=JSON.parse(t);if(!o.rec)throw 0;
-    if(!confirm('지금 기록을 가져온 기록으로 바꿀까요?'))return;
-    st.rec=o.rec;if(o.dec!==undefined)st.set.dec=o.dec;save();renderAll();toast('가져왔어요');
-  }catch(e){alert('형식이 맞지 않아요')}
+  var t=($('impTxt').value||'').trim();if(!t){toast('아래 칸에 글을 붙여넣어 주세요');$('impTxt').focus();return}
+  var o;try{o=JSON.parse(t);if(!o.rec)throw 0}catch(e){toast('형식이 맞지 않아요');return}
+  ask('지금 기록을 가져온 기록으로 바꿀까요?',function(){st.rec=o.rec;if(o.dec!==undefined)st.set.dec=o.dec;save();$('impTxt').value='';renderAll();toast('가져왔어요')});
 };
 
 /* 탭 */
