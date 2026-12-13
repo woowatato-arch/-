@@ -7,7 +7,10 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -52,6 +55,7 @@ class BatteryBridge(private val ctx: Context) {
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var fileCb: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,9 +77,32 @@ class MainActivity : Activity() {
                 return try { startActivity(Intent(Intent.ACTION_VIEW, u)); true } catch (e: Exception) { true }
             }
         }
+        // 웹앱의 '파일 고르기'(아이패드 분석 파일 불러오기)
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                return try { startActivityForResult(Intent.createChooser(i, "파일 고르기"), 7); true }
+                catch (e: Exception) { fileCb = null; false }
+            }
+        }
         setContentView(web)
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req != 7) return
+        val out = mutableListOf<Uri>()
+        if (res == RESULT_OK && data != null) {
+            val c = data.clipData
+            if (c != null) for (k in 0 until c.itemCount) out.add(c.getItemAt(k).uri)
+            else data.data?.let { out.add(it) }
+        }
+        fileCb?.onReceiveValue(if (out.isEmpty()) null else out.toTypedArray()); fileCb = null
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
