@@ -1,0 +1,28 @@
+name: hourmeter-apk
+on:
+  push:
+    branches: [main]
+    paths: ['hourmeter/**', '.github/workflows/hourmeter-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Copy web app into assets
+        run: mkdir -p hourmeter/android/app/src/main/assets && cp hourmeter/web/index.html hourmeter/android/app/src/main/assets/index.html
+      - name: Build APK
+        working-directory: hourmeter/android
+        run: gradle assembleDebug --no-daemon
+      - run: cp hourmeter/android/app/build/outputs/apk/debug/app-debug.apk hourmeter.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hourmeter
+          name: 운행시간 기록 APK
+          files: hourmeter.apk

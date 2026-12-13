@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>운행시간 기록</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#1d1b18;--sub:#6b665e;--line:#e4ded4;--main:#d9480f;--main2:#fff0e6;--ok:#2b8a3e;--warn:#c92a2a;--blue:#1c63b8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:84px}
+header{background:var(--main);color:#fff;padding:16px 18px 14px}
+header h1{font-size:20px;font-weight:800}
+header p{font-size:13px;opacity:.85;margin-top:2px}
+main{padding:14px;max-width:520px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;color:var(--sub);font-weight:700;margin-bottom:10px}
+.big{font-size:34px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.mid{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.sub{font-size:13px;color:var(--sub)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:15px 10px;font-size:17px;font-weight:700;background:var(--main);color:#fff;font-family:inherit;cursor:pointer}
+.btn.line{background:#fff;color:var(--main);border:2px solid var(--main)}
+.btn.gray{background:#ece7df;color:var(--ink)}
+.btn.green{background:var(--ok)}
+.btn.blue{background:var(--blue)}
+.btn.sm{padding:10px 8px;font-size:15px}
+.btn:disabled{opacity:.45}
+.step{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.step b{font-size:22px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--main2);color:var(--main)}
+.tag.ok{background:#e6f4ea;color:var(--ok)}
+.result{background:var(--main2);border:2px solid var(--main);border-radius:16px;padding:16px;text-align:center;margin-bottom:12px}
+.result .big{color:var(--main)}
+.note{font-size:13px;padding:10px 12px;border-radius:10px;background:#fff8db;color:#7a5b00;margin-top:10px;line-height:1.5}
+.note.red{background:#ffe3e3;color:var(--warn)}
+input,select{width:100%;font-family:inherit;font-size:17px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input.num{font-size:30px;font-weight:800;text-align:center;letter-spacing:2px;font-variant-numeric:tabular-nums}
+label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 0 14px;font-size:14px;font-weight:700;color:var(--sub);font-family:inherit}
+nav button.on{color:var(--main)}
+nav button span{display:block;font-size:20px;margin-bottom:2px}
+.hidden{display:none!important}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:9}
+#sheet .in{background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px 24px;max-height:92vh;overflow:auto}
+#sheet h3{font-size:19px;margin-bottom:10px}
+#prev{width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:#222;margin-bottom:8px}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #ccc;border-top-color:var(--main);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:var(--sub);font-weight:700;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:9px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td.h{font-weight:800;color:var(--main)}
+tr.click{cursor:pointer}
+.mon{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mon button{border:0;background:#ece7df;border-radius:10px;width:44px;height:40px;font-size:18px}
+.mon b{font-size:18px}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;z-index:20;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:.92}
+.help{font-size:14px;line-height:1.7;color:#3b3833}
+.help b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header><h1>⏱ 운행시간 기록</h1><p id="hdrDate"></p></header>
+
+<main>
+<!-- 오늘 -->
+<section id="pgToday">
+  <div class="card">
+    <h2>기준 숫자 <span class="sub" id="baseFrom"></span></h2>
+    <div class="big" id="baseVal">—</div>
+    <div class="sub" id="baseHint">첫 기록이면 오늘 출근 숫자가 기준이 됩니다.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><h2 style="margin:0">기록 날짜</h2><input type="date" id="day" style="flex:1.2"></div>
+    <div class="step"><div><div class="sub">출근 (근무 시작 전)</div><b id="vStart">—</b></div><button class="btn sm" id="bStart" style="flex:0 0 120px">📷 출근 기록</button></div>
+    <div class="step"><div><div class="sub">퇴근</div><b id="vEnd">—</b></div><button class="btn sm" id="bEnd" style="flex:0 0 120px">📷 퇴근 기록</button></div>
+    <div id="gapNote" class="note hidden"></div>
+  </div>
+
+  <div id="resBox" class="result hidden">
+    <div class="sub">오늘 운행시간</div>
+    <div class="big" id="resH">0.0시간</div>
+    <div class="sub" id="resCalc"></div>
+    <div class="sub" id="resMonth" style="margin-top:6px;font-weight:700"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn green sm" id="bSms">💬 문자 보내기</button>
+      <button class="btn blue sm" id="bShare">📤 카톡·공유</button>
+    </div>
+    <div class="sub" id="friendLine" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<!-- 기록 -->
+<section id="pgList" class="hidden">
+  <div class="card">
+    <div class="mon"><button id="mPrev">◀</button><b id="mLabel"></b><button id="mNext">▶</button></div>
+    <div class="row" style="margin-bottom:10px"><div><div class="sub">이 달 운행 합계</div><div class="mid" id="mSum">0.0시간</div></div><div><div class="sub">기록한 날</div><div class="mid" id="mDays">0일</div></div></div>
+    <table><thead><tr><th>날짜</th><th>시작 기준</th><th>퇴근</th><th>운행</th></tr></thead><tbody id="tb"></tbody></table>
+    <div class="sub" style="margin-top:8px">줄을 누르면 고치거나 지울 수 있어요. 기록이 없는 날(휴무·연차)은 건너뛰고 직전 퇴근 숫자로 계산해요.</div>
+  </div>
+  <button class="btn line" id="bMonthSend">📤 이 달 합계 보내기</button>
+</section>
+
+<!-- 설정 -->
+<section id="pgSet" class="hidden">
+  <div class="card">
+    <h2>결과 받을 친구</h2>
+    <label>이름</label><input id="fName" placeholder="예: 홍길동">
+    <label>전화번호 (문자 보내기용)</label><input id="fTel" type="tel" placeholder="010-0000-0000">
+    <div class="sub" style="margin-top:6px">카톡은 공유 화면에서 친구를 골라 보내요.</div>
+  </div>
+  <div class="card">
+    <h2>숫자 읽는 방식</h2>
+    <label><input type="checkbox" id="optDec" style="width:auto;margin-right:6px">맨 끝자리는 소수점 (0.1시간)</label>
+    <div class="sub">켜 두면 150466 → 15046.6시간으로 계산해요.</div>
+  </div>
+  <div class="card">
+    <h2>사진 자동 인식 (Gemini)</h2>
+    <label>Gemini API 키</label><input id="gKey" type="password" placeholder="AIza... (Google AI Studio에서 무료 발급)" autocomplete="off">
+    <label>모델</label><input id="gModel" placeholder="gemini-flash-latest">
+    <div class="sub" style="margin-top:6px">키는 이 휴대폰에만 저장돼요. 키가 없으면 사진을 보고 숫자를 직접 입력하면 돼요.</div>
+    <button class="btn gray sm" id="bKeyTest" style="margin-top:10px">연결 확인</button>
+  </div>
+  <div class="card">
+    <h2>백업</h2>
+    <div class="row"><button class="btn gray sm" id="bExport">내보내기</button><button class="btn gray sm" id="bImport">가져오기</button></div>
+    <div class="sub" style="margin-top:6px">기록은 이 휴대폰에만 저장돼요. 휴대폰을 바꿀 때 내보내기 글을 복사해 두세요.</div>
+  </div>
+  <div class="card help">
+    <h2>사용 방법</h2>
+    <p><b>1.</b> 출근해서 근무 시작 전 [출근 기록] → 운행시간계 사진 찍기 → 숫자 확인 → 저장</p>
+    <p><b>2.</b> 퇴근할 때 [퇴근 기록] → 사진 찍기 → 저장하면 오늘 운행시간이 나와요.</p>
+    <p><b>3.</b> 계산은 <b>전날 퇴근 숫자</b>부터 오늘 퇴근 숫자까지예요. 쉬는 날은 건너뛰고 가장 최근 퇴근 숫자를 기준으로 해요.</p>
+    <p><b>4.</b> [문자 보내기]나 [카톡·공유]로 친구에게 결과를 보내요.</p>
+    <p><b>사진 팁:</b> 유리에 빛이 비치지 않게 휴대폰을 살짝 기울이고, 숫자 칸을 가까이 찍어요.</p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-p="pgToday" class="on"><span>📷</span>오늘</button>
+  <button data-p="pgList"><span>📋</span>기록</button>
+  <button data-p="pgSet"><span>⚙️</span>설정</button>
+</nav>
+
+<!-- 입력 시트 -->
+<div id="sheet" class="hidden"><div class="in">
+  <h3 id="shTitle">출근 숫자</h3>
+  <div class="row" style="margin-bottom:10px">
+    <button class="btn sm" id="bCam">📷 사진 찍기</button>
+    <button class="btn line sm" id="bAlbum">🖼 앨범</button>
+  </div>
+  <input type="file" id="fCam" accept="image/*" capture="environment" class="hidden">
+  <input type="file" id="fAlbum" accept="image/*" class="hidden">
+  <img id="prev" class="hidden" alt="계기판 사진">
+  <div id="ocrState" class="sub hidden"></div>
+  <label>운행시간계 숫자 (보이는 그대로)</label>
+  <input id="inNum" class="num" inputmode="decimal" placeholder="예: 150466">
+  <div class="sub" id="inConv" style="text-align:center;margin-top:6px"></div>
+  <div id="inWarn" class="note hidden"></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn gray" id="bCancel">취소</button>
+    <button class="btn" id="bSave">저장</button>
+  </div>
+  <button class="btn gray sm hidden" id="bDel" style="margin-top:10px;color:var(--warn)">이 날 기록 지우기</button>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='hourmeter.v1';
+var st=load();
+function load(){
+  var d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+  d=d||{};
+  d.rec=d.rec||{};          // { 'YYYY-MM-DD': {start:Number|null, end:Number|null} }
+  d.set=d.set||{dec:true,name:'',tel:'',key:'',model:''};
+  if(d.set.dec===undefined)d.set.dec=true;
+  return d;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){toast('저장 공간 오류')}}
+
+var $=function(id){return document.getElementById(id)};
+var WD=['일','월','화','수','목','금','토'];
+function today(){var d=new Date();return ymd(d)}
+function ymd(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function p2(n){return(n<10?'0':'')+n}
+function pd(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2])}
+function kd(s){var d=pd(s);return (d.getMonth()+1)+'월 '+d.getDate()+'일('+WD[d.getDay()]+')'}
+function sd(s){var d=pd(s);return (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')'}
+function fmt(v){return v==null?'—':(st.set.dec?v.toFixed(1):String(Math.round(v)))}
+function fh(h){return (Math.round(h*10)/10).toFixed(1)+'시간'}
+function rnd(v){return Math.round(v*10)/10}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},2200)}
+
+/* 보이는 숫자 → 시간 */
+function parseShown(s){
+  s=String(s||'').replace(/[^0-9.]/g,'');
+  if(!s)return null;
+  if(s.indexOf('.')>=0)return rnd(parseFloat(s));
+  var n=parseInt(s,10);if(isNaN(n))return null;
+  return st.set.dec?n/10:n;
+}
+function toShown(v){return st.set.dec?String(Math.round(v*10)):String(Math.round(v))}
+
+/* 계산 */
+function dates(){return Object.keys(st.rec).sort()}
+function lastEndBefore(day){
+  var ds=dates(),r=null;
+  for(var i=0;i<ds.length;i++){if(ds[i]>=day)break;var x=st.rec[ds[i]];if(x&&x.end!=null)r={day:ds[i],v:x.end}}
+  return r;
+}
+function lastReadingBefore(day){ // 인식 보정용: 가장 최근 숫자(출근·퇴근 아무거나)
+  var ds=dates(),r=null;
+  for(var i=0;i<ds.length;i++){if(ds[i]>day)break;var x=st.rec[ds[i]];if(!x)continue;
+    if(ds[i]<day){if(x.end!=null)r=x.end;else if(x.start!=null)r=x.start}
+    else if(x.start!=null)r=x.start}
+  return r;
+}
+function calc(day){
+  var x=st.rec[day];if(!x)return null;
+  var prev=lastEndBefore(day);
+  var base=prev?prev.v:(x.start!=null?x.start:null);
+  var o={day:day,start:x.start,end:x.end,prev:prev,base:base,baseFrom:prev?prev.day:(x.start!=null?'today':null),hours:null,gap:null};
+  if(x.end!=null&&base!=null)o.hours=rnd(x.end-base);
+  if(prev&&x.start!=null)o.gap=rnd(x.start-prev.v);
+  return o;
+}
+function monthSum(ym){
+  var s=0,n=0;dates().forEach(function(d){if(d.slice(0,7)!==ym)return;var c=calc(d);if(c&&c.hours!=null){s+=c.hours;n++}});
+  return{sum:rnd(s),days:n};
+}
+function message(day){
+  var c=calc(day);if(!c||c.hours==null)return '';
+  var m=monthSum(day.slice(0,7));
+  var t='[운행시간] '+kd(day)+'\n';
+  t+='시작 '+fmt(c.base)+(c.prev?' (전 퇴근 '+sd(c.prev.day)+')':' (오늘 출근)')+'\n';
+  t+='퇴근 '+fmt(c.end)+'\n';
+  t+='운행 '+fh(c.hours)+'\n';
+  t+=(pd(day).getMonth()+1)+'월 누적 '+fh(m.sum)+' ('+m.days+'일)';
+  return t;
+}
+
+/* 오늘 화면 */
+var curDay=today();
+function renderToday(){
+  $('hdrDate').textContent=kd(today());
+  $('day').value=curDay;
+  var x=st.rec[curDay]||{};
+  var prev=lastEndBefore(curDay);
+  if(prev){$('baseVal').textContent=fmt(prev.v);$('baseFrom').textContent='· '+sd(prev.day)+' 퇴근';$('baseHint').textContent='오늘 운행시간 = 오늘 퇴근 숫자 − 이 숫자'}
+  else{$('baseVal').textContent=x.start!=null?fmt(x.start):'—';$('baseFrom').textContent=x.start!=null?'· 오늘 출근':'';$('baseHint').textContent='첫 기록이면 오늘 출근 숫자가 기준이 됩니다.'}
+  $('vStart').textContent=fmt(x.start);$('vEnd').textContent=fmt(x.end);
+  $('bStart').textContent=x.start!=null?'✏️ 고치기':'📷 출근 기록';
+  $('bEnd').textContent=x.end!=null?'✏️ 고치기':'📷 퇴근 기록';
+  var c=calc(curDay),g=$('gapNote');
+  if(c&&c.gap!=null&&Math.abs(c.gap)>=0.1){
+    g.classList.remove('hidden');
+    g.className='note'+(c.gap<0?' red':'');
+    g.textContent=c.gap>0?('전날 퇴근('+fmt(c.prev.v)+') 뒤 오늘 출근 전까지 '+fh(c.gap)+' 더 올라가 있어요. 이 시간도 오늘 운행에 포함돼요.')
+      :('출근 숫자가 전날 퇴근 숫자('+fmt(c.prev.v)+')보다 작아요. 숫자를 확인해 주세요.');
+  }else g.classList.add('hidden');
+  if(c&&c.hours!=null){
+    $('resBox').classList.remove('hidden');
+    $('resH').textContent=fh(c.hours);
+    $('resCalc').textContent=fmt(c.end)+' − '+fmt(c.base)+(c.prev?' ('+sd(c.prev.day)+' 퇴근 기준)':' (오늘 출근 기준)');
+    var m=monthSum(curDay.slice(0,7));
+    $('resMonth').textContent=(pd(curDay).getMonth()+1)+'월 누적 '+fh(m.sum)+' · '+m.days+'일';
+    $('friendLine').textContent=st.set.name||st.set.tel?('받는 사람: '+(st.set.name||'')+' '+(st.set.tel||'')):'설정에서 받을 친구를 지정하세요.';
+    if(c.hours<0){$('resCalc').textContent+=' · 숫자를 확인해 주세요'}
+  }else $('resBox').classList.add('hidden');
+}
+$('day').addEventListener('change',function(){if(this.value){curDay=this.value;renderToday()}});
+
+/* 입력 시트 */
+var mode=null,imgData=null;
+function openSheet(m){
+  mode=m;imgData=null;
+  var x=st.rec[curDay]||{};
+  $('shTitle').textContent=sd(curDay)+' '+(m==='start'?'출근':'퇴근')+' 숫자';
+  $('prev').classList.add('hidden');$('ocrState').classList.add('hidden');$('inWarn').classList.add('hidden');
+  var v=x[m];$('inNum').value=v!=null?toShown(v):'';
+  $('bDel').classList.toggle('hidden',!(x.start!=null||x.end!=null));
+  conv();$('sheet').classList.remove('hidden');
+}
+function closeSheet(){$('sheet').classList.add('hidden');$('fCam').value='';$('fAlbum').value=''}
+$('bStart').onclick=function(){openSheet('start')};
+$('bEnd').onclick=function(){openSheet('end')};
+$('bCancel').onclick=closeSheet;
+$('sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+$('bCam').onclick=function(){$('fCam').click()};
+$('bAlbum').onclick=function(){$('fAlbum').click()};
+$('fCam').onchange=$('fAlbum').onchange=function(){if(this.files&&this.files[0])gotFile(this.files[0])};
+$('inNum').addEventListener('input',conv);
+function conv(){
+  var v=parseShown($('inNum').value),w=$('inWarn');
+  $('inConv').textContent=v==null?'':('= '+fmt(v)+'시간');
+  w.classList.add('hidden');
+  if(v==null)return;
+  var ref=lastReadingBefore(curDay);
+  var x=st.rec[curDay]||{};
+  if(mode==='end'&&x.start!=null)ref=x.start;
+  if(ref!=null){
+    var d=rnd(v-ref);
+    if(d<0){w.className='note red';w.textContent='직전 숫자('+fmt(ref)+')보다 작아요. 다시 확인해 주세요.';}
+    else if(d>48){w.className='note';w.textContent='직전 숫자('+fmt(ref)+')보다 '+fh(d)+' 많아요. 맞는지 확인해 주세요.';}
+    else return;
+    w.classList.remove('hidden');
+  }
+}
+$('bSave').onclick=function(){
+  var v=parseShown($('inNum').value);
+  if(v==null){toast('숫자를 입력해 주세요');return}
+  var x=st.rec[curDay]||{start:null,end:null};
+  x[mode]=v;st.rec[curDay]=x;save();closeSheet();renderToday();
+  toast(mode==='start'?'출근 숫자 저장':'퇴근 숫자 저장');
+};
+$('bDel').onclick=function(){
+  if(!confirm(kd(curDay)+' 기록을 지울까요?'))return;
+  delete st.rec[curDay];save();closeSheet();renderToday();renderList();toast('지웠어요');
+};
+
+/* 사진 → 축소 → 인식 */
+function gotFile(f){
+  var rd=new FileReader();
+  rd.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var mx=1600,w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,mx/Math.max(w,h));
+      var cv=document.createElement('canvas');cv.width=Math.round(w*s);cv.height=Math.round(h*s);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+      imgData=cv.toDataURL('image/jpeg',0.85);
+      $('prev').src=imgData;$('prev').classList.remove('hidden');
+      recognize();
+    };
+    im.onerror=function(){toast('사진을 열 수 없어요')};
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+function ocrMsg(h){var e=$('ocrState');e.innerHTML=h;e.classList.remove('hidden')}
+function recognize(){
+  var key=(st.set.key||'').trim();
+  if(!key){ocrMsg('사진을 보고 숫자를 입력해 주세요. (설정에 Gemini 키를 넣으면 자동으로 읽어요)');$('inNum').focus();return}
+  ocrMsg('<span class="spin"></span>숫자를 읽는 중…');
+  var model=(st.set.model||'').trim()||'gemini-flash-latest';
+  var prompt='이 사진은 장비 계기판의 운행시간계(아워미터)입니다. 운행시간계의 숫자 칸(LCD 또는 숫자 바퀴)에 표시된 숫자를 왼쪽부터 끝까지 한 자리도 빠짐없이 읽으세요. 소수점이나 쉼표는 쓰지 말고, 빛 반사나 가림 때문에 읽을 수 없는 자리는 ? 로 쓰세요. 다른 계기(속도계, 수온계, 연료계)의 숫자는 무시하세요. 답은 숫자와 ? 만 한 줄로 쓰세요.';
+  var body={contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:imgData.split(',')[1]}},{text:prompt}]}]};
+  fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)
+  }).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(o){
+    if(!o.ok){throw new Error((o.j&&o.j.error&&o.j.error.message)||'인식 실패')}
+    var t='';try{o.j.candidates[0].content.parts.forEach(function(p){if(p.text)t+=p.text})}catch(e){}
+    var raw=(t.match(/[0-9?]{2,}/)||[''])[0];
+    if(!raw){ocrMsg('숫자를 찾지 못했어요. 사진을 보고 직접 입력해 주세요.');return}
+    var fixed=fillFromPrev(raw);
+    $('inNum').value=fixed.v.replace(/\?/g,'');conv();
+    ocrMsg(fixed.filled?('읽은 값: <b>'+raw+'</b> → 가려진 앞자리를 직전 기록으로 채웠어요. 맞는지 확인 후 저장하세요.')
+      :(raw.indexOf('?')>=0?('읽은 값: <b>'+raw+'</b> · 읽지 못한 자리가 있어요. 직접 고쳐 주세요.'):('읽은 값: <b>'+raw+'</b> · 사진과 같은지 확인 후 저장하세요.')));
+  }).catch(function(e){ocrMsg('자동 인식 실패: '+String(e.message||e).slice(0,80)+'<br>사진을 보고 직접 입력해 주세요.')});
+}
+/* 가려진 앞자리를 직전 숫자로 채우기: '?0466' + 직전 150398 → 150466 */
+function fillFromPrev(raw){
+  var ref=lastReadingBefore(curDay),x=st.rec[curDay]||{};
+  if(mode==='end'&&x.start!=null)ref=x.start;
+  if(ref==null)return{v:raw,filled:false};
+  var p=toShown(ref);
+  if(raw.length>p.length||(raw.indexOf('?')<0&&raw.length===p.length))return{v:raw,filled:false};
+  var r=raw;while(r.length<p.length)r='?'+r;
+  var out='',filled=false;
+  for(var i=0;i<r.length;i++){if(r[i]==='?'){out+=p[i];filled=true}else out+=r[i]}
+  return{v:out,filled:filled};
+}
+
+/* 보내기 */
+function sendSms(text){
+  var tel=(st.set.tel||'').replace(/[^0-9+]/g,'');
+  location.href='sms:'+tel+'?body='+encodeURIComponent(text);
+}
+function share(text){
+  if(window.HourAndroid&&HourAndroid.share){HourAndroid.share(text);return}
+  if(navigator.share){navigator.share({text:text}).catch(function(){});return}
+  copy(text);
+}
+function copy(text){
+  var done=function(){toast('복사했어요. 카톡에 붙여넣기 하세요')};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback()})}else fallback();
+  function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){prompt('복사해서 보내세요',text)}t.remove()}
+}
+$('bSms').onclick=function(){if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요')}sendSms(message(curDay))};
+$('bShare').onclick=function(){share(message(curDay))};
+
+/* 기록 화면 */
+var curMon=today().slice(0,7);
+function renderList(){
+  var a=curMon.split('-');$('mLabel').textContent=a[0]+'년 '+(+a[1])+'월';
+  var m=monthSum(curMon);$('mSum').textContent=fh(m.sum);$('mDays').textContent=m.days+'일';
+  var tb=$('tb');tb.innerHTML='';
+  var ds=dates().filter(function(d){return d.slice(0,7)===curMon}).reverse();
+  if(!ds.length){tb.innerHTML='<tr><td colspan="4" style="text-align:center;color:#999;padding:20px">기록이 없어요</td></tr>';return}
+  ds.forEach(function(d){
+    var c=calc(d),tr=document.createElement('tr');tr.className='click';
+    tr.innerHTML='<td>'+sd(d)+'</td><td>'+fmt(c.base)+'</td><td>'+fmt(c.end)+'</td><td class="h">'+(c.hours!=null?c.hours.toFixed(1):'—')+'</td>';
+    tr.onclick=function(){curDay=d;go('pgToday')};
+    tb.appendChild(tr);
+  });
+}
+$('mPrev').onclick=function(){var d=pd(curMon+'-01');d.setMonth(d.getMonth()-1);curMon=ymd(d).slice(0,7);renderList()};
+$('mNext').onclick=function(){var d=pd(curMon+'-01');d.setMonth(d.getMonth()+1);curMon=ymd(d).slice(0,7);renderList()};
+$('bMonthSend').onclick=function(){
+  var a=curMon.split('-'),m=monthSum(curMon);
+  var t='[운행시간] '+a[0]+'년 '+(+a[1])+'월 합계 '+fh(m.sum)+' ('+m.days+'일)\n';
+  dates().filter(function(d){return d.slice(0,7)===curMon}).forEach(function(d){var c=calc(d);if(c.hours!=null)t+=sd(d)+' '+c.hours.toFixed(1)+'h\n'});
+  share(t.trim());
+};
+
+/* 설정 */
+function renderSet(){
+  $('fName').value=st.set.name||'';$('fTel').value=st.set.tel||'';$('optDec').checked=!!st.set.dec;
+  $('gKey').value=st.set.key||'';$('gModel').value=st.set.model||'';
+}
+[['fName','name'],['fTel','tel'],['gKey','key'],['gModel','model']].forEach(function(p){
+  $(p[0]).addEventListener('change',function(){st.set[p[1]]=this.value.trim();save();toast('저장했어요')});
+});
+$('optDec').addEventListener('change',function(){
+  // 저장된 값은 '시간' 단위라 그대로 두고, 보이는 숫자 해석만 바뀜
+  st.set.dec=this.checked;save();toast(this.checked?'끝자리 = 0.1시간':'끝자리 = 1시간');
+});
+$('bKeyTest').onclick=function(){
+  var key=($('gKey').value||'').trim();if(!key){toast('키를 먼저 넣어 주세요');return}
+  st.set.key=key;st.set.model=($('gModel').value||'').trim();save();
+  var model=st.set.model||'gemini-flash-latest';
+  toast('확인 중…');
+  fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model),{headers:{'x-goog-api-key':key}})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);return j})})
+   .then(function(){alert('연결됐어요 ('+model+')')}).catch(function(e){alert('연결 실패: '+(e.message||e))});
+};
+$('bExport').onclick=function(){
+  var t=JSON.stringify({rec:st.rec,dec:st.set.dec});
+  copy(t);
+};
+$('bImport').onclick=function(){
+  var t=prompt('내보내기 했던 글을 붙여넣으세요');if(!t)return;
+  try{var o=JSON.parse(t);if(!o.rec)throw 0;
+    if(!confirm('지금 기록을 가져온 기록으로 바꿀까요?'))return;
+    st.rec=o.rec;if(o.dec!==undefined)st.set.dec=o.dec;save();renderAll();toast('가져왔어요');
+  }catch(e){alert('형식이 맞지 않아요')}
+};
+
+/* 탭 */
+function go(id){
+  ['pgToday','pgList','pgSet'].forEach(function(p){$(p).classList.toggle('hidden',p!==id)});
+  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.p===id)});
+  if(id==='pgToday')renderToday();if(id==='pgList')renderList();if(id==='pgSet')renderSet();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){go(b.dataset.p)}});
+window.goBack=function(){if(!$('sheet').classList.contains('hidden')){closeSheet();return 1}if(!$('pgToday').classList.contains('hidden'))return 0;go('pgToday');return 1};
+function renderAll(){renderToday();renderList();renderSet()}
+renderAll();
+})();
+</script>
+</body>
+</html>
