@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>배터리 건강검진</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* IDEA: 병원 건강검진표처럼 — 큰 숫자 하나, 판정 도장, 아래에 세부 수치.
+   COLOUR: 검진 그린 + 주의 앰버 + 위험 레드. TYPE: Black Han Sans 숫자 + Noto Sans KR. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f6f4,#0d1412);--card:light-dark(#fff,#16201d);--ink:light-dark(#14211c,#eaf3ef);--mute:light-dark(#62736c,#93a69e);--line:light-dark(#e1eae6,#25332e);--g:#0e8a5f;--g2:#0a6b49;--amb:#e59a12;--red:#d4433b;--soft:light-dark(#e5f4ed,#14302a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,.dsp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;margin:0;line-height:1.1}
+header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
+header h1{font-size:26px}header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:600px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.card h2{font-size:19px;margin-bottom:12px}
+.big{display:flex;align-items:center;gap:18px}
+.batt{position:relative;width:86px;height:150px;border:5px solid var(--ink);border-radius:14px;flex:none}
+.batt:before{content:"";position:absolute;top:-14px;left:26px;width:24px;height:9px;background:var(--ink);border-radius:4px 4px 0 0}
+.batt i{position:absolute;left:5px;right:5px;bottom:5px;border-radius:7px;background:var(--g);transition:height .6s}
+.batt b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:#fff;mix-blend-mode:difference}
+.num{font-size:56px;font-family:"Black Han Sans",sans-serif}.unit{font-size:20px;color:var(--mute)}
+.stamp{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#fff;background:var(--g)}
+.stamp.amb{background:var(--amb)}.stamp.red{background:var(--red)}.stamp.gray{background:var(--mute)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cell{background:var(--soft);border-radius:14px;padding:12px}
+.cell small{display:block;color:var(--mute);font-size:13px}.cell strong{font-size:22px;font-family:"Black Han Sans",sans-serif;font-weight:400}
+.muted{color:var(--mute);font-size:14px}
+.note{background:var(--soft);border-left:4px solid var(--g);padding:10px 12px;border-radius:8px;font-size:14px}
+.note.amb{border-color:var(--amb)}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:13px 16px;font-weight:700;background:var(--g);color:#fff;width:100%}
+button.ghost{background:transparent;color:var(--g);border:2px solid var(--g)}
+button.sm{width:auto;padding:8px 12px;font-size:14px}
+button.del{background:transparent;color:var(--red);padding:4px 8px;width:auto;font-weight:500}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,textarea{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+canvas{width:100%;height:200px;display:block}
+.list{list-style:none;padding:0;margin:0}.list li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.list li:last-child{border:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;color:var(--mute);border-radius:0;padding:10px 4px 12px;font-size:13px;font-weight:500}
+nav button span{display:block;font-size:22px;line-height:1.2}
+nav button.on{color:var(--g);font-weight:700}
+.pg{display:none}.pg.on{display:block}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{background:none;color:var(--mute);padding:8px;font-size:14px}.seg button.on{background:var(--card);color:var(--g)}
+</style>
+</head>
+<body>
+<header><h1>🔋 배터리 건강검진</h1><p id="devname">기기 확인 중…</p></header>
+<main>
+
+<!-- 지금 -->
+<section class="pg on" id="pg-now">
+  <div class="card" id="noBridge" hidden>
+    <h2>자동 측정이 안 되는 기기예요</h2>
+    <p class="muted" id="noBridgeMsg"></p>
+    <button onclick="go('ipad')">아이패드 성능 상태 기록하러 가기</button>
+  </div>
+  <div id="live">
+    <div class="card">
+      <div class="big">
+        <div class="batt"><i id="fill" style="height:0"></i><b id="lvlTxt">--</b></div>
+        <div>
+          <div><span class="num" id="lvl">--</span><span class="unit">%</span></div>
+          <div id="stState" class="stamp gray">확인 중</div>
+          <p class="muted" id="rateTxt" style="margin:8px 0 0"></p>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>실시간 수치</h2>
+      <div class="grid">
+        <div class="cell"><small>온도</small><strong id="tmp">--</strong></div>
+        <div class="cell"><small>전압</small><strong id="vol">--</strong></div>
+        <div class="cell"><small>전류</small><strong id="cur">--</strong></div>
+        <div class="cell"><small>충전 방식</small><strong id="plg">--</strong></div>
+      </div>
+      <p class="muted" id="tmpNote" style="margin:10px 0 0"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 기록 -->
+<section class="pg" id="pg-log">
+  <div class="card">
+    <h2>잔량 기록</h2>
+    <div class="seg" id="rangeSeg"><button data-h="6" class="on">6시간</button><button data-h="24">하루</button><button data-h="72">3일</button></div>
+    <canvas id="cLvl"></canvas>
+    <p class="muted">앱을 켜 둔 동안 1분마다 기록돼요. 초록 띠는 충전 중인 구간이에요.</p>
+  </div>
+  <div class="card">
+    <h2>온도 기록</h2>
+    <canvas id="cTmp"></canvas>
+  </div>
+  <div class="card">
+    <h2>속도 요약</h2>
+    <div class="grid">
+      <div class="cell"><small>최근 소모 속도</small><strong id="sDis">--</strong></div>
+      <div class="cell"><small>최근 충전 속도</small><strong id="sChg">--</strong></div>
+    </div>
+    <button class="ghost" style="margin-top:12px" onclick="clearLog()">기록 지우기</button>
+  </div>
+</section>
+
+<!-- 건강 -->
+<section class="pg" id="pg-health">
+  <div class="card">
+    <h2>배터리 건강도</h2>
+    <div class="row" style="align-items:flex-end">
+      <div><span class="num" id="hPct">--</span><span class="unit">%</span></div>
+      <div style="text-align:right"><span class="stamp gray" id="hStamp">측정 중</span></div>
+    </div>
+    <p class="muted" id="hDesc"></p>
+    <div class="grid">
+      <div class="cell"><small>새 제품 용량</small><strong id="hDesign">--</strong></div>
+      <div class="cell"><small>추정 실제 용량</small><strong id="hReal">--</strong></div>
+      <div class="cell"><small>충전 사이클</small><strong id="hCyc">--</strong></div>
+      <div class="cell"><small>시스템 판정</small><strong id="hSys">--</strong></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>새 제품 용량 설정</h2>
+    <p class="muted" style="margin-top:0">자동으로 못 읽으면 직접 넣어 주세요. 예: 갤럭시 S24 4000, S24+ 4900, S24 울트라 5000, A35 5000 (mAh)</p>
+    <div class="row"><input id="designIn" type="number" inputmode="numeric" placeholder="mAh"><button class="sm" onclick="saveDesign()">저장</button></div>
+  </div>
+  <div class="card">
+    <h2>충전 측정 기록</h2>
+    <p class="muted" style="margin-top:0">10% 이상 이어서 충전하면 실제로 들어간 전기량으로 용량을 계산해 남겨요. 20%→80%처럼 길게 충전할수록 정확해요.</p>
+    <ul class="list" id="sessList"></ul>
+  </div>
+  <div class="note amb">추정값은 기기 센서를 바탕으로 한 참고용이에요. 삼성 공식 진단은 <b>Samsung Members → 진단 → 배터리 상태</b>에서 볼 수 있어요.</div>
+</section>
+
+<!-- 아이패드 -->
+<section class="pg" id="pg-ipad">
+  <div class="card">
+    <h2>아이패드 성능 상태</h2>
+    <div class="row" style="align-items:flex-end">
+      <div><span class="num" id="iLast">--</span><span class="unit">%</span></div>
+      <div style="text-align:right"><span class="stamp gray" id="iStamp">기록 없음</span></div>
+    </div>
+    <p class="muted" id="iPred"></p>
+    <canvas id="cIpad"></canvas>
+  </div>
+  <div class="card">
+    <h2>새로 기록하기</h2>
+    <div class="note">아이패드 <b>설정 → 배터리 → 배터리 성능 상태</b>(또는 ‘배터리 상태’)에 나오는 <b>최대 용량 %</b>와 <b>사이클 수</b>를 옮겨 적어 주세요. 한 달에 한 번이면 충분해요.</div>
+    <label>기기 이름</label><input id="iDev" placeholder="예: 아이패드 에어">
+    <div class="row">
+      <div><label>최대 용량 (%)</label><input id="iPct" type="number" inputmode="numeric" min="1" max="110"></div>
+      <div><label>사이클 수 (선택)</label><input id="iCyc" type="number" inputmode="numeric" min="0"></div>
+    </div>
+    <label>날짜</label><input id="iDate" type="date">
+    <button style="margin-top:14px" onclick="addIpad()">기록 저장</button>
+  </div>
+  <div class="card">
+    <h2>지난 기록</h2>
+    <ul class="list" id="iList"></ul>
+  </div>
+</section>
+
+</main>
+<nav>
+  <button class="on" data-pg="now"><span>⚡</span>지금</button>
+  <button data-pg="log"><span>📈</span>기록</button>
+  <button data-pg="health"><span>🩺</span>건강</button>
+  <button data-pg="ipad"><span>📱</span>아이패드</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('bc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bc_'+k,JSON.stringify(v))}catch(e){}}};
+const BR=window.BatteryBridge||null;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let webBatt=null, last=null, range=6;
+let log=store.get('log',[]), sess=store.get('sess',[]), chgStart=store.get('chgStart',null);
+
+/* ---------- 탭 ---------- */
+function go(p){document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.pg===p));
+  window.scrollTo(0,0); if(p==='log')drawLog(); if(p==='ipad')renderIpad(); if(p==='health')renderHealth();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.pg));
+$('rangeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.h;
+  [...$('rangeSeg').children].forEach(x=>x.classList.toggle('on',x===b));drawLog();};
+
+/* ---------- 읽기 ---------- */
+const STATUS={1:'알 수 없음',2:'충전 중',3:'사용 중',4:'충전 안 됨',5:'완충'};
+const HEALTH={1:'알 수 없음',2:'좋음',3:'과열',4:'수명 다함',5:'과전압',6:'이상',7:'저온'};
+const PLUG={0:'배터리',1:'충전기',2:'USB',4:'무선',8:'독'};
+function norm(r){ // 안드로이드 원시값 → 보기 좋은 단위
+  const o={lvl:Math.round(r.level*100/(r.scale||100)),status:r.status,plugged:r.plugged,health:r.health,
+    temp:r.temperature>-1000?r.temperature/10:null, volt:r.voltage>0?(r.voltage>100?r.voltage/1000:r.voltage):null, cycle:r.cycle>=0?r.cycle:null};
+  let c=r.currentNow; if(c==null||c<=-2147483000||c===0)c=null; else c=Math.abs(c)>20000?c/1000:c; o.cur=c==null?null:Math.round(Math.abs(c));
+  let cc=r.chargeCounter; o.cc=(cc&&cc>0&&cc<2147483000)?(cc>50000?cc/1000:cc):null;
+  o.chg=r.status===2||(r.plugged>0&&r.status!==5);
+  o.design=r.design>500?Math.round(r.design):null; o.model=r.model; return o;}
+function read(){
+  if(BR){try{return norm(JSON.parse(BR.read()))}catch(e){return null}}
+  if(webBatt)return{lvl:Math.round(webBatt.level*100),chg:webBatt.charging,status:webBatt.charging?2:3,web:true};
+  return null;}
+
+/* ---------- 지금 ---------- */
+function paint(o){
+  if(!o)return; last=o;
+  $('lvl').textContent=o.lvl;$('lvlTxt').textContent=o.lvl;
+  const f=$('fill');f.style.height=`calc(${o.lvl}% - 10px*${o.lvl/100})`;f.style.background=o.lvl<=15?'var(--red)':o.lvl<=30?'var(--amb)':'var(--g)';
+  const st=$('stState');st.textContent=o.status===5?'완충':o.chg?'⚡ 충전 중':'사용 중';st.className='stamp '+(o.chg||o.status===5?'':'gray');
+  if(o.web){['tmp','vol','cur','plg'].forEach(k=>$(k).textContent='–');
+    $('tmpNote').textContent='브라우저에서는 잔량만 보여요. 온도·전류·건강도는 안드로이드 앱(APK)에서 측정돼요.';return;}
+  $('tmp').textContent=o.temp!=null?o.temp.toFixed(1)+'℃':'--';
+  $('vol').textContent=o.volt!=null?o.volt.toFixed(2)+'V':'--';
+  $('cur').textContent=o.cur!=null?(o.chg?'+':'−')+o.cur+'mA':'--';
+  $('plg').textContent=PLUG[o.plugged]||'기타';
+  $('tmpNote').textContent=o.temp==null?'':o.temp>=45?'🔥 많이 뜨거워요. 충전을 멈추고 식혀 주세요.':o.temp>=40?'조금 따뜻해요. 게임·고속충전을 잠시 쉬면 수명에 좋아요.':o.temp<5?'너무 차가워요. 추운 곳에선 잔량이 빨리 떨어질 수 있어요.':'온도 정상이에요.';
+  const r=rates();$('rateTxt').textContent=o.chg&&r.chg?`시간당 +${r.chg.toFixed(0)}% · 완충까지 약 ${fmtH((100-o.lvl)/r.chg)}`:!o.chg&&r.dis?`시간당 −${r.dis.toFixed(1)}% · 약 ${fmtH(o.lvl/r.dis)} 사용 가능`:'';
+}
+function fmtH(h){if(!isFinite(h)||h<=0)return'-';const m=Math.round(h*60);return m<60?m+'분':Math.floor(m/60)+'시간 '+(m%60?m%60+'분':'');}
+
+/* ---------- 기록·충전 세션 ---------- */
+function record(o){
+  if(!o)return; const t=Date.now(), p=log[log.length-1];
+  if(!p||t-p.t>=60000||p.chg!==o.chg){log.push({t,l:o.lvl,c:o.chg?1:0,chg:o.chg,tp:o.temp??null,v:o.volt??null});
+    const cut=t-4*86400000; while(log.length&&log[0].t<cut)log.shift(); store.set('log',log);}
+  if(o.web||o.cc==null)return;
+  if(o.chg&&!chgStart){chgStart={t,l:o.lvl,cc:o.cc};store.set('chgStart',chgStart);}
+  if(chgStart&&(!o.chg||o.status===5)){
+    const dl=o.lvl-chgStart.l, dm=o.cc-chgStart.cc;
+    if(dl>=10&&dm>0){sess.unshift({t,from:chgStart.l,to:o.lvl,mah:Math.round(dm),est:Math.round(dm/dl*100),h:(t-chgStart.t)/3600000});sess=sess.slice(0,30);store.set('sess',sess);}
+    chgStart=null;store.set('chgStart',null);}
+}
+function rates(){ // 최근 40분 같은 상태 구간의 %/시간
+  const now=Date.now(), seg=c=>{const a=log.filter(x=>x.t>now-40*60000&&!!x.chg===c);if(a.length<3)return null;const d=a[a.length-1],s=a[0],h=(d.t-s.t)/3600000;if(h<.15)return null;const v=(d.l-s.l)/h;return c?(v>0?v:null):(v<0?-v:null);};
+  return{chg:seg(true),dis:seg(false)};}
+function clearLog(){if(!confirm('잔량·온도 기록을 모두 지울까요? (충전 측정 기록은 남아요)'))return;log=[];store.set('log',log);drawLog();}
+
+/* ---------- 그래프 ---------- */
+function chart(cv,pts,{min,max,unit,color,bands,fmtX}){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
+  const pr=document.createElement('i');document.body.append(pr);pr.style.color='var(--mute)';const mute=getComputedStyle(pr).color;pr.style.color='var(--line)';const line=getComputedStyle(pr).color;pr.remove();
+  const L=34,R=8,T=10,B=22,pw=W-L-R,ph=H-T-B;
+  x.font='11px Noto Sans KR,sans-serif';x.fillStyle=mute;
+  if(pts.length<2){x.textAlign='center';x.fillText('기록이 더 쌓이면 그래프가 보여요',W/2,H/2);return;}
+  const x0=pts[0].x,x1=pts[pts.length-1].x||x0+1,sx=v=>L+(v-x0)/((x1-x0)||1)*pw,sy=v=>T+(1-(v-min)/(max-min))*ph;
+  if(bands){x.fillStyle='rgba(14,138,95,.13)';bands.forEach(([a,b])=>x.fillRect(sx(a),T,Math.max(2,sx(b)-sx(a)),ph));}
+  x.strokeStyle=line;x.lineWidth=1;x.fillStyle=mute;x.textAlign='right';
+  for(let i=0;i<=4;i++){const v=min+(max-min)*i/4,y=sy(v);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(Math.round(v)+unit,L-4,y+4);}
+  x.textAlign='left';x.fillText(fmtX(x0),L,H-6);x.textAlign='right';x.fillText(fmtX(x1),W-R,H-6);
+  x.strokeStyle=color;x.lineWidth=2.5;x.lineJoin='round';x.beginPath();
+  pts.forEach((p,i)=>{const X=sx(p.x),Y=sy(p.y);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+  if(pts.length<15)pts.forEach(p=>{x.fillStyle=color;x.beginPath();x.arc(sx(p.x),sy(p.y),4,0,7);x.fill();});
+}
+const hm=t=>{const d=new Date(t);return(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+function drawLog(){
+  const a=log.filter(p=>p.t>Date.now()-range*3600000), bands=[];let s=null;
+  a.forEach(p=>{if(p.chg&&s==null)s=p.t;if(!p.chg&&s!=null){bands.push([s,p.t]);s=null}});if(s!=null&&a.length)bands.push([s,a[a.length-1].t]);
+  chart($('cLvl'),a.map(p=>({x:p.t,y:p.l})),{min:0,max:100,unit:'%',color:'#0e8a5f',bands,fmtX:hm});
+  const tp=a.filter(p=>p.tp!=null).map(p=>({x:p.t,y:p.tp})),mx=Math.max(45,...tp.map(p=>p.y)),mn=Math.min(15,...tp.map(p=>p.y));
+  chart($('cTmp'),tp,{min:Math.floor(mn/5)*5,max:Math.ceil(mx/5)*5,unit:'°',color:'#e59a12',fmtX:hm});
+  const r=rates();$('sDis').textContent=r.dis?r.dis.toFixed(1)+'%/시간':'--';$('sChg').textContent=r.chg?r.chg.toFixed(0)+'%/시간':'--';}
+
+/* ---------- 건강 ---------- */
+function verdict(p){return p>=90?['아주 좋음','']:p>=80?['좋음','']:p>=70?['주의','amb']:['교체 고려','red'];}
+function saveDesign(){const v=+$('designIn').value;if(v<1000||v>20000){alert('1000~20000 사이 mAh로 넣어 주세요.');return;}store.set('design',v);renderHealth();}
+function renderHealth(){
+  const o=last||{}, design=store.get('design',null)||o.design||null;
+  $('designIn').value=design||'';$('hDesign').textContent=design?design+'mAh':'--';
+  $('hCyc').textContent=o.cycle!=null?o.cycle+'회':BR?'지원 안 함':'--';
+  $('hSys').textContent=o.health?HEALTH[o.health]:'--';
+  // 추정 용량: 충전 측정(최근 5회 중앙값) 우선, 없으면 순간 추정
+  let est=null,src='';
+  const ss=sess.slice(0,5).map(s=>s.est).sort((a,b)=>a-b);
+  if(ss.length){est=ss[Math.floor(ss.length/2)];src=`충전 측정 ${ss.length}회 기준`;}
+  else if(o.cc&&o.lvl>=20){est=Math.round(o.cc/(o.lvl/100));src='지금 남은 전기량으로 계산한 대략값 (충전 측정이 쌓이면 더 정확해져요)';}
+  $('hReal').textContent=est?est+'mAh':'--';
+  const st=$('hStamp');
+  if(est&&design){const p=Math.min(100,Math.round(est/design*100)),[t,c]=verdict(p);$('hPct').textContent=p;st.textContent=t;st.className='stamp '+c;
+    $('hDesc').textContent=src+(p<80?' · 80% 아래면 사용 시간이 눈에 띄게 줄어요.':'');}
+  else{$('hPct').textContent='--';st.textContent=BR?'측정 중':'앱에서 측정';st.className='stamp gray';
+    $('hDesc').textContent=!BR?'건강도 자동 측정은 삼성폰 앱(APK)에서만 돼요. 아이패드는 ‘아이패드’ 탭에서 기록하세요.':!design?'새 제품 용량을 넣어 주면 건강도 %를 계산해요.':'충전기를 꽂고 10% 이상 충전하면 측정돼요.';}
+  $('sessList').innerHTML=sess.length?sess.map(s=>`<li><span>${new Date(s.t).toLocaleDateString('ko-KR')} · ${s.from}→${s.to}%</span><b>${s.est}mAh</b></li>`).join(''):'<li class="muted">아직 없어요</li>';
+}
+
+/* ---------- 아이패드 ---------- */
+let ip=store.get('ipad',[]);
+function addIpad(){
+  const p=+$('iPct').value,d=$('iDate').value,c=$('iCyc').value;
+  if(!(p>0&&p<=110)){alert('최대 용량 %를 넣어 주세요.');return;}if(!d){alert('날짜를 골라 주세요.');return;}
+  store.set('ipadDev',$('iDev').value.trim());
+  ip.push({d,p,c:c===''?null:+c});ip.sort((a,b)=>a.d<b.d?-1:1);store.set('ipad',ip);$('iPct').value='';$('iCyc').value='';renderIpad();}
+function delIpad(i){if(confirm('이 기록을 지울까요?')){ip.splice(i,1);store.set('ipad',ip);renderIpad();}}
+function renderIpad(){
+  $('iDev').value=store.get('ipadDev','');if(!$('iDate').value)$('iDate').value=new Date().toISOString().slice(0,10);
+  const st=$('iStamp'),pts=ip.map(e=>({x:Date.parse(e.d),y:e.p}));
+  if(!ip.length){$('iLast').textContent='--';st.textContent='기록 없음';st.className='stamp gray';$('iPred').textContent='첫 기록을 남겨 보세요.';}
+  else{const l=ip[ip.length-1],[t,c]=verdict(l.p);$('iLast').textContent=l.p;st.textContent=t;st.className='stamp '+c;$('iPred').textContent=predict(pts,l);}
+  const mn=Math.min(70,...ip.map(e=>e.p));
+  chart($('cIpad'),pts,{min:Math.floor(mn/5)*5,max:100,unit:'%',color:'#0e8a5f',fmtX:t=>{const d=new Date(t);return d.getFullYear()%100+'.'+(d.getMonth()+1)}});
+  $('iList').innerHTML=ip.length?ip.map((e,i)=>`<li><span>${e.d}${e.c!=null?' · '+e.c+'회':''}</span><span><b>${e.p}%</b><button class="del" onclick="delIpad(${i})">지우기</button></span></li>`).reverse().join(''):'<li class="muted">아직 없어요</li>';
+}
+function predict(pts,l){ // 직선 추세로 80% 도달 시점
+  if(pts.length<2)return'두 번 이상 기록하면 80%까지 남은 기간을 알려 드려요.';
+  const n=pts.length,mx=pts.reduce((a,p)=>a+p.x,0)/n,my=pts.reduce((a,p)=>a+p.y,0)/n;
+  const sl=pts.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/(pts.reduce((a,p)=>a+(p.x-mx)**2,0)||1);
+  const perMonth=sl*30*86400000, span=(pts[n-1].x-pts[0].x)/86400000;
+  if(span<20)return'기록 간격이 짧아요. 한 달쯤 뒤에 다시 기록하면 추세를 볼 수 있어요.';
+  if(perMonth>=-0.05)return'최근엔 거의 줄지 않았어요. 👍';
+  if(l.p<=80)return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 이미 80% 이하라 사용 시간이 짧다면 배터리 교체를 고려해 보세요.`;
+  const months=(l.p-80)/(-perMonth);
+  return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 지금 속도면 약 ${months<12?Math.round(months)+'개월':(months/12).toFixed(1)+'년'} 뒤 80%에 닿아요.`;
+}
+
+/* ---------- 시작 ---------- */
+function tick(){const o=read();if(o){paint(o);record(o);}}
+async function init(){
+  if(BR){const o=read();$('devname').textContent=(o&&o.model?o.model+' · ':'')+'자동 측정 중';setInterval(tick,5000);tick();renderHealth();return;}
+  if(isIOS){$('devname').textContent='아이패드 · 직접 입력 모드';$('live').hidden=true;$('noBridge').hidden=false;
+    $('noBridgeMsg').textContent='애플은 앱이 배터리 정보를 읽지 못하게 막아 두었어요. 설정에서 본 성능 상태를 기록하면 추세와 교체 시기를 알려 드려요.';go('ipad');return;}
+  if(navigator.getBattery){try{webBatt=await navigator.getBattery();['levelchange','chargingchange'].forEach(e=>webBatt.addEventListener(e,tick));}catch(e){}}
+  if(webBatt){$('devname').textContent='브라우저 · 잔량만 측정 (전체 기능은 안드로이드 앱)';setInterval(tick,30000);tick();}
+  else{$('devname').textContent='이 브라우저는 배터리를 읽을 수 없어요';$('live').hidden=true;$('noBridge').hidden=false;
+    $('noBridgeMsg').textContent='삼성폰은 안드로이드 앱(APK)을 설치하면 자동으로 측정돼요. 아이패드는 성능 상태를 직접 기록할 수 있어요.';}
+  renderHealth();
+}
+addEventListener('resize',()=>{if($('pg-log').classList.contains('on'))drawLog();if($('pg-ipad').classList.contains('on'))renderIpad();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+name: batterycheck-apk
+on:
+  push:
+    branches: [main]
+    paths: ['batterycheck/**', '.github/workflows/batterycheck.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Copy web app into assets
+        run: mkdir -p batterycheck/android/app/src/main/assets && cp batterycheck/web/index.html batterycheck/android/app/src/main/assets/index.html
+      - name: Build APK
+        working-directory: batterycheck/android
+        run: gradle assembleDebug --no-daemon
+      - run: cp batterycheck/android/app/build/outputs/apk/debug/app-debug.apk batterycheck.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: batterycheck
+          name: 배터리 건강검진 APK
+          files: batterycheck.apk
