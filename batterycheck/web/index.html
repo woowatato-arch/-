@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>배터리 건강검진</title>
+<meta name="claude:search" content="휴대폰과 태블릿 배터리 상태를 살펴보는 모바일 앱 화면. 잔량·온도·전압·전류를 보여 주고, 잔량과 온도 기록 그래프, 충전량으로 추정한 배터리 건강도, 직접 입력한 성능 상태 추세를 보여 준다. 초록 검진표 느낌의 카드형 화면. 배터리 진단 앱, 배터리 수명 체크 도구.">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -104,7 +106,7 @@ nav button.on{color:var(--g);font-weight:700}
       <div class="cell"><small>최근 소모 속도</small><strong id="sDis">--</strong></div>
       <div class="cell"><small>최근 충전 속도</small><strong id="sChg">--</strong></div>
     </div>
-    <button class="ghost" style="margin-top:12px" onclick="clearLog()">기록 지우기</button>
+    <button class="ghost" style="margin-top:12px" onclick="clearLog(this)">기록 지우기</button>
   </div>
 </section>
 
@@ -166,6 +168,7 @@ nav button.on{color:var(--g);font-weight:700}
 </section>
 
 </main>
+<div id="toast" hidden style="position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;text-align:center;z-index:9"></div>
 <nav>
   <button class="on" data-pg="now"><span>⚡</span>지금</button>
   <button data-pg="log"><span>📈</span>기록</button>
@@ -175,6 +178,8 @@ nav button.on{color:var(--g);font-weight:700}
 
 <script>
 const $=id=>document.getElementById(id);
+function toast(m){let t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2600);}
+function twice(b,m){if(b.dataset.arm){return true}const o=b.textContent;b.dataset.arm=1;b.textContent=m;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=o}},3000);return false;}
 const store={get(k,d){try{const v=localStorage.getItem('bc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bc_'+k,JSON.stringify(v))}catch(e){}}};
 const BR=window.BatteryBridge||null;
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -237,7 +242,7 @@ function record(o){
 function rates(){ // 최근 40분 같은 상태 구간의 %/시간
   const now=Date.now(), seg=c=>{const a=log.filter(x=>x.t>now-40*60000&&!!x.chg===c);if(a.length<3)return null;const d=a[a.length-1],s=a[0],h=(d.t-s.t)/3600000;if(h<.15)return null;const v=(d.l-s.l)/h;return c?(v>0?v:null):(v<0?-v:null);};
   return{chg:seg(true),dis:seg(false)};}
-function clearLog(){if(!confirm('잔량·온도 기록을 모두 지울까요? (충전 측정 기록은 남아요)'))return;log=[];store.set('log',log);drawLog();}
+function clearLog(b){if(!twice(b,'한 번 더 누르면 기록을 지워요'))return;log=[];store.set('log',log);drawLog();}
 
 /* ---------- 그래프 ---------- */
 function chart(cv,pts,{min,max,unit,color,bands,fmtX}){
@@ -267,7 +272,7 @@ function drawLog(){
 
 /* ---------- 건강 ---------- */
 function verdict(p){return p>=90?['아주 좋음','']:p>=80?['좋음','']:p>=70?['주의','amb']:['교체 고려','red'];}
-function saveDesign(){const v=+$('designIn').value;if(v<1000||v>20000){alert('1000~20000 사이 mAh로 넣어 주세요.');return;}store.set('design',v);renderHealth();}
+function saveDesign(){const v=+$('designIn').value;if(v<1000||v>20000){toast('1000~20000 사이 mAh로 넣어 주세요.');return;}store.set('design',v);renderHealth();}
 function renderHealth(){
   const o=last||{}, design=store.get('design',null)||o.design||null;
   $('designIn').value=design||'';$('hDesign').textContent=design?design+'mAh':'--';
@@ -291,10 +296,10 @@ function renderHealth(){
 let ip=store.get('ipad',[]);
 function addIpad(){
   const p=+$('iPct').value,d=$('iDate').value,c=$('iCyc').value;
-  if(!(p>0&&p<=110)){alert('최대 용량 %를 넣어 주세요.');return;}if(!d){alert('날짜를 골라 주세요.');return;}
+  if(!(p>0&&p<=110)){toast('최대 용량 %를 넣어 주세요.');return;}if(!d){toast('날짜를 골라 주세요.');return;}
   store.set('ipadDev',$('iDev').value.trim());
   ip.push({d,p,c:c===''?null:+c});ip.sort((a,b)=>a.d<b.d?-1:1);store.set('ipad',ip);$('iPct').value='';$('iCyc').value='';renderIpad();}
-function delIpad(i){if(confirm('이 기록을 지울까요?')){ip.splice(i,1);store.set('ipad',ip);renderIpad();}}
+function delIpad(i,b){if(twice(b,'한 번 더')){ip.splice(i,1);store.set('ipad',ip);renderIpad();}}
 function renderIpad(){
   $('iDev').value=store.get('ipadDev','');if(!$('iDate').value)$('iDate').value=new Date().toISOString().slice(0,10);
   const st=$('iStamp'),pts=ip.map(e=>({x:Date.parse(e.d),y:e.p}));
@@ -302,7 +307,7 @@ function renderIpad(){
   else{const l=ip[ip.length-1],[t,c]=verdict(l.p);$('iLast').textContent=l.p;st.textContent=t;st.className='stamp '+c;$('iPred').textContent=predict(pts,l);}
   const mn=Math.min(70,...ip.map(e=>e.p));
   chart($('cIpad'),pts,{min:Math.floor(mn/5)*5,max:100,unit:'%',color:'#0e8a5f',fmtX:t=>{const d=new Date(t);return d.getFullYear()%100+'.'+(d.getMonth()+1)}});
-  $('iList').innerHTML=ip.length?ip.map((e,i)=>`<li><span>${e.d}${e.c!=null?' · '+e.c+'회':''}</span><span><b>${e.p}%</b><button class="del" onclick="delIpad(${i})">지우기</button></span></li>`).reverse().join(''):'<li class="muted">아직 없어요</li>';
+  $('iList').innerHTML=ip.length?ip.map((e,i)=>`<li><span>${e.d}${e.c!=null?' · '+e.c+'회':''}</span><span><b>${e.p}%</b><button class="del" onclick="delIpad(${i},this)">지우기</button></span></li>`).reverse().join(''):'<li class="muted">아직 없어요</li>';
 }
 function predict(pts,l){ // 직선 추세로 80% 도달 시점
   if(pts.length<2)return'두 번 이상 기록하면 80%까지 남은 기간을 알려 드려요.';
