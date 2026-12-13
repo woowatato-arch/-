@@ -51,6 +51,8 @@ nav button.on{color:var(--g);font-weight:700}
 .pg{display:none}.pg.on{display:block}
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:12px}
 .seg button{background:none;color:var(--mute);padding:8px;font-size:14px}.seg button.on{background:var(--card);color:var(--g)}
+.btnlike{display:block;text-align:center;background:var(--g);color:#fff;border-radius:14px;padding:13px;font-weight:700;cursor:pointer}
+.bar{margin:8px 0}.bar div{display:flex;justify-content:space-between;font-size:14px}.bar i{display:block;height:10px;border-radius:5px;background:var(--g);margin-top:3px}
 </style>
 </head>
 <body>
@@ -149,6 +151,24 @@ nav button.on{color:var(--g);font-weight:700}
     </div>
     <p class="muted" id="iPred"></p>
     <canvas id="cIpad"></canvas>
+  </div>
+  <div class="card">
+    <h2>분석 파일로 자동 기록</h2>
+    <div class="note">아이패드 <b>설정 → 개인정보 보호 및 보안 → 분석 및 향상 → 분석 데이터</b>에서 <b>Analytics-날짜</b> 파일을 열고 공유 → ‘파일에 저장’한 뒤 여기서 고르세요. <b>log-power</b> 파일을 고르면 앱별 소모 순위를 보여 줘요. 파일은 이 기기 안에서만 읽어요.</div>
+    <label for="iFile" style="margin-top:12px"><span class="btnlike">📂 파일 고르기</span></label>
+    <input id="iFile" type="file" multiple style="display:none">
+    <p class="muted" id="iFileMsg"></p>
+  </div>
+  <div class="card" id="iDetailCard" hidden>
+    <h2>파일에서 읽은 배터리 정보</h2>
+    <p class="muted" id="iDetailDate" style="margin-top:0"></p>
+    <div class="grid" id="iDetail"></div>
+    <p class="muted" id="iDetailNote" style="margin-bottom:0"></p>
+  </div>
+  <div class="card" id="iAppsCard" hidden>
+    <h2>대기 중 배터리를 쓴 앱</h2>
+    <p class="muted" id="iAppsSub" style="margin-top:0"></p>
+    <div id="iApps"></div>
   </div>
   <div class="card">
     <h2>새로 기록하기</h2>
@@ -320,6 +340,46 @@ function predict(pts,l){ // 직선 추세로 80% 도달 시점
   const months=(l.p-80)/(-perMonth);
   return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 지금 속도면 약 ${months<12?Math.round(months)+'개월':(months/12).toFixed(1)+'년'} 뒤 80%에 닿아요.`;
 }
+
+/* ---------- 아이패드 분석 파일 ---------- */
+const APPS={'com.symantec.mobilesecurity':'Norton 모바일 보안','com.symantec.securewifi':'Norton Secure VPN','com.apple.AppStore':'App Store','com.tencent.xin':'위챗','com.google.GoogleMobile':'Google','com.google.ios.youtube':'유튜브','com.facebook.hatch':'메타 앱','com.apple.MobileAddressBook':'연락처','com.apple.mobilecal':'캘린더','com.SKTelecom.TMap':'티맵','com.coupang.play':'쿠팡플레이','com.netflix.Netflix':'넷플릭스','com.tving.iphone001':'티빙','com.ss.iphone.ugc.Ame':'틱톡','com.apple.shortcuts':'단축어','com.apple.camera':'카메라','com.iwilab.KakaoTalk':'카카오톡','com.apple.mobilesafari':'Safari','com.apple.mobilemail':'메일'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseLines(txt){const out=[];txt.split('\n').forEach(l=>{l=l.trim();if(l[0]!=='{')return;try{out.push(JSON.parse(l))}catch(e){}});return out;}
+function readBattery(txt){
+  const L=parseLines(txt), b=L.find(o=>o&&/^BatteryConfigValueHistogram/.test(o.name||'')&&o.message&&o.message.last_value_MaximumCapacityPercent!=null);
+  if(!b)return null; const m=b.message, head=L[0]||{};
+  const ts=(head.timestamp||'').slice(0,10)||new Date().toLocaleDateString('sv');
+  const lpm=L.find(o=>o.name==='CcSimInfo');
+  return{d:ts,p:m.last_value_MaximumCapacityPercent,c:m.last_value_CycleCount,ncc:m.last_value_NominalChargeCapacity,
+    maxT:m.last_value_MaximumTemperature!=null?m.last_value_MaximumTemperature/10:null,minT:m.last_value_MinimumTemperature!=null?m.last_value_MinimumTemperature/10:null,
+    avgT:m.last_value_AverageTemperature,socMin:m.last_value_DailyMinSoc,socMax:m.last_value_DailyMaxSoc,ra:m.last_value_WeightedRa,
+    hours:m.last_value_TotalOperatingTime,lpm:lpm&&lpm.message?lpm.message.isLowPowerModeEnabled:null};}
+function readPower(txt){
+  const i=txt.indexOf('\n');let o;try{o=JSON.parse(txt.slice(i+1))}catch(e){return null}
+  if(!o||!Array.isArray(o.metrics))return null;
+  const apps={};o.metrics.forEach(a=>{const e=a.power_metrics&&a.power_metrics.app_energy&&a.power_metrics.app_energy.total;if(!e)return;
+    const v=Object.values(e).reduce((x,y)=>x+(+y||0),0);if(v>0)apps[a.app_bundleid]=(apps[a.app_bundleid]||0)+v;});
+  return{t:o.log_timestamp,drain:o.total_drain,model:o.machine_config,apps};}
+function showBattery(r){
+  $('iDetailCard').hidden=false;$('iDetailDate').textContent=r.d+' 기록 · 운영 시간 약 '+(r.hours?Math.round(r.hours/24)+'일':'-');
+  const cells=[['최대 용량',r.p+'%'],['충전 사이클',r.c!=null?r.c+'회':'-'],['실제 용량',r.ncc?r.ncc+'mAh':'-'],['평균 온도',r.avgT!=null?r.avgT+'℃':'-'],
+    ['지금까지 최고 온도',r.maxT!=null?r.maxT.toFixed(1)+'℃':'-'],['하루 잔량 범위',r.socMin!=null?r.socMin+'~'+r.socMax+'%':'-']];
+  $('iDetail').innerHTML=cells.map(([a,b])=>`<div class="cell"><small>${a}</small><strong>${esc(b)}</strong></div>`).join('');
+  const n=[];if(r.p<80)n.push('최대 용량이 80% 아래라 교체를 고려할 때예요.');else if(r.p<85)n.push('최대 용량이 80%에 가까워지고 있어요.');
+  if(r.c>=500)n.push('사이클이 500회를 넘었어요.');if(r.maxT>=45)n.push(`한때 ${r.maxT.toFixed(0)}℃까지 뜨거워진 적이 있어요. 충전하며 게임하거나 햇볕 아래 두는 건 피하세요.`);
+  if(r.socMax!=null&&r.socMax<30)n.push('이날은 잔량이 하루 종일 30% 아래였어요. 너무 낮게 오래 두면 배터리가 빨리 늙어요.');
+  $('iDetailNote').textContent=n.join(' ');}
+function showPower(r){
+  const arr=Object.entries(r.apps).sort((a,b)=>b[1]-a[1]),tot=arr.reduce((a,x)=>a+x[1],0);if(!tot)return;
+  $('iAppsCard').hidden=false;$('iAppsSub').textContent=(r.t?r.t.slice(0,10)+' · ':'')+(r.drain!=null?'이 구간 배터리 약 '+r.drain+'% 감소':'');
+  $('iApps').innerHTML=arr.slice(0,10).map(([k,v])=>{const p=v/tot*100;return`<div class="bar"><div><span>${esc(APPS[k]||k.split('.').pop())}</span><b>${p.toFixed(0)}%</b></div><i style="width:${Math.max(2,p)}%"></i></div>`}).join('');}
+$('iFile').onchange=async e=>{
+  const msgs=[];for(const f of e.target.files){let t='';try{t=await f.text()}catch(x){msgs.push(f.name+': 읽지 못했어요');continue}
+    const b=readBattery(t);if(b){const k=ip.findIndex(x=>x.d===b.d);const ent={d:b.d,p:b.p,c:b.c};k>=0?ip[k]=ent:ip.push(ent);ip.sort((x,y)=>x.d<y.d?-1:1);store.set('ipad',ip);store.set('ipadLast',b);showBattery(b);msgs.push(`${b.d} 배터리 상태를 기록했어요`);continue;}
+    const p=readPower(t);if(p){store.set('ipadPower',p);showPower(p);msgs.push('앱별 소모 순위를 읽었어요');continue;}
+    msgs.push(f.name+': 배터리 정보가 없는 파일이에요');}
+  $('iFileMsg').textContent=msgs.join(' · ');e.target.value='';renderIpad();};
+{const b=store.get('ipadLast',null),p=store.get('ipadPower',null);if(b)showBattery(b);if(p)showPower(p);}
 
 /* ---------- 시작 ---------- */
 function tick(){const o=read();if(o){paint(o);record(o);}}
