@@ -5,13 +5,13 @@ name: Build APK
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'web/**'
-      - '*.md'
-      - 'pennote/**'
-      - '.github/workflows/pennote-apk.yml'
-      - 'huihua/**'
-      - '.github/workflows/huihua-apk.yml'
+    # 근무기록 앱(안드로이드) 파일이 바뀔 때만 빌드. 다른 앱을 올려도 돌지 않음.
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
   workflow_dispatch:
 
 permissions:
