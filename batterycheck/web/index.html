@@ -53,6 +53,8 @@ nav button.on{color:var(--g);font-weight:700}
 .seg button{background:none;color:var(--mute);padding:8px;font-size:14px}.seg button.on{background:var(--card);color:var(--g)}
 .btnlike{display:block;text-align:center;background:var(--g);color:#fff;border-radius:14px;padding:13px;font-weight:700;cursor:pointer}
 .bar{margin:8px 0}.bar div{display:flex;justify-content:space-between;font-size:14px}.bar i{display:block;height:10px;border-radius:5px;background:var(--g);margin-top:3px}
+.steps{padding-left:22px;margin:10px 0}.steps li{margin:6px 0}
+code{font-size:13px;background:var(--soft);padding:1px 4px;border-radius:4px}
 </style>
 </head>
 <body>
@@ -149,15 +151,28 @@ nav button.on{color:var(--g);font-weight:700}
       <div><span class="num" id="iLast">--</span><span class="unit">%</span></div>
       <div style="text-align:right"><span class="stamp gray" id="iStamp">기록 없음</span></div>
     </div>
+    <p id="iDiff" style="margin:6px 0 0;font-weight:700"></p>
     <p class="muted" id="iPred"></p>
     <canvas id="cIpad"></canvas>
   </div>
-  <div class="card">
-    <h2>분석 파일로 자동 기록</h2>
-    <div class="note">아이패드 <b>설정 → 개인정보 보호 및 보안 → 분석 및 향상 → 분석 데이터</b>에서 <b>Analytics-날짜</b> 파일을 열고 공유 → ‘파일에 저장’한 뒤 여기서 고르세요. <b>log-power</b> 파일을 고르면 앱별 소모 순위를 보여 줘요. 파일은 이 기기 안에서만 읽어요.</div>
-    <label for="iFile" style="margin-top:12px"><span class="btnlike">📂 파일 고르기</span></label>
+  <div class="card" id="iUpd">
+    <h2>🔄 배터리 업데이트</h2>
+    <div class="note" id="iDue">한 달에 한 번, 파일 하나만 넣으면 끝나요.</div>
+    <label for="iFile" style="margin-top:12px"><span class="btnlike">📂 Analytics 파일 넣기</span></label>
     <input id="iFile" type="file" multiple style="display:none">
-    <p class="muted" id="iFileMsg"></p>
+    <p id="iFileMsg" style="font-weight:700;margin:8px 0 0"></p>
+    <details style="margin-top:10px" id="iHow">
+      <summary style="cursor:pointer;color:var(--g);font-weight:700">파일 꺼내는 방법 (처음 한 번만 읽어 보세요)</summary>
+      <ol class="steps">
+        <li><b>설정</b> 앱 → <b>개인정보 보호 및 보안</b></li>
+        <li>맨 아래 <b>분석 및 향상</b> → <b>분석 데이터</b></li>
+        <li><b>Analytics-</b>로 시작하는 파일 중 <b>가장 최근 날짜</b>를 눌러요 (<code>.synced</code>가 붙어도 괜찮아요)</li>
+        <li>오른쪽 위 <b>공유</b> → <b>파일에 저장</b> → 저장</li>
+        <li>이 화면에서 <b>Analytics 파일 넣기</b> → 방금 저장한 파일 선택</li>
+      </ol>
+      <p class="muted">‘분석 데이터’ 목록이 비어 있으면 같은 화면의 <b>iPad 분석 공유</b>를 켜고 하루 지나면 생겨요. <b>log-power</b> 파일을 넣으면 어떤 앱이 배터리를 먹는지도 보여 줘요.</p>
+      <p class="muted">💡 Safari에서 공유 → <b>홈 화면에 추가</b>를 해 두면 앱처럼 바로 열려요.</p>
+    </details>
   </div>
   <div class="card" id="iDetailCard" hidden>
     <h2>파일에서 읽은 배터리 정보</h2>
@@ -171,19 +186,19 @@ nav button.on{color:var(--g);font-weight:700}
     <div id="iApps"></div>
   </div>
   <div class="card">
-    <h2>새로 기록하기</h2>
-    <div class="note">아이패드 <b>설정 → 배터리 → 배터리 성능 상태</b>(또는 ‘배터리 상태’)에 나오는 <b>최대 용량 %</b>와 <b>사이클 수</b>를 옮겨 적어 주세요. 한 달에 한 번이면 충분해요.</div>
-    <label>기기 이름</label><input id="iDev" placeholder="예: 아이패드 에어">
-    <div class="row">
-      <div><label>최대 용량 (%)</label><input id="iPct" type="number" inputmode="numeric" min="1" max="110"></div>
-      <div><label>사이클 수 (선택)</label><input id="iCyc" type="number" inputmode="numeric" min="0"></div>
-    </div>
-    <label>날짜</label><input id="iDate" type="date">
-    <button style="margin-top:14px" onclick="addIpad()">기록 저장</button>
-  </div>
-  <div class="card">
     <h2>지난 기록</h2>
     <ul class="list" id="iList"></ul>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;color:var(--g);font-weight:700">숫자로 직접 입력하기</summary>
+      <p class="muted">설정 → 배터리 → 배터리 성능 상태에 나오는 최대 용량 %와 사이클 수를 적어요.</p>
+      <label>기기 이름</label><input id="iDev" placeholder="예: 아이패드 미니">
+      <div class="row">
+        <div><label>최대 용량 (%)</label><input id="iPct" type="number" inputmode="numeric" min="1" max="110"></div>
+        <div><label>사이클 수 (선택)</label><input id="iCyc" type="number" inputmode="numeric" min="0"></div>
+      </div>
+      <label>날짜</label><input id="iDate" type="date">
+      <button style="margin-top:14px" onclick="addIpad()">기록 저장</button>
+    </details>
   </div>
 </section>
 
@@ -325,6 +340,15 @@ function renderIpad(){
   const st=$('iStamp'),pts=ip.map(e=>({x:Date.parse(e.d),y:e.p}));
   if(!ip.length){$('iLast').textContent='--';st.textContent='기록 없음';st.className='stamp gray';$('iPred').textContent='첫 기록을 남겨 보세요.';}
   else{const l=ip[ip.length-1],[t,c]=verdict(l.p);$('iLast').textContent=l.p;st.textContent=t;st.className='stamp '+c;$('iPred').textContent=predict(pts,l);}
+  const l=ip[ip.length-1],pv=ip[ip.length-2],df=$('iDiff');
+  if(l&&pv){const dp=l.p-pv.p,dc=(l.c!=null&&pv.c!=null)?l.c-pv.c:null;df.textContent=`지난 기록(${pv.d})보다 ${dp<0?'▼ '+(-dp):dp>0?'▲ '+dp:'변화 없음 '}${dp?'%p':''}${dc!=null?' · 사이클 +'+dc+'회':''}`;df.style.color=dp<0?'var(--amb)':'var(--g)';}
+  else df.textContent='';
+  const due=$('iDue');
+  if(!l){due.textContent='처음이면 아래 ‘파일 꺼내는 방법’을 한 번 읽고 Analytics 파일을 넣어 주세요.';due.className='note';$('iHow').open=true;}
+  else{const days=Math.floor((Date.now()-Date.parse(l.d))/86400000),nx=new Date(Date.parse(l.d)+30*86400000);
+    if(days>=30){due.textContent=`마지막 업데이트가 ${days}일 전이에요. 지금 새 파일을 넣어 주세요!`;due.className='note amb';}
+    else{due.textContent=`마지막 업데이트 ${l.d}${days?' ('+days+'일 전)':' (오늘)'} · 다음은 ${nx.getMonth()+1}월 ${nx.getDate()}일쯤이면 돼요.`;due.className='note';}}
+  $('cIpad').style.display=pts.length<2?'none':'block';
   const mn=Math.min(70,...ip.map(e=>e.p));
   chart($('cIpad'),pts,{min:Math.floor(mn/5)*5,max:100,unit:'%',color:'#0e8a5f',fmtX:t=>{const d=new Date(t);return d.getFullYear()%100+'.'+(d.getMonth()+1)}});
   $('iList').innerHTML=ip.length?ip.map((e,i)=>`<li><span>${e.d}${e.c!=null?' · '+e.c+'회':''}</span><span><b>${e.p}%</b><button class="del" onclick="delIpad(${i},this)">지우기</button></span></li>`).reverse().join(''):'<li class="muted">아직 없어요</li>';
@@ -375,9 +399,9 @@ function showPower(r){
   $('iApps').innerHTML=arr.slice(0,10).map(([k,v])=>{const p=v/tot*100;return`<div class="bar"><div><span>${esc(APPS[k]||k.split('.').pop())}</span><b>${p.toFixed(0)}%</b></div><i style="width:${Math.max(2,p)}%"></i></div>`}).join('');}
 $('iFile').onchange=async e=>{
   const msgs=[];for(const f of e.target.files){let t='';try{t=await f.text()}catch(x){msgs.push(f.name+': 읽지 못했어요');continue}
-    const b=readBattery(t);if(b){const k=ip.findIndex(x=>x.d===b.d);const ent={d:b.d,p:b.p,c:b.c};k>=0?ip[k]=ent:ip.push(ent);ip.sort((x,y)=>x.d<y.d?-1:1);store.set('ipad',ip);store.set('ipadLast',b);showBattery(b);msgs.push(`${b.d} 배터리 상태를 기록했어요`);continue;}
+    const b=readBattery(t);if(b){const k=ip.findIndex(x=>x.d===b.d);const ent={d:b.d,p:b.p,c:b.c};k>=0?ip[k]=ent:ip.push(ent);ip.sort((x,y)=>x.d<y.d?-1:1);store.set('ipad',ip);store.set('ipadLast',b);showBattery(b);msgs.push(`✅ ${b.d} 배터리 상태 업데이트 완료 (${b.p}% · ${b.c}회)`);continue;}
     const p=readPower(t);if(p){store.set('ipadPower',p);showPower(p);msgs.push('앱별 소모 순위를 읽었어요');continue;}
-    msgs.push(f.name+': 배터리 정보가 없는 파일이에요');}
+    msgs.push(/Analytics/i.test(f.name)?f.name+': 이 날짜 파일엔 배터리 정보가 없어요. 다른 날짜의 Analytics 파일을 넣어 보세요.':f.name+': 배터리 정보가 없는 파일이에요');}
   $('iFileMsg').textContent=msgs.join(' · ');e.target.value='';renderIpad();};
 {const b=store.get('ipadLast',null),p=store.get('ipadPower',null);if(b)showBattery(b);if(p)showPower(p);}
 
