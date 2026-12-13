@@ -90,10 +90,7 @@ tr.click{cursor:pointer}
     <div class="big" id="resH">0.0시간</div>
     <div class="sub" id="resCalc"></div>
     <div class="sub" id="resMonth" style="margin-top:6px;font-weight:700"></div>
-    <div class="row" style="margin-top:14px">
-      <button class="btn green sm" id="bSms">💬 문자 보내기</button>
-      <button class="btn blue sm" id="bShare">📤 카톡·공유</button>
-    </div>
+    <button class="btn sm" id="bSend" style="margin-top:14px">📨 보내기 (미리보기)</button>
     <div class="sub" id="friendLine" style="margin-top:8px"></div>
   </div>
 </section>
@@ -175,6 +172,14 @@ tr.click{cursor:pointer}
 </div></div>
 
 <div id="ask" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:15;padding:20px"><div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px"><p id="askT" style="font-size:16px;line-height:1.5;margin-bottom:14px;white-space:pre-wrap"></p><div class="row"><button class="btn gray sm" id="askNo">취소</button><button class="btn sm" id="askYes">확인</button></div></div></div>
+<div id="pv" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:12"><div style="background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px 24px;max-height:92vh;overflow:auto">
+  <h3 style="font-size:19px;margin-bottom:4px">보낼 내용 미리보기</h3>
+  <div class="sub" id="pvTo" style="margin-bottom:10px"></div>
+  <div style="background:#b2c7d9;border-radius:14px;padding:14px"><div style="background:#fee500;border-radius:12px;padding:12px 14px;margin-left:auto;max-width:92%"><textarea id="pvTxt" style="width:100%;border:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.55;color:#1d1b18;resize:none;min-height:150px;outline:none"></textarea></div></div>
+  <div class="sub" style="margin:8px 0 12px">글을 눌러 고칠 수 있어요. 고친 내용 그대로 보내져요.</div>
+  <div class="row"><button class="btn green sm" id="pvSms">💬 문자로 보내기</button><button class="btn blue sm" id="pvShare">📤 카톡·공유</button></div>
+  <button class="btn gray sm" id="pvNo" style="margin-top:10px">취소</button>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -400,8 +405,19 @@ function copy(text){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback()})}else fallback();
   function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('복사하지 못했어요')}t.remove()}
 }
-$('bSms').onclick=function(){if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요')}sendSms(message(curDay))};
-$('bShare').onclick=function(){share(message(curDay))};
+function preview(text){
+  $('pvTxt').value=text;
+  $('pvTo').textContent=(st.set.name||st.set.tel)?('받는 사람: '+(st.set.name||'')+' '+(st.set.tel||'')):'받는 사람이 설정되지 않았어요 (설정 탭)';
+  $('pv').classList.remove('hidden');
+  var t=$('pvTxt');t.style.height='auto';t.style.height=Math.max(150,t.scrollHeight)+'px';
+}
+function closePv(){$('pv').classList.add('hidden')}
+$('pvTxt').addEventListener('input',function(){this.style.height='auto';this.style.height=this.scrollHeight+'px'});
+$('pvNo').onclick=closePv;
+$('pv').addEventListener('click',function(e){if(e.target===this)closePv()});
+$('pvSms').onclick=function(){if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요');return}var t=$('pvTxt').value;closePv();sendSms(t)};
+$('pvShare').onclick=function(){var t=$('pvTxt').value;closePv();share(t)};
+$('bSend').onclick=function(){preview(message(curDay))};
 
 /* 기록 화면 */
 var curMon=today().slice(0,7);
@@ -424,7 +440,7 @@ $('bMonthSend').onclick=function(){
   var a=curMon.split('-'),m=monthSum(curMon);
   var t='[운행시간] '+a[0]+'년 '+(+a[1])+'월 합계 '+fh(m.sum)+' ('+m.days+'일)\n';
   dates().filter(function(d){return d.slice(0,7)===curMon}).forEach(function(d){var c=calc(d);if(c.hours!=null)t+=sd(d)+' '+c.hours.toFixed(1)+'h\n'});
-  share(t.trim());
+  preview(t.trim());
 };
 
 /* 설정 */
@@ -466,7 +482,7 @@ function go(id){
   window.scrollTo(0,0);
 }
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){go(b.dataset.p)}});
-window.goBack=function(){if(!$('sheet').classList.contains('hidden')){closeSheet();return 1}if(!$('pgToday').classList.contains('hidden'))return 0;go('pgToday');return 1};
+window.goBack=function(){if(!$('pv').classList.contains('hidden')){closePv();return 1}if(!$('ask').classList.contains('hidden')){$('ask').classList.add('hidden');return 1}if(!$('sheet').classList.contains('hidden')){closeSheet();return 1}if(!$('pgToday').classList.contains('hidden'))return 0;go('pgToday');return 1};
 function renderAll(){renderToday();renderList();renderSet()}
 renderAll();
 })();
