@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 메인서버(위)와 나란히 놓인 파티션 세 칸 -->
+    <path android:fillColor="#3ECF8E" android:pathData="M34,32h40a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4H34a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z"/>
+    <path android:fillColor="#3ECF8E" android:pathData="M53,48h2v6h-2zM39,54h30v2H39zM39,54h2v6h-2zM67,54h2v6h-2zM53,54h2v6h-2z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M31,60h16v16H31zM46,60h16v16H46z" android:fillAlpha="0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M32,61a3,3 0,0 1,3 -3h10a3,3 0,0 1,3 3v12a3,3 0,0 1,-3 3H35a3,3 0,0 1,-3 -3zM46,61a3,3 0,0 1,3 -3h10a3,3 0,0 1,3 3v12a3,3 0,0 1,-3 3H49a3,3 0,0 1,-3 -3zM60,61a3,3 0,0 1,3 -3h10a3,3 0,0 1,3 3v12a3,3 0,0 1,-3 3H63a3,3 0,0 1,-3 -3z"/>
+    <path android:fillColor="#11181C" android:pathData="M37,41h4v-2h-4zM44,41h4v-2h-4z"/>
+</vector>

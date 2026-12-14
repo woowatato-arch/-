@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>메인서버 관리</title>
+<meta name="claude:search" content="Supabase 메인서버 하나 아래에 앱별 파티션(스키마)을 나란히 두고 관리하는 휴대폰용 관리 앱. 데이터베이스 사용량, 파티션별 표·행 수, 새 파티션 만들기와 보관, 다른 프로젝트 켜기·일시정지, 관리 기록을 볼 수 있어요. 어두운 머리띠와 초록 포인트의 카드형 화면.">
+<meta name="theme-color" content="#11181C">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+/* 색 구성: Supabase 대시보드(짙은 바탕 + 에메랄드 그린)와 토스(밝은 카드·큰 숫자)를 참고 */
+:root{
+  --bg:#F4F6F8; --card:#FFFFFF; --ink:#11181C; --sub:#687076; --line:#E6E8EB;
+  --brand:#3ECF8E; --brand-d:#1F9D63; --brand-bg:#E8FAF1;
+  --warn:#F5A524; --warn-bg:#FFF6E5; --red:#E5484D; --red-bg:#FFEFEF;
+  --head:#11181C; --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.45}
+button,input,textarea{font:inherit;color:inherit}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:88px}
+header{background:var(--head);color:#fff;padding:18px 20px 22px;border-radius:0 0 24px 24px}
+header .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header h1{font-size:20px;margin:0;font-weight:700;display:flex;align-items:center;gap:8px}
+header .logo{width:26px;height:26px;border-radius:8px;background:var(--brand);display:grid;place-items:center;color:#11181C;font-weight:900;font-size:15px}
+header .who{font-size:12px;color:#9BA1A6;margin-top:4px}
+.iconbtn{background:#ffffff14;border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+main{padding:16px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:12px;box-shadow:0 1px 2px #0000000a}
+.card h2{font-size:17px;margin:0 0 12px}
+.muted{color:var(--sub);font-size:14px}
+.small{font-size:13px}
+.big{font-size:28px;font-weight:800;letter-spacing:-.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat{background:var(--bg);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--sub)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
+.tree{position:relative;padding-left:22px}
+.tree:before{content:"";position:absolute;left:9px;top:0;bottom:22px;border-left:2px solid var(--line)}
+.node{position:relative}
+.node:before{content:"";position:absolute;left:-13px;top:28px;width:13px;border-top:2px solid var(--line)}
+.part{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer}
+.part:active{background:var(--bg)}
+.part .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.part .name{font-weight:700;font-size:16px}
+.part code{font-size:12px;color:var(--sub)}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--brand-bg);color:var(--brand-d)}
+.chip.off{background:var(--line);color:var(--sub)}
+.chip.warn{background:var(--warn-bg);color:#A36A00}
+.meta{display:flex;gap:12px;margin-top:8px;font-size:13px;color:var(--sub);flex-wrap:wrap}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;background:var(--brand);color:#0B2A1C}
+.btn.sec{background:var(--bg);color:var(--ink)}
+.btn.red{background:var(--red-bg);color:var(--red)}
+.btn:disabled{opacity:.5}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:16px;background:#fff}
+input:focus,textarea:focus{outline:2px solid var(--brand);border-color:transparent}
+.hint{font-size:12px;color:var(--sub);margin-top:4px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav .in{display:flex;max-width:560px;width:100%}
+nav button{flex:1;background:none;border:0;padding:10px 0 12px;font-size:12px;color:var(--sub);cursor:pointer}
+nav button .ic{display:block;font-size:20px;margin-bottom:2px}
+nav button.act{color:var(--brand-d);font-weight:700}
+.tbl{border-top:1px solid var(--line)}
+.tbl details{border-bottom:1px solid var(--line);padding:12px 0}
+.tbl summary{list-style:none;display:flex;justify-content:space-between;cursor:pointer;gap:8px}
+.tbl summary::-webkit-details-marker{display:none}
+.cols{margin-top:8px;font-size:13px;color:var(--sub);display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.log{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+.log:last-child{border:0}
+.copy{display:flex;gap:6px;align-items:center;background:var(--bg);border-radius:10px;padding:10px;margin-top:6px;font-size:12px;word-break:break-all}
+.copy code{flex:1}
+.copy button{border:0;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:90%;text-align:center;z-index:9}
+.toast.show{opacity:1}
+.back{background:none;border:0;color:var(--sub);padding:4px 0 12px;font-size:15px;cursor:pointer}
+.center{text-align:center;padding:40px 10px}
+.note{background:var(--warn-bg);border-radius:12px;padding:12px;font-size:13px;color:#7A5200;margin-top:10px}
+.tabs2{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:6px}
+.tabs2 button{flex:1;border:0;background:none;padding:10px;border-radius:9px;font-weight:600;color:var(--sub);cursor:pointer}
+.tabs2 button.act{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0001}
+.help li{margin-bottom:8px}
+.dlg-bg{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:20px;z-index:20}
+.dlg{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:420px}
+.dlg h3{margin:0 0 6px;font-size:18px}
+.btn.sm{padding:11px;font-size:14px;text-align:center;text-decoration:none}
+.linkbtn{background:none;border:0;color:var(--brand-d);text-decoration:underline;padding:0;cursor:pointer;font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="row">
+      <h1><span class="logo">S</span>메인서버 관리</h1>
+      <button class="iconbtn" id="refresh" hidden>새로고침</button>
+    </div>
+    <div class="who" id="who">woowatato-main · 서울</div>
+  </header>
+  <main id="view"><div class="center muted">불러오는 중…</div></main>
+</div>
+<nav id="nav" hidden><div class="in">
+  <button data-tab="home" class="act"><span class="ic">▦</span>파티션</button>
+  <button data-tab="new"><span class="ic">＋</span>새 파티션</button>
+  <button data-tab="others"><span class="ic">◫</span>다른 프로젝트</button>
+  <button data-tab="log"><span class="ic">☰</span>기록</button>
+  <button data-tab="set"><span class="ic">⚙</span>설정</button>
+</div></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const SUPABASE_URL = "https://mzhratkvmopaeoimprcv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D"; // 공개용 키 (관리 기능은 서버에서 관리자 이메일만 허용)
+const PROJECT_REF = "mzhratkvmopaeoimprcv";
+const ORG_LIMIT = 2; // 무료 요금제: 동시에 켤 수 있는 프로젝트 수
+
+const $ = s => document.querySelector(s);
+const view = $("#view");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtBytes = b => { b = Number(b)||0; if (b < 1024) return b+" B"; if (b < 1048576) return (b/1024).toFixed(1)+" KB"; if (b < 1073741824) return (b/1048576).toFixed(1)+" MB"; return (b/1073741824).toFixed(2)+" GB"; };
+const fmtNum = n => (Number(n)||0).toLocaleString("ko-KR");
+const fmtDate = d => d ? new Date(d).toLocaleString("ko-KR",{year:"2-digit",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600); }
+
+// ===== 앱 안 확인창 (브라우저 confirm/prompt 대신) =====
+function ask({ title, msg = "", ok = "확인", cancel = "취소", danger = false, fields = [] }){
+  return new Promise(res => {
+    const bg = document.createElement("div"); bg.className = "dlg-bg";
+    bg.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${msg?`<p class="muted small">${esc(msg)}</p>`:""}
+      ${fields.map((f,i)=>`<label>${esc(f.label)}</label>${f.multi?`<textarea data-i="${i}" rows="3">${esc(f.value||"")}</textarea>`:`<input data-i="${i}" value="${esc(f.value||"")}">`}`).join("")}
+      <div class="btns"><button class="btn sec" data-a="no">${esc(cancel)}</button><button class="btn ${danger?"red":""}" data-a="yes">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(bg);
+    const done = v => { bg.remove(); res(v); };
+    bg.querySelector('[data-a="no"]').onclick = () => done(null);
+    bg.querySelector('[data-a="yes"]').onclick = () => done(fields.length ? fields.map((_,i)=>bg.querySelector(`[data-i="${i}"]`).value) : true);
+    bg.onclick = e => { if (e.target === bg) done(null); };
+    (bg.querySelector("input,textarea") || bg.querySelector('[data-a="yes"]')).focus();
+  });
+}
+
+const ERR = {
+  not_admin:"관리자 계정이 아니에요. 허용된 이메일로 로그인하고 이메일 인증을 마쳐야 해요.",
+  bad_slug:"영문 소문자로 시작하고, 소문자·숫자·밑줄(_)만 3~31자로 써 주세요.",
+  reserved_slug:"시스템이 쓰는 이름이라 쓸 수 없어요. 다른 이름을 골라 주세요.",
+  exists:"같은 이름의 파티션이 이미 있어요.", schema_exists:"같은 이름의 공간이 이미 데이터베이스에 있어요.",
+  not_found:"찾지 못했어요. 새로고침해 주세요."
+};
+function errMsg(e){
+  const m = e?.message || e?.code || String(e);
+  for (const k in ERR) if (m.includes(k)) return ERR[k];
+  if (/Invalid login/i.test(m)) return "이메일이나 비밀번호가 맞지 않아요.";
+  if (/Email not confirmed/i.test(m)) return "이메일 인증이 아직 안 됐어요. 메일함의 인증 링크를 눌러 주세요.";
+  if (/denied|consent|authz|permission/i.test(m)) return "Supabase 커넥터 사용 허락이 필요해요. 위에 뜬 허락 요청을 승인해 주세요.";
+  if (/fetch|network/i.test(m)) return "인터넷 연결을 확인해 주세요.";
+  return m;
+}
+
+// ===== 연결 방식 1: claude.ai 안 — Supabase 커넥터 =====
+const lit = v => v == null ? "null" : "'" + String(v).replace(/'/g, "''") + "'";
+function parseSql(payload){
+  let t = payload;
+  if (t && typeof t === "object") t = t.result ?? t.content?.[0]?.text ?? JSON.stringify(t);
+  t = String(t ?? "");
+  const m = t.match(/<untrusted-data-[^>]+>\s*([\s\S]*?)\s*<\/untrusted-data/);
+  const body = m ? m[1] : t;
+  const err = t.match(/"message"\s*:\s*"([^"]+)"/);
+  try { return JSON.parse(body); } catch { throw new Error(err ? err[1] : body.slice(0,200)); }
+}
+function makeMcpApi(sb){
+  const sql = async q => { const rows = parseSql(await sb.execute_sql({ project_id: PROJECT_REF, query: q })); return rows?.[0]?.r; };
+  const A = "'claude.ai 커넥터'";
+  return {
+    mode: "mcp",
+    me: async () => ({ email: "Supabase 커넥터로 접속", is_admin: true }),
+    overview: () => sql("select hub.api_overview() r"),
+    tables: s => sql(`select hub.api_partition_tables(${lit(s)}) r`),
+    create: (s,t,d) => sql(`select hub.api_create_partition(${lit(s)},${lit(t)},${lit(d)},${A}) r`),
+    update: (s,t,d) => sql(`select hub.api_update_partition(${lit(s)},${lit(t)},${lit(d)},${A}) r`),
+    status: (s,st) => sql(`select hub.api_set_partition_status(${lit(s)},${lit(st)},${A}) r`),
+    activity: () => sql("select hub.api_activity(80) r"),
+    external: () => sql("select hub.api_external_projects() r"),
+    note: (ref,n,st) => sql(`select hub.api_set_external_note(${lit(ref)},${lit(n)},${lit(st)},${A}) r`),
+    resync: () => sql("select hub.api_resync() r"),
+    projects: async () => { const p = await sb.list_projects({}); const o = typeof p === "string" ? JSON.parse(p) : p; return o.projects || o; },
+    pause: ref => sb.pause_project({ project_id: ref }),
+    restore: ref => sb.restore_project({ project_id: ref })
+  };
+}
+
+// ===== 연결 방식 2: 휴대폰 앱(APK) — 관리자 로그인 =====
+let sbc = null;
+function makeLoginApi(){
+  let storage;
+  try { localStorage.setItem("_t","1"); localStorage.removeItem("_t"); storage = localStorage; }
+  catch(e){ const m={}; storage={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}; }
+  sbc = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  const rpc = async (fn, args={}) => { const { data, error } = await sbc.rpc(fn, args); if (error) throw error; return data; };
+  return {
+    mode: "login",
+    me: () => rpc("hub_whoami"),
+    overview: () => rpc("hub_overview"),
+    tables: s => rpc("hub_partition_tables", { p_slug: s }),
+    create: (s,t,d) => rpc("hub_create_partition", { p_slug: s, p_title: t, p_description: d }),
+    update: (s,t,d) => rpc("hub_update_partition", { p_slug: s, p_title: t, p_description: d }),
+    status: (s,st) => rpc("hub_set_partition_status", { p_slug: s, p_status: st }),
+    activity: () => rpc("hub_activity", { p_limit: 80 }),
+    external: () => rpc("hub_external_projects"),
+    note: (ref,n,st) => rpc("hub_set_external_note", { p_ref: ref, p_note: n, p_status: st }),
+    resync: () => rpc("hub_resync"),
+    projects: null, pause: null, restore: null
+  };
+}
+
+let api = null;
+let state = { tab:"home", overview:null, me:null };
+
+// ===== 로그인 화면 (APK) =====
+function renderLogin(mode="in"){
+  $("#nav").hidden = true; $("#refresh").hidden = true;
+  $("#who").textContent = "woowatato-main · 서울";
+  view.innerHTML = `
+  <div class="card">
+    <h2>${mode==="in"?"관리자 로그인":"관리자 계정 만들기"}</h2>
+    <p class="muted small">허용된 관리자 이메일(woowatato@gmail.com)만 쓸 수 있어요. 부모님 케어 앱에서 쓰던 비밀번호로 로그인하면 돼요.</p>
+    <div class="tabs2"><button data-m="in" class="${mode==="in"?"act":""}">로그인</button><button data-m="up" class="${mode==="up"?"act":""}">처음 가입</button></div>
+    <form id="lf">
+    <label for="em">이메일</label><input id="em" type="email" autocomplete="username" value="woowatato@gmail.com">
+    <label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="${mode==="in"?"current-password":"new-password"}" placeholder="${mode==="up"?"6자 이상":""}">
+    <div style="height:14px"></div>
+    <button class="btn" id="go" type="submit">${mode==="in"?"로그인":"가입하고 인증 메일 받기"}</button>
+    </form>
+    ${mode==="up"?`<div class="note">가입하면 인증 메일이 와요. 메일의 링크를 누르면 인증이 끝나요. 링크를 누른 뒤 열리는 페이지가 오류처럼 보여도 인증은 된 거예요. 그다음 여기서 로그인하세요.</div>`:`<p class="hint" style="margin-top:12px"><button class="linkbtn" id="reset" type="button">비밀번호를 잊었어요</button></p>`}
+  </div>`;
+  view.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>renderLogin(b.dataset.m));
+  $("#lf").onsubmit = async ev => {
+    ev.preventDefault();
+    const email = $("#em").value.trim(), password = $("#pw").value;
+    if (!email || password.length < 6) return toast("이메일과 6자 이상의 비밀번호를 넣어 주세요.");
+    $("#go").disabled = true;
+    try {
+      if (mode==="in") { const { error } = await sbc.auth.signInWithPassword({ email, password }); if (error) throw error; await boot(); }
+      else { const { error } = await sbc.auth.signUp({ email, password }); if (error) throw error; toast("인증 메일을 보냈어요. 메일함을 확인해 주세요."); renderLogin("in"); }
+    } catch(e){ toast(errMsg(e)); } finally { const g=$("#go"); if (g) g.disabled=false; }
+  };
+  const r = $("#reset"); if (r) r.onclick = async () => { const email=$("#em").value.trim(); if(!email) return toast("이메일을 먼저 넣어 주세요."); const { error } = await sbc.auth.resetPasswordForEmail(email); toast(error?errMsg(error):"비밀번호 재설정 메일을 보냈어요."); };
+}
+
+// ===== 홈: 메인서버와 파티션 =====
+async function loadOverview(){ state.overview = await api.overview(); return state.overview; }
+async function renderHome(){
+  view.innerHTML = `<div class="center muted">불러오는 중…</div>`;
+  let o; try { o = await loadOverview(); } catch(e){ return showError(e); }
+  const used = Number(o.db_size_bytes), lim = Number(o.db_limit_bytes), pct = Math.min(100, used/lim*100);
+  const parts = o.partitions || [];
+  view.innerHTML = `
+  <div class="card">
+    <div class="muted small">메인서버</div>
+    <div class="big">${esc(o.project)}</div>
+    <div class="muted small" style="margin-top:6px">데이터베이스 사용량 ${fmtBytes(used)} / ${fmtBytes(lim)} (무료 한도)</div>
+    <div class="bar"><i style="width:${pct.toFixed(1)}%;${pct>80?"background:var(--warn)":""}"></i></div>
+    <div class="stats">
+      <div class="stat"><b>${parts.length}</b><span>파티션</span></div>
+      <div class="stat"><b>${parts.filter(p=>p.status==="active").length}</b><span>사용 중</span></div>
+      <div class="stat"><b>${fmtNum(o.auth_users)}</b><span>로그인 사용자</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>파티션 <span class="muted small" style="font-weight:400">· 메인서버 아래에 나란히</span></h2>
+    ${parts.length ? `<div class="tree">${parts.map(p=>`
+      <div class="node"><button class="part" data-slug="${esc(p.slug)}">
+        <div class="t"><span class="name">${esc(p.title)}</span><span class="chip ${p.status==="active"?"on":"off"}">${p.status==="active"?"사용 중":"보관됨"}</span></div>
+        <code>${esc(p.slug)}</code>
+        <div class="meta"><span>표 ${fmtNum(p.tables)}개</span><span>약 ${fmtNum(p.rows)}행</span><span>${fmtBytes(p.size_bytes)}</span></div>
+      </button></div>`).join("")}</div>` : `<p class="muted">아직 파티션이 없어요. 아래 '새 파티션'에서 만들 수 있어요.</p>`}
+    <button class="btn sec" id="gonew" style="margin-top:4px">＋ 새 파티션 만들기</button>
+  </div>`;
+  view.querySelectorAll(".part").forEach(b=>b.onclick=()=>renderPartition(b.dataset.slug));
+  $("#gonew").onclick=()=>go("new");
+}
+
+async function renderPartition(slug){
+  const p = (state.overview?.partitions||[]).find(x=>x.slug===slug);
+  if (!p) return go("home");
+  view.innerHTML = `<button class="back" id="bk">‹ 파티션 목록</button><div class="center muted">불러오는 중…</div>`;
+  $("#bk").onclick=()=>go("home");
+  let tables; try { tables = await api.tables(slug); } catch(e){ return showError(e); }
+  const active = p.status==="active";
+  const snippet = `createClient(URL, KEY, { db: { schema: "${p.slug}" } })`;
+  view.innerHTML = `
+  <button class="back" id="bk">‹ 파티션 목록</button>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="big" style="font-size:22px">${esc(p.title)}</div><span class="chip ${active?"on":"off"}">${active?"사용 중":"보관됨"}</span></div>
+    <code class="muted small">${esc(p.slug)}</code>
+    ${p.description?`<p class="muted" style="margin:10px 0 0">${esc(p.description)}</p>`:""}
+    <div class="meta"><span>표 ${fmtNum(p.tables)}개</span><span>약 ${fmtNum(p.rows)}행</span><span>${fmtBytes(p.size_bytes)}</span><span>${fmtDate(p.created_at)} 등록</span></div>
+    ${p.source?`<p class="hint">출처: ${esc(p.source)}</p>`:""}
+  </div>
+  <div class="card">
+    <h2>앱에서 이 파티션 쓰는 법</h2>
+    <p class="muted small" style="margin:0">앱 코드에서 아래 주소·키로 연결하고, 스키마를 <b>${esc(p.slug)}</b>로 지정하세요.</p>
+    <div class="copy"><code>${SUPABASE_URL}</code><button data-c="${esc(SUPABASE_URL)}">복사</button></div>
+    <div class="copy"><code>${SUPABASE_KEY}</code><button data-c="${esc(SUPABASE_KEY)}">복사</button></div>
+    <div class="copy"><code>${esc(snippet)}</code><button data-c="${esc(snippet)}">복사</button></div>
+  </div>
+  <div class="card">
+    <h2>표 ${tables.length}개</h2>
+    ${tables.length?`<div class="tbl">${tables.map(t=>`
+      <details><summary><span><b>${esc(t.name)}</b> ${t.rls?`<span class="chip on">보안 켜짐</span>`:`<span class="chip warn">보안 꺼짐</span>`}</span><span class="muted small">${fmtNum(t.rows)}행 · ${fmtBytes(t.size_bytes)}</span></summary>
+        <div class="muted small" style="margin-top:6px">접근 규칙 ${esc(t.policies)}개</div>
+        <div class="cols">${(t.columns||[]).map(c=>`<span>${esc(c.name)}</span><span>${esc(c.type)}</span>`).join("")}</div>
+      </details>`).join("")}</div>`:`<p class="muted">아직 표가 없어요. Claude에게 "${esc(p.slug)} 파티션에 표를 만들어 줘"라고 하면 돼요.</p>`}
+  </div>
+  <div class="card">
+    <h2>이름·설명 바꾸기</h2>
+    <label for="et">이름</label><input id="et" value="${esc(p.title)}">
+    <label for="ed">설명</label><textarea id="ed" rows="2">${esc(p.description||"")}</textarea>
+    <div style="height:12px"></div><button class="btn sec" id="save">저장</button>
+  </div>
+  <div class="card">
+    <h2>${active?"보관하기":"다시 사용하기"}</h2>
+    <p class="muted small" style="margin-top:0">${active?"보관하면 앱에서 이 파티션에 접속할 수 없게 돼요. 데이터는 지워지지 않고, 언제든 다시 사용할 수 있어요.":"다시 사용하면 앱에서 이 파티션에 다시 접속할 수 있어요."}</p>
+    <button class="btn ${active?"red":""}" id="st">${active?"보관하기":"다시 사용하기"}</button>
+  </div>`;
+  $("#bk").onclick=()=>go("home");
+  view.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
+  $("#save").onclick = async () => { $("#save").disabled=true; try { await api.update(slug,$("#et").value,$("#ed").value||null); toast("저장했어요."); await loadOverview(); renderPartition(slug); } catch(e){ toast(errMsg(e)); $("#save").disabled=false; } };
+  $("#st").onclick = async () => {
+    const ok = await ask(active
+      ? { title:`'${p.title}' 파티션을 보관할까요?`, msg:"이 파티션을 쓰는 앱이 바로 멈춰요. 데이터는 그대로 남아요.", ok:"보관하기", danger:true }
+      : { title:`'${p.title}' 파티션을 다시 사용할까요?`, ok:"다시 사용하기" });
+    if (!ok) return;
+    try { await api.status(slug, active?"archived":"active"); toast(active?"보관했어요.":"다시 사용해요."); await loadOverview(); renderPartition(slug); } catch(e){ toast(errMsg(e)); }
+  };
+}
+
+// ===== 새 파티션 =====
+function renderNew(){
+  view.innerHTML = `
+  <div class="card">
+    <h2>새 파티션 만들기</h2>
+    <p class="muted small" style="margin-top:0">새 앱이 쓸 공간을 메인서버 아래에 따로 만들어요. 다른 파티션의 데이터와 섞이지 않아요.</p>
+    <label for="ns">영문 이름 (앱 코드에서 쓰는 이름)</label>
+    <input id="ns" placeholder="예: onnuri, battery_check" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <div class="hint">영문 소문자로 시작, 소문자·숫자·밑줄(_)만, 3~31자. 만든 뒤에는 바꿀 수 없어요.</div>
+    <label for="nt">한글 이름</label><input id="nt" placeholder="예: 온누리 사용처 찾기">
+    <label for="nd">설명 (선택)</label><textarea id="nd" rows="2" placeholder="무엇을 저장하는지 적어 두면 나중에 찾기 쉬워요"></textarea>
+    <div style="height:14px"></div>
+    <button class="btn" id="mk">만들기</button>
+  </div>
+  <div class="card help"><h2>만든 다음에는</h2><ol class="muted small" style="padding-left:18px;margin:0">
+    <li>파티션 목록에서 눌러 연결 정보를 복사해요.</li>
+    <li>Claude에게 "<b>(영문 이름)</b> 파티션에 표를 만들고 앱을 연결해 줘"라고 하면 돼요.</li>
+    <li>무료 요금제는 메인서버 전체 데이터가 500MB까지예요. 홈에서 사용량을 확인하세요.</li></ol></div>`;
+  $("#ns").oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,""); };
+  $("#mk").onclick = async () => {
+    const s=$("#ns").value.trim(), t=$("#nt").value.trim();
+    if (!/^[a-z][a-z0-9_]{2,30}$/.test(s)) return toast(ERR.bad_slug);
+    if (!t) return toast("한글 이름을 넣어 주세요.");
+    if (!await ask({ title:`'${t}' 파티션을 만들까요?`, msg:`영문 이름: ${s}`, ok:"만들기" })) return;
+    $("#mk").disabled = true;
+    try { await api.create(s,t,$("#nd").value.trim()||null); toast("만들었어요. 앱 연결까지 1분쯤 걸릴 수 있어요."); await loadOverview(); go("home"); }
+    catch(e){ toast(errMsg(e)); $("#mk").disabled=false; }
+  };
+}
+
+// ===== 다른 프로젝트 =====
+async function renderOthers(){
+  view.innerHTML = `<div class="center muted">불러오는 중…</div>`;
+  let list, live = null;
+  try { list = await api.external(); } catch(e){ return showError(e); }
+  if (api.projects) { try { live = await api.projects(); } catch(e){ live = null; } }
+  const liveOf = ref => live ? live.find(p => (p.id||p.ref) === ref) : null;
+  const isOn = st => /^(ACTIVE_HEALTHY|ACTIVE_UNHEALTHY|COMING_UP|RESTORING|active)$/i.test(st||"");
+  const activeCount = live ? live.filter(p => isOn(p.status)).length : null;
+  const lab = (x) => { const lp = liveOf(x.ref); const st = lp ? lp.status : x.status;
+    if (/INACTIVE|PAUS/i.test(st||"")) return ["off","일시정지"];
+    if (/COMING_UP|RESTORING/i.test(st||"")) return ["warn","바뀌는 중"];
+    if (isOn(st)) return ["on","켜짐"]; return ["warn", st||"?"]; };
+  view.innerHTML = `
+  <div class="card"><h2>메인서버 밖의 프로젝트</h2>
+    <p class="muted small" style="margin-top:0">아직 메인서버로 옮기지 않았거나, 옮긴 뒤 멈춰 둔 Supabase 프로젝트예요. 무료 요금제는 메인서버를 포함해 동시에 ${ORG_LIMIT}개까지만 켤 수 있어요.${activeCount!=null?` 지금 켜진 프로젝트: <b>${activeCount}개</b>`:""}</p>
+    ${list.map(x=>{const [c,l]=lab(x); const lp=liveOf(x.ref); const on=c==="on";
+      return `<div class="part" style="cursor:default">
+      <div class="t"><span class="name">${esc(x.name)}</span><span class="chip ${c}">${esc(l)}</span></div>
+      <code>${esc(x.ref)}</code>
+      <p class="muted small" style="margin:8px 0 0">${esc(x.note||"")}</p>
+      <div class="btns">
+        <button class="btn sec sm" data-note="${esc(x.ref)}">메모 고치기</button>
+        ${api.pause && lp ? (on?`<button class="btn red sm" data-pause="${esc(x.ref)}" data-name="${esc(x.name)}">일시정지</button>`:`<button class="btn sm" data-restore="${esc(x.ref)}" data-name="${esc(x.name)}">다시 켜기</button>`) : `<a class="btn sec sm" href="https://supabase.com/dashboard/project/${esc(x.ref)}">대시보드 열기</a>`}
+      </div></div>`}).join("")}
+    ${api.pause?"":`<p class="hint">켜기·일시정지는 claude.ai에서 이 앱을 열었을 때만 쓸 수 있어요. 휴대폰에서는 '대시보드 열기'로 하세요.</p>`}
+  </div>
+  <div class="card"><h2>메인서버 대시보드</h2>
+    <a class="btn sec" style="text-align:center;text-decoration:none" href="https://supabase.com/dashboard/project/${PROJECT_REF}">woowatato-main 대시보드 열기</a></div>`;
+  view.querySelectorAll("[data-note]").forEach(b=>b.onclick=async()=>{
+    const x = list.find(y=>y.ref===b.dataset.note);
+    const v = await ask({ title:`${x.name} 메모`, fields:[{label:"메모", value:x.note||"", multi:true},{label:"상태 (active / paused / 옮김)", value:x.status||""}], ok:"저장" });
+    if (!v) return;
+    try { await api.note(x.ref, v[0], v[1]); toast("저장했어요."); renderOthers(); } catch(e){ toast(errMsg(e)); }
+  });
+  view.querySelectorAll("[data-pause]").forEach(b=>b.onclick=async()=>{
+    if (!await ask({ title:`${b.dataset.name} 프로젝트를 일시정지할까요?`, msg:"이 프로젝트를 쓰는 앱이 멈춰요. 데이터는 지워지지 않고 다시 켤 수 있어요.", ok:"일시정지", danger:true })) return;
+    b.disabled = true;
+    try { await api.pause(b.dataset.pause); await api.note(b.dataset.pause, list.find(y=>y.ref===b.dataset.pause).note, "paused"); toast("일시정지를 요청했어요. 1~2분 걸려요."); renderOthers(); } catch(e){ toast(errMsg(e)); b.disabled=false; }
+  });
+  view.querySelectorAll("[data-restore]").forEach(b=>b.onclick=async()=>{
+    if (activeCount!=null && activeCount >= ORG_LIMIT) return toast(`무료 요금제는 ${ORG_LIMIT}개까지만 켤 수 있어요. 다른 프로젝트를 먼저 일시정지하세요.`);
+    if (!await ask({ title:`${b.dataset.name} 프로젝트를 다시 켤까요?`, msg:"켜지기까지 몇 분 걸려요.", ok:"다시 켜기" })) return;
+    b.disabled = true;
+    try { await api.restore(b.dataset.restore); await api.note(b.dataset.restore, list.find(y=>y.ref===b.dataset.restore).note, "active"); toast("다시 켜기를 요청했어요. 몇 분 걸려요."); renderOthers(); } catch(e){ toast(errMsg(e)); b.disabled=false; }
+  });
+}
+
+// ===== 기록 =====
+async function renderLog(){
+  view.innerHTML = `<div class="center muted">불러오는 중…</div>`;
+  let list; try { list = await api.activity(); } catch(e){ return showError(e); }
+  const A={create:"파티션 생성",update:"이름·설명 변경",archive:"보관",activate:"다시 사용",migrate:"다른 프로젝트에서 이전",note:"메모·상태 변경",merge_user:"중복 계정 합치기"};
+  view.innerHTML = `<div class="card"><h2>관리 기록</h2>${list.length?list.map(l=>`<div class="log"><b>${esc(A[l.action]||l.action)}</b> · ${esc(l.partition||"")}<div class="muted small">${fmtDate(l.at)} · ${esc(l.actor||"")}</div></div>`).join(""):`<p class="muted">기록이 없어요.</p>`}</div>`;
+}
+
+// ===== 설정 =====
+function renderSet(){
+  view.innerHTML = `
+  <div class="card"><h2>접속 방식</h2><p class="muted" style="margin:0">${api.mode==="mcp"?"claude.ai의 Supabase 커넥터로 접속 중이에요.":esc(state.me?.email||"")}</p>
+    ${api.mode==="login"?`<div style="height:12px"></div><button class="btn sec" id="out">로그아웃</button>`:""}</div>
+  <div class="card"><h2>메인서버 연결 정보</h2>
+    <div class="muted small">주소</div><div class="copy"><code>${SUPABASE_URL}</code><button data-c="${esc(SUPABASE_URL)}">복사</button></div>
+    <div class="muted small" style="margin-top:8px">공개용 키 (앱에 넣어도 되는 키)</div><div class="copy"><code>${SUPABASE_KEY}</code><button data-c="${esc(SUPABASE_KEY)}">복사</button></div>
+    <div style="height:12px"></div><button class="btn sec" id="sync">앱 연결 목록 다시 맞추기</button>
+    <p class="hint">파티션을 만들었는데 앱에서 "schema must be one of" 오류가 나면 눌러 주세요.</p></div>
+  <div class="card help"><h2>구조 한눈에</h2><ul class="muted small" style="padding-left:18px;margin:0">
+    <li><b>메인서버</b> = Supabase 프로젝트 woowatato-main 하나</li>
+    <li><b>파티션</b> = 메인서버 안에 앱마다 따로 만든 공간(스키마). 서로 데이터가 섞이지 않아요.</li>
+    <li>로그인 계정은 메인서버 전체가 함께 써요. 앱마다 누가 무엇을 볼지는 각 파티션의 보안 규칙으로 정해요.</li></ul></div>`;
+  view.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
+  const out = $("#out"); if (out) out.onclick = async () => { await sbc.auth.signOut(); renderLogin(); };
+  $("#sync").onclick = async () => { try { await api.resync(); toast("다시 맞췄어요."); } catch(e){ toast(errMsg(e)); } };
+}
+
+async function copy(t){
+  try { await navigator.clipboard.writeText(t); toast("복사했어요."); }
+  catch { await ask({ title:"직접 복사해 주세요", fields:[{label:"길게 눌러 복사", value:t, multi:true}], ok:"닫기", cancel:"닫기" }); }
+}
+function showError(e){
+  if (/not_admin/.test(e?.message||"")) {
+    view.innerHTML = `<div class="card"><h2>관리 권한이 없어요</h2><p class="muted">${esc(state.me?.email||"")} 계정은 관리자로 등록되어 있지 않거나 이메일 인증이 안 됐어요.</p><button class="btn sec" id="out">다른 계정으로 로그인</button></div>`;
+    $("#out").onclick = async () => { await sbc.auth.signOut(); renderLogin(); }; return;
+  }
+  view.innerHTML = `<div class="card"><h2>불러오지 못했어요</h2><p class="muted">${esc(errMsg(e))}</p><button class="btn sec" id="re">다시 시도</button></div>`;
+  $("#re").onclick=()=>go(state.tab);
+}
+function go(tab){
+  state.tab = tab;
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("act", b.dataset.tab===tab));
+  window.scrollTo(0,0);
+  ({home:renderHome,new:renderNew,others:renderOthers,log:renderLog,set:renderSet})[tab]();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
+$("#refresh").onclick=()=>go(state.tab);
+
+async function startApp(){
+  try { state.me = await api.me(); } catch(e){ return showError(e); }
+  $("#who").textContent = `woowatato-main · ${state.me.email||""}`;
+  $("#nav").hidden = false; $("#refresh").hidden = false;
+  if (!state.me.is_admin) return showError(new Error("not_admin"));
+  go("home");
+}
+async function boot(){
+  if (api?.mode === "mcp") return startApp();
+  const { data:{ session } } = await sbc.auth.getSession();
+  if (!session) return renderLogin();
+  return startApp();
+}
+
+// claude.ai 안이면 커넥터, 아니면(휴대폰 앱) 로그인
+(async () => {
+  if (window.claude && typeof window.claude.use === "function") {
+    view.innerHTML = `<div class="center muted">Supabase 커넥터에 연결하는 중…</div>`;
+    let mcp = null; try { mcp = await window.claude.use("mcp"); } catch(e){ mcp = null; }
+    if (mcp) {
+      try { api = makeMcpApi(await mcp.server("Supabase")); return startApp(); }
+      catch(e){ view.innerHTML = `<div class="card"><h2>커넥터를 쓸 수 없어요</h2><p class="muted">${esc(errMsg(e))}</p></div>`; return; }
+    }
+    view.innerHTML = `<div class="card"><h2>Supabase 커넥터가 필요해요</h2><p class="muted">claude.ai에서는 연결된 Supabase 커넥터로 메인서버를 관리해요. 커넥터를 연결하고 이 앱의 사용 요청을 허락해 주세요. 휴대폰에서는 APK 앱으로 로그인해서 쓸 수 있어요.</p></div>`;
+    return;
+  }
+  if (typeof supabase === "undefined") { view.innerHTML = `<div class="card"><h2>시작하지 못했어요</h2><p class="muted">인터넷 연결을 확인하고 다시 열어 주세요.</p></div>`; return; }
+  api = makeLoginApi();
+  sbc.auth.onAuthStateChange(ev => { if (ev==="SIGNED_OUT") renderLogin(); });
+  boot().catch(e => { view.innerHTML = `<div class="card"><h2>시작하지 못했어요</h2><p class="muted">${esc(errMsg(e))}</p></div>`; });
+})();
+}
+</script>
+</body>
+</html>
