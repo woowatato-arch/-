@@ -94,9 +94,9 @@ tr.click{cursor:pointer}
     <div class="big" id="resH">0.0시간</div>
     <div class="sub" id="resCalc"></div>
     <div class="sub" id="resMonth" style="margin-top:6px;font-weight:700"></div>
-    <button class="btn sm" id="bSend" style="margin-top:14px">📨 보내기 (미리보기)</button>
-    <div class="sub" id="friendLine" style="margin-top:8px"></div>
   </div>
+  <button class="btn" id="bSend">📨 지금까지 기록 보내기</button>
+  <div class="sub" id="friendLine" style="margin-top:8px;text-align:center"></div>
 </section>
 
 <!-- 기록 -->
@@ -254,13 +254,21 @@ function monthSum(ym){
   return{sum:rnd(s),days:n};
 }
 function message(day){
-  var c=calc(day);if(!c||c.hours==null)return '';
-  var m=monthSum(day.slice(0,7));
+  var c=calc(day)||{start:null,end:null,prev:lastEndBefore(day),hours:null};
+  var m=monthSum(day.slice(0,7)),mon=(pd(day).getMonth()+1)+'월 누적 '+fh(m.sum)+' ('+m.days+'일)';
   var t='[운행시간] '+kd(day)+'\n';
-  t+='시작 '+fmt(c.base)+(c.prev?' (전 퇴근 '+sd(c.prev.day)+')':' (오늘 출근)')+'\n';
-  t+='퇴근 '+fmt(c.end)+'\n';
-  t+='운행 '+fh(c.hours)+'\n';
-  t+=(pd(day).getMonth()+1)+'월 누적 '+fh(m.sum)+' ('+m.days+'일)';
+  if(c.hours!=null){
+    t+='시작 '+fmt(c.base)+(c.prev?' (전 퇴근 '+sd(c.prev.day)+')':' (오늘 출근)')+'\n';
+    t+='퇴근 '+fmt(c.end)+'\n';
+    t+='운행 '+fh(c.hours)+'\n';
+  }else{
+    if(c.prev)t+='기준 '+fmt(c.prev.v)+' ('+sd(c.prev.day)+' 퇴근)\n';
+    t+='출근 '+(c.start!=null?fmt(c.start):'미등록')+'\n';
+    t+='퇴근 '+(c.end!=null?fmt(c.end):'미등록')+'\n';
+    if(c.start!=null&&c.prev)t+='밤사이 '+fh(rnd(c.start-c.prev.v))+'\n';
+    t+='오늘 운행: 퇴근 기록 후 계산\n';
+  }
+  t+=mon;
   return t;
 }
 
@@ -290,9 +298,9 @@ function renderToday(){
     $('resCalc').textContent=fmt(c.end)+' − '+fmt(c.base)+(c.prev?' ('+sd(c.prev.day)+' 퇴근 기준)':' (오늘 출근 기준)');
     var m=monthSum(curDay.slice(0,7));
     $('resMonth').textContent=(pd(curDay).getMonth()+1)+'월 누적 '+fh(m.sum)+' · '+m.days+'일';
-    $('friendLine').textContent=st.set.name||st.set.tel?('받는 사람: '+(st.set.name||'')+' '+(st.set.tel||'')):'설정에서 받을 친구를 지정하세요.';
     if(c.hours<0){$('resCalc').textContent+=' · 숫자를 확인해 주세요'}
   }else $('resBox').classList.add('hidden');
+  $('friendLine').textContent=st.set.name||st.set.tel?('받는 사람: '+(st.set.name||'')+' '+(st.set.tel||'')):'설정에서 받을 친구를 지정하세요.';
 }
 $('day').addEventListener('change',function(){if(this.value){curDay=this.value;renderToday()}});
 
@@ -472,7 +480,8 @@ function loadImg(u){return new Promise(function(res){if(!u){res(null);return}var
 
 /* 보낼 사진 만들기: 출근·퇴근 계기판 사진 + 숫자 + 운행시간 */
 function makeCard(day){
-  var c=calc(day),m=monthSum(day.slice(0,7));
+  var c=calc(day)||{start:null,end:null,base:null,prev:lastEndBefore(day),hours:null},m=monthSum(day.slice(0,7));
+  if(c.base==null&&c.prev)c.base=c.prev.v;
   return Promise.all([idbGet(day+'_start'),idbGet(day+'_end')]).then(function(r){return Promise.all([loadImg(r[0]),loadImg(r[1])])}).then(function(ims){
     var W=1080,H=1130,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
     var F='-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
@@ -482,19 +491,19 @@ function makeCard(day){
     var bw=480,bh=480,y=230,xs=[40,W-40-bw],lab=['출근','퇴근'],val=[c.start,c.end];
     for(var i=0;i<2;i++){
       var x=xs[i];
-      g.fillStyle='#191f28';g.font='700 40px '+F;g.textBaseline='alphabetic';g.fillText(lab[i]+'  '+fmt(val[i]),x,y-18);
+      g.fillStyle='#191f28';g.font='700 40px '+F;g.textBaseline='alphabetic';g.fillText(lab[i]+'  '+(val[i]!=null?fmt(val[i]):'미등록'),x,y-18);
       g.save();g.beginPath();if(g.roundRect)g.roundRect(x,y,bw,bh,24);else g.rect(x,y,bw,bh);g.clip();
       g.fillStyle='#f2f4f6';g.fillRect(x,y,bw,bh);
       var im=ims[i];
       if(im){var sc=Math.max(bw/im.width,bh/im.height),dw=im.width*sc,dh=im.height*sc;g.drawImage(im,x+(bw-dw)/2,y+(bh-dh)/2,dw,dh)}
-      else{g.fillStyle='#8b95a1';g.font='600 36px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText('사진 없음',x+bw/2,y+bh/2);g.textAlign='left'}
+      else{g.fillStyle='#8b95a1';g.font='600 36px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText(val[i]!=null?'사진 없음':'미등록',x+bw/2,y+bh/2);g.textAlign='left'}
       g.restore();
     }
     var ty=y+bh+90;g.textBaseline='alphabetic';
     g.fillStyle='#6b7684';g.font='600 38px '+F;
-    g.fillText('기준 '+fmt(c.base)+(c.prev?'  ('+sd(c.prev.day)+' 퇴근)':'  (오늘 출근)'),48,ty);
+    g.fillText(c.base!=null?('기준 '+fmt(c.base)+(c.prev?'  ('+sd(c.prev.day)+' 퇴근)':'  (오늘 출근)')):'기준 숫자 없음',48,ty);
     g.fillStyle='#e8f3ff';if(g.roundRect){g.beginPath();g.roundRect(40,ty+40,W-80,230,28);g.fill()}else g.fillRect(40,ty+40,W-80,230);
-    g.fillStyle='#3182f6';g.font='800 110px '+F;g.fillText('운행 '+(c.hours!=null?c.hours.toFixed(1):'—')+'시간',80,ty+175);
+    if(c.hours!=null){g.fillStyle='#3182f6';g.font='800 110px '+F;g.fillText('운행 '+c.hours.toFixed(1)+'시간',80,ty+175)}else{g.fillStyle='#3182f6';g.font='800 64px '+F;g.fillText('퇴근 기록 전 (진행 중)',80,ty+160)}
     g.fillStyle='#191f28';g.font='700 40px '+F;g.fillText((pd(day).getMonth()+1)+'월 누적 '+fh(m.sum)+' ('+m.days+'일)',80,ty+240);
     return cv.toDataURL('image/jpeg',0.85);
   });
