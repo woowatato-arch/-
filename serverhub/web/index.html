@@ -55,7 +55,7 @@ main{padding:16px}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;background:var(--brand);color:#0B2A1C}
 .btn.sec{background:var(--bg);color:var(--ink)}
 .btn.red{background:var(--red-bg);color:var(--red)}
-.btn:disabled{opacity:.5}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
 input,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px;font-size:16px;background:#fff}
@@ -149,7 +149,9 @@ const ERR = {
   bad_slug:"영문 소문자로 시작하고, 소문자·숫자·밑줄(_)만 3~31자로 써 주세요.",
   reserved_slug:"시스템이 쓰는 이름이라 쓸 수 없어요. 다른 이름을 골라 주세요.",
   exists:"같은 이름의 파티션이 이미 있어요.", schema_exists:"같은 이름의 공간이 이미 데이터베이스에 있어요.",
-  not_found:"찾지 못했어요. 새로고침해 주세요."
+  not_found:"찾지 못했어요. 새로고침해 주세요.",
+  archive_first:"먼저 '보관하기'를 한 뒤에 삭제할 수 있어요.",
+  confirm_mismatch:"입력한 영문 이름이 달라요. 삭제하지 않았어요."
 };
 function errMsg(e){
   const m = e?.message || e?.code || String(e);
@@ -183,6 +185,7 @@ function makeMcpApi(sb){
     create: (s,t,d) => sql(`select hub.api_create_partition(${lit(s)},${lit(t)},${lit(d)},${A}) r`),
     update: (s,t,d) => sql(`select hub.api_update_partition(${lit(s)},${lit(t)},${lit(d)},${A}) r`),
     status: (s,st) => sql(`select hub.api_set_partition_status(${lit(s)},${lit(st)},${A}) r`),
+    remove: (s,c) => sql(`select hub.api_delete_partition(${lit(s)},${lit(c)},${A}) r`),
     activity: () => sql("select hub.api_activity(80) r"),
     external: () => sql("select hub.api_external_projects() r"),
     note: (ref,n,st) => sql(`select hub.api_set_external_note(${lit(ref)},${lit(n)},${lit(st)},${A}) r`),
@@ -209,6 +212,7 @@ function makeLoginApi(){
     create: (s,t,d) => rpc("hub_create_partition", { p_slug: s, p_title: t, p_description: d }),
     update: (s,t,d) => rpc("hub_update_partition", { p_slug: s, p_title: t, p_description: d }),
     status: (s,st) => rpc("hub_set_partition_status", { p_slug: s, p_status: st }),
+    remove: (s,c) => rpc("hub_delete_partition", { p_slug: s, p_confirm: c }),
     activity: () => rpc("hub_activity", { p_limit: 80 }),
     external: () => rpc("hub_external_projects"),
     note: (ref,n,st) => rpc("hub_set_external_note", { p_ref: ref, p_note: n, p_status: st }),
@@ -326,10 +330,26 @@ async function renderPartition(slug){
     <h2>${active?"보관하기":"다시 사용하기"}</h2>
     <p class="muted small" style="margin-top:0">${active?"보관하면 앱에서 이 파티션에 접속할 수 없게 돼요. 데이터는 지워지지 않고, 언제든 다시 사용할 수 있어요.":"다시 사용하면 앱에서 이 파티션에 다시 접속할 수 있어요."}</p>
     <button class="btn ${active?"red":""}" id="st">${active?"보관하기":"다시 사용하기"}</button>
+  </div>
+  <div class="card" style="box-shadow:0 0 0 2px #F6C9C4">
+    <h2 style="color:var(--red)">파티션 삭제</h2>
+    <p class="muted small" style="margin-top:0">${active
+      ? "삭제하려면 먼저 위에서 '보관하기'를 눌러 주세요. 실수로 쓰는 중인 파티션을 지우지 않게 하려는 거예요."
+      : `표 ${fmtNum(p.tables)}개와 데이터 약 ${fmtNum(p.rows)}행이 <b>모두 지워지고 되돌릴 수 없어요.</b> 로그인 계정과 파일 보관함(사진 등)은 지워지지 않아요. 같은 이름으로 다시 새로 만들 수 있어요.`}</p>
+    <button class="btn red" id="del" ${active?"disabled":""}>삭제하기</button>
   </div>`;
   $("#bk").onclick=()=>go("home");
   view.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
   $("#save").onclick = async () => { $("#save").disabled=true; try { await api.update(slug,$("#et").value,$("#ed").value||null); toast("저장했어요."); await loadOverview(); renderPartition(slug); } catch(e){ toast(errMsg(e)); $("#save").disabled=false; } };
+  $("#del").onclick = async () => {
+    const v = await ask({ title:`'${p.title}' 파티션을 삭제할까요?`, msg:`되돌릴 수 없어요. 확인을 위해 영문 이름 '${p.slug}'를 그대로 입력해 주세요.`,
+      fields:[{label:"영문 이름 입력", value:""}], ok:"영구 삭제", danger:true });
+    if (!v) return;
+    if (v[0].trim() !== p.slug) return toast(ERR.confirm_mismatch);
+    $("#del").disabled = true;
+    try { const r = await api.remove(slug, v[0].trim()); toast(`삭제했어요. (표 ${fmtNum(r?.tables)}개)`); await loadOverview(); go("home"); }
+    catch(e){ toast(errMsg(e)); $("#del").disabled = false; }
+  };
   $("#st").onclick = async () => {
     const ok = await ask(active
       ? { title:`'${p.title}' 파티션을 보관할까요?`, msg:"이 파티션을 쓰는 앱이 바로 멈춰요. 데이터는 그대로 남아요.", ok:"보관하기", danger:true }
@@ -421,7 +441,7 @@ async function renderOthers(){
 async function renderLog(){
   view.innerHTML = `<div class="center muted">불러오는 중…</div>`;
   let list; try { list = await api.activity(); } catch(e){ return showError(e); }
-  const A={create:"파티션 생성",update:"이름·설명 변경",archive:"보관",activate:"다시 사용",migrate:"다른 프로젝트에서 이전",note:"메모·상태 변경",merge_user:"중복 계정 합치기"};
+  const A={create:"파티션 생성",delete:"파티션 삭제",update:"이름·설명 변경",archive:"보관",activate:"다시 사용",migrate:"다른 프로젝트에서 이전",note:"메모·상태 변경",merge_user:"중복 계정 합치기"};
   view.innerHTML = `<div class="card"><h2>관리 기록</h2>${list.length?list.map(l=>`<div class="log"><b>${esc(A[l.action]||l.action)}</b> · ${esc(l.partition||"")}<div class="muted small">${fmtDate(l.at)} · ${esc(l.actor||"")}</div></div>`).join(""):`<p class="muted">기록이 없어요.</p>`}</div>`;
 }
 
