@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/widget_bg" android:padding="16dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="음성일기장" android:textColor="#D9E0FF" android:textSize="12sp"/>
+        <TextView android:id="@+id/w_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="12월 14일 월요일" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/w_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="오늘 이야기를 들려주세요" android:textColor="#E6EBFF" android:textSize="13sp"/>
+        <TextView android:id="@+id/w_write" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:background="@drawable/widget_pill"
+            android:paddingLeft="12dp" android:paddingRight="12dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+            android:text="글로 쓰기" android:textColor="#FFFFFF" android:textSize="14sp"/>
+    </LinearLayout>
+    <FrameLayout android:id="@+id/w_mic" android:layout_width="72dp" android:layout_height="72dp"
+        android:layout_marginLeft="12dp" android:background="@drawable/widget_mic_bg">
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="center"
+            android:src="@drawable/ic_mic" android:contentDescription="말로 일기 쓰기"/>
+    </FrameLayout>
+</LinearLayout>
