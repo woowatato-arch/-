@@ -175,8 +175,8 @@ tr.click{cursor:pointer}
 <div id="pv" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:12"><div style="background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px 24px;max-height:92vh;overflow:auto">
   <h3 style="font-size:19px;margin-bottom:4px">보낼 내용 미리보기</h3>
   <div class="sub" id="pvTo" style="margin-bottom:10px"></div>
-  <div style="background:#b2c7d9;border-radius:14px;padding:14px"><div style="background:#fee500;border-radius:12px;padding:12px 14px;margin-left:auto;max-width:92%"><textarea id="pvTxt" style="width:100%;border:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.55;color:#1d1b18;resize:none;min-height:150px;outline:none"></textarea></div></div>
-  <div class="sub" style="margin:8px 0 12px">글을 눌러 고칠 수 있어요. 고친 내용 그대로 보내져요.</div>
+  <div style="background:#b2c7d9;border-radius:14px;padding:14px"><div id="pvImgWrap" class="hidden" style="margin:0 0 10px auto;max-width:92%"><img id="pvImg" alt="보낼 사진" style="width:100%;border-radius:12px;display:block"><div class="sub" id="pvImgNote" style="color:#2c3e50;margin-top:4px;text-align:right"></div></div><div style="background:#fee500;border-radius:12px;padding:12px 14px;margin-left:auto;max-width:92%"><textarea id="pvTxt" style="width:100%;border:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.55;color:#1d1b18;resize:none;min-height:150px;outline:none"></textarea></div></div>
+  <div class="sub" style="margin:8px 0 12px">사진과 글이 함께 보내져요. 글을 눌러 고칠 수 있어요.</div>
   <div class="row"><button class="btn green sm" id="pvSms">💬 문자로 보내기</button><button class="btn blue sm" id="pvShare">📤 카톡·공유</button></div>
   <button class="btn gray sm" id="pvNo" style="margin-top:10px">취소</button>
 </div></div>
@@ -331,11 +331,13 @@ $('bSave').onclick=function(){
   var v=parseShown($('inNum').value);
   if(v==null){toast('숫자를 입력해 주세요');return}
   var x=st.rec[curDay]||{start:null,end:null};
-  x[mode]=v;st.rec[curDay]=x;save();closeSheet();renderToday();
+  x[mode]=v;st.rec[curDay]=x;save();
+  if(imgData)savePhoto(curDay,mode,imgData);
+  closeSheet();renderToday();
   toast(mode==='start'?'출근 숫자 저장':'퇴근 숫자 저장');
 };
 $('bDel').onclick=function(){
-  ask(kd(curDay)+' 기록을 지울까요?',function(){delete st.rec[curDay];save();closeSheet();renderToday();renderList();toast('지웠어요')});
+  ask(kd(curDay)+' 기록을 지울까요?',function(){delete st.rec[curDay];save();idbDel(curDay+'_start');idbDel(curDay+'_end');closeSheet();renderToday();renderList();toast('지웠어요')});
 };
 
 /* 사진 → 축소 → 인식 */
@@ -405,8 +407,11 @@ function copy(text){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback()})}else fallback();
   function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){toast('복사하지 못했어요')}t.remove()}
 }
-function preview(text){
-  $('pvTxt').value=text;
+var pvCard=null;
+function preview(text,day){
+  $('pvTxt').value=text;pvCard=null;$('pvImgWrap').classList.add('hidden');
+  if(day){$('pvImgWrap').classList.remove('hidden');$('pvImg').removeAttribute('src');$('pvImgNote').textContent='사진 만드는 중…';
+    makeCard(day).then(function(u){pvCard=u;$('pvImg').src=u;$('pvImgNote').textContent=''}).catch(function(){$('pvImgWrap').classList.add('hidden')});}
   $('pvTo').textContent=(st.set.name||st.set.tel)?('받는 사람: '+(st.set.name||'')+' '+(st.set.tel||'')):'받는 사람이 설정되지 않았어요 (설정 탭)';
   $('pv').classList.remove('hidden');
   var t=$('pvTxt');t.style.height='auto';t.style.height=Math.max(150,t.scrollHeight)+'px';
@@ -415,9 +420,80 @@ function closePv(){$('pv').classList.add('hidden')}
 $('pvTxt').addEventListener('input',function(){this.style.height='auto';this.style.height=this.scrollHeight+'px'});
 $('pvNo').onclick=closePv;
 $('pv').addEventListener('click',function(e){if(e.target===this)closePv()});
-$('pvSms').onclick=function(){if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요');return}var t=$('pvTxt').value;closePv();sendSms(t)};
-$('pvShare').onclick=function(){var t=$('pvTxt').value;closePv();share(t)};
-$('bSend').onclick=function(){preview(message(curDay))};
+$('pvSms').onclick=function(){
+  if(!st.set.tel){toast('설정에서 친구 전화번호를 넣어 주세요');return}
+  var t=$('pvTxt').value,c=pvCard;closePv();
+  if(c&&window.HourAndroid&&HourAndroid.smsImage){HourAndroid.smsImage(c.split(',')[1],t,st.set.tel);return}
+  if(c)shareFile(c,t,function(){sendSms(t)});else sendSms(t);
+};
+$('pvShare').onclick=function(){
+  var t=$('pvTxt').value,c=pvCard;closePv();
+  if(c&&window.HourAndroid&&HourAndroid.shareImage){HourAndroid.shareImage(c.split(',')[1],t);return}
+  if(c)shareFile(c,t,function(){share(t)});else share(t);
+};
+function shareFile(dataUrl,text,fallback){
+  try{
+    var b=atob(dataUrl.split(',')[1]),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+    var f=new File([a],'운행시간.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:text}).catch(function(){});return}
+  }catch(e){}
+  fallback();
+}
+$('bSend').onclick=function(){preview(message(curDay),curDay)};
+
+/* 사진 보관 (IndexedDB, 최근 90일) */
+var dbp=null;
+function db(){
+  if(dbp)return dbp;
+  dbp=new Promise(function(res,rej){try{var r=indexedDB.open('hourmeter',1);r.onupgradeneeded=function(){r.result.createObjectStore('photos')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}});
+  return dbp;
+}
+function idbDo(m,fn){return db().then(function(d){return new Promise(function(res,rej){var tx=d.transaction('photos',m),q=fn(tx.objectStore('photos'));tx.oncomplete=function(){res(q&&q.result)};tx.onerror=function(){rej(tx.error)}})})}
+function idbPut(k,v){return idbDo('readwrite',function(s){return s.put(v,k)}).catch(function(){})}
+function idbGet(k){return idbDo('readonly',function(s){return s.get(k)}).catch(function(){return null})}
+function idbDel(k){return idbDo('readwrite',function(s){return s.delete(k)}).catch(function(){})}
+function savePhoto(day,m,src){
+  var im=new Image();
+  im.onload=function(){
+    var mx=900,s=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    idbPut(day+'_'+m,c.toDataURL('image/jpeg',0.75));
+    var old=new Date();old.setDate(old.getDate()-90);var lim=ymd(old);
+    idbDo('readwrite',function(st2){var r=st2.openCursor();r.onsuccess=function(){var cu=r.result;if(!cu)return;if(String(cu.key).slice(0,10)<lim)cu.delete();cu.continue()};return r}).catch(function(){});
+  };
+  im.src=src;
+}
+function loadImg(u){return new Promise(function(res){if(!u){res(null);return}var i=new Image();i.onload=function(){res(i)};i.onerror=function(){res(null)};i.src=u})}
+
+/* 보낼 사진 만들기: 출근·퇴근 계기판 사진 + 숫자 + 운행시간 */
+function makeCard(day){
+  var c=calc(day),m=monthSum(day.slice(0,7));
+  return Promise.all([idbGet(day+'_start'),idbGet(day+'_end')]).then(function(r){return Promise.all([loadImg(r[0]),loadImg(r[1])])}).then(function(ims){
+    var W=1080,H=1130,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
+    var F='-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+    g.fillStyle='#fff';g.fillRect(0,0,W,H);
+    g.fillStyle='#d9480f';g.fillRect(0,0,W,150);
+    g.fillStyle='#fff';g.font='800 58px '+F;g.textBaseline='middle';g.fillText('운행시간  '+kd(day),48,78);
+    var bw=480,bh=480,y=230,xs=[40,W-40-bw],lab=['출근','퇴근'],val=[c.start,c.end];
+    for(var i=0;i<2;i++){
+      var x=xs[i];
+      g.fillStyle='#1d1b18';g.font='700 40px '+F;g.textBaseline='alphabetic';g.fillText(lab[i]+'  '+fmt(val[i]),x,y-18);
+      g.save();g.beginPath();if(g.roundRect)g.roundRect(x,y,bw,bh,24);else g.rect(x,y,bw,bh);g.clip();
+      g.fillStyle='#e9e4dc';g.fillRect(x,y,bw,bh);
+      var im=ims[i];
+      if(im){var sc=Math.max(bw/im.width,bh/im.height),dw=im.width*sc,dh=im.height*sc;g.drawImage(im,x+(bw-dw)/2,y+(bh-dh)/2,dw,dh)}
+      else{g.fillStyle='#9a948a';g.font='600 36px '+F;g.textAlign='center';g.textBaseline='middle';g.fillText('사진 없음',x+bw/2,y+bh/2);g.textAlign='left'}
+      g.restore();
+    }
+    var ty=y+bh+90;g.textBaseline='alphabetic';
+    g.fillStyle='#6b665e';g.font='600 38px '+F;
+    g.fillText('기준 '+fmt(c.base)+(c.prev?'  ('+sd(c.prev.day)+' 퇴근)':'  (오늘 출근)'),48,ty);
+    g.fillStyle='#fff0e6';g.fillRect(40,ty+40,W-80,230);
+    g.fillStyle='#d9480f';g.font='800 110px '+F;g.fillText('운행 '+(c.hours!=null?c.hours.toFixed(1):'—')+'시간',80,ty+175);
+    g.fillStyle='#1d1b18';g.font='700 40px '+F;g.fillText((pd(day).getMonth()+1)+'월 누적 '+fh(m.sum)+' ('+m.days+'일)',80,ty+240);
+    return cv.toDataURL('image/jpeg',0.85);
+  });
+}
 
 /* 기록 화면 */
 var curMon=today().slice(0,7);

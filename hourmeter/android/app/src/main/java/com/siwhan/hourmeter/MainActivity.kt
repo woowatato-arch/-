@@ -95,7 +95,57 @@ class MainActivity : Activity() {
         cb.onReceiveValue(result)
     }
 
+    private fun saveShareImage(b64: String): Uri? = try {
+        val dir = File(cacheDir, "share").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, "hourmeter_${System.currentTimeMillis()}.jpg")
+        f.writeBytes(android.util.Base64.decode(b64, android.util.Base64.DEFAULT))
+        FileProvider.getUriForFile(this, "com.siwhan.hourmeter.files", f)
+    } catch (e: Exception) { null }
+
     inner class Bridge {
+        // 사진+글을 카톡 등으로 공유
+        @JavascriptInterface
+        fun shareImage(b64: String, text: String) {
+            runOnUiThread {
+                val uri = saveShareImage(b64)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    if (uri != null) {
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = android.content.ClipData.newRawUri("", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                try { startActivity(Intent.createChooser(send, "운행시간 보내기")) } catch (e: Exception) { }
+            }
+        }
+
+        // 사진+글을 문자(MMS)로: 기본 문자 앱에 받는 사람까지 채워서 연다
+        @JavascriptInterface
+        fun smsImage(b64: String, text: String, tel: String) {
+            runOnUiThread {
+                val uri = saveShareImage(b64)
+                val num = tel.filter { it.isDigit() || it == '+' }
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    if (uri != null) {
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = android.content.ClipData.newRawUri("", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } else type = "text/plain"
+                    putExtra("address", num)
+                    putExtra("sms_body", text)
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    android.provider.Telephony.Sms.getDefaultSmsPackage(this@MainActivity)?.let { setPackage(it) }
+                }
+                try { startActivity(send) } catch (e: Exception) {
+                    try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$num")).putExtra("sms_body", text)) } catch (e2: Exception) { }
+                }
+            }
+        }
+
         @JavascriptInterface
         fun share(text: String) {
             runOnUiThread {
