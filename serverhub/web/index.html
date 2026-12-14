@@ -151,7 +151,8 @@ const ERR = {
   exists:"같은 이름의 파티션이 이미 있어요.", schema_exists:"같은 이름의 공간이 이미 데이터베이스에 있어요.",
   not_found:"찾지 못했어요. 새로고침해 주세요.",
   archive_first:"먼저 '보관하기'를 한 뒤에 삭제할 수 있어요.",
-  confirm_mismatch:"입력한 영문 이름이 달라요. 삭제하지 않았어요."
+  confirm_mismatch:"입력한 영문 이름이 달라요. 삭제하지 않았어요.",
+  bad_url:"설치 주소는 https:// 로 시작해야 해요."
 };
 function errMsg(e){
   const m = e?.message || e?.code || String(e);
@@ -186,6 +187,7 @@ function makeMcpApi(sb){
     update: (s,t,d) => sql(`select hub.api_update_partition(${lit(s)},${lit(t)},${lit(d)},${A}) r`),
     status: (s,st) => sql(`select hub.api_set_partition_status(${lit(s)},${lit(st)},${A}) r`),
     remove: (s,c) => sql(`select hub.api_delete_partition(${lit(s)},${lit(c)},${A}) r`),
+    setApp: (s,n,v,u) => sql(`select hub.api_set_app(${lit(s)},${lit(n)},${lit(v)},${lit(u)},${A}) r`),
     activity: () => sql("select hub.api_activity(80) r"),
     external: () => sql("select hub.api_external_projects() r"),
     note: (ref,n,st) => sql(`select hub.api_set_external_note(${lit(ref)},${lit(n)},${lit(st)},${A}) r`),
@@ -213,6 +215,7 @@ function makeLoginApi(){
     update: (s,t,d) => rpc("hub_update_partition", { p_slug: s, p_title: t, p_description: d }),
     status: (s,st) => rpc("hub_set_partition_status", { p_slug: s, p_status: st }),
     remove: (s,c) => rpc("hub_delete_partition", { p_slug: s, p_confirm: c }),
+    setApp: (s,n,v,u) => rpc("hub_set_app", { p_slug: s, p_name: n, p_version: v, p_url: u }),
     activity: () => rpc("hub_activity", { p_limit: 80 }),
     external: () => rpc("hub_external_projects"),
     note: (ref,n,st) => rpc("hub_set_external_note", { p_ref: ref, p_note: n, p_status: st }),
@@ -281,6 +284,7 @@ async function renderHome(){
         <div class="t"><span class="name">${esc(p.title)}</span><span class="chip ${p.status==="active"?"on":"off"}">${p.status==="active"?"사용 중":"보관됨"}</span></div>
         <code>${esc(p.slug)}</code>
         <div class="meta"><span>표 ${fmtNum(p.tables)}개</span><span>약 ${fmtNum(p.rows)}행</span><span>${fmtBytes(p.size_bytes)}</span></div>
+        ${p.app_name?`<div class="meta" style="margin-top:6px"><span class="chip on">앱 ${esc(p.app_name)} ${esc(p.app_version||"")}</span>${p.apk_url?`<span>설치 주소 있음</span>`:""}</div>`:""}
       </button></div>`).join("")}</div>` : `<p class="muted">아직 파티션이 없어요. 아래 '새 파티션'에서 만들 수 있어요.</p>`}
     <button class="btn sec" id="gonew" style="margin-top:4px">＋ 새 파티션 만들기</button>
   </div>`;
@@ -304,6 +308,29 @@ async function renderPartition(slug){
     ${p.description?`<p class="muted" style="margin:10px 0 0">${esc(p.description)}</p>`:""}
     <div class="meta"><span>표 ${fmtNum(p.tables)}개</span><span>약 ${fmtNum(p.rows)}행</span><span>${fmtBytes(p.size_bytes)}</span><span>${fmtDate(p.created_at)} 등록</span></div>
     ${p.source?`<p class="hint">출처: ${esc(p.source)}</p>`:""}
+  </div>
+  <div class="card" style="box-shadow:0 0 0 2px var(--brand-bg)">
+    <h2>앱 내려받기·설치</h2>
+    ${p.apk_url ? `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="width:48px;height:48px;border-radius:14px;background:var(--brand-bg);display:grid;place-items:center;flex:none">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1F9D63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div>
+      <div style="min-width:0"><div style="font-weight:800;font-size:17px">${esc(p.app_name||p.title)}</div>
+        <div class="muted small">${esc(p.app_version||"")} · 안드로이드 APK</div></div>
+    </div>
+    <a class="btn" style="text-align:center;text-decoration:none" href="${esc(p.apk_url)}">APK 내려받기</a>
+    <div class="copy"><code>${esc(p.apk_url)}</code><button data-c="${esc(p.apk_url)}">복사</button></div>
+    <ul class="muted small" style="padding-left:18px;margin:10px 0 0">
+      <li>휴대폰에서 주소를 열면 바로 내려받아져요. 카카오톡으로 보내기 좋아요.</li>
+      <li>처음 설치할 때 "출처를 알 수 없는 앱" 허용이 필요해요.</li>
+      <li>기존 앱은 지우지 말고 그 위에 설치하세요.</li>
+    </ul>` : `<p class="muted small" style="margin-top:0">아직 연결된 앱 설치 주소가 없어요. 아래 '앱 정보 고치기'에서 넣을 수 있어요.</p>`}
+    <details style="margin-top:12px"><summary class="muted small" style="cursor:pointer">앱 정보 고치기</summary>
+      <label for="an">앱 이름</label><input id="an" value="${esc(p.app_name||"")}" placeholder="예: 엄마찾아 삼만리">
+      <label for="av">버전</label><input id="av" value="${esc(p.app_version||"")}" placeholder="예: v2.14">
+      <label for="au">설치(APK) 주소</label><input id="au" value="${esc(p.apk_url||"")}" placeholder="https://..." autocapitalize="off" spellcheck="false">
+      <div style="height:10px"></div><button class="btn sec" id="saveApp">앱 정보 저장</button>
+    </details>
   </div>
   <div class="card">
     <h2>앱에서 이 파티션 쓰는 법</h2>
@@ -341,6 +368,13 @@ async function renderPartition(slug){
   $("#bk").onclick=()=>go("home");
   view.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>copy(b.dataset.c));
   $("#save").onclick = async () => { $("#save").disabled=true; try { await api.update(slug,$("#et").value,$("#ed").value||null); toast("저장했어요."); await loadOverview(); renderPartition(slug); } catch(e){ toast(errMsg(e)); $("#save").disabled=false; } };
+  $("#saveApp").onclick = async () => {
+    const u = $("#au").value.trim();
+    if (u && !/^https:\/\//.test(u)) return toast(ERR.bad_url);
+    $("#saveApp").disabled = true;
+    try { await api.setApp(slug, $("#an").value, $("#av").value, u); toast("앱 정보를 저장했어요."); await loadOverview(); renderPartition(slug); }
+    catch(e){ toast(errMsg(e)); $("#saveApp").disabled = false; }
+  };
   $("#del").onclick = async () => {
     const v = await ask({ title:`'${p.title}' 파티션을 삭제할까요?`, msg:`되돌릴 수 없어요. 확인을 위해 영문 이름 '${p.slug}'를 그대로 입력해 주세요.`,
       fields:[{label:"영문 이름 입력", value:""}], ok:"영구 삭제", danger:true });
@@ -441,7 +475,7 @@ async function renderOthers(){
 async function renderLog(){
   view.innerHTML = `<div class="center muted">불러오는 중…</div>`;
   let list; try { list = await api.activity(); } catch(e){ return showError(e); }
-  const A={create:"파티션 생성",delete:"파티션 삭제",update:"이름·설명 변경",archive:"보관",activate:"다시 사용",migrate:"다른 프로젝트에서 이전",note:"메모·상태 변경",merge_user:"중복 계정 합치기"};
+  const A={create:"파티션 생성",delete:"파티션 삭제",app:"앱 설치 주소 변경",update:"이름·설명 변경",archive:"보관",activate:"다시 사용",migrate:"다른 프로젝트에서 이전",note:"메모·상태 변경",merge_user:"중복 계정 합치기"};
   view.innerHTML = `<div class="card"><h2>관리 기록</h2>${list.length?list.map(l=>`<div class="log"><b>${esc(A[l.action]||l.action)}</b> · ${esc(l.partition||"")}<div class="muted small">${fmtDate(l.at)} · ${esc(l.actor||"")}</div></div>`).join(""):`<p class="muted">기록이 없어요.</p>`}</div>`;
 }
 
