@@ -45,6 +45,11 @@ class ListenService : Service() {
         @Volatile var lastHeard = ""
         /** 이름만 불렀을 때 이어서 명령을 기다리는 시간 */
         @Volatile var commandUntil = 0L
+        /** 이름만 불렀고, 명령이 없으면 시간이 끝날 때 앱을 연다 */
+        @Volatile var pendingOpen = false
+        @Volatile var ignoreUntil = 0L
+        @Volatile private var cmdZeroFrames = 0
+        @Volatile private var cmdLoudest = 0.0
         val enrollSamples = mutableListOf<Pair<String, FloatArray?>>()
 
         /** 화면(WebView)으로 소식을 보내는 통로 */
@@ -266,6 +271,17 @@ class ListenService : Service() {
             if (n <= 0) continue
             highPass(buf, n)
             val level = rms(buf, n)
+            if (pendingOpen) {
+                if (level < 1.0) cmdZeroFrames++
+                if (level > cmdLoudest) cmdLoudest = level
+                if (System.currentTimeMillis() > commandUntil) {
+                    pendingOpen = false
+                    if (cmdZeroFrames > 20) {
+                        p.log("cmd", "명령을 기다리는 동안 마이크 소리가 막혀 있었어요 (다른 앱이 마이크 사용 중)", null, false)
+                    }
+                    act("open", "(명령 없음 · 앱 열기)")
+                }
+            }
             val speaking = vad.isSpeechDetected()
             if (!speaking) noiseFloor = noiseFloor * 0.97 + minOf(level, noiseFloor * 3) * 0.03
 
@@ -301,6 +317,7 @@ class ListenService : Service() {
 
     /** 말소리 구간 하나를 처리 */
     private fun handleSegment(seg: FloatArray) {
+        if (System.currentTimeMillis() < ignoreUntil) return
         val dur = seg.size / RATE.toFloat()
         if (dur < 0.25f) return
         // 가장 큰 0.1초 구간의 크기 (가까이서 말할수록 크다)
@@ -347,7 +364,7 @@ class ListenService : Service() {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
             if (cmd != null) {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
-                commandUntil = 0
+                commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return
                 act(cmd, text)
                 return
@@ -373,12 +390,16 @@ class ListenService : Service() {
         }
         // 3) 내 목소리인지
         if (!voiceOk(seg, kind, text, relaxed = false)) return
-        act(kind, text)
-        // 이름만 불렀으면 '띵' 뒤 5초 동안 명령을 기다린다
-        if (hit.cmd == null) {
-            commandUntil = System.currentTimeMillis() + 8000
-            emit(JSONObject().put("type", "cmdmode"))
-        }
+        if (hit.cmd != null) { pendingOpen = false; act(kind, text); return }
+        // 이름만 불렀으면: '띵동' → 5초 동안 명령을 먼저 듣고, 없으면 앱만 연다
+        // (앱을 먼저 열면 화면 전환 중 마이크를 놓치거나 다른 앱이 마이크를 가져갈 수 있어서)
+        Actions.wakeBeep(this)
+        ignoreUntil = System.currentTimeMillis() + 450      // 띵동 소리는 듣지 않기
+        cmdZeroFrames = 0; cmdLoudest = 0.0
+        commandUntil = System.currentTimeMillis() + 5500
+        pendingOpen = true
+        p.log("open", "$text · 명령을 기다려요", lastScore, true)
+        emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
     }
 
     private var lastScore: Float? = null
@@ -406,8 +427,9 @@ class ListenService : Service() {
     private fun act(kind: String, text: String) {
         p.log(kind, text, lastScore, true)
         emit(JSONObject().put("type", "log"))
-        // 피클 통화와 겹치지 않게 잠시 쉬고, 이름만 부른 뒤에는 바로 다시 듣는다
-        pausedUntil = System.currentTimeMillis() + when (kind) { "call" -> 8000L; "open" -> 600L; else -> 1500L }
+        // 통화만 마이크를 잠시 내려놓는다 (피클 통화와 겹치지 않게). 나머지는 계속 듣는다
+        if (kind == "call") pausedUntil = System.currentTimeMillis() + 8000L
+        else ignoreUntil = System.currentTimeMillis() + 1200L
         Actions.fire(this, kind)
     }
 

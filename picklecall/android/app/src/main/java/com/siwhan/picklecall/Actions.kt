@@ -60,16 +60,24 @@ object Actions {
         try { ctx.startActivity(wake) } catch (_: Exception) {}
     }
 
-    private fun feedback(ctx: Context) {
+    /** 실행할 때 짧은 '띡' */
+    private fun feedback(ctx: Context) = tone(ctx, ToneGenerator.TONE_PROP_ACK, 160, longArrayOf(0, 60))
+
+    /** 이름을 알아들었을 때 '띵동' (명령을 기다려요). 무음·진동 모드에서도 들리게 미디어 음량으로 */
+    fun wakeBeep(ctx: Context) {
+        if (!Prefs(ctx).beep) return
+        tone(ctx, ToneGenerator.TONE_PROP_BEEP2, 260, longArrayOf(0, 70, 80, 70))
+    }
+
+    private fun tone(ctx: Context, t: Int, ms: Int, vib: LongArray) {
         try {
-            val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
-            tg.startTone(ToneGenerator.TONE_PROP_ACK, 180)
-            android.os.Handler(ctx.mainLooper).postDelayed({ tg.release() }, 400)
+            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
+            tg.startTone(t, ms)
+            android.os.Handler(ctx.mainLooper).postDelayed({ tg.release() }, ms + 300L)
         } catch (_: Exception) {}
         try {
             @Suppress("DEPRECATION")
-            ctx.getSystemService(Vibrator::class.java)
-                ?.vibrate(VibrationEffect.createOneShot(70, VibrationEffect.DEFAULT_AMPLITUDE))
+            ctx.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(vib, -1))
         } catch (_: Exception) {}
     }
 }

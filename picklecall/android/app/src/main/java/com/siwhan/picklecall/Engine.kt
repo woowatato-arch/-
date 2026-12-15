@@ -44,7 +44,7 @@ object Engine {
             ),
             enableEndpoint = false,
             decodingMethod = "modified_beam_search",
-            maxActivePaths = 4,
+            maxActivePaths = 8,
             hotwordsScore = 2.0f,
         ))
         spk = SpeakerEmbeddingExtractor(am, SpeakerEmbeddingExtractorConfig(model = "spk.onnx", numThreads = 1))
@@ -91,7 +91,7 @@ object Engine {
     fun newVad(ctx: Context) = Vad(ctx.assets, VadModelConfig(
         sileroVadModelConfig = SileroVadModelConfig(
             model = "silero_vad.onnx", threshold = 0.35f,
-            minSilenceDuration = 0.35f, minSpeechDuration = 0.2f,
+            minSilenceDuration = 0.6f, minSpeechDuration = 0.2f,
             windowSize = 512, maxSpeechDuration = 8f,
         ),
         sampleRate = RATE, numThreads = 1,
