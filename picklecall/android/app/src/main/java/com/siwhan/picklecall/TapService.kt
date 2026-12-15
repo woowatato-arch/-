@@ -243,7 +243,9 @@ class TapService : AccessibilityService() {
                 }
             }
             // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치
-            if (which != "end" && which != "spk" && shownAt > 0 && now - shownAt > 3500) {
+            // 휴대폰이 '통화 중' 상태면, 채팅 화면(메시지 입력 칸이 보임)일 때만 자리로 누른다 (통화 화면 오작동 방지)
+            val chatShown = !ListenService.callOn || rs.any { r -> var e = false; walk(r) { n -> if (n.isVisibleToUser && n.isEditable) e = true }; e }
+            if (which != "end" && which != "spk" && chatShown && shownAt > 0 && now - shownAt > 3500) {
                 val (sw, sh) = screen()
                 val callB = Prefs(this).btn("call")
                 val pt: Pair<Float, Float>? = when {

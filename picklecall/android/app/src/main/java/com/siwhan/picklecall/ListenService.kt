@@ -424,7 +424,7 @@ class ListenService : Service() {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
             // '끊어'는 띵동 뒤에 따로 말하면 안 받는다: 반드시 '짱구야 끊어'를 한 번에
             // '녹음 꺼'도 '짱구야 녹음꺼'를 한 번에 말할 때만
-            if (cmd != null && cmd != "hangup" && cmd != "micOff" && !(callOn && cmd == "call")) {
+            if (cmd != null && cmd != "hangup" && cmd != "micOff") {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return
@@ -440,8 +440,8 @@ class ListenService : Service() {
             return
         }
         val kind = hit.cmd ?: "open"
-        // 통화 중에는 '연락줘'를 무시 (이미 통화 중)
-        if (callOn && kind == "call") { reject(kind, "$text · 이미 통화 중", null); return }
+        // 피클은 음성 대화 뒤에도 휴대폰을 '통화 중' 상태로 둘 때가 있어, 통화 중이라고 '연락해'를 막지 않는다.
+        // 진짜 통화 중이면 통화 버튼이 화면에 없으니, 자리 짐작 없이 글자·배운 버튼으로만 찾는다 (TapService)
 
         // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 이름은 무시)
         if (p.startOnly && (hit.start > 2 || hit.extra > 4)) {
@@ -461,7 +461,7 @@ class ListenService : Service() {
         ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
         cmdZeroFrames = 0; cmdLoudest = 0.0
         commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
-        pendingOpen = !callOn                                // 통화 중엔 시간이 끝나도 앱을 다시 열지 않음
+        pendingOpen = true
         p.log("open", "$text · 명령을 기다려요", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
     }
