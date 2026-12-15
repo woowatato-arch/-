@@ -163,7 +163,7 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="cmd">
       <div class="ic">🎤</div>
-      <div><div class="say" id="say3">피클 녹음 켜</div><div class="d" id="act3">피클 앱의 🎤 음성 녹음 켜기 · ‘녹음 꺼’로 끄기</div></div>
+      <div><div class="say" id="say3">피클 녹음 켜</div><div class="d" id="act3">피클 앱의 🎤 음성 녹음 켜기 · 끌 때는 ‘짱구야 녹음꺼’ (이 말은 녹음 내용에서 지워요)</div></div>
       <div style="margin-left:auto;display:flex;gap:6px;flex:none"><button class="ghost" style="margin:0" data-test="micOn">켜기</button><button class="ghost" style="margin:0" data-test="micOff">끄기</button></div>
     </div>
     <div class="cmd">
@@ -171,7 +171,7 @@ details[open] summary::after{content:"접기"}
       <div><div class="say" id="say4">피클 끊어</div><div class="d" id="act4">피클 통화 끊기 · 이름과 함께 한 번에 말해요</div></div>
       <button class="ghost" data-test="hangup">테스트</button>
     </div>
-    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락줘 · 녹음 켜 · 녹음 꺼</b>를 들어요. 아무 말이 없으면 피클만 열어요 (통화 중엔 열지 않아요). 끊기는 ‘<span id="say4b">짱구야 끊어</span>’를 한 번에 말해야 해요.</div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락줘 · 녹음 켜</b>를 들어요. 아무 말이 없으면 피클만 열어요 (통화 중엔 열지 않아요). 끊기·녹음 끄기는 ‘<span id="say4b">짱구야 끊어</span>’·‘<span id="say3b">짱구야 녹음꺼</span>’를 한 번에 말해야 해요.</div>
     <div class="cmd">
       <div class="ic">🌙</div>
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
@@ -396,7 +396,7 @@ function render(){
   $('say1').textContent = S.name;
   $('say2').textContent = `${S.name} ${S.callWord}`;
   $('say3').textContent = `${S.name} 녹음 켜`;
-  $('say4').textContent = `${S.name} 끊어`; $('say4b').textContent = `${S.name} 끊어`;
+  $('say4').textContent = `${S.name} 끊어`; $('say4b').textContent = `${S.name} 끊어`; $('say3b').textContent = `${S.name} 녹음꺼`;
   $('hangupListen').checked = S.hangupListen;
   $('teachEndD').textContent = S.endLearned ? `배운 버튼: ${S.endDesc||'아이콘 버튼'} · ‘끊어’ 때 이 버튼을 눌러요` : '안 알려 줘도 ‘끊기·종료’ 버튼을 찾아요. 못 찾으면 알려 주세요 (통화를 건 뒤 통화 화면에서 눌러요)';
   $('teachEndBtn').textContent = S.endLearned ? '다시' : '알려주기';
@@ -404,7 +404,7 @@ function render(){
   const lab = S.targetLabel || '선택한 앱';
   $('act1').textContent = `${lab} 앱 열기`;
   $('act2').textContent = `${lab} 앱의 📞 통화 자동 실행`;
-  $('act3').textContent = `${lab} 앱의 🎤 음성 녹음 켜기 · ‘녹음 꺼’로 끄기`;
+  $('act3').textContent = `${lab} 앱의 🎤 음성 녹음 켜기 · 끌 때는 ‘${S.name} 녹음꺼’ (이 말은 녹음 내용에서 지워요)`;
   $('teachMicD').textContent = S.micLearned ? `배운 버튼: ${S.micDesc||'아이콘 버튼'} · ‘녹음 켜/꺼’ 때 이 버튼을 눌러요` : '안 알려 줘도 📞 왼쪽 🎤를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요';
   $('teachMicBtn').textContent = S.micLearned ? '다시' : '알려주기';
   $('teachMicBtn').className = S.micLearned ? 'ghost' : 'pri';
@@ -632,7 +632,7 @@ window.onNative = (o)=>{
   if (o.type==='error') toast(o.msg);
   if (o.type==='taught' && o.which==='end') { toast(`끊기 버튼을 배웠어요! 통화 중 ‘${S.name} 끊어’ 해 보세요`); return; }
   if (o.type==='taught') toast(o.which==='mic' ? `녹음 버튼을 배웠어요! ‘${S.name} 녹음 켜’ 해 보세요` : `통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
-  if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 녹음 켜 · 녹음 꺼`); return; }
+  if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 녹음 켜`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }
   load();

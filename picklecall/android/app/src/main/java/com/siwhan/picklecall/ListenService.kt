@@ -385,7 +385,8 @@ class ListenService : Service() {
         if (cmdMode) {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
             // '끊어'는 띵동 뒤에 따로 말하면 안 받는다: 반드시 '짱구야 끊어'를 한 번에
-            if (cmd != null && cmd != "hangup" && !(callOn && cmd == "call")) {
+            // '녹음 꺼'도 '짱구야 녹음꺼'를 한 번에 말할 때만
+            if (cmd != null && cmd != "hangup" && cmd != "micOff" && !(callOn && cmd == "call")) {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return

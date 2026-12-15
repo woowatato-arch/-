@@ -64,8 +64,12 @@ class TapService : AccessibilityService() {
         }
 
         /** w: "call" 또는 "mic" */
-        fun arm(ctx: Context, target: String, w: String, texts: String) {
+        /** 녹음을 끈 뒤 받아쓰기 칸에서 '짱구야 녹음꺼' 글자를 지울 때의 이름 (없으면 안 지움) */
+        @Volatile private var cleanName: String? = null
+
+        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null) {
             appCtx = ctx.applicationContext
+            this.cleanName = cleanName
             which = w
             label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; else -> "📞 통화 버튼" }
             steps = if (w != "call") listOf("") else
@@ -99,7 +103,13 @@ class TapService : AccessibilityService() {
 
         private fun done(ok: Boolean, msg: String) {
             val wasCall = which == "call"
+            val target = pkg
             pkg = null
+            // '녹음 꺼'로 끈 뒤: 받아쓰기로 들어간 명령 글자를 지운다 (글자가 늦게 들어올 수 있어 세 번 확인)
+            val cn = cleanName; cleanName = null
+            if (ok && cn != null && which == "mic" && target != null) {
+                inst?.let { s -> listOf(900L, 2200L, 4000L).forEach { d -> s.h.postDelayed({ s.stripCommand(target, cn) }, d) } }
+            }
             if (teachEndAfterCall && wasCall) {
                 teachEndAfterCall = false
                 val t = appCtx?.let { Prefs(it).targetPkg }
@@ -345,6 +355,56 @@ class TapService : AccessibilityService() {
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (_: Exception) {}
+    }
+
+    /** 입력 칸 끝에 받아써진 '이름 녹음꺼'를 지운다 (녹음 내용에 명령이 남지 않게) */
+    fun stripCommand(target: String, name: String) {
+        val p = Prefs(this)
+        val keys = (listOf(name) + p.nameVariants).map { Match.norm(it) }.filter { it.isNotEmpty() }.distinct()
+            .flatMap { n -> listOf("${n}녹음꺼", "${n}녹음꺼줘", "${n}녹음") }
+        for (r in roots(target)) {
+            var edit: AccessibilityNodeInfo? = null
+            walk(r) { n -> if (edit == null && n.isVisibleToUser && n.isEditable) edit = n }
+            val e = edit ?: continue
+            val txt = e.text?.toString() ?: continue
+            if (e.hintText != null && txt == e.hintText.toString()) continue
+            if (txt.isBlank()) continue
+            // 끝에서부터 잘라 보며 명령과 가장 닮은 꼬리를 찾는다
+            var bestCut = -1; var bestS = 0f
+            val from = maxOf(0, txt.length - 30)
+            for (st in from until txt.length) {
+                val tail = Match.norm(txt.substring(st))
+                if (tail.length < 3) break
+                val tj = Match.jamo(tail)
+                for (k in keys) {
+                    val kj = Match.jamo(k)
+                    val s = 1f - lev(tj, kj).toFloat() / maxOf(tj.length, kj.length)
+                    if (s > bestS) { bestS = s; bestCut = st }
+                }
+            }
+            if (bestCut < 0 || bestS < 0.62f) return
+            val keep = txt.substring(0, bestCut).trimEnd(' ', ',', '.', '!', '?', '\n')
+            val args = android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, keep) }
+            if (e.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                p.log("tap", "녹음 내용에서 명령 ‘${txt.substring(bestCut).trim()}’을(를) 지웠어요", null, true)
+                ListenService.emit(JSONObject().put("type", "log"))
+            }
+            return
+        }
+    }
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val t = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = t
+            }
+        }
+        return d[b.length]
     }
 
     private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; else -> "통화" }

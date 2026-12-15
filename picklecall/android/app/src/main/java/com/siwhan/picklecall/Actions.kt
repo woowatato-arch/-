@@ -30,7 +30,8 @@ object Actions {
         }
         when (kind) {
             "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts)
-            "micOn", "micOff" -> TapService.arm(ctx, p.targetPkg, "mic", "")
+            "micOn" -> TapService.arm(ctx, p.targetPkg, "mic", "")
+            "micOff" -> TapService.arm(ctx, p.targetPkg, "mic", "", cleanName = p.name)
             "hangup" -> TapService.arm(ctx, p.targetPkg, "end", "")
         }
 
