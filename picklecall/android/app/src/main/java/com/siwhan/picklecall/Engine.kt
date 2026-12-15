@@ -90,13 +90,15 @@ object Engine {
     }
 
     /** 지정이름·명령을 핫워드로: 이 말들은 비슷하게만 들려도 그 글자로 알아듣는다 */
-    fun hotwords(name: String, callWord: String): String {
+    fun hotwords(name: String, callWord: String, cmdMode: Boolean = false): String {
         val lines = mutableListOf<String>()
+        val c = if (cmdMode) 3.5 else 2.0
         phrase(name)?.let { lines += "$it :3.0" }
         phrase("$name $callWord")?.let { lines += "$it :3.0" }
-        phrase(callWord)?.let { lines += "$it :2.0" }
-        phrase("녹음 켜")?.let { lines += "$it :2.0" }
-        phrase("녹음 꺼")?.let { lines += "$it :2.0" }
+        phrase(callWord)?.let { lines += "$it :$c" }
+        phrase("녹음 켜")?.let { lines += "$it :$c" }
+        phrase("녹음 꺼")?.let { lines += "$it :$c" }
+        phrase("녹음")?.let { lines += "$it :$c" }
         return lines.joinToString("/")
     }
 

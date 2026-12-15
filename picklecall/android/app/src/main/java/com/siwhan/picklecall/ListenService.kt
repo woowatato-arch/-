@@ -314,14 +314,18 @@ class ListenService : Service() {
         // 길게 이어지는 말(대화·TV)은 부르는 소리가 아니다
         if (p.startOnly && dur > 4.5f) return
 
-        val text = Engine.recognize(seg, hot)
-        if (text.isEmpty()) return
-        lastHeard = text
         val now = System.currentTimeMillis()
+        val cmdMode = now < commandUntil
+        val text = Engine.recognize(seg, if (cmdMode) Engine.hotwords(p.name, p.callWord, true) else hot)
+        if (text.isEmpty()) {
+            if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
+            return
+        }
+        lastHeard = text
 
-        // 두 단계 호출: 이름을 부른 뒤 5초 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
-        if (now < commandUntil) {
-            val (cmd, _) = Match.command(text, p.callWord, p.callVariants)
+        // 두 단계 호출: 이름을 부른 뒤 8초 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
+        if (cmdMode) {
+            val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
             if (cmd != null) {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0
@@ -333,7 +337,10 @@ class ListenService : Service() {
 
         val hit = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
         emit(JSONObject().put("type", "heard").put("text", text).put("hit", hit.nameFound))
-        if (!hit.nameFound) return
+        if (!hit.nameFound) {
+            if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요: “$text”", null, false); emit(JSONObject().put("type", "log")) }
+            return
+        }
         val kind = hit.cmd ?: "open"
 
         // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 이름은 무시)
@@ -350,7 +357,7 @@ class ListenService : Service() {
         act(kind, text)
         // 이름만 불렀으면 '띵' 뒤 5초 동안 명령을 기다린다
         if (hit.cmd == null) {
-            commandUntil = System.currentTimeMillis() + 6000
+            commandUntil = System.currentTimeMillis() + 8000
             emit(JSONObject().put("type", "cmdmode"))
         }
     }

@@ -375,7 +375,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={open:'열기',call:'연락',micOn:'녹음 켜기',micOff:'녹음 끄기',tap:'버튼',error:'오류'};
+  const kinds={open:'열기',call:'연락',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';

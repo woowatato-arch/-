@@ -83,7 +83,7 @@ object Match {
     }
 
     /** 명령 찾기: 가장 비슷한 명령 하나 (녹음 켜/꺼처럼 한 글자 차이도 구별) */
-    fun command(raw: String, callWord: String, callVars: List<String>): Pair<String?, Int> {
+    fun command(raw: String, callWord: String, callVars: List<String>, loose: Boolean = false): Pair<String?, Int> {
         val t = norm(raw)
         if (t.isEmpty()) return null to -1
         val keys = mutableListOf<Pair<String, String>>()
@@ -96,7 +96,16 @@ object Match {
             val (sc, e) = best(t, key)
             if (sc > bestS + 0.001f) { bestS = sc; bestK = k; bestE = e }
         }
-        return if (bestS >= 0.75f) bestK to bestE else null to -1
+        if (bestS >= (if (loose) 0.7f else 0.75f)) return bestK to bestE
+        // 너그럽게: '녹음'과 비슷한 말이 있으면 🎤 (켜기·끄기는 같은 버튼이라 구별이 덜 중요)
+        val (mic, me) = best(t, "녹음")
+        if (mic >= (if (loose) 0.6f else 0.7f)) {
+            val off = Regex("꺼|끄|끝|중지|멈|그만|종료|정지").containsMatchIn(t.substring(maxOf(0, me - 1)))
+            return (if (off) "micOff" else "micOn") to t.length
+        }
+        val (lc, le) = best(t, "연락")
+        if (lc >= (if (loose) 0.7f else 0.8f)) return "call" to le
+        return null to -1
     }
 
     /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */

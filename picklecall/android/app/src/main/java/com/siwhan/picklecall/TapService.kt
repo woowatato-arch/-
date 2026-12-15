@@ -180,7 +180,7 @@ class TapService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val want = steps.getOrNull(step) ?: return
         if (now > deadline) {
-            done(false, "$label 을(를) 찾지 못했어요 · 세부 설정에서 '${if (which == "mic") "녹음" else "통화"} 버튼 알려주기'를 해 주세요")
+            done(false, "$label 을(를) 찾지 못했어요 · '${if (which == "mic") "녹음" else "통화"} 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
             return
         }
         if (now - lastTap < 1200) return
@@ -196,7 +196,21 @@ class TapService : AccessibilityService() {
             if (shownAt > 0 && now - shownAt > 2000) {
                 for (r in rs) {
                     val a = autoFind(r, which) ?: continue
-                    if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요"); return }
+                    if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); return }
+                }
+            }
+            // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치
+            if (shownAt > 0 && now - shownAt > 3500) {
+                val (sw, sh) = screen()
+                val callB = Prefs(this).btn("call")
+                val pt: Pair<Float, Float>? = when {
+                    which == "mic" && callB.fx >= 0f -> (callB.fx - 0.13f) to callB.fy
+                    target.contains("pickle", true) -> (if (which == "mic") 0.752f else 0.881f) to 0.842f
+                    else -> null
+                }
+                if (pt != null && tapAt(pt.first * sw, pt.second * sh)) {
+                    finish(now, "$label 을(를) 찾지 못해 기본 위치(${(pt.first * 100).toInt()}%, ${(pt.second * 100).toInt()}%)를 눌렀어요 · 안 맞으면 '버튼 알려주기'를 해 주세요")
+                    return
                 }
             }
         }
@@ -212,6 +226,20 @@ class TapService : AccessibilityService() {
                 return
             }
         }
+    }
+
+    /** 진단용: 화면 아래쪽 누를 수 있는 것들 (설명·위치) */
+    private fun bottomButtons(target: String): String {
+        val (sw, sh) = screen()
+        val out = mutableListOf<String>()
+        for (r in roots(target)) walk(r) { n ->
+            val b = Rect(); n.getBoundsInScreen(b)
+            if (n.isVisibleToUser && (n.isClickable || n.className?.toString()?.contains("EditText") == true) && b.centerY() > sh / 2) {
+                val name = info(n).trim().ifEmpty { n.className?.toString()?.substringAfterLast('.') ?: "?" }.take(14)
+                out += "$name(${b.centerX() * 100 / sw},${b.centerY() * 100 / sh})"
+            }
+        }
+        return if (out.isEmpty()) "없음(피클 화면이 안 보임)" else out.take(10).joinToString(" ")
     }
 
     private fun finish(now: Long, msg: String) { lastTap = now; step++; done(true, msg) }
