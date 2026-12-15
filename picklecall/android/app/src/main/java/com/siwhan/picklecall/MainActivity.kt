@@ -1,0 +1,194 @@
+package com.siwhan.picklecall
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private lateinit var p: Prefs
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFFF4F7F3.toInt()
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        p = Prefs(this)
+        autoPickTarget()
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.addJavascriptInterface(Bridge(), "PK")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) =
+                loader.shouldInterceptRequest(r.url)
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.host == "appassets.androidplatform.net") return false
+                return try { startActivity(Intent(Intent.ACTION_VIEW, r.url)); true } catch (e: Exception) { true }
+            }
+        }
+        setContentView(web)
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        ListenService.ui = { o -> runOnUiThread { push(o) } }
+    }
+
+    private fun push(o: JSONObject) {
+        web.evaluateJavascript("window.onNative&&window.onNative($o)", null)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 설정 화면(접근성 등)에서 돌아오면 상태를 새로 그린다
+        if (::web.isInitialized) push(JSONObject().put("type", "refresh"))
+    }
+
+    override fun onDestroy() {
+        ListenService.ui = null
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(rc: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(rc, perms, res)
+        push(JSONObject().put("type", "refresh"))
+    }
+
+    /** 처음에는 설치된 '피클' 앱을 찾아 자동으로 고른다 */
+    private fun autoPickTarget() {
+        if (p.targetPkg.isNotEmpty()) return
+        apps().firstOrNull { (l, _) -> l.contains("피클") || l.contains("pickle", true) }?.let { (l, pk) ->
+            p.targetPkg = pk; p.targetLabel = l
+        }
+    }
+
+    private fun apps(): List<Pair<String, String>> {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(i, 0)
+            .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
+            .filter { it.second != packageName }
+            .distinctBy { it.second }
+            .sortedBy { it.first }
+    }
+
+    private fun has(perm: String) = checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+
+    inner class Bridge {
+        @JavascriptInterface
+        fun getState(): String {
+            val pm = getSystemService(PowerManager::class.java)
+            val perms = JSONObject()
+                .put("mic", has(Manifest.permission.RECORD_AUDIO))
+                .put("notif", Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS))
+                .put("access", TapService.enabled(this@MainActivity))
+                .put("overlay", Settings.canDrawOverlays(this@MainActivity))
+                .put("battery", pm.isIgnoringBatteryOptimizations(packageName))
+            return JSONObject()
+                .put("name", p.name).put("callWord", p.callWord).put("tapTexts", p.tapTexts)
+                .put("targetPkg", p.targetPkg).put("targetLabel", p.targetLabel)
+                .put("targetOk", p.targetPkg.isNotEmpty() && packageManager.getLaunchIntentForPackage(p.targetPkg) != null)
+                .put("threshold", p.threshold.toDouble()).put("beep", p.beep).put("saver", p.saver)
+                .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
+                .put("running", ListenService.alive && p.wantRunning)
+                .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
+                .put("perms", perms).put("log", p.logJson())
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun setConfig(json: String) {
+            val o = JSONObject(json)
+            if (o.has("name")) {
+                val n = o.getString("name").trim()
+                if (n.isNotEmpty() && n != p.name) { p.name = n; p.nameVariants = emptyList(); p.callVariants = emptyList() }
+            }
+            if (o.has("callWord")) o.getString("callWord").trim().let { if (it.isNotEmpty()) p.callWord = it }
+            if (o.has("tapTexts")) o.getString("tapTexts").trim().let { if (it.isNotEmpty()) p.tapTexts = it }
+            if (o.has("threshold")) p.threshold = o.getDouble("threshold").toFloat()
+            if (o.has("beep")) p.beep = o.getBoolean("beep")
+            if (o.has("saver")) p.saver = o.getBoolean("saver")
+            if (o.has("targetPkg")) { p.targetPkg = o.getString("targetPkg"); p.targetLabel = o.optString("targetLabel") }
+        }
+
+        @JavascriptInterface
+        fun listApps(): String {
+            val a = JSONArray()
+            apps().forEach { (l, pk) -> a.put(JSONObject().put("l", l).put("p", pk)) }
+            return a.toString()
+        }
+
+        @JavascriptInterface fun requestMic() = runOnUiThread {
+            val list = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
+            requestPermissions(list.toTypedArray(), 1)
+        }
+        @JavascriptInterface fun openAccess() = runOnUiThread {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        @JavascriptInterface fun openOverlay() = runOnUiThread {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        @JavascriptInterface fun openBattery() = runOnUiThread {
+            try {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+
+        @JavascriptInterface fun start(): Boolean {
+            if (!has(Manifest.permission.RECORD_AUDIO)) return false
+            ListenService.send(this@MainActivity, ListenService.ACT_START); return true
+        }
+        @JavascriptInterface fun stop() { ListenService.send(this@MainActivity, ListenService.ACT_STOP) }
+
+        @JavascriptInterface fun enrollBegin(): Boolean {
+            if (!has(Manifest.permission.RECORD_AUDIO)) return false
+            ListenService.send(this@MainActivity, ListenService.ACT_ENROLL); return true
+        }
+        @JavascriptInterface fun enrollCancel() { ListenService.send(this@MainActivity, ListenService.ACT_ENROLL_END) }
+
+        /** kinds: 각 녹음이 무엇이었는지 ["name","name","call","skip",...] */
+        @JavascriptInterface fun enrollSave(kindsJson: String): String {
+            val kinds = JSONArray(kindsJson)
+            val samples = synchronized(ListenService.enrollSamples) { ListenService.enrollSamples.toList() }
+            val nameVars = mutableListOf<String>(); val callVars = mutableListOf<String>()
+            val vecs = mutableListOf<FloatArray>()
+            samples.forEachIndexed { i, (text, vec) ->
+                when (kinds.optString(i, "skip")) {
+                    "name" -> { nameVars += Match.norm(text); vec?.let { vecs += it } }
+                    "call" -> {
+                        val (a, b) = Match.splitCall(text, p.callWord)
+                        if (a.isNotEmpty()) nameVars += a
+                        if (b.isNotEmpty()) callVars += b
+                        vec?.let { vecs += it }
+                    }
+                }
+            }
+            if (vecs.isNotEmpty()) p.voiceVecs = vecs
+            p.nameVariants = nameVars.filter { it.isNotEmpty() }.distinct()
+            p.callVariants = callVars.filter { it.isNotEmpty() }.distinct()
+            ListenService.send(this@MainActivity, ListenService.ACT_ENROLL_END)
+            return JSONObject().put("voices", vecs.size).put("names", JSONArray(p.nameVariants)).toString()
+        }
+
+        @JavascriptInterface fun test(call: Boolean) = runOnUiThread {
+            p.log(if (call) "call" else "open", "테스트 버튼", null, true)
+            Actions.fire(this@MainActivity, call)
+        }
+        @JavascriptInterface fun clearLog() { p.clearLog() }
+    }
+}

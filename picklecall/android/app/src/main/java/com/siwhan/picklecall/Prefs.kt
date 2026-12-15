@@ -1,0 +1,81 @@
+package com.siwhan.picklecall
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** 앱 설정과 기록. 모든 데이터는 이 휴대폰 안에만 저장된다. */
+class Prefs(ctx: Context) {
+    private val sp: SharedPreferences = ctx.getSharedPreferences("picklecall", Context.MODE_PRIVATE)
+
+    var name: String
+        get() = sp.getString("name", "피클") ?: "피클"
+        set(v) = sp.edit().putString("name", v).apply()
+    /** 등록할 때 인식기가 들은 '이름'의 다른 표기들 (예: 피클 → 피 클, 비클) */
+    var nameVariants: List<String>
+        get() = strList("nameVariants")
+        set(v) = putList("nameVariants", v)
+    var callWord: String
+        get() = sp.getString("callWord", "전화줘") ?: "전화줘"
+        set(v) = sp.edit().putString("callWord", v).apply()
+    var callVariants: List<String>
+        get() = strList("callVariants")
+        set(v) = putList("callVariants", v)
+    var targetPkg: String
+        get() = sp.getString("targetPkg", "") ?: ""
+        set(v) = sp.edit().putString("targetPkg", v).apply()
+    var targetLabel: String
+        get() = sp.getString("targetLabel", "") ?: ""
+        set(v) = sp.edit().putString("targetLabel", v).apply()
+    /** '전화줘' 때 차례로 누를 버튼 글자 (쉼표로 구분) */
+    var tapTexts: String
+        get() = sp.getString("tapTexts", "통화하기") ?: "통화하기"
+        set(v) = sp.edit().putString("tapTexts", v).apply()
+    /** 목소리 일치 기준 0.0(끔) ~ 0.9(엄격) */
+    var threshold: Float
+        get() = sp.getFloat("threshold", 0.55f)
+        set(v) = sp.edit().putFloat("threshold", v).apply()
+    var beep: Boolean
+        get() = sp.getBoolean("beep", true)
+        set(v) = sp.edit().putBoolean("beep", v).apply()
+    var saver: Boolean
+        get() = sp.getBoolean("saver", true)
+        set(v) = sp.edit().putBoolean("saver", v).apply()
+    var wantRunning: Boolean
+        get() = sp.getBoolean("wantRunning", false)
+        set(v) = sp.edit().putBoolean("wantRunning", v).apply()
+
+    /** 등록한 내 목소리 벡터들 */
+    var voiceVecs: List<FloatArray>
+        get() {
+            val arr = JSONArray(sp.getString("voiceVecs", "[]"))
+            return (0 until arr.length()).map { i ->
+                val a = arr.getJSONArray(i); FloatArray(a.length()) { a.getDouble(it).toFloat() }
+            }
+        }
+        set(v) {
+            val arr = JSONArray()
+            v.forEach { f -> arr.put(JSONArray().apply { f.forEach { put(it.toDouble()) } }) }
+            sp.edit().putString("voiceVecs", arr.toString()).apply()
+        }
+
+    fun log(kind: String, text: String, score: Float?, ok: Boolean) {
+        val arr = JSONArray(sp.getString("log", "[]"))
+        val o = JSONObject().put("t", System.currentTimeMillis()).put("k", kind)
+            .put("x", text).put("ok", ok)
+        if (score != null) o.put("s", score.toDouble())
+        val out = JSONArray().put(o)
+        for (i in 0 until minOf(arr.length(), 39)) out.put(arr.get(i))
+        sp.edit().putString("log", out.toString()).apply()
+    }
+    fun logJson(): JSONArray = JSONArray(sp.getString("log", "[]"))
+    fun clearLog() = sp.edit().putString("log", "[]").apply()
+
+    private fun strList(k: String): List<String> {
+        val a = JSONArray(sp.getString(k, "[]"))
+        return (0 until a.length()).map { a.getString(it) }
+    }
+    private fun putList(k: String, v: List<String>) =
+        sp.edit().putString(k, JSONArray().apply { v.forEach { put(it) } }.toString()).apply()
+}

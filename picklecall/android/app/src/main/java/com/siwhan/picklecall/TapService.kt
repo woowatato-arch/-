@@ -1,0 +1,113 @@
+package com.siwhan.picklecall
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONObject
+
+/**
+ * '전화줘' 명령 직후에만, 고른 앱(피클) 화면에서 정해 둔 버튼 글자('통화하기')를 찾아 눌러 준다.
+ * (구글 '음성 액세스'처럼 화면의 버튼 이름으로 누르는 방식)
+ */
+class TapService : AccessibilityService() {
+
+    companion object {
+        @Volatile private var inst: TapService? = null
+        @Volatile private var pkg: String? = null
+        @Volatile private var steps: List<String> = emptyList()
+        @Volatile private var step = 0
+        @Volatile private var deadline = 0L
+        @Volatile private var lastTap = 0L
+        private var appCtx: Context? = null
+
+        fun arm(ctx: Context, target: String, texts: String) {
+            appCtx = ctx.applicationContext
+            steps = texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }
+            if (steps.isEmpty()) return
+            step = 0; lastTap = 0; deadline = System.currentTimeMillis() + 15000
+            pkg = target
+            if (inst == null) {
+                done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 '${steps[0]}'을(를) 누르지 못했어요")
+            } else inst?.kick()
+        }
+
+        fun enabled(ctx: Context): Boolean {
+            val me = ComponentName(ctx, TapService::class.java).flattenToString()
+            val list = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            return list.split(':').any { it.equals(me, true) }
+        }
+
+        private fun done(ok: Boolean, msg: String) {
+            pkg = null
+            appCtx?.let { Prefs(it).log("tap", msg, null, ok) }
+            ListenService.emit(JSONObject().put("type", "log"))
+        }
+    }
+
+    private val h = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            if (pkg == null) return
+            tryTap()
+            if (pkg != null) h.postDelayed(this, 400)
+        }
+    }
+
+    override fun onServiceConnected() { inst = this; appCtx = applicationContext }
+    override fun onDestroy() { if (inst === this) inst = null; super.onDestroy() }
+    override fun onInterrupt() {}
+
+    fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        val target = pkg ?: return
+        if (e?.packageName?.toString() == target) tryTap()
+    }
+
+    private fun roots(target: String): List<AccessibilityNodeInfo> {
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
+        rootInActiveWindow?.let { if (it.packageName?.toString() == target) out.add(it) }
+        return out
+    }
+
+    private fun tryTap() {
+        val target = pkg ?: return
+        val now = System.currentTimeMillis()
+        val want = steps.getOrNull(step) ?: return
+        if (now > deadline) { done(false, "'$want' 버튼을 찾지 못했어요 (버튼 글자를 확인해 주세요)"); return }
+        if (now - lastTap < 1200) return
+        for (root in roots(target)) {
+            val found = root.findAccessibilityNodeInfosByText(want).filter { it.isVisibleToUser }
+            val node = found.firstOrNull { (it.text?.toString() ?: it.contentDescription?.toString())?.trim() == want }
+                ?: found.firstOrNull() ?: continue
+            if (press(node)) {
+                lastTap = now
+                step++
+                if (step >= steps.size) done(true, "'${steps.joinToString(" → ")}' 자동으로 눌렀어요")
+                else deadline = now + 10000
+                return
+            }
+        }
+    }
+
+    private fun press(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null && !n.isClickable) n = n.parent
+        if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        // 눌리는 부모가 없으면 그 자리를 손가락처럼 톡 누른다
+        val r = Rect(); node.getBoundsInScreen(r)
+        if (r.isEmpty) return false
+        val path = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
+    }
+}

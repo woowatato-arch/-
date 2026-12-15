@@ -1,0 +1,96 @@
+package com.siwhan.picklecall
+
+import kotlin.math.sqrt
+
+/**
+ * 인식된 문장에서 '지정이름'과 '전화줘'를 찾는다.
+ * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
+ */
+object Match {
+    data class Hit(val nameFound: Boolean, val call: Boolean)
+
+    private const val CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+    private const val JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+    private const val JONG = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"
+
+    fun norm(s: String) = s.replace(Regex("[^가-힣a-zA-Z0-9]"), "").lowercase()
+
+    fun jamo(s: String): String {
+        val sb = StringBuilder()
+        for (c in s) {
+            if (c in '가'..'힣') {
+                val i = c - '가'
+                sb.append(CHO[i / 588]).append(JUNG[(i % 588) / 28])
+                val j = i % 28
+                if (j > 0) sb.append(JONG[j])
+            } else sb.append(c)
+        }
+        return sb.toString()
+    }
+
+    private fun lev(a: String, b: String): Int {
+        val d = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            var prev = d[0]; d[0] = i
+            for (j in 1..b.length) {
+                val t = d[j]
+                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
+                prev = t
+            }
+        }
+        return d[b.length]
+    }
+
+    /** text 안에서 key 와 가장 비슷한 구간. 반환: (유사도 0~1, 구간 끝 글자 위치) */
+    fun best(text: String, key: String): Pair<Float, Int> {
+        if (key.isEmpty() || text.isEmpty()) return 0f to -1
+        val idx = text.indexOf(key)
+        if (idx >= 0) return 1f to idx + key.length
+        val kj = jamo(key)
+        var bestS = 0f; var bestEnd = -1
+        for (len in maxOf(1, key.length - 1)..key.length + 1) {
+            for (st in 0..text.length - len) {
+                if (st + len > text.length) break
+                val wj = jamo(text.substring(st, st + len))
+                val s = 1f - lev(wj, kj).toFloat() / maxOf(wj.length, kj.length)
+                if (s > bestS) { bestS = s; bestEnd = st + len }
+            }
+        }
+        return bestS to bestEnd
+    }
+
+    fun find(raw: String, name: String, nameVars: List<String>, callWord: String, callVars: List<String>): Hit {
+        val t = norm(raw)
+        var nameS = 0f; var end = -1
+        for (k in (listOf(name) + nameVars).map(::norm).filter { it.isNotEmpty() }.distinct()) {
+            val (s, e) = best(t, k)
+            if (s > nameS) { nameS = s; end = e }
+        }
+        // 짧은 이름일수록 조금 더 엄격하게
+        val need = if (norm(name).length <= 2) 0.8f else 0.72f
+        if (nameS < need) return Hit(false, false)
+        val rest = if (end in 0..t.length) t.substring(end) else t
+        val callKeys = (listOf(callWord, "전화", "전화줘", "전화해") + callVars).map(::norm).filter { it.isNotEmpty() }.distinct()
+        val call = callKeys.any { best(rest, it).first >= 0.75f }
+        return Hit(true, call)
+    }
+
+    /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */
+    fun splitCall(raw: String, callWord: String): Pair<String, String> {
+        val t = norm(raw)
+        var bestS = 0f; var bestStart = -1
+        for (k in listOf(norm(callWord), "전화").distinct()) {
+            val (s, e) = best(t, k)
+            if (s > bestS) { bestS = s; bestStart = e - k.length }
+        }
+        if (bestS < 0.6f || bestStart <= 0) return t to ""
+        return t.substring(0, bestStart) to t.substring(bestStart)
+    }
+
+    fun cosine(a: FloatArray, b: FloatArray): Float {
+        if (a.size != b.size) return 0f
+        var d = 0.0; var na = 0.0; var nb = 0.0
+        for (i in a.indices) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i] }
+        return if (na == 0.0 || nb == 0.0) 0f else (d / (sqrt(na) * sqrt(nb))).toFloat()
+    }
+}

@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 소리 물결 -->
+    <path android:strokeColor="#CFF5DE" android:strokeWidth="4" android:strokeLineCap="round"
+        android:fillColor="#00000000" android:pathData="M72,40a18,18 0,0 1,0 28"/>
+    <path android:strokeColor="#CFF5DE" android:strokeWidth="4" android:strokeLineCap="round"
+        android:fillColor="#00000000" android:pathData="M79,33a28,28 0,0 1,0 42"/>
+    <!-- 마이크 -->
+    <path android:fillColor="#FFFFFF" android:pathData="M48,30h8a8,8 0,0 1,8 8v16a8,8 0,0 1,-8 8h-8a8,8 0,0 1,-8 -8v-16a8,8 0,0 1,8 -8z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:fillColor="#00000000" android:pathData="M34,52a18,18 0,0 0,36 0M52,70v8M44,78h16"/>
+    <!-- 피클 점 -->
+    <path android:fillColor="#1F9D62" android:pathData="M50,40a2,2 0,1 1,0.01 0zM56,46a2,2 0,1 1,0.01 0zM50,52a2,2 0,1 1,0.01 0z"/>
+</vector>
