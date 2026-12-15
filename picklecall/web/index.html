@@ -475,7 +475,8 @@ function onEnroll(o){
   while (enroll.kinds.length < o.idx) enroll.kinds.push('skip');
   if (k >= PLAN.length) { enroll.kinds.push('skip'); return; }
   enroll.kinds.push(PLAN[k]); enroll.lastIdx=o.idx;
-  drawEnroll(`들은 말: “${o.text}”` + (o.spk?'':' · 너무 짧아요, 다시 해 보세요'));
+  const quiet = o.db!=null && o.db < -40;
+  drawEnroll(`들은 말: “${o.text}”` + (o.db!=null?` · 소리 ${o.db}dB`:'') + (quiet?' · 소리가 작아요, 폰에 조금 더 가까이':'') + (o.spk?'':' · 너무 짧아요, 다시 해 보세요'));
 }
 $('enRedo').onclick = ()=>{
   if (enroll.lastIdx<0 || enroll.kinds[enroll.lastIdx]==='skip') return;

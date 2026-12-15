@@ -305,7 +305,8 @@ class ListenService : Service() {
             val vec = if (dur >= 0.5f) Engine.embed(seg) else null
             val idx: Int
             synchronized(enrollSamples) { enrollSamples.add(text to vec); idx = enrollSamples.size - 1 }
-            emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text.ifEmpty { "(알아듣지 못함)" }).put("spk", vec != null))
+            emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text.ifEmpty { "(알아듣지 못함)" })
+                .put("spk", vec != null).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
             return
         }
         // 길게 이어지는 말(대화·TV)은 부르는 소리가 아니다

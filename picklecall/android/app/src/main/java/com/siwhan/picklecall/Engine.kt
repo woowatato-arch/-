@@ -98,11 +98,31 @@ object Engine {
         return lines.joinToString("/")
     }
 
-    fun recognize(samples: FloatArray, hot: String): String {
+    /** 소리 크기(dBFS, 0이 최대) */
+    fun levelDb(x: FloatArray): Double {
+        var sum = 0.0
+        for (v in x) sum += v * v
+        val rms = kotlin.math.sqrt(sum / maxOf(x.size, 1))
+        return 20 * kotlin.math.log10(maxOf(rms, 1e-6))
+    }
+
+    /** 작은 목소리도 모델이 잘 듣도록 크기를 맞춘다 (평균 -20dBFS, 최대 30배) */
+    fun normalize(x: FloatArray): FloatArray {
+        var sum = 0.0; var peak = 0f
+        for (v in x) { sum += v * v; peak = maxOf(peak, kotlin.math.abs(v)) }
+        val rms = kotlin.math.sqrt(sum / maxOf(x.size, 1)).toFloat()
+        if (rms < 1e-5f) return x
+        var g = 0.1f / rms
+        g = minOf(g, 30f, 0.95f / maxOf(peak, 1e-5f))
+        return FloatArray(x.size) { (x[it] * g).coerceIn(-1f, 1f) }
+    }
+
+    private fun decode(samples: FloatArray, hot: String): String {
         val r = rec ?: return ""
         val s = r.createStream(hot)
+        s.acceptWaveform(FloatArray(RATE / 5), RATE)   // 앞에 0.2초 조용함
         s.acceptWaveform(samples, RATE)
-        s.acceptWaveform(FloatArray(RATE / 2), RATE)   // 끝에 0.5초 조용함
+        s.acceptWaveform(FloatArray(RATE), RATE)       // 끝에 1초 조용함 (마지막 글자까지)
         s.inputFinished()
         while (r.isReady(s)) r.decode(s)
         val t = r.getResult(s).text
@@ -110,10 +130,17 @@ object Engine {
         return t.trim()
     }
 
+    fun recognize(samples: FloatArray, hot: String): String {
+        val x = normalize(samples)
+        val t = decode(x, hot)
+        // 혹시 이름 가중치 때문에 비면 가중치 없이 한 번 더
+        return if (t.isEmpty() && hot.isNotEmpty()) decode(x, "") else t
+    }
+
     fun embed(samples: FloatArray): FloatArray? {
         val e = spk ?: return null
         val s = e.createStream()
-        s.acceptWaveform(samples, RATE)
+        s.acceptWaveform(normalize(samples), RATE)
         s.inputFinished()
         val v = if (e.isReady(s)) e.compute(s) else null
         s.release()
