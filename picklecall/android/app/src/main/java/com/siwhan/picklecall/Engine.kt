@@ -57,7 +57,7 @@ object Engine {
 
     fun newVad(ctx: Context) = Vad(ctx.assets, VadModelConfig(
         sileroVadModelConfig = SileroVadModelConfig(
-            model = "silero_vad.onnx", threshold = 0.5f,
+            model = "silero_vad.onnx", threshold = 0.35f,
             minSilenceDuration = 0.35f, minSpeechDuration = 0.2f,
             windowSize = 512, maxSpeechDuration = 8f,
         ),
@@ -92,8 +92,8 @@ object Engine {
     /** 지정이름·명령을 핫워드로: 이 말들은 비슷하게만 들려도 그 글자로 알아듣는다 */
     fun hotwords(name: String, callWord: String): String {
         val lines = mutableListOf<String>()
-        phrase(name)?.let { lines += "$it :2.5" }
-        phrase("$name $callWord")?.let { lines += "$it :2.5" }
+        phrase(name)?.let { lines += "$it :3.0" }
+        phrase("$name $callWord")?.let { lines += "$it :3.0" }
         phrase(callWord)?.let { lines += "$it :1.5" }
         return lines.joinToString("/")
     }
@@ -113,7 +113,7 @@ object Engine {
         val rms = kotlin.math.sqrt(sum / maxOf(x.size, 1)).toFloat()
         if (rms < 1e-5f) return x
         var g = 0.1f / rms
-        g = minOf(g, 30f, 0.95f / maxOf(peak, 1e-5f))
+        g = minOf(g, 60f, 0.95f / maxOf(peak, 1e-5f))
         return FloatArray(x.size) { (x[it] * g).coerceIn(-1f, 1f) }
     }
 

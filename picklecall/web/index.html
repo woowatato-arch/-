@@ -200,7 +200,7 @@ details[open] summary::after{content:"접기"}
       <b>자동으로 누를 버튼</b><div class="d" style="margin-bottom:8px">피클 앱 화면에 보이는 버튼 글자. 여러 번 눌러야 하면 쉼표로: 채팅, 통화하기</div>
       <input type="text" id="tapTexts" maxlength="60">
     </div>
-    <div class="row"><div><b>통화 버튼 알려주기</b><div class="d" id="teachD">버튼에 글자가 없으면(📞 아이콘) 직접 한 번 눌러 알려 주세요</div></div>
+    <div class="row"><div><b>통화 버튼 알려주기</b><div class="d" id="teachD">안 알려 줘도 입력창 옆 📞를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요</div></div>
       <button class="pri" id="teachBtn">알려주기</button></div>
     <div class="row"><div><b>응답음·진동</b><div class="d">알아들으면 ‘띵’ 하고 알려줘요</div></div>
       <label class="sw"><input type="checkbox" id="beep"><span></span></label></div>
@@ -277,7 +277,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'피클',callWord:'전화줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -356,7 +356,7 @@ function render(){
   if (document.activeElement!==$('callWord')) $('callWord').value = S.callWord;
   if (document.activeElement!==$('tapTexts')) $('tapTexts').value = S.tapTexts;
   $('beep').checked = S.beep; $('saver').checked = S.saver;
-  $('teachD').textContent = S.tapLearned ? `배운 버튼: ${S.tapDesc||'아이콘 버튼'} · ‘전화줘’ 때 이 버튼을 눌러요` : '버튼에 글자가 없으면(📞 아이콘) 직접 한 번 눌러 알려 주세요';
+  $('teachD').textContent = S.tapLearned ? `배운 버튼: ${S.tapDesc||'아이콘 버튼'} · ‘전화줘’ 때 이 버튼을 눌러요` : '안 알려 줘도 입력창 옆 📞를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요';
   $('teachBtn').textContent = S.tapLearned ? '다시' : '알려주기';
   $('teachBtn').className = S.tapLearned ? 'ghost' : 'pri';
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
@@ -370,7 +370,7 @@ function render(){
   }).join('') : '<li class="empty">아직 기록이 없어요</li>';
 }
 function nearLabel(v){
-  $('nearV').textContent = v<=0 ? '끔' : v<=9 ? `느슨 ${v}dB` : v<=15 ? `보통 ${v}dB` : `엄격 ${v}dB`;
+  $('nearV').textContent = v<=0 ? '끔' : v<=6 ? `느슨 ${v}dB` : v<=15 ? `보통 ${v}dB` : `엄격 ${v}dB`;
 }
 function thLabel(v){
   $('thV').textContent = v<=0 ? '끔 (누구 목소리든 반응)' : v<0.3 ? `느슨 ${Math.round(v*100)}%` : v<0.55 ? `보통 ${Math.round(v*100)}%` : `엄격 ${Math.round(v*100)}%`;
@@ -410,7 +410,7 @@ $('accInfo').onclick = ()=>{ closeSheets(); PK.openAppInfo(); };
 $('teachBtn').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
-  if (PK.teachTap()) toast(`${S.targetLabel}이 열리면 통화 버튼(📞)을 한 번 눌러 주세요`);
+  if (PK.teachTap()) toast(`${S.targetLabel} 화면에 안내가 뜨면 📞 자리를 눌러 주세요`);
   else toast('‘버튼 자동 누르기’가 꺼져 있어요');
 };
 $('offTest').onclick = ()=>{

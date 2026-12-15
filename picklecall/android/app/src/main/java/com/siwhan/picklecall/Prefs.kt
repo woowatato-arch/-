@@ -48,8 +48,8 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putBoolean("noiseStrong", v).apply()
     /** 가까운 목소리만: 주변 소음보다 이만큼(dB) 커야 반응. 0 = 끔 */
     var nearDb: Float
-        get() = sp.getFloat("nearDb", 12f)
-        set(v) = sp.edit().putFloat("nearDb", v).apply()
+        get() = sp.getFloat("nearDb2", 5f)
+        set(v) = sp.edit().putFloat("nearDb2", v).apply()
     /** 문장 맨 앞에서 짧게 부를 때만 반응 (TV·대화 속 '피클'은 무시) */
     var startOnly: Boolean
         get() = sp.getBoolean("startOnly", true)

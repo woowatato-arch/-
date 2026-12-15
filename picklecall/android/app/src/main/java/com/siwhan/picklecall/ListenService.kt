@@ -258,10 +258,10 @@ class ListenService : Service() {
 
             val f = FloatArray(n) { buf[it] / 32768f }
             // 절전: 오래 조용하면 VAD도 쉬고, 소리가 나면 직전 0.5초부터 넣는다
-            val gate = maxOf(noiseFloor * 1.8, 250.0)
+            val gate = maxOf(noiseFloor * 1.4, 80.0)
             if (p.saver && !enrolling && !speaking) {
                 quietFrames = if (level < gate) quietFrames + 1 else 0
-                if (quietFrames > 20) {
+                if (quietFrames > 30) {
                     pre.addLast(f); if (pre.size > 5) pre.removeFirst()
                     continue
                 }
@@ -289,7 +289,7 @@ class ListenService : Service() {
     /** 말소리 구간 하나를 처리 */
     private fun handleSegment(seg: FloatArray) {
         val dur = seg.size / RATE.toFloat()
-        if (dur < 0.3f) return
+        if (dur < 0.25f) return
         // 가장 큰 0.1초 구간의 크기 (가까이서 말할수록 크다)
         var peak = 0.0
         var i = 0

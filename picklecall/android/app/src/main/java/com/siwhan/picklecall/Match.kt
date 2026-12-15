@@ -70,7 +70,7 @@ object Match {
             if (s > nameS) { nameS = s; end = e; start = st }
         }
         // 짧은 이름일수록 조금 더 엄격하게
-        val need = if (norm(name).length <= 2) 0.8f else 0.72f
+        val need = if (norm(name).length <= 2) 0.8f else 0.68f
         if (nameS < need) return Hit(false, false)
         val rest = if (end in 0..t.length) t.substring(end) else t
         val callKeys = (listOf(callWord, "전화", "전화줘", "전화해") + callVars).map(::norm).filter { it.isNotEmpty() }.distinct()
