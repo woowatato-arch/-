@@ -58,6 +58,21 @@ class Prefs(ctx: Context) {
     var learn: Boolean
         get() = sp.getBoolean("learn", true)
         set(v) = sp.edit().putBoolean("learn", v).apply()
+    // 사용자가 직접 알려 준 '통화' 버튼 (글자 없는 아이콘 버튼용)
+    var tapId: String
+        get() = sp.getString("tapId", "") ?: ""
+        set(v) = sp.edit().putString("tapId", v).apply()
+    var tapDesc: String
+        get() = sp.getString("tapDesc", "") ?: ""
+        set(v) = sp.edit().putString("tapDesc", v).apply()
+    var tapFx: Float
+        get() = sp.getFloat("tapFx", -1f)
+        set(v) = sp.edit().putFloat("tapFx", v).apply()
+    var tapFy: Float
+        get() = sp.getFloat("tapFy", -1f)
+        set(v) = sp.edit().putFloat("tapFy", v).apply()
+    val tapLearned: Boolean get() = tapId.isNotEmpty() || tapDesc.isNotEmpty() || tapFx >= 0f
+    fun clearTap() { tapId = ""; tapDesc = ""; tapFx = -1f; tapFy = -1f }
     var wantRunning: Boolean
         get() = sp.getBoolean("wantRunning", false)
         set(v) = sp.edit().putBoolean("wantRunning", v).apply()

@@ -114,6 +114,7 @@ class MainActivity : Activity() {
                 .put("threshold", p.threshold.toDouble()).put("beep", p.beep).put("saver", p.saver)
                 .put("noiseStrong", p.noiseStrong).put("nearDb", p.nearDb.toDouble())
                 .put("startOnly", p.startOnly).put("learn", p.learn)
+                .put("tapLearned", p.tapLearned).put("tapDesc", p.tapDesc)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
                 .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
@@ -224,5 +225,21 @@ class MainActivity : Activity() {
             }, sec * 1000L)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
+
+        /** 통화 버튼 알려주기: 피클을 열고, 사용자가 누르는 버튼을 기억 */
+        @JavascriptInterface fun teachTap(): Boolean {
+            if (!TapService.teach(this@MainActivity, p.targetPkg)) return false
+            runOnUiThread {
+                packageManager.getLaunchIntentForPackage(p.targetPkg)?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
+                }
+            }
+            return true
+        }
+        @JavascriptInterface fun clearTap() { p.clearTap() }
+        /** '앱 정보' 화면: ⋮ › 제한된 설정 허용 */
+        @JavascriptInterface fun openAppInfo() = runOnUiThread {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
     }
 }

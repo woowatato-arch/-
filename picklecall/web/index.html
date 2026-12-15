@@ -200,6 +200,8 @@ details[open] summary::after{content:"접기"}
       <b>자동으로 누를 버튼</b><div class="d" style="margin-bottom:8px">피클 앱 화면에 보이는 버튼 글자. 여러 번 눌러야 하면 쉼표로: 채팅, 통화하기</div>
       <input type="text" id="tapTexts" maxlength="60">
     </div>
+    <div class="row"><div><b>통화 버튼 알려주기</b><div class="d" id="teachD">버튼에 글자가 없으면(📞 아이콘) 직접 한 번 눌러 알려 주세요</div></div>
+      <button class="pri" id="teachBtn">알려주기</button></div>
     <div class="row"><div><b>응답음·진동</b><div class="d">알아들으면 ‘띵’ 하고 알려줘요</div></div>
       <label class="sw"><input type="checkbox" id="beep"><span></span></label></div>
     <div class="row"><div><b>절전 듣기</b><div class="d">조용할 때는 인식을 쉬어 배터리를 아껴요</div></div>
@@ -253,6 +255,19 @@ details[open] summary::after{content:"접기"}
   <ul class="apps" id="appList"></ul>
 </div>
 
+<!-- 접근성 켜기 안내 -->
+<div class="sheet" id="shAccess">
+  <h3>버튼 자동 누르기 켜기</h3>
+  <p class="d">‘피클 전화줘’ 때 통화 버튼을 대신 누르려면 접근성 권한이 필요해요.</p>
+  <ol style="margin:0 0 6px;padding-left:20px;line-height:1.7;font-size:14.5px">
+    <li><b>접근성 열기</b> › 설치된 앱 › <b>피클 호출 - 버튼 자동 누르기</b> 켜기</li>
+    <li><b>‘앱의 액세스가 거부됨’</b>이 뜨면 ‘닫기’ 후 아래 <b>앱 정보 열기</b> › 오른쪽 위 <b>⋮</b> › <b>제한된 설정 허용</b></li>
+    <li>⋮에 그 메뉴가 없으면: 설정 › 보안 및 개인정보 보호 › <b>자동 차단기</b>를 잠시 끄고 2번 다시</li>
+    <li>다시 1번으로 가서 켜기 (자동 차단기는 다시 켜도 돼요)</li>
+  </ol>
+  <div class="btns"><button class="big stop" id="accInfo">앱 정보 열기</button><button class="big" id="accOpen">접근성 열기</button></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -261,7 +276,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'피클',callWord:'전화줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.55,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.55,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -273,6 +288,9 @@ if (!native) {
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
     openOverlay:()=>{st.perms.overlay=true;fake({type:'refresh'})},
     openBattery:()=>{st.perms.battery=true;fake({type:'refresh'})},
+    teachTap:()=>{setTimeout(()=>{st.tapLearned=true;fake({type:'taught',name:'아이콘 버튼'})},1500);return true},
+    clearTap:()=>{st.tapLearned=false},
+    openAppInfo:()=>{},
     openFullScreen:()=>{st.perms.fullscreen=true;fake({type:'refresh'})},
     testLater:(c,sec)=>{setTimeout(()=>PK.test(c),sec*1000)},
     start:()=>{if(!st.perms.mic)return false;st.running=true;fake({type:'status'});return true},
@@ -302,7 +320,7 @@ function steps(){
     {ok:S.voices>=3, t:'내 목소리 등록', d:S.voices?`${S.voices}개 등록됨 · 다시 등록하면 더 정확해요`:'5번 말해서 내 목소리만 알아듣게', b:S.voices?'다시':'등록', f:()=>openEnroll()},
     {ok:S.targetOk, t:'실행할 앱', d:S.targetOk?`${S.targetLabel}`:'피클 앱을 찾지 못했어요. 직접 골라 주세요', b:'고르기', f:()=>openApps()},
     {ok:p.mic&&p.notif, t:'마이크·알림 허용', d:'이름을 듣고, 듣는 중임을 알림으로 표시', b:'허용', f:()=>PK.requestMic()},
-    {ok:p.access, t:'버튼 자동 누르기', d:'설정 › 접근성 › 설치된 앱 › ‘피클 호출’ 켜기', b:'켜기', f:()=>PK.openAccess()},
+    {ok:p.access, t:'버튼 자동 누르기', d:'접근성에서 ‘피클 호출’ 켜기 · ‘액세스 거부’가 뜨면 안내를 보세요', b:'켜기', f:()=>show('shAccess')},
     {ok:p.overlay, t:'다른 앱 위에 표시', d:'화면이 꺼져 있을 때도 앱을 바로 열기', b:'허용', f:()=>PK.openOverlay()},
     {ok:p.fullscreen!==false, t:'잠금 화면에서 열기', d:'꺼진·잠긴 화면에서 부르면 화면을 켜고 띄우기 (전체 화면 알림)', b:'허용', f:()=>PK.openFullScreen()},
     {ok:p.battery, opt:true, t:'배터리 최적화 제외', d:'오래 두어도 듣기가 꺼지지 않게 (삼성: 앱 절전 예외)', b:'허용', f:()=>PK.openBattery()},
@@ -337,6 +355,9 @@ function render(){
   if (document.activeElement!==$('callWord')) $('callWord').value = S.callWord;
   if (document.activeElement!==$('tapTexts')) $('tapTexts').value = S.tapTexts;
   $('beep').checked = S.beep; $('saver').checked = S.saver;
+  $('teachD').textContent = S.tapLearned ? `배운 버튼: ${S.tapDesc||'아이콘 버튼'} · ‘전화줘’ 때 이 버튼을 눌러요` : '버튼에 글자가 없으면(📞 아이콘) 직접 한 번 눌러 알려 주세요';
+  $('teachBtn').textContent = S.tapLearned ? '다시' : '알려주기';
+  $('teachBtn').className = S.tapLearned ? 'ghost' : 'pri';
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
@@ -383,6 +404,14 @@ $('noiseStrong').onchange = e=>save({noiseStrong:e.target.checked});
 $('learn').onchange = e=>save({learn:e.target.checked});
 $('near').oninput = e=>nearLabel(+e.target.value);
 $('near').onchange = e=>save({nearDb:+e.target.value});
+$('accOpen').onclick = ()=>{ closeSheets(); PK.openAccess(); };
+$('accInfo').onclick = ()=>{ closeSheets(); PK.openAppInfo(); };
+$('teachBtn').onclick = ()=>{
+  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
+  if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
+  if (PK.teachTap()) toast(`${S.targetLabel}이 열리면 통화 버튼(📞)을 한 번 눌러 주세요`);
+  else toast('‘버튼 자동 누르기’가 꺼져 있어요');
+};
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   PK.testLater(false, 10);
@@ -466,6 +495,7 @@ window.onNative = (o)=>{
     return;
   }
   if (o.type==='error') toast(o.msg);
+  if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }
   load();
