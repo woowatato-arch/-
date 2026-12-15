@@ -16,8 +16,9 @@ class Prefs(ctx: Context) {
     var nameVariants: List<String>
         get() = strList("nameVariants2")
         set(v) = putList("nameVariants2", v)
+    /** 연락 명령어. 예전 기본값 '연락줘'는 '연락해'로 바꿔 준다 */
     var callWord: String
-        get() = sp.getString("callWord2", "연락줘") ?: "연락줘"
+        get() = (sp.getString("callWord2", "연락해") ?: "연락해").let { if (it == "연락줘") "연락해" else it }
         set(v) = sp.edit().putString("callWord2", v).apply()
     var callVariants: List<String>
         get() = strList("callVariants2")
@@ -95,11 +96,11 @@ class Prefs(ctx: Context) {
         val learned get() = id.isNotEmpty() || desc.isNotEmpty() || fx >= 0f
     }
     fun btn(which: String): Btn =
-        if (which == "mic" || which == "end") Btn(sp.getString("${which}Id", "") ?: "", sp.getString("${which}Desc", "") ?: "",
+        if (which == "mic" || which == "end" || which == "spk") Btn(sp.getString("${which}Id", "") ?: "", sp.getString("${which}Desc", "") ?: "",
             sp.getFloat("${which}Fx", -1f), sp.getFloat("${which}Fy", -1f))
         else Btn(tapId, tapDesc, tapFx, tapFy)
     fun setBtn(which: String, b: Btn) {
-        if (which == "mic" || which == "end") sp.edit().putString("${which}Id", b.id).putString("${which}Desc", b.desc)
+        if (which == "mic" || which == "end" || which == "spk") sp.edit().putString("${which}Id", b.id).putString("${which}Desc", b.desc)
             .putFloat("${which}Fx", b.fx).putFloat("${which}Fy", b.fy).apply()
         else { tapId = b.id; tapDesc = b.desc; tapFx = b.fx; tapFy = b.fy }
     }
@@ -109,6 +110,30 @@ class Prefs(ctx: Context) {
         val o = trials().put(name, "$ok/$total")
         sp.edit().putString("trials", o.toString()).apply()
     }
+    /** 장소별 인식값: 이름 → {th, near, strong, noise, hits, total, t} */
+    fun places(): JSONObject = JSONObject(sp.getString("places", "{}"))
+    fun savePlace(name: String, o: JSONObject) =
+        sp.edit().putString("places", places().put(name, o).toString()).apply()
+    fun removePlace(name: String) {
+        val o = places(); o.remove(name); sp.edit().putString("places", o.toString()).apply()
+        if (place == name) place = ""
+    }
+    var place: String
+        get() = sp.getString("place", "") ?: ""
+        set(v) = sp.edit().putString("place", v).apply()
+    /** 저장된 장소 값을 바로 적용 (테스트 없이) */
+    fun usePlace(name: String): Boolean {
+        val o = places().optJSONObject(name) ?: return false
+        threshold = o.optDouble("th", threshold.toDouble()).toFloat()
+        nearDb = o.optDouble("near", nearDb.toDouble()).toFloat()
+        noiseStrong = o.optBoolean("strong", noiseStrong)
+        place = name
+        return true
+    }
+    /** 이 앱이 '녹음 켜'로 🎤를 켰는지 (녹음 상태를 알 수 없을 때 참고) */
+    var micState: Boolean
+        get() = sp.getBoolean("micState", false)
+        set(v) = sp.edit().putBoolean("micState", v).apply()
     var wantRunning: Boolean
         get() = sp.getBoolean("wantRunning", false)
         set(v) = sp.edit().putBoolean("wantRunning", v).apply()

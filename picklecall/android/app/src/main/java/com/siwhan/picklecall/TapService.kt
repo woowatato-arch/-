@@ -46,10 +46,12 @@ class TapService : AccessibilityService() {
         @Volatile private var teachWhich = "call"
         /** 끊기 버튼 알려주기: 먼저 통화를 건 뒤, 통화 화면에서 안내를 띄운다 */
         @Volatile private var teachEndAfterCall = false
+        @Volatile private var teachAfterWhich = "end"
         @Volatile private var chipOn = false
 
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
         private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
+        private val SPK_KW = Regex("스피커|확성|speaker|loud", RegexOption.IGNORE_CASE)
         private val MIC_KW = Regex("마이크|녹음|음성\\s*입력|받아쓰기|mic|record|dictat|speech", RegexOption.IGNORE_CASE)
 
         /** 버튼 알려주기: 대상 앱 위에 안내 막을 띄우고, 누른 자리를 기억 */
@@ -57,7 +59,7 @@ class TapService : AccessibilityService() {
             appCtx = ctx.applicationContext
             if (inst == null) return false
             pkg = null
-            if (w == "end") { teachEndAfterCall = true; return true }   // 통화를 건 뒤 안내
+            if (w == "end" || w == "spk") { teachEndAfterCall = true; teachAfterWhich = w; return true }   // 통화를 건 뒤 안내
             teachPkg = target; teachWhich = w
             inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 1800)
             return true
@@ -67,15 +69,19 @@ class TapService : AccessibilityService() {
         /** 녹음을 끈 뒤 받아쓰기 칸에서 '짱구야 녹음꺼' 글자를 지울 때의 이름 (없으면 안 지움) */
         @Volatile private var cleanName: String? = null
 
-        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null) {
+        /** 스피커: 켜야 하면 true, 꺼야 하면 false */
+        @Volatile private var spkWant: Boolean? = null
+
+        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null, spkWant: Boolean? = null) {
             appCtx = ctx.applicationContext
             this.cleanName = cleanName
+            this.spkWant = spkWant
             which = w
-            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; else -> "📞 통화 버튼" }
+            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; else -> "📞 통화 버튼" }
             steps = if (w != "call") listOf("") else
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
             step = 0; lastTap = 0; shownAt = 0
-            deadline = System.currentTimeMillis() + if (w == "end") 15000 else 45000
+            deadline = System.currentTimeMillis() + when (w) { "end" -> 15000; "spk" -> 8000; else -> 45000 }
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
             else inst?.kick()
@@ -114,7 +120,7 @@ class TapService : AccessibilityService() {
                 teachEndAfterCall = false
                 val t = appCtx?.let { Prefs(it).targetPkg }
                 if (ok && t != null) {
-                    teachPkg = t; teachWhich = "end"
+                    teachPkg = t; teachWhich = teachAfterWhich
                     inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 3500)
                 }
             }
@@ -187,10 +193,11 @@ class TapService : AccessibilityService() {
         val byWord = when (w) {
             "mic" -> clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
             "end" -> clicks.firstOrNull { END_KW.containsMatchIn(info(it.first)) }
+            "spk" -> clicks.firstOrNull { SPK_KW.containsMatchIn(info(it.first)) }
             else -> clicks.firstOrNull { CALL_KW.containsMatchIn(info(it.first)) && !END_KW.containsMatchIn(info(it.first)) }
         }
         if (byWord != null) return byWord.first
-        if (w == "end") return null   // 끊기 버튼은 자리로 짐작하지 않는다 (잘못 누르면 곤란)
+        if (w == "end" || w == "spk") return null   // 끊기·스피커 버튼은 자리로 짐작하지 않는다 (잘못 누르면 곤란)
         val e = edit ?: return null
         val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
             .sortedByDescending { it.second.right }
@@ -230,14 +237,20 @@ class TapService : AccessibilityService() {
             }
             // 2) 자동 찾기 (앱이 다 뜨도록 2초 뒤)
             // 통화 화면은 이미 떠 있으니 끊기는 바로 찾는다
-            if (shownAt > 0 && now - shownAt > (if (which == "end") 300 else 2000)) {
+            if (shownAt > 0 && now - shownAt > (if (which == "end" || which == "spk") 300 else 2000)) {
                 for (r in rs) {
                     val a = autoFind(r, which) ?: continue
+                    // 스피커 버튼이 켜짐/꺼짐 상태를 알려 주면, 이미 원하는 상태일 땐 누르지 않는다
+                    val want = spkWant
+                    if (which == "spk" && want != null && (a.isCheckable || a.isSelected) &&
+                        (a.isChecked || a.isSelected) == want) {
+                        finish(now, if (want) "스피커가 이미 켜져 있어요" else "스피커가 이미 꺼져 있어요"); return
+                    }
                     if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); return }
                 }
             }
             // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치
-            if (which != "end" && shownAt > 0 && now - shownAt > 3500) {
+            if (which != "end" && which != "spk" && shownAt > 0 && now - shownAt > 3500) {
                 val (sw, sh) = screen()
                 val callB = Prefs(this).btn("call")
                 val pt: Pair<Float, Float>? = when {
@@ -301,7 +314,7 @@ class TapService : AccessibilityService() {
         if (teachPkg == null || overlay != null) return
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
-        val what = when (teachWhich) { "mic" -> "🎤 녹음(마이크) 버튼"; "end" -> "📵 통화 끊기 버튼"; else -> "📞 통화 버튼" }
+        val what = when (teachWhich) { "mic" -> "🎤 녹음(마이크) 버튼"; "end" -> "📵 통화 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; else -> "📞 통화 버튼" }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#55000000")) }
         val tip = TextView(this).apply {
             text = "$what 자리를 눌러 주세요\n(이 글씨를 누르면 취소)"
@@ -407,7 +420,7 @@ class TapService : AccessibilityService() {
         return d[b.length]
     }
 
-    private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; else -> "통화" }
+    private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; "spk" -> "스피커"; else -> "통화" }
 
     // ---------- 통화 중 📵 끊기 버튼 ----------
     private var chip: View? = null

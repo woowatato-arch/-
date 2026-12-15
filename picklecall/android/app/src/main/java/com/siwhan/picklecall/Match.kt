@@ -7,7 +7,7 @@ import kotlin.math.sqrt
  * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
  */
 object Match {
-    /** cmd: null(이름만) / "call" / "micOn" / "micOff" / "hangup" */
+    /** cmd: null(이름만) / "call" / "micOn" / "micOff" / "hangup" / "spkOn" / "spkOff" */
     data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0) {
         val call get() = cmd == "call"
     }
@@ -87,10 +87,12 @@ object Match {
         val t = norm(raw)
         if (t.isEmpty()) return null to -1
         val keys = mutableListOf<Pair<String, String>>()
-        (listOf(callWord, "연락줘", "연락해", "연락해줘", "연락", "전화줘", "전화해", "전화") + callVars)
+        (listOf(callWord, "연락해", "연락해줘", "연락", "전화줘", "전화해", "전화") + callVars)
             .forEach { keys += "call" to norm(it) }
         listOf("녹음켜", "녹음켜줘", "녹음시작", "녹음해", "녹음해줘", "녹음켜기").forEach { keys += "micOn" to it }
         listOf("녹음꺼", "녹음꺼줘", "녹음중지", "녹음멈춰", "녹음끝", "녹음그만", "녹음끄기", "녹음종료").forEach { keys += "micOff" to it }
+        listOf("스피커온", "스피커켜", "스피커켜줘", "스피커틀어", "스피커on").forEach { keys += "spkOn" to it }
+        listOf("스피커오프", "스피커꺼", "스피커꺼줘", "스피커off").forEach { keys += "spkOff" to it }
         // 끊기는 '이름 + 끊어'로만 (예: 짱구야 끊어)
         listOf("끊어", "끊어줘").forEach { keys += "hangup" to it }
         var bestK: String? = null; var bestS = 0f; var bestE = -1

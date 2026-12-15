@@ -119,6 +119,8 @@ class MainActivity : Activity() {
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn)
+                .put("spkLearned", p.btn("spk").learned).put("spkDesc", p.btn("spk").desc)
+                .put("place", p.place).put("places", p.places()).put("calibrating", ListenService.calibrating)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
                 .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
@@ -266,11 +268,49 @@ class MainActivity : Activity() {
             ListenService.send(this@MainActivity, ListenService.ACT_TRIAL_END)
         }
 
+        // ---------- 장소별 인식값 ----------
+        @JavascriptInterface fun calibBegin(): Boolean {
+            if (!has(Manifest.permission.RECORD_AUDIO)) return false
+            ListenService.send(this@MainActivity, ListenService.ACT_CALIB); return true
+        }
+        @JavascriptInterface fun calibCancel() { ListenService.send(this@MainActivity, ListenService.ACT_CALIB_END) }
+        @JavascriptInterface fun noiseNow(): Int = ListenService.noiseDb.toInt()
+        /**
+         * 테스트 결과로 이 장소에 맞는 값을 정해 저장하고 바로 적용한다
+         * - 목소리 일치 기준: 내가 부른 것 중 가장 낮은 일치값보다 조금 아래
+         * - 가까운 목소리만: 내가 부른 소리 중 가장 작은 것보다 3dB 아래 (3dB 단위)
+         * - 소음 제거 강하게: 주변이 시끄럽거나(−52dB 이상) 절반 넘게 못 알아들었으면 켬
+         */
+        @JavascriptInterface fun calibSave(place: String): String {
+            val name = place.trim().ifEmpty { "이름 없는 장소" }
+            val s = synchronized(ListenService.calibSamples) { ListenService.calibSamples.toList() }
+            ListenService.send(this@MainActivity, ListenService.ACT_CALIB_END)
+            if (s.isEmpty()) return JSONObject().put("ok", false).toString()
+            val hits = s.count { it.first }
+            val scores = s.filter { it.first }.mapNotNull { it.second }
+            val snrs = s.filter { it.first }.map { it.third }.ifEmpty { s.map { it.third } }
+            val noise = ListenService.noiseDb
+            var th = p.threshold
+            if (scores.size >= 2 && p.threshold > 0f) {
+                th = (Math.round((scores.minOf { it } - 0.07f) * 20) / 20f).coerceIn(0.2f, 0.65f)
+            }
+            val near = ((((snrs.minOf { it } - 3) / 3).toInt()) * 3).coerceIn(0, 18).toFloat()
+            val strong = noise > -52 || hits * 2 < s.size
+            val o = JSONObject().put("th", th.toDouble()).put("near", near.toDouble()).put("strong", strong)
+                .put("noise", noise.toInt()).put("hits", hits).put("total", s.size).put("t", System.currentTimeMillis())
+            p.savePlace(name, o)
+            p.usePlace(name)
+            p.log("open", "장소 ‘$name’ 인식값 저장: 알아들음 $hits/${s.size} · 일치 기준 ${(th * 100).toInt()}% · 가까움 ${near.toInt()}dB · 소음 제거 ${if (strong) "강하게" else "보통"}", null, true)
+            return o.put("ok", true).put("name", name).toString()
+        }
+        @JavascriptInterface fun placeUse(name: String): Boolean = p.usePlace(name)
+        @JavascriptInterface fun placeDelete(name: String) { p.removePlace(name) }
+
         /** 통화 버튼 알려주기: 피클을 열고, 사용자가 누르는 버튼을 기억 */
         @JavascriptInterface fun teachTap(which: String): Boolean {
             if (!TapService.teach(this@MainActivity, p.targetPkg, which)) return false
             // 끊기 버튼: 먼저 통화를 걸고, 통화 화면이 뜨면 안내
-            if (which == "end") { runOnUiThread { Actions.fire(this@MainActivity, "call") }; return true }
+            if (which == "end" || which == "spk") { runOnUiThread { Actions.fire(this@MainActivity, "call") }; return true }
             runOnUiThread {
                 packageManager.getLaunchIntentForPackage(p.targetPkg)?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
@@ -279,7 +319,7 @@ class MainActivity : Activity() {
             return true
         }
         @JavascriptInterface fun clearTap(which: String) {
-            if (which == "mic" || which == "end") p.setBtn(which, Prefs.Btn("", "", -1f, -1f)) else p.clearTap()
+            if (which == "mic" || which == "end" || which == "spk") p.setBtn(which, Prefs.Btn("", "", -1f, -1f)) else p.clearTap()
         }
         /** '앱 정보' 화면: ⋮ › 제한된 설정 허용 */
         @JavascriptInterface fun openAppInfo() = runOnUiThread {

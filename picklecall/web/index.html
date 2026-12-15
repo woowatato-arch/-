@@ -158,7 +158,7 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="cmd">
       <div class="ic">📞</div>
-      <div><div class="say" id="say2">피클 연락줘</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
+      <div><div class="say" id="say2">짱구야 연락해</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
       <button class="ghost" data-test="call">테스트</button>
     </div>
     <div class="cmd">
@@ -171,12 +171,28 @@ details[open] summary::after{content:"접기"}
       <div><div class="say" id="say4">피클 끊어</div><div class="d" id="act4">피클 통화 끊기 · 이름과 함께 한 번에 말해요</div></div>
       <button class="ghost" data-test="hangup">테스트</button>
     </div>
-    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락줘 · 녹음 켜</b>를 들어요. 아무 말이 없으면 피클만 열어요 (통화 중엔 열지 않아요). 끊기·녹음 끄기는 ‘<span id="say4b">짱구야 끊어</span>’·‘<span id="say3b">짱구야 녹음꺼</span>’를 한 번에 말해야 해요.</div>
+    <div class="cmd">
+      <div class="ic">🔊</div>
+      <div><div class="say" id="say5">짱구야 스피커온</div><div class="d">통화 중 외부 스피커 켜기 · ‘<span id="say5b">짱구야 스피커오프</span>’로 끄기</div></div>
+      <div style="margin-left:auto;display:flex;gap:6px;flex:none"><button class="ghost" style="margin:0" data-test="spkOn">켜기</button><button class="ghost" style="margin:0" data-test="spkOff">끄기</button></div>
+    </div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락해 · 녹음 켜 · 스피커온/오프</b>를 들어요. 아무 말이 없으면 피클만 열어요 (통화 중엔 열지 않아요). 끊기·녹음 끄기는 ‘<span id="say4b">짱구야 끊어</span>’·‘<span id="say3b">짱구야 녹음꺼</span>’를 한 번에 말해야 해요.</div>
     <div class="cmd">
       <div class="ic">🌙</div>
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
       <button class="ghost" id="offTest">시작</button>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>장소별 인식값 <small id="placeNow">장소 없음</small></h2>
+    <div class="d" style="color:var(--sub);font-size:13px;margin:-4px 0 12px">지금 있는 곳을 고르세요. 처음 가는 장소만 한 번 테스트하고, 그다음부터는 저장한 값으로 바로 바뀌어요.</div>
+    <div id="placeList" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="placeIn" maxlength="12" placeholder="장소 이름 (예: 차량 안, 집)">
+      <button class="pri" id="placeAdd" style="padding:0 16px">추가</button>
+    </div>
+    <div id="placeInfo" style="margin-top:12px"></div>
   </section>
 
   <section class="card">
@@ -194,7 +210,7 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="row" style="display:block">
       <div style="display:flex;justify-content:space-between"><b>명령 기다리는 시간</b><span class="val" id="waitV">5초</span></div>
-      <div class="d" style="margin-bottom:8px">‘띵동’ 뒤 명령(연락줘·녹음 켜/꺼)을 이만큼 기다려요. 말이 없으면 피클만 열어요.</div>
+      <div class="d" style="margin-bottom:8px">‘띵동’ 뒤 명령(연락해·녹음 켜·스피커온/오프)을 이만큼 기다려요. 말이 없으면 피클만 열어요.</div>
       <input type="range" id="wait" min="3" max="20" step="1">
       <div class="scale"><span>3초</span><span>10초</span><span>20초</span></div>
     </div>
@@ -224,6 +240,8 @@ details[open] summary::after{content:"접기"}
       <label class="sw"><input type="checkbox" id="hangupListen"><span></span></label></div>
     <div class="row"><div><b>끊기 버튼 알려주기</b><div class="d" id="teachEndD">통화를 건 뒤 통화 화면에서 끊기 버튼 자리를 눌러 주세요</div></div>
       <button class="pri" id="teachEndBtn">알려주기</button></div>
+    <div class="row"><div><b>스피커 버튼 알려주기</b><div class="d" id="teachSpkD">휴대폰이 스피커를 바로 못 바꾸면 피클 통화 화면의 🔊 버튼을 눌러요</div></div>
+      <button class="pri" id="teachSpkBtn">알려주기</button></div>
     <div class="row"><div><b>녹음 버튼 알려주기</b><div class="d" id="teachMicD">안 알려 줘도 📞 왼쪽 🎤를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요</div></div>
       <button class="pri" id="teachMicBtn">알려주기</button></div>
     <div class="row"><div><b>응답음·진동</b><div class="d">알아들으면 ‘띵동’ 하고 알려줘요 (미디어 음량)</div></div>
@@ -283,6 +301,16 @@ details[open] summary::after{content:"접기"}
   <div class="btns"><button class="big stop" data-close>취소</button><button class="big" id="nameOk">이 이름으로</button></div>
 </div>
 
+<!-- 장소 인식값 테스트 -->
+<div class="sheet" id="shCalib">
+  <h3 id="caT">장소 테스트</h3>
+  <p class="d">그 장소에서 평소처럼 호출 이름을 5번 불러 주세요. 한 번 부르고 1~2초 쉬었다가 다시 부르면 돼요.</p>
+  <div class="prompt"><div class="q" id="caQ">…</div><div class="h" id="caH">준비 중…</div></div>
+  <div class="dots" id="caDots"></div>
+  <div id="caRes" style="display:none;background:#F6F8F6;border-radius:14px;padding:12px 14px;font-size:14px"></div>
+  <div class="btns"><button class="big stop" data-close>취소</button><button class="big" id="caSave" disabled>저장하고 적용</button></div>
+</div>
+
 <!-- 목소리 등록 -->
 <div class="sheet" id="shEnroll">
   <h3>내 목소리 등록</h3>
@@ -322,8 +350,8 @@ details[open] summary::after{content:"접기"}
 const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
-  const st = {name:'짱구야',callWord:'연락줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',endLearned:false,endDesc:'',hangupListen:true,inCall:false,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+  const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:true,inCall:false,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -335,8 +363,8 @@ if (!native) {
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
     openOverlay:()=>{st.perms.overlay=true;fake({type:'refresh'})},
     openBattery:()=>{st.perms.battery=true;fake({type:'refresh'})},
-    teachTap:(w)=>{setTimeout(()=>{if(w==='mic')st.micLearned=true;else if(w==='end')st.endLearned=true;else st.tapLearned=true;fake({type:'taught',which:w,name:'아이콘 버튼'})},1500);return true},
-    clearTap:(w)=>{if(w==='mic')st.micLearned=false;else if(w==='end')st.endLearned=false;else st.tapLearned=false},
+    teachTap:(w)=>{setTimeout(()=>{if(w==='mic')st.micLearned=true;else if(w==='spk')st.spkLearned=true;else if(w==='end')st.endLearned=true;else st.tapLearned=true;fake({type:'taught',which:w,name:'아이콘 버튼'})},1500);return true},
+    clearTap:(w)=>{if(w==='mic')st.micLearned=false;else if(w==='spk')st.spkLearned=false;else if(w==='end')st.endLearned=false;else st.tapLearned=false},
     openAppInfo:()=>{},
     openFullScreen:()=>{st.perms.fullscreen=true;fake({type:'refresh'})},
     testLater:(k,sec)=>{setTimeout(()=>PK.test(k),sec*1000)},
@@ -349,6 +377,11 @@ if (!native) {
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
     test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
     clearLog:()=>{st.log=[]},
+    calibBegin:()=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i>=5){clearInterval(t);return}fake({type:'calib',idx:i++,ok:Math.random()>.2,text:st.name,snr:12+Math.round(Math.random()*8),noise:-58,score:.55+Math.random()*.2})},1300);return true},
+    calibCancel:()=>{}, noiseNow:()=>-58,
+    calibSave:(n)=>{const o={th:.45,near:9,strong:false,noise:-58,hits:5,total:5,t:Date.now()};st.places[n]=o;st.place=n;Object.assign(st,{threshold:o.th,nearDb:o.near,noiseStrong:o.strong});return JSON.stringify(Object.assign({ok:true,name:n},o))},
+    placeUse:(n)=>{const o=st.places[n];if(!o)return false;st.place=n;Object.assign(st,{threshold:o.th,nearDb:o.near,noiseStrong:o.strong});return true},
+    placeDelete:(n)=>{delete st.places[n];if(st.place===n)st.place=''},
     testBeep:()=>{try{const a=new (window.AudioContext||window.webkitAudioContext)(),g=a.createGain();
       g.gain.value=st.beepVol/100*Math.min(1,0.4+st.beepBoost/25);g.connect(a.destination);
       [[1318.5,0,.2],[1046.5,.2,.34]].forEach(([f,t,d])=>{const o=a.createOscillator(),e=a.createGain();o.frequency.value=f;
@@ -398,6 +431,11 @@ function render(){
   $('say3').textContent = `${S.name} 녹음 켜`;
   $('say4').textContent = `${S.name} 끊어`; $('say4b').textContent = `${S.name} 끊어`; $('say3b').textContent = `${S.name} 녹음꺼`;
   $('hangupListen').checked = S.hangupListen;
+  $('say5').textContent = `${S.name} 스피커온`; $('say5b').textContent = `${S.name} 스피커오프`;
+  $('teachSpkD').textContent = S.spkLearned ? `배운 버튼: ${S.spkDesc||'아이콘 버튼'} · 휴대폰이 못 바꿀 때 이 버튼을 눌러요` : '휴대폰이 스피커를 바로 못 바꾸면 피클 통화 화면의 🔊 버튼을 찾아 눌러요. 못 찾으면 알려 주세요 (통화를 건 뒤 눌러요)';
+  $('teachSpkBtn').textContent = S.spkLearned ? '다시' : '알려주기';
+  $('teachSpkBtn').className = S.spkLearned ? 'ghost' : 'pri';
+  drawPlaces();
   $('teachEndD').textContent = S.endLearned ? `배운 버튼: ${S.endDesc||'아이콘 버튼'} · ‘끊어’ 때 이 버튼을 눌러요` : '안 알려 줘도 ‘끊기·종료’ 버튼을 찾아요. 못 찾으면 알려 주세요 (통화를 건 뒤 통화 화면에서 눌러요)';
   $('teachEndBtn').textContent = S.endLearned ? '다시' : '알려주기';
   $('teachEndBtn').className = S.endLearned ? 'ghost' : 'pri';
@@ -430,7 +468,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={open:'열기',call:'연락',hangup:'끊기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
+  const kinds={open:'열기',call:'연락',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
@@ -497,6 +535,69 @@ $('teachEndBtn').onclick = ()=>{
   if (PK.teachTap('end')) toast(`${S.targetLabel} 통화를 걸어요. 통화 화면에 안내가 뜨면 끊기 버튼 자리를 눌러 주세요`);
   else toast('‘버튼 자동 누르기’가 꺼져 있어요');
 };
+$('teachSpkBtn').onclick = ()=>{
+  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
+  if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
+  if (PK.teachTap('spk')) toast(`${S.targetLabel} 통화를 걸어요. 통화 화면에 안내가 뜨면 🔊 스피커 버튼 자리를 눌러 주세요`);
+  else toast('‘버튼 자동 누르기’가 꺼져 있어요');
+};
+
+// ---------- 장소별 인식값 ----------
+const calib={active:false,place:'',n:0,res:[]};
+const CAL_N=5;
+function drawPlaces(){
+  const names=Object.keys(S.places||{});
+  $('placeNow').textContent = S.place ? `지금: ${S.place}` : '장소 없음';
+  $('placeList').innerHTML = names.length ? names.map(n=>`<button class="${n===S.place?'pri':'ghost'}" style="margin:0" data-place="${esc(n)}">${n===S.place?'📍 ':''}${esc(n)}</button>`).join('')
+    : '<div class="empty" style="width:100%">아직 저장한 장소가 없어요. 아래에 장소 이름을 적어 추가하세요</div>';
+  const o = S.place && S.places[S.place];
+  $('placeInfo').innerHTML = o ? `<div style="background:#F6F8F6;border-radius:14px;padding:12px 14px;font-size:13.5px">
+      <b>${esc(S.place)}</b> 값 적용 중 <span style="color:var(--mute)">· ${new Date(o.t).toLocaleDateString('ko-KR')} 테스트</span><br>
+      목소리 일치 ${Math.round(o.th*100)}% · 가까운 목소리 ${o.near?o.near+'dB':'끔'} · 소음 제거 ${o.strong?'강하게':'보통'}<br>
+      <span style="color:var(--sub)">테스트 때 알아들음 ${o.hits}/${o.total} · 주변 소음 ${o.noise}dB</span>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="ghost" style="margin:0;flex:1" id="placeRe">다시 테스트</button><button class="ghost" style="margin:0;flex:1;color:var(--bad)" id="placeDel">삭제</button></div></div>` : '';
+  if (o) { $('placeRe').onclick=()=>openCalib(S.place); $('placeDel').onclick=()=>{ if(confirm(`‘${S.place}’ 장소를 지울까요?`)){ PK.placeDelete(S.place); load(); } }; }
+}
+$('placeList').onclick = e=>{
+  const b=e.target.closest('[data-place]'); if(!b) return;
+  const n=b.dataset.place;
+  if (PK.placeUse(n)) { toast(`‘${n}’ 저장값으로 바꿨어요 (테스트 생략)`); load(); }
+  else openCalib(n);
+};
+$('placeAdd').onclick = ()=>{
+  const n=$('placeIn').value.trim();
+  if (!n) { toast('장소 이름을 적어 주세요 (예: 차량 안, 집)'); return; }
+  if (S.places[n]) { PK.placeUse(n); $('placeIn').value=''; toast(`‘${n}’는 이미 테스트했어요. 저장값으로 바꿨어요`); load(); return; }
+  $('placeIn').value=''; openCalib(n);
+};
+function openCalib(n){
+  if (!S.perms.mic) { PK.requestMic(); toast('먼저 마이크를 허용해 주세요'); return; }
+  if (S.voices<1 && S.threshold>0) { toast('먼저 내 목소리를 등록해 주세요'); openEnroll(); return; }
+  Object.assign(calib,{active:true,place:n,n:0,res:[]});
+  $('caT').textContent=`‘${n}’ 테스트`; $('caRes').style.display='none'; $('caSave').disabled=true;
+  show('shCalib');
+  if (!PK.calibBegin()) { calib.active=false; toast('마이크 권한이 필요해요'); closeSheets(); return; }
+  drawCalib('듣고 있어요… 평소처럼 불러 주세요');
+}
+function drawCalib(h){
+  $('caQ').textContent = calib.n<CAL_N ? `“${S.name}” (${calib.n+1}/${CAL_N})` : '끝났어요';
+  $('caH').textContent = h;
+  $('caDots').innerHTML = Array.from({length:CAL_N},(_,i)=>`<i class="${i<calib.n?'ok':i===calib.n?'now':''}"></i>`).join('');
+}
+function onCalib(o){
+  if (!calib.active || calib.n>=CAL_N) return;
+  calib.n++; calib.res.push(o);
+  const sc = o.score!=null ? ` · 목소리 일치 ${Math.round(o.score*100)}%` : '';
+  if (calib.n<CAL_N) { drawCalib(`${o.ok?'✓ 알아들었어요':'✗ 못 알아들었어요'} (“${o.text}”)${sc}`); return; }
+  drawCalib(`${o.ok?'✓':'✗'} 마지막: “${o.text}”${sc}`);
+  const r=JSON.parse(PK.calibSave(calib.place)); calib.active=false;
+  if (!r.ok) { toast('결과가 없어요. 다시 해 주세요'); return; }
+  $('caRes').style.display='block';
+  $('caRes').innerHTML = `<b>‘${esc(r.name)}’에 맞춘 값</b><br>알아들음 ${r.hits}/${r.total} · 주변 소음 ${r.noise}dB<br>목소리 일치 ${Math.round(r.th*100)}% · 가까운 목소리 ${r.near?r.near+'dB':'끔'} · 소음 제거 ${r.strong?'강하게':'보통'}${r.hits*2<r.total?'<br><span style="color:var(--bad)">잘 못 알아들었어요. 조금 더 크게, 가까이서 다시 테스트해 보세요</span>':''}`;
+  $('caSave').disabled=false; $('caSave').textContent='확인';
+}
+$('caSave').onclick = ()=>{ closeSheets(); toast(`‘${calib.place}’ 값을 저장하고 적용했어요. 다음엔 테스트 없이 바로 바뀌어요`); };
+
 $('teachMicBtn').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
@@ -516,6 +617,7 @@ function show(id){ closeSheets(true); openSheet=id; $('dim').style.display='bloc
 function closeSheets(silent){
   if (openSheet==='shEnroll' && enroll.active) { PK.enrollCancel(); enroll.active=false; }
   if (openSheet==='shName' && typeof trial!=='undefined' && trial.name) endTrial();
+  if (openSheet==='shCalib' && calib.active) { PK.calibCancel(); calib.active=false; }
   document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));
   $('dim').style.display='none'; openSheet=null; if(!silent) setTimeout(load,200);
 }
@@ -624,6 +726,7 @@ $('enDone').onclick = ()=>{
 window.onNative = (o)=>{
   if (o.type==='enroll') return onEnroll(o);
   if (o.type==='trial') return onTrial(o);
+  if (o.type==='calib') return onCalib(o);
   if (o.type==='heard') {
     $('last').innerHTML = `방금 들은 말: <b>${esc(o.text)}</b>`;
     if (o.hit){ $('hero').classList.add('heard'); setTimeout(()=>$('hero').classList.remove('heard'),500); }

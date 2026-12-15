@@ -34,6 +34,16 @@ class ListenService : Service() {
         const val ACT_ENROLL_END = "enroll_end"
         const val ACT_TRIAL = "trial"
         const val ACT_TRIAL_END = "trial_end"
+        const val ACT_CALIB = "calib"
+        const val ACT_CALIB_END = "calib_end"
+        /** 장소 인식값 테스트 중 */
+        @Volatile var calibrating = false
+        /** 테스트 결과: (알아들음, 목소리 일치, 가까움 dB) */
+        val calibSamples = mutableListOf<Triple<Boolean, Float?, Double>>()
+        /** 지금 주변 소음 (dBFS) */
+        @Volatile var noiseDb = -70.0
+        /** 이 앱 마이크의 세션 번호 (다른 앱이 녹음 중인지 가릴 때) */
+        @Volatile var mySession = 0
         /** 이름 시험 중이면 그 이름 */
         @Volatile var trialName: String? = null
         private const val RATE = 16000
@@ -92,7 +102,7 @@ class ListenService : Service() {
         when (intent?.action) {
             ACT_STOP -> {
                 p.wantRunning = false
-                if (!enrolling && trialName == null) shutdown()
+                if (!enrolling && trialName == null && !calibrating) shutdown()
                 status(); return START_NOT_STICKY
             }
             ACT_ENROLL -> {
@@ -101,12 +111,17 @@ class ListenService : Service() {
             }
             ACT_ENROLL_END -> {
                 enrolling = false
-                if (!p.wantRunning && trialName == null) { shutdown(); status(); return START_NOT_STICKY }
+                if (!p.wantRunning && trialName == null && !calibrating) { shutdown(); status(); return START_NOT_STICKY }
             }
             ACT_TRIAL -> trialName = intent.getStringExtra("name")
+            ACT_CALIB -> { synchronized(calibSamples) { calibSamples.clear() }; calibrating = true }
+            ACT_CALIB_END -> {
+                calibrating = false
+                if (!p.wantRunning && !enrolling && trialName == null) { shutdown(); status(); return START_NOT_STICKY }
+            }
             ACT_TRIAL_END -> {
                 trialName = null
-                if (!p.wantRunning && !enrolling) { shutdown(); status(); return START_NOT_STICKY }
+                if (!p.wantRunning && !enrolling && !calibrating) { shutdown(); status(); return START_NOT_STICKY }
             }
             else -> p.wantRunning = true   // ACT_START, 또는 시스템이 다시 살린 경우
         }
@@ -258,12 +273,16 @@ class ListenService : Service() {
 
         while (!quit && my == gen) {
             val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
-            val busy = enrolling || trialName != null
+            val busy = enrolling || trialName != null || calibrating
             // 통화 중에도 '끊어'를 듣는다 (끄면 예전처럼 통화 중엔 마이크를 내려놓음)
             val nowCall = !busy && inCall && p.hangupListen
             if (nowCall != callOn) {
                 callOn = nowCall; callZero = 0; callWarned = false
-                if (!nowCall) { commandUntil = 0 }
+                if (!nowCall) {
+                    commandUntil = 0
+                    // 통화가 끝나면 이 앱이 바꾼 스피커 설정을 되돌린다
+                    if (android.os.Build.VERSION.SDK_INT >= 31) try { am.clearCommunicationDevice() } catch (_: Exception) {}
+                }
                 TapService.callChip(nowCall)
                 emit(JSONObject().put("type", "status"))
             }
@@ -277,6 +296,7 @@ class ListenService : Service() {
             if (ar == null) {
                 strong = p.noiseStrong; comm = callOn
                 ar = openMic(comm)
+                mySession = ar?.audioSessionId ?: 0
                 if (ar == null) { Thread.sleep(1500); continue }
                 vad.reset(); pn = 0; pre.clear(); quietFrames = 0
             }
@@ -305,7 +325,10 @@ class ListenService : Service() {
                 }
             }
             val speaking = vad.isSpeechDetected()
-            if (!speaking) noiseFloor = noiseFloor * 0.97 + minOf(level, noiseFloor * 3) * 0.03
+            if (!speaking) {
+                noiseFloor = noiseFloor * 0.97 + minOf(level, noiseFloor * 3) * 0.03
+                noiseDb = 20 * log10(maxOf(noiseFloor, 1.0) / 32768.0)
+            }
 
             val f = FloatArray(n) { buf[it] / 32768f }
             // 절전: 오래 조용하면 VAD도 쉬고, 소리가 나면 직전 0.5초부터 넣는다
@@ -352,6 +375,22 @@ class ListenService : Service() {
         }
         val hot = Engine.hotwords(p.name, p.callWord)
 
+        // 장소 인식값 테스트: 이 장소에서 '이름'을 몇 번 알아듣고, 목소리 일치·가까움이 얼마인지
+        if (calibrating) {
+            val t = Engine.recognize(seg, hot)
+            val ok = t.isNotEmpty() && Match.find(t, p.name, p.nameVariants, p.callWord, p.callVariants).nameFound
+            val vecs = p.voiceVecs
+            val sc = if (vecs.isNotEmpty() && dur >= 0.5f) Engine.embed(seg)?.let { v ->
+                vecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat() } else null
+            val snr = 20 * log10(peak / maxOf(noiseFloor, 30.0))
+            val idx: Int
+            synchronized(calibSamples) { calibSamples.add(Triple(ok, sc, snr)); idx = calibSamples.size - 1 }
+            val o = JSONObject().put("type", "calib").put("idx", idx).put("ok", ok)
+                .put("text", t.ifEmpty { "(알아듣지 못함)" }).put("snr", snr.toInt()).put("noise", noiseDb.toInt())
+            if (sc != null) o.put("score", sc.toDouble())
+            emit(o)
+            return
+        }
         // 이름 시험: 이 이름을 얼마나 잘 알아듣는지
         trialName?.let { tn ->
             val t = Engine.recognize(seg, Engine.hotwords(tn, p.callWord))
@@ -450,7 +489,33 @@ class ListenService : Service() {
         return true
     }
 
+    /** 이 앱 말고 다른 앱(피클)이 지금 마이크로 녹음 중인지. 알 수 없으면 null */
+    private fun otherRecording(): Boolean? = try {
+        val list = getSystemService(AudioManager::class.java).activeRecordingConfigurations
+        if (list.isEmpty()) null else list.any { it.clientAudioSessionId != mySession }
+    } catch (_: Exception) { null }
+
     private fun act(kind: String, text: String) {
+        // '녹음 꺼': 녹음 중이 아니면 🎤를 누르지 않는다 (같은 버튼이라 누르면 오히려 녹음이 켜짐)
+        if (kind == "micOff") {
+            val rec = if (callOn) null else otherRecording()
+            val recording = rec ?: p.micState
+            if (!recording) {
+                reject(kind, "$text · 녹음 중이 아니라서 🎤를 누르지 않았어요", lastScore)
+                ignoreUntil = System.currentTimeMillis() + 800L
+                return
+            }
+        }
+        if (kind == "micOn") {
+            val rec = if (callOn) null else otherRecording()
+            if (rec == true && p.micState) {
+                reject(kind, "$text · 이미 녹음 중이라 🎤를 누르지 않았어요", lastScore)
+                ignoreUntil = System.currentTimeMillis() + 800L
+                return
+            }
+        }
+        if (kind == "micOn") p.micState = true
+        if (kind == "micOff") p.micState = false
         p.log(kind, text, lastScore, true)
         emit(JSONObject().put("type", "log"))
         // 통화만 마이크를 잠시 내려놓는다 (피클 통화와 겹치지 않게). 나머지는 계속 듣는다

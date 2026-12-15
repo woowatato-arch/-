@@ -6,6 +6,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.audiofx.LoudnessEnhancer
@@ -23,6 +25,7 @@ object Actions {
         val call = kind == "call"
         val p = Prefs(ctx)
         if (p.beep) feedback(ctx)
+        if (kind == "spkOn" || kind == "spkOff") { speaker(ctx, kind == "spkOn"); return }
         if (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null) {
             p.log("error", "실행할 앱이 정해지지 않았어요", null, false)
             ListenService.emit(JSONObject().put("type", "log"))
@@ -62,6 +65,37 @@ object Actions {
             .build()
         try { ctx.getSystemService(NotificationManager::class.java).notify(NOTI_ID, n) } catch (_: Exception) {}
         try { ctx.startActivity(wake) } catch (_: Exception) {}
+    }
+
+    /**
+     * 통화 스피커 켜기/끄기: ① 휴대폰 소리 경로를 직접 바꿔 보고 ② 안 바뀌면 피클 통화 화면의 🔊 버튼을 누른다
+     */
+    fun speaker(ctx: Context, on: Boolean) {
+        val p = Prefs(ctx)
+        val am = ctx.getSystemService(AudioManager::class.java)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                if (on) am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    ?.let { am.setCommunicationDevice(it) }
+                else am.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                am.isSpeakerphoneOn = on
+            }
+        } catch (_: Exception) {}
+        android.os.Handler(ctx.mainLooper).postDelayed({
+            val now = try {
+                if (android.os.Build.VERSION.SDK_INT >= 31) am.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                else { @Suppress("DEPRECATION") val sp = am.isSpeakerphoneOn; sp }
+            } catch (_: Exception) { !on }
+            if (now == on) {
+                p.log("tap", if (on) "🔊 스피커를 켰어요" else "🔈 스피커를 껐어요", null, true)
+                ListenService.emit(JSONObject().put("type", "log"))
+            } else if (p.targetPkg.isNotEmpty()) {
+                // 휴대폰이 바꿔 주지 않으면 피클 화면의 스피커 버튼을 누른다
+                TapService.arm(ctx, p.targetPkg, "spk", "", spkWant = on)
+            }
+        }, 500)
     }
 
     /** '띵동' 길이(ms). 이 시간 동안은 마이크가 자기 소리를 듣지 않게 한다 */
