@@ -145,6 +145,7 @@ details[open] summary::after{content:"접기"}
     <div class="t" id="heroT">‘피클’ 하고 불러 보세요</div>
     <div class="s" id="heroS">듣기를 켜면 화면이 꺼져 있어도 내 목소리에만 반응해요</div>
     <button class="big" id="mainBtn">듣기 시작</button>
+    <button class="ghost" id="renameBtn" style="margin:10px auto 0;display:block;padding:10px 16px">호출 이름 바꾸기</button>
     <div class="last" id="last"></div>
   </section>
 
@@ -239,10 +240,20 @@ details[open] summary::after{content:"접기"}
 
 <!-- 지정이름 -->
 <div class="sheet" id="shName">
-  <h3>지정이름</h3>
-  <p class="d">이 이름을 부르면 앱이 실행돼요. 2~4글자, 평소에 잘 안 쓰는 말이 좋아요.</p>
-  <input type="text" id="nameIn" maxlength="10" placeholder="예: 피클">
-  <div class="btns"><button class="big stop" data-close>취소</button><button class="big" id="nameOk">저장</button></div>
+  <h3>호출 이름 바꾸기</h3>
+  <p class="d">인식이 잘 되는 순서로 보여 드려요. ‘시험’을 누르고 3번 말하면 내 목소리로 실제 인식률을 재요.</p>
+  <div style="display:flex;gap:8px;align-items:center">
+    <input type="text" id="nameIn" maxlength="10" placeholder="직접 입력 (예: 짱구야)">
+    <span class="val" id="nameSc" style="flex:none;min-width:64px;text-align:right"></span>
+  </div>
+  <div id="trialBox" class="prompt" style="display:none;margin-top:12px">
+    <div class="q" id="trQ"></div><div class="h" id="trH"></div>
+    <div class="dots" id="trDots"></div>
+    <button class="ghost" id="trStop" style="margin:6px auto 0;display:block">그만</button>
+  </div>
+  <div style="font-weight:800;margin:14px 0 4px">추천 이름 <span style="color:var(--sub);font-weight:600;font-size:12.5px">인식 잘 되는 순</span></div>
+  <ul class="apps" id="nameList" style="max-height:38vh"></ul>
+  <div class="btns"><button class="big stop" data-close>취소</button><button class="big" id="nameOk">이 이름으로</button></div>
 </div>
 
 <!-- 목소리 등록 -->
@@ -310,7 +321,11 @@ if (!native) {
     enrollCancel:()=>{clearInterval(timer);st.enrolling=false},
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
     test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
-    clearLog:()=>{st.log=[]}
+    clearLog:()=>{st.log=[]},
+    nameCandidates:()=>JSON.stringify(['짱구야','하이추추','피클아','헤이피클','자비스','비서야','도우미야','친구야','오케이짱구','똘똘아','반디야','코코야'].map(n=>({name:n,score:PK.nameScore(n),trial:''}))),
+    nameScore:(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%997;return n.length<2?20:60+(h%35)},
+    trialBegin:(n)=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i++>=3){clearInterval(t);return}fake({type:'trial',name:n,text:n,ok:Math.random()>.3})},1200);return true},
+    trialEnd:()=>{}
   };
 }
 
@@ -444,12 +459,54 @@ let openSheet=null;
 function show(id){ closeSheets(true); openSheet=id; $('dim').style.display='block'; requestAnimationFrame(()=>$(id).classList.add('show')); }
 function closeSheets(silent){
   if (openSheet==='shEnroll' && enroll.active) { PK.enrollCancel(); enroll.active=false; }
+  if (openSheet==='shName' && typeof trial!=='undefined' && trial.name) endTrial();
   document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));
   $('dim').style.display='none'; openSheet=null; if(!silent) setTimeout(load,200);
 }
 $('dim').onclick = ()=>closeSheets();
 
-function openName(){ $('nameIn').value=S.name; show('shName'); setTimeout(()=>$('nameIn').focus(),250); }
+let NAMES=[]; const trial={name:null,n:0,ok:0};
+function openName(){ $('nameIn').value=S.name; NAMES=JSON.parse(PK.nameCandidates()); drawNames(); nameScoreShow(); $('trialBox').style.display='none'; show('shName'); }
+function rank(x){ if(x.trial){ const [o,t]=x.trial.split('/').map(Number); return t? o/t*100+0.5 : x.score; } return x.score; }
+function drawNames(){
+  const sel=$('nameIn').value.trim();
+  $('nameList').innerHTML = NAMES.slice().sort((a,b)=>rank(b)-rank(a)).map(x=>{
+    const badge = x.trial ? `<span class="chip on" style="margin:0">실측 ${x.trial}</span>` : `<span class="chip" style="margin:0">예상 ${x.score}</span>`;
+    return `<li data-n="${esc(x.name)}" class="${x.name===sel?'sel':''}"><b style="flex:1">${esc(x.name)}${x.name===S.name?' <small style="margin:0">지금</small>':''}</b>${badge}<button class="ghost" style="margin:0 0 0 6px;padding:7px 10px" data-trial="${esc(x.name)}">시험</button></li>`;
+  }).join('');
+}
+function nameScoreShow(){ const v=$('nameIn').value.trim(); $('nameSc').textContent = v ? `예상 ${PK.nameScore(v)}` : ''; }
+$('nameIn').oninput = ()=>{ nameScoreShow(); drawNames(); };
+$('nameList').onclick = e=>{
+  const tb=e.target.closest('[data-trial]'); if (tb) { startTrial(tb.dataset.trial); return; }
+  const li=e.target.closest('li[data-n]'); if (!li) return;
+  $('nameIn').value=li.dataset.n; nameScoreShow(); drawNames();
+};
+function startTrial(n){
+  if (trial.name) endTrial();
+  if (!S.perms.mic) { PK.requestMic(); toast('마이크를 허용한 뒤 다시 눌러 주세요'); return; }
+  if (!PK.trialBegin(n)) { toast('마이크 권한이 필요해요'); return; }
+  Object.assign(trial,{name:n,n:0,ok:0}); $('trialBox').style.display='block'; drawTrial('듣고 있어요…');
+}
+function drawTrial(h){
+  $('trQ').textContent = trial.n<3 ? `“${trial.name}” (${trial.n+1}/3)` : `${trial.ok}/3 성공`;
+  $('trH').textContent = h;
+  $('trDots').innerHTML=[0,1,2].map(i=>`<i class="${i<trial.n?'ok':i===trial.n?'now':''}"></i>`).join('');
+}
+function endTrial(){
+  if (!trial.name) return;
+  PK.trialEnd(trial.name, trial.ok, trial.n);
+  if (trial.n) { const x=NAMES.find(v=>v.name===trial.name); if(x) x.trial=`${trial.ok}/${trial.n}`; else NAMES.push({name:trial.name,score:PK.nameScore(trial.name),trial:`${trial.ok}/${trial.n}`}); }
+  trial.name=null; drawNames();
+}
+$('trStop').onclick = ()=>{ endTrial(); $('trialBox').style.display='none'; };
+function onTrial(o){
+  if (!trial.name || trial.n>=3) return;
+  trial.n++; if (o.ok) trial.ok++;
+  if (trial.n>=3) { const nm=trial.name; endTrial(); trial.n=3; trial.name=nm; drawTrial(`${o.ok?'✓':'✗'} 들은 말: “${o.text}” · 결과를 목록에 반영했어요`); trial.name=null; return; }
+  drawTrial(`${o.ok?'✓ 알아들었어요':'✗ 못 알아들었어요'} · 들은 말: “${o.text}”`);
+}
+$('renameBtn').onclick = ()=>openName();
 $('nameOk').onclick = ()=>{
   const v=$('nameIn').value.trim();
   if (v.length<2) { toast('2글자 이상으로 해 주세요'); return; }
@@ -510,6 +567,7 @@ $('enDone').onclick = ()=>{
 // ---------- 앱에서 오는 소식 ----------
 window.onNative = (o)=>{
   if (o.type==='enroll') return onEnroll(o);
+  if (o.type==='trial') return onTrial(o);
   if (o.type==='heard') {
     $('last').innerHTML = `방금 들은 말: <b>${esc(o.text)}</b>`;
     if (o.hit){ $('hero').classList.add('heard'); setTimeout(()=>$('hero').classList.remove('heard'),500); }

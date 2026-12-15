@@ -87,6 +87,12 @@ class Prefs(ctx: Context) {
             .putFloat("micFx", b.fx).putFloat("micFy", b.fy).apply()
         else { tapId = b.id; tapDesc = b.desc; tapFx = b.fx; tapFy = b.fy }
     }
+    /** 이름 시험 결과: 이름 → "성공/횟수" */
+    fun trials(): JSONObject = JSONObject(sp.getString("trials", "{}"))
+    fun saveTrial(name: String, ok: Int, total: Int) {
+        val o = trials().put(name, "$ok/$total")
+        sp.edit().putString("trials", o.toString()).apply()
+    }
     var wantRunning: Boolean
         get() = sp.getBoolean("wantRunning", false)
         set(v) = sp.edit().putBoolean("wantRunning", v).apply()

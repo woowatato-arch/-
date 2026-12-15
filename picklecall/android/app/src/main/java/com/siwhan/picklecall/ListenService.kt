@@ -32,6 +32,10 @@ class ListenService : Service() {
         const val ACT_STOP = "stop"
         const val ACT_ENROLL = "enroll"
         const val ACT_ENROLL_END = "enroll_end"
+        const val ACT_TRIAL = "trial"
+        const val ACT_TRIAL_END = "trial_end"
+        /** 이름 시험 중이면 그 이름 */
+        @Volatile var trialName: String? = null
         private const val RATE = 16000
 
         @Volatile var alive = false
@@ -48,8 +52,9 @@ class ListenService : Service() {
         fun emit(o: JSONObject) { try { ui?.invoke(o) } catch (_: Exception) {} }
 
 
-        fun send(ctx: Context, action: String) {
+        fun send(ctx: Context, action: String, name: String? = null) {
             val i = Intent(ctx, ListenService::class.java).setAction(action)
+            if (name != null) i.putExtra("name", name)
             if (action == ACT_STOP) ctx.startService(i) else ctx.startForegroundService(i)
         }
     }
@@ -80,7 +85,7 @@ class ListenService : Service() {
         when (intent?.action) {
             ACT_STOP -> {
                 p.wantRunning = false
-                if (!enrolling) shutdown()
+                if (!enrolling && trialName == null) shutdown()
                 status(); return START_NOT_STICKY
             }
             ACT_ENROLL -> {
@@ -89,7 +94,12 @@ class ListenService : Service() {
             }
             ACT_ENROLL_END -> {
                 enrolling = false
-                if (!p.wantRunning) { shutdown(); status(); return START_NOT_STICKY }
+                if (!p.wantRunning && trialName == null) { shutdown(); status(); return START_NOT_STICKY }
+            }
+            ACT_TRIAL -> trialName = intent.getStringExtra("name")
+            ACT_TRIAL_END -> {
+                trialName = null
+                if (!p.wantRunning && !enrolling) { shutdown(); status(); return START_NOT_STICKY }
             }
             else -> p.wantRunning = true   // ACT_START, 또는 시스템이 다시 살린 경우
         }
@@ -238,7 +248,8 @@ class ListenService : Service() {
 
         while (!quit && my == gen) {
             val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
-            val paused = !enrolling && (inCall || System.currentTimeMillis() < pausedUntil)
+            val busy = enrolling || trialName != null
+            val paused = !busy && (inCall || System.currentTimeMillis() < pausedUntil)
             if (paused || (ar != null && strong != p.noiseStrong)) {
                 // 통화 중이거나 방금 실행했으면 마이크를 내려놓는다 (피클 통화와 겹치지 않게)
                 ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; ar = null
@@ -261,7 +272,7 @@ class ListenService : Service() {
             val f = FloatArray(n) { buf[it] / 32768f }
             // 절전: 오래 조용하면 VAD도 쉬고, 소리가 나면 직전 0.5초부터 넣는다
             val gate = maxOf(noiseFloor * 1.4, 80.0)
-            if (p.saver && !enrolling && !speaking) {
+            if (p.saver && !busy && !speaking) {
                 quietFrames = if (level < gate) quietFrames + 1 else 0
                 if (quietFrames > 30) {
                     pre.addLast(f); if (pre.size > 5) pre.removeFirst()
@@ -301,6 +312,14 @@ class ListenService : Service() {
             peak = maxOf(peak, sqrt(sum / 1600)); i += 1600
         }
         val hot = Engine.hotwords(p.name, p.callWord)
+
+        // 이름 시험: 이 이름을 얼마나 잘 알아듣는지
+        trialName?.let { tn ->
+            val t = Engine.recognize(seg, Engine.hotwords(tn, p.callWord))
+            val ok = t.isNotEmpty() && Match.find(t, tn, emptyList(), p.callWord, emptyList()).nameFound
+            emit(JSONObject().put("type", "trial").put("name", tn).put("text", t.ifEmpty { "(알아듣지 못함)" }).put("ok", ok))
+            return
+        }
 
         if (enrolling) {
             val text = Engine.recognize(seg, hot)

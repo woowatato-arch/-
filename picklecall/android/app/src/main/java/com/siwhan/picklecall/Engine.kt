@@ -22,7 +22,7 @@ object Engine {
     @Volatile var ready = false
     private var rec: OnlineRecognizer? = null
     private var spk: SpeakerEmbeddingExtractor? = null
-    private val tokens = HashSet<String>()
+    private val tokens = HashMap<String, Int>()
     private const val RATE = 16000
 
     @Synchronized
@@ -48,11 +48,44 @@ object Engine {
             hotwordsScore = 2.0f,
         ))
         spk = SpeakerEmbeddingExtractor(am, SpeakerEmbeddingExtractorConfig(model = "spk.onnx", numThreads = 1))
-        am.open("asr/tokens.txt").bufferedReader().useLines { ls ->
-            ls.forEach { l -> l.substringBeforeLast(' ').takeIf { it.isNotEmpty() }?.let { tokens.add(it) } }
-        }
+        loadTokens(ctx)
         ready = true
         return true
+    }
+
+    @Synchronized
+    fun loadTokens(ctx: Context) {
+        if (tokens.isNotEmpty()) return
+        ctx.assets.open("asr/tokens.txt").bufferedReader().useLines { ls ->
+            ls.forEach { l ->
+                val k = l.substringBeforeLast(' '); val id = l.substringAfterLast(' ').toIntOrNull() ?: 9999
+                if (k.isNotEmpty()) tokens[k] = id
+            }
+        }
+    }
+
+    /** 고르기 쉬운 이름 후보 */
+    val CANDIDATES = listOf("짱구야", "하이추추", "피클아", "헤이피클", "자비스", "비서야", "도우미야",
+        "친구야", "오케이짱구", "똘똘아", "반디야", "코코야", "하이코코", "짱구짱구")
+
+    /**
+     * 예상 인식 점수 (0~99): 모델이 자주 본 글자 조각인지, 음절 수(3~4가 좋음),
+     * 또렷한 소리(ㅊㅋㅌㅍ·된소리)가 있는지로 매긴다. 실제 인식률은 '직접 시험'으로 잰다.
+     */
+    fun nameScore(ctx: Context, name: String): Int {
+        loadTokens(ctx)
+        val w = Match.norm(name)
+        if (w.isEmpty()) return 0
+        val pieces = phrase(name) ?: return 10
+        val ids = pieces.split(" ").map { tokens[it] ?: 5000 }
+        var s = 55
+        s += when (w.length) { 1 -> -30; 2 -> -8; 3 -> 15; 4 -> 14; 5 -> 6; else -> -5 }
+        val avg = ids.average()
+        s += when { avg < 300 -> 14; avg < 1000 -> 9; avg < 2500 -> 4; else -> 0 }
+        if (ids.size < w.length) s += 4
+        if (Match.jamo(w).any { it in "ㅊㅋㅌㅍㄲㄸㅃㅆㅉ" }) s += 6
+        if (w.toSet().size < w.length) s -= 2
+        return s.coerceIn(5, 99)
     }
 
     fun newVad(ctx: Context) = Vad(ctx.assets, VadModelConfig(
@@ -72,10 +105,10 @@ object Engine {
             var hit: String? = null; var len = 0
             for (l in minOf(6, word.length - i) downTo 1) {
                 val piece = (if (first) "▁" else "") + word.substring(i, i + l)
-                if (piece in tokens) { hit = piece; len = l; break }
+                if (tokens.containsKey(piece)) { hit = piece; len = l; break }
             }
             if (hit == null) {
-                if (first && "▁" in tokens) { out.add("▁"); first = false; continue }
+                if (first && tokens.containsKey("▁")) { out.add("▁"); first = false; continue }
                 return null
             }
             out.add(hit); i += len; first = false
@@ -83,7 +116,7 @@ object Engine {
         return out
     }
 
-    private fun phrase(text: String): String? {
+    fun phrase(text: String): String? {
         val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val parts = words.map { tokenize(it) ?: return null }
         return parts.flatten().joinToString(" ")

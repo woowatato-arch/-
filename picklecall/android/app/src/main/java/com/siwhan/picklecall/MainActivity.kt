@@ -235,6 +235,27 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
 
+        /** 이름 후보: 예상 점수와 직접 시험 결과 */
+        @JavascriptInterface fun nameCandidates(): String {
+            val tr = p.trials()
+            val names = (listOf(p.name) + Engine.CANDIDATES + tr.keys().asSequence().toList()).distinct()
+            val a = JSONArray()
+            names.forEach { n ->
+                a.put(JSONObject().put("name", n).put("score", Engine.nameScore(this@MainActivity, n))
+                    .put("trial", tr.optString(n, "")))
+            }
+            return a.toString()
+        }
+        @JavascriptInterface fun nameScore(n: String): Int = Engine.nameScore(this@MainActivity, n)
+        @JavascriptInterface fun trialBegin(n: String): Boolean {
+            if (!has(Manifest.permission.RECORD_AUDIO)) return false
+            ListenService.send(this@MainActivity, ListenService.ACT_TRIAL, n); return true
+        }
+        @JavascriptInterface fun trialEnd(n: String, ok: Int, total: Int) {
+            if (total > 0) p.saveTrial(n, ok, total)
+            ListenService.send(this@MainActivity, ListenService.ACT_TRIAL_END)
+        }
+
         /** 통화 버튼 알려주기: 피클을 열고, 사용자가 누르는 버튼을 기억 */
         @JavascriptInterface fun teachTap(which: String): Boolean {
             if (!TapService.teach(this@MainActivity, p.targetPkg, which)) return false
