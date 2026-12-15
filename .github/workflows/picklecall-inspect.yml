@@ -1,0 +1,19 @@
+name: picklecall-inspect
+on:
+  push:
+    branches: [picklecall-dev]
+    paths: ['.github/workflows/picklecall-inspect.yml']
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-ko-0.22.zip
+          unzip -q m.zip; cd vosk-model-small-ko-0.22
+          find . -type f | xargs ls -la
+          W=$(find . -name words.txt | head -1); echo "WORDS=$W"; wc -l $W
+          head -40 $W
+          for w in 하이 하 이 추 추추 피클 피 클 전화 전화줘 줘 해 하이추추 헤이 클로드; do printf "%s: " $w; grep -c -x "$w [0-9]*" $W; done
+          awk '{print length($1)}' $W | sort -n | uniq -c | head
+          grep -E "^추" $W | head -20
+          cat conf/*.conf 2>/dev/null | head -30
