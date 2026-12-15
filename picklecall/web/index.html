@@ -284,7 +284,7 @@ details[open] summary::after{content:"접기"}
 const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
-  const st = {name:'피클',callWord:'연락줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
+  const st = {name:'짱구야',callWord:'연락줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
     threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);

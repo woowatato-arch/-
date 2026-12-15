@@ -10,7 +10,7 @@ class Prefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("picklecall", Context.MODE_PRIVATE)
 
     var name: String
-        get() = sp.getString("name", "피클") ?: "피클"
+        get() = sp.getString("name", "짱구야") ?: "짱구야"
         set(v) = sp.edit().putString("name", v).apply()
     /** 등록할 때 인식기가 들은 '이름'의 다른 표기들 (예: 피클 → 피 클, 비클) */
     var nameVariants: List<String>
