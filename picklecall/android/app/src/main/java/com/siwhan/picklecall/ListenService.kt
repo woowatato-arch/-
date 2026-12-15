@@ -283,7 +283,6 @@ class ListenService : Service() {
                     // 통화가 끝나면 이 앱이 바꾼 스피커 설정을 되돌린다
                     if (android.os.Build.VERSION.SDK_INT >= 31) try { am.clearCommunicationDevice() } catch (_: Exception) {}
                 }
-                TapService.callChip(nowCall)
                 emit(JSONObject().put("type", "status"))
             }
             val paused = !busy && ((inCall && !p.hangupListen) || System.currentTimeMillis() < pausedUntil)
@@ -309,7 +308,7 @@ class ListenService : Service() {
                 callZero = if (level < 1.0) callZero + 1 else 0
                 if (callZero > 60) {
                     callWarned = true
-                    p.log("cmd", "통화 중에는 이 휴대폰이 마이크를 피클에만 줘서 ‘끊어’를 못 들어요 · 화면의 📵 끊기 버튼을 눌러 주세요", null, false)
+                    p.log("cmd", "통화 중에는 이 휴대폰이 마이크를 피클에만 줘서 ‘끊어’를 못 들어요 · 통화 화면의 끊기 버튼을 직접 눌러 주세요", null, false)
                     emit(JSONObject().put("type", "log"))
                 }
             }

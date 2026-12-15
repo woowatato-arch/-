@@ -47,7 +47,6 @@ class TapService : AccessibilityService() {
         /** 끊기 버튼 알려주기: 먼저 통화를 건 뒤, 통화 화면에서 안내를 띄운다 */
         @Volatile private var teachEndAfterCall = false
         @Volatile private var teachAfterWhich = "end"
-        @Volatile private var chipOn = false
 
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
         private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
@@ -101,12 +100,6 @@ class TapService : AccessibilityService() {
             return list.split(':').any { it.equals(me, true) }
         }
 
-        /** 통화 중 화면에 작은 📵 끊기 버튼 */
-        fun callChip(on: Boolean) {
-            chipOn = on
-            inst?.let { s -> s.h.post { if (on) s.showChip() else s.hideChip() } }
-        }
-
         private fun done(ok: Boolean, msg: String) {
             val wasCall = which == "call"
             val target = pkg
@@ -139,8 +132,8 @@ class TapService : AccessibilityService() {
         }
     }
 
-    override fun onServiceConnected() { inst = this; appCtx = applicationContext; if (chipOn) showChip() }
-    override fun onDestroy() { hideOverlay(); hideChip(); if (inst === this) inst = null; super.onDestroy() }
+    override fun onServiceConnected() { inst = this; appCtx = applicationContext }
+    override fun onDestroy() { hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
     override fun onInterrupt() {}
 
     fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
@@ -421,39 +414,4 @@ class TapService : AccessibilityService() {
     }
 
     private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; "spk" -> "스피커"; else -> "통화" }
-
-    // ---------- 통화 중 📵 끊기 버튼 ----------
-    private var chip: View? = null
-    fun showChip() {
-        if (chip != null) return
-        val dp = resources.displayMetrics.density
-        val v = TextView(this).apply {
-            text = "📵 끊기"; textSize = 15f; setTextColor(Color.WHITE)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding((16 * dp).toInt(), (9 * dp).toInt(), (16 * dp).toInt(), (9 * dp).toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#E6E5484D")); cornerRadius = 22 * dp }
-            elevation = 6 * dp
-            setOnClickListener {
-                val p = Prefs(this@TapService)
-                p.log("hangup", "📵 화면 버튼", null, true)
-                ListenService.emit(JSONObject().put("type", "log"))
-                Actions.fire(this@TapService, "hangup")
-            }
-        }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = (12 * dp).toInt(); y = (110 * dp).toInt()
-        }
-        try { getSystemService(WindowManager::class.java).addView(v, lp); chip = v } catch (_: Exception) {}
-    }
-    fun hideChip() {
-        chip?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }
-        chip = null
-    }
 }
