@@ -51,6 +51,10 @@ class Prefs(ctx: Context) {
     var beepBoost: Int
         get() = sp.getInt("beepBoost", 9)
         set(v) = sp.edit().putInt("beepBoost", v.coerceIn(0, 15)).apply()
+    /** 통화 중에도 '이름 + 끊어'를 듣고, 화면에 📵 끊기 버튼을 띄운다 */
+    var hangupListen: Boolean
+        get() = sp.getBoolean("hangupListen", true)
+        set(v) = sp.edit().putBoolean("hangupListen", v).apply()
     var saver: Boolean
         get() = sp.getBoolean("saver", true)
         set(v) = sp.edit().putBoolean("saver", v).apply()
@@ -86,17 +90,17 @@ class Prefs(ctx: Context) {
     val tapLearned: Boolean get() = tapId.isNotEmpty() || tapDesc.isNotEmpty() || tapFx >= 0f
     fun clearTap() { tapId = ""; tapDesc = ""; tapFx = -1f; tapFy = -1f }
 
-    /** 직접 알려 준 버튼: which = "call"(통화) 또는 "mic"(🎤 녹음) */
+    /** 직접 알려 준 버튼: which = "call"(통화) / "mic"(🎤 녹음) / "end"(📵 끊기) */
     data class Btn(val id: String, val desc: String, val fx: Float, val fy: Float) {
         val learned get() = id.isNotEmpty() || desc.isNotEmpty() || fx >= 0f
     }
     fun btn(which: String): Btn =
-        if (which == "mic") Btn(sp.getString("micId", "") ?: "", sp.getString("micDesc", "") ?: "",
-            sp.getFloat("micFx", -1f), sp.getFloat("micFy", -1f))
+        if (which == "mic" || which == "end") Btn(sp.getString("${which}Id", "") ?: "", sp.getString("${which}Desc", "") ?: "",
+            sp.getFloat("${which}Fx", -1f), sp.getFloat("${which}Fy", -1f))
         else Btn(tapId, tapDesc, tapFx, tapFy)
     fun setBtn(which: String, b: Btn) {
-        if (which == "mic") sp.edit().putString("micId", b.id).putString("micDesc", b.desc)
-            .putFloat("micFx", b.fx).putFloat("micFy", b.fy).apply()
+        if (which == "mic" || which == "end") sp.edit().putString("${which}Id", b.id).putString("${which}Desc", b.desc)
+            .putFloat("${which}Fx", b.fx).putFloat("${which}Fy", b.fy).apply()
         else { tapId = b.id; tapDesc = b.desc; tapFx = b.fx; tapFy = b.fy }
     }
     /** 이름 시험 결과: 이름 → "성공/횟수" */

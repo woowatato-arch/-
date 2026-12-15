@@ -7,7 +7,7 @@ import kotlin.math.sqrt
  * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
  */
 object Match {
-    /** cmd: null(이름만) / "call" / "micOn" / "micOff" */
+    /** cmd: null(이름만) / "call" / "micOn" / "micOff" / "hangup" */
     data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0) {
         val call get() = cmd == "call"
     }
@@ -91,6 +91,8 @@ object Match {
             .forEach { keys += "call" to norm(it) }
         listOf("녹음켜", "녹음켜줘", "녹음시작", "녹음해", "녹음해줘", "녹음켜기").forEach { keys += "micOn" to it }
         listOf("녹음꺼", "녹음꺼줘", "녹음중지", "녹음멈춰", "녹음끝", "녹음그만", "녹음끄기", "녹음종료").forEach { keys += "micOff" to it }
+        listOf("끊어", "끊어줘", "끊어라", "끊자", "통화끊어", "전화끊어", "통화종료", "통화끝", "끊기")
+            .forEach { keys += "hangup" to it }
         var bestK: String? = null; var bestS = 0f; var bestE = -1
         for ((k, key) in keys.filter { it.second.isNotEmpty() }) {
             val (sc, e) = best(t, key)

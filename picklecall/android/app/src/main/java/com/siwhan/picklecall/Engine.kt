@@ -132,6 +132,8 @@ object Engine {
         phrase("녹음 켜")?.let { lines += "$it :$c" }
         phrase("녹음 꺼")?.let { lines += "$it :$c" }
         phrase("녹음")?.let { lines += "$it :$c" }
+        phrase("끊어")?.let { lines += "$it :$c" }
+        phrase("$name 끊어")?.let { lines += "$it :3.0" }
         return lines.joinToString("/")
     }
 

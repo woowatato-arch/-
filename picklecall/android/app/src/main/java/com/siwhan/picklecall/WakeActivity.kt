@@ -51,7 +51,9 @@ class WakeActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 26 * dp }
         }
         val title = TextView(this).apply {
-            text = if (call) "${p.targetLabel.ifEmpty { "앱" }} 통화하기" else "${p.targetLabel.ifEmpty { "앱" }} 여는 중"
+            text = "${p.targetLabel.ifEmpty { "앱" }} " + when (intent.getStringExtra("kind")) {
+                "hangup" -> "통화 끊기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"
+                else -> if (call) "통화하기" else "여는 중" }
             textSize = 21f; setTextColor(Color.parseColor("#17211B")); gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }

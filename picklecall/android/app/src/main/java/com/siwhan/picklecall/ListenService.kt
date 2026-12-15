@@ -48,6 +48,8 @@ class ListenService : Service() {
         /** 이름만 불렀고, 명령이 없으면 시간이 끝날 때 앱을 연다 */
         @Volatile var pendingOpen = false
         @Volatile var ignoreUntil = 0L
+        /** 통화 중: '이름 + 끊어'만 듣는다 */
+        @Volatile var callOn = false
         @Volatile private var cmdZeroFrames = 0
         @Volatile private var cmdLoudest = 0.0
         val enrollSamples = mutableListOf<Pair<String, FloatArray?>>()
@@ -194,11 +196,12 @@ class ListenService : Service() {
     }
 
     // ---------- 듣기 ----------
-    private fun openMic(): AudioRecord? {
+    private fun openMic(comm: Boolean = false): AudioRecord? {
         return try {
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             // 강하게: 통화용 마이크 처리(휴대폰 자체 소음 제거·에코 제거)를 쓴다
-            val src = if (p.noiseStrong) MediaRecorder.AudioSource.VOICE_COMMUNICATION
+            // 통화 중: 에코 제거가 되는 통화용 마이크 → 스피커로 나오는 피클 목소리는 덜 듣는다
+            val src = if (p.noiseStrong || comm) MediaRecorder.AudioSource.VOICE_COMMUNICATION
                       else MediaRecorder.AudioSource.VOICE_RECOGNITION
             val ar = AudioRecord(src, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE))
             if (ar.state != AudioRecord.STATE_INITIALIZED) { ar.release(); return null }
@@ -250,20 +253,30 @@ class ListenService : Service() {
         val pre = ArrayDeque<FloatArray>()         // 쉬는 동안 직전 0.5초
         var quietFrames = 0
         var strong = p.noiseStrong
+        var comm = false                            // 통화 중이라 통화용 마이크(에코 제거)로 듣는 중
+        var callZero = 0; var callWarned = false
 
         while (!quit && my == gen) {
             val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
             val busy = enrolling || trialName != null
-            val paused = !busy && (inCall || System.currentTimeMillis() < pausedUntil)
-            if (paused || (ar != null && strong != p.noiseStrong)) {
+            // 통화 중에도 '끊어'를 듣는다 (끄면 예전처럼 통화 중엔 마이크를 내려놓음)
+            val nowCall = !busy && inCall && p.hangupListen
+            if (nowCall != callOn) {
+                callOn = nowCall; callZero = 0; callWarned = false
+                if (!nowCall) { commandUntil = 0 }
+                TapService.callChip(nowCall)
+                emit(JSONObject().put("type", "status"))
+            }
+            val paused = !busy && ((inCall && !p.hangupListen) || System.currentTimeMillis() < pausedUntil)
+            if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn))) {
                 // 통화 중이거나 방금 실행했으면 마이크를 내려놓는다 (피클 통화와 겹치지 않게)
                 ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; ar = null
                 releaseFx()
                 if (paused) { Thread.sleep(500); continue }
             }
             if (ar == null) {
-                strong = p.noiseStrong
-                ar = openMic()
+                strong = p.noiseStrong; comm = callOn
+                ar = openMic(comm)
                 if (ar == null) { Thread.sleep(1500); continue }
                 vad.reset(); pn = 0; pre.clear(); quietFrames = 0
             }
@@ -271,6 +284,15 @@ class ListenService : Service() {
             if (n <= 0) continue
             highPass(buf, n)
             val level = rms(buf, n)
+            // 통화 중 마이크가 계속 0이면: 휴대폰이 마이크를 피클에만 주고 있다
+            if (callOn && !callWarned) {
+                callZero = if (level < 1.0) callZero + 1 else 0
+                if (callZero > 60) {
+                    callWarned = true
+                    p.log("cmd", "통화 중에는 이 휴대폰이 마이크를 피클에만 줘서 ‘끊어’를 못 들어요 · 화면의 📵 끊기 버튼을 눌러 주세요", null, false)
+                    emit(JSONObject().put("type", "log"))
+                }
+            }
             if (pendingOpen) {
                 if (level < 1.0) cmdZeroFrames++
                 if (level > cmdLoudest) cmdLoudest = level
@@ -362,7 +384,7 @@ class ListenService : Service() {
         // 두 단계 호출: 이름을 부른 뒤 정해 둔 시간 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
         if (cmdMode) {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
-            if (cmd != null) {
+            if (cmd != null && !(callOn && cmd == "call")) {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return
@@ -378,6 +400,8 @@ class ListenService : Service() {
             return
         }
         val kind = hit.cmd ?: "open"
+        // 통화 중에는 '연락줘'를 무시 (이미 통화 중)
+        if (callOn && kind == "call") { reject(kind, "$text · 이미 통화 중", null); return }
 
         // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 이름은 무시)
         if (p.startOnly && (hit.start > 2 || hit.extra > 4)) {
@@ -397,7 +421,7 @@ class ListenService : Service() {
         ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
         cmdZeroFrames = 0; cmdLoudest = 0.0
         commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
-        pendingOpen = true
+        pendingOpen = !callOn                                // 통화 중엔 시간이 끝나도 앱을 다시 열지 않음
         p.log("open", "$text · 명령을 기다려요", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
     }

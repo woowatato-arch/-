@@ -117,6 +117,8 @@ class MainActivity : Activity() {
                 .put("startOnly", p.startOnly).put("learn", p.learn)
                 .put("tapLearned", p.tapLearned).put("tapDesc", p.tapDesc)
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
+                .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
+                .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
                 .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
@@ -138,6 +140,7 @@ class MainActivity : Activity() {
             if (o.has("cmdWait")) p.cmdWaitSec = o.getInt("cmdWait")
             if (o.has("beepVol")) p.beepVol = o.getInt("beepVol")
             if (o.has("beepBoost")) p.beepBoost = o.getInt("beepBoost")
+            if (o.has("hangupListen")) p.hangupListen = o.getBoolean("hangupListen")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
             if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
             if (o.has("nearDb")) p.nearDb = o.getDouble("nearDb").toFloat()
@@ -266,6 +269,8 @@ class MainActivity : Activity() {
         /** 통화 버튼 알려주기: 피클을 열고, 사용자가 누르는 버튼을 기억 */
         @JavascriptInterface fun teachTap(which: String): Boolean {
             if (!TapService.teach(this@MainActivity, p.targetPkg, which)) return false
+            // 끊기 버튼: 먼저 통화를 걸고, 통화 화면이 뜨면 안내
+            if (which == "end") { runOnUiThread { Actions.fire(this@MainActivity, "call") }; return true }
             runOnUiThread {
                 packageManager.getLaunchIntentForPackage(p.targetPkg)?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
@@ -274,7 +279,7 @@ class MainActivity : Activity() {
             return true
         }
         @JavascriptInterface fun clearTap(which: String) {
-            if (which == "mic") p.setBtn("mic", Prefs.Btn("", "", -1f, -1f)) else p.clearTap()
+            if (which == "mic" || which == "end") p.setBtn(which, Prefs.Btn("", "", -1f, -1f)) else p.clearTap()
         }
         /** '앱 정보' 화면: ⋮ › 제한된 설정 허용 */
         @JavascriptInterface fun openAppInfo() = runOnUiThread {

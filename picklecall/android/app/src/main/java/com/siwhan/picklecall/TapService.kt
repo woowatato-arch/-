@@ -26,6 +26,7 @@ import org.json.JSONObject
  * 음성 명령 직후에만, 고른 앱(피클) 화면의 버튼을 대신 눌러 준다.
  * - which = "call": 📞 통화 버튼 ('연락줘')
  * - which = "mic" : 🎤 음성 녹음 버튼 ('녹음 켜/꺼')
+ * - which = "end" : 📵 통화 끊기 버튼 ('끊어')
  * 찾는 순서: 직접 알려 준 버튼 → 자동 찾기(설명 글자, 입력창 줄 오른쪽 버튼) → 설정한 버튼 글자
  */
 class TapService : AccessibilityService() {
@@ -43,8 +44,12 @@ class TapService : AccessibilityService() {
         private var appCtx: Context? = null
         @Volatile private var teachPkg: String? = null
         @Volatile private var teachWhich = "call"
+        /** 끊기 버튼 알려주기: 먼저 통화를 건 뒤, 통화 화면에서 안내를 띄운다 */
+        @Volatile private var teachEndAfterCall = false
+        @Volatile private var chipOn = false
 
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
+        private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
         private val MIC_KW = Regex("마이크|녹음|음성\\s*입력|받아쓰기|mic|record|dictat|speech", RegexOption.IGNORE_CASE)
 
         /** 버튼 알려주기: 대상 앱 위에 안내 막을 띄우고, 누른 자리를 기억 */
@@ -52,6 +57,7 @@ class TapService : AccessibilityService() {
             appCtx = ctx.applicationContext
             if (inst == null) return false
             pkg = null
+            if (w == "end") { teachEndAfterCall = true; return true }   // 통화를 건 뒤 안내
             teachPkg = target; teachWhich = w
             inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 1800)
             return true
@@ -61,10 +67,11 @@ class TapService : AccessibilityService() {
         fun arm(ctx: Context, target: String, w: String, texts: String) {
             appCtx = ctx.applicationContext
             which = w
-            label = if (w == "mic") "🎤 녹음 버튼" else "📞 통화 버튼"
-            steps = if (w == "mic") listOf("") else
+            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; else -> "📞 통화 버튼" }
+            steps = if (w != "call") listOf("") else
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
-            step = 0; lastTap = 0; shownAt = 0; deadline = System.currentTimeMillis() + 45000
+            step = 0; lastTap = 0; shownAt = 0
+            deadline = System.currentTimeMillis() + if (w == "end") 15000 else 45000
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
             else inst?.kick()
@@ -84,8 +91,23 @@ class TapService : AccessibilityService() {
             return list.split(':').any { it.equals(me, true) }
         }
 
+        /** 통화 중 화면에 작은 📵 끊기 버튼 */
+        fun callChip(on: Boolean) {
+            chipOn = on
+            inst?.let { s -> s.h.post { if (on) s.showChip() else s.hideChip() } }
+        }
+
         private fun done(ok: Boolean, msg: String) {
+            val wasCall = which == "call"
             pkg = null
+            if (teachEndAfterCall && wasCall) {
+                teachEndAfterCall = false
+                val t = appCtx?.let { Prefs(it).targetPkg }
+                if (ok && t != null) {
+                    teachPkg = t; teachWhich = "end"
+                    inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 3500)
+                }
+            }
             appCtx?.let { Prefs(it).log("tap", msg, null, ok) }
             ListenService.emit(JSONObject().put("type", "log"))
         }
@@ -101,8 +123,8 @@ class TapService : AccessibilityService() {
         }
     }
 
-    override fun onServiceConnected() { inst = this; appCtx = applicationContext }
-    override fun onDestroy() { hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
+    override fun onServiceConnected() { inst = this; appCtx = applicationContext; if (chipOn) showChip() }
+    override fun onDestroy() { hideOverlay(); hideChip(); if (inst === this) inst = null; super.onDestroy() }
     override fun onInterrupt() {}
 
     fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
@@ -152,9 +174,13 @@ class TapService : AccessibilityService() {
             if (n.className?.toString()?.contains("EditText") == true) edit = r
             if (n.isClickable) clicks += n to r
         }
-        val byWord = if (w == "mic") clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
-                     else clicks.firstOrNull { CALL_KW.containsMatchIn(info(it.first)) }
+        val byWord = when (w) {
+            "mic" -> clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
+            "end" -> clicks.firstOrNull { END_KW.containsMatchIn(info(it.first)) }
+            else -> clicks.firstOrNull { CALL_KW.containsMatchIn(info(it.first)) && !END_KW.containsMatchIn(info(it.first)) }
+        }
         if (byWord != null) return byWord.first
+        if (w == "end") return null   // 끊기 버튼은 자리로 짐작하지 않는다 (잘못 누르면 곤란)
         val e = edit ?: return null
         val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
             .sortedByDescending { it.second.right }
@@ -180,7 +206,7 @@ class TapService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val want = steps.getOrNull(step) ?: return
         if (now > deadline) {
-            done(false, "$label 을(를) 찾지 못했어요 · '${if (which == "mic") "녹음" else "통화"} 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
+            done(false, "$label 을(를) 찾지 못했어요 · '${btnName(which)} 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
             return
         }
         if (now - lastTap < 1200) return
@@ -193,14 +219,15 @@ class TapService : AccessibilityService() {
                 return
             }
             // 2) 자동 찾기 (앱이 다 뜨도록 2초 뒤)
-            if (shownAt > 0 && now - shownAt > 2000) {
+            // 통화 화면은 이미 떠 있으니 끊기는 바로 찾는다
+            if (shownAt > 0 && now - shownAt > (if (which == "end") 300 else 2000)) {
                 for (r in rs) {
                     val a = autoFind(r, which) ?: continue
                     if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); return }
                 }
             }
             // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치
-            if (shownAt > 0 && now - shownAt > 3500) {
+            if (which != "end" && shownAt > 0 && now - shownAt > 3500) {
                 val (sw, sh) = screen()
                 val callB = Prefs(this).btn("call")
                 val pt: Pair<Float, Float>? = when {
@@ -264,7 +291,7 @@ class TapService : AccessibilityService() {
         if (teachPkg == null || overlay != null) return
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
-        val what = if (teachWhich == "mic") "🎤 녹음(마이크) 버튼" else "📞 통화 버튼"
+        val what = when (teachWhich) { "mic" -> "🎤 녹음(마이크) 버튼"; "end" -> "📵 통화 끊기 버튼"; else -> "📞 통화 버튼" }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#55000000")) }
         val tip = TextView(this).apply {
             text = "$what 자리를 눌러 주세요\n(이 글씨를 누르면 취소)"
@@ -312,11 +339,48 @@ class TapService : AccessibilityService() {
         val desc = (best?.contentDescription ?: best?.text ?: "").toString().trim()
         p.setBtn(w, Prefs.Btn(best?.viewIdResourceName ?: "", desc, x / sw, y / sh))
         val name = desc.ifEmpty { "아이콘 버튼" }
-        p.log("tap", "${if (w == "mic") "녹음" else "통화"} 버튼을 배웠어요: $name", null, true)
+        p.log("tap", "${btnName(w)} 버튼을 배웠어요: $name", null, true)
         ListenService.emit(JSONObject().put("type", "taught").put("which", w).put("name", name))
         try {
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (_: Exception) {}
+    }
+
+    private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; else -> "통화" }
+
+    // ---------- 통화 중 📵 끊기 버튼 ----------
+    private var chip: View? = null
+    fun showChip() {
+        if (chip != null) return
+        val dp = resources.displayMetrics.density
+        val v = TextView(this).apply {
+            text = "📵 끊기"; textSize = 15f; setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding((16 * dp).toInt(), (9 * dp).toInt(), (16 * dp).toInt(), (9 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#E6E5484D")); cornerRadius = 22 * dp }
+            elevation = 6 * dp
+            setOnClickListener {
+                val p = Prefs(this@TapService)
+                p.log("hangup", "📵 화면 버튼", null, true)
+                ListenService.emit(JSONObject().put("type", "log"))
+                Actions.fire(this@TapService, "hangup")
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = (12 * dp).toInt(); y = (110 * dp).toInt()
+        }
+        try { getSystemService(WindowManager::class.java).addView(v, lp); chip = v } catch (_: Exception) {}
+    }
+    fun hideChip() {
+        chip?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }
+        chip = null
     }
 }
