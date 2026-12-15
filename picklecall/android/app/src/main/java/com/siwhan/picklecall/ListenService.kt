@@ -384,7 +384,8 @@ class ListenService : Service() {
         // 두 단계 호출: 이름을 부른 뒤 정해 둔 시간 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
         if (cmdMode) {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
-            if (cmd != null && !(callOn && cmd == "call")) {
+            // '끊어'는 띵동 뒤에 따로 말하면 안 받는다: 반드시 '짱구야 끊어'를 한 번에
+            if (cmd != null && cmd != "hangup" && !(callOn && cmd == "call")) {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return
