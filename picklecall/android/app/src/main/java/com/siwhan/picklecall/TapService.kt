@@ -79,7 +79,7 @@ class TapService : AccessibilityService() {
             label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; else -> "📞 통화 버튼" }
             steps = if (w != "call") listOf("") else
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
-            step = 0; lastTap = 0; shownAt = 0
+            step = 0; lastTap = 0; shownAt = if (w == "spk") System.currentTimeMillis() - 1000 else 0
             deadline = System.currentTimeMillis() + when (w) { "end" -> 15000; "spk" -> 8000; else -> 45000 }
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
@@ -141,7 +141,7 @@ class TapService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null || teachPkg != null) return
         val target = pkg ?: return
-        if (e.packageName?.toString() == target) {
+        if (e.packageName?.toString() == target || which == "spk") {
             if (shownAt == 0L) shownAt = System.currentTimeMillis()
             tryTap()
         }
@@ -150,6 +150,12 @@ class TapService : AccessibilityService() {
     // ---------- 찾기·누르기 ----------
     private fun roots(target: String): List<AccessibilityNodeInfo> {
         val out = mutableListOf<AccessibilityNodeInfo>()
+        // 스피커: 피클 통화든 일반 전화든 지금 화면에 있는 모든 창에서 찾는다 (이 앱 창은 빼고)
+        if (pkg != null && which == "spk") {
+            try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() != packageName) out.add(it) } } } catch (_: Exception) {}
+            rootInActiveWindow?.let { if (it.packageName?.toString() != packageName && out.none { o -> o == it }) out.add(it) }
+            return out
+        }
         try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
         rootInActiveWindow?.let { if (it.packageName?.toString() == target && out.none { o -> o == it }) out.add(it) }
         return out
@@ -235,8 +241,7 @@ class TapService : AccessibilityService() {
                     val a = autoFind(r, which) ?: continue
                     // 스피커 버튼이 켜짐/꺼짐 상태를 알려 주면, 이미 원하는 상태일 땐 누르지 않는다
                     val want = spkWant
-                    if (which == "spk" && want != null && (a.isCheckable || a.isSelected) &&
-                        (a.isChecked || a.isSelected) == want) {
+                    if (which == "spk" && want != null && spkState(a) == want) {
                         finish(now, if (want) "스피커가 이미 켜져 있어요" else "스피커가 이미 꺼져 있어요"); return
                     }
                     if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); return }
@@ -413,6 +418,27 @@ class TapService : AccessibilityService() {
             }
         }
         return d[b.length]
+    }
+
+    /** 스피커 버튼이 지금 켜져 있는지: 버튼이 알려 주면 그 값, 아니면 휴대폰 소리 경로, 모르면 null */
+    private fun spkState(a: AccessibilityNodeInfo): Boolean? {
+        var n: AccessibilityNodeInfo? = a
+        while (n != null) {
+            if (n.isCheckable) return n.isChecked
+            if (n.isSelected) return true
+            val st = (if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription?.toString() ?: "" else "") +
+                " " + (n.contentDescription?.toString() ?: "")
+            if (Regex("켜짐|사용 중|on\\b", RegexOption.IGNORE_CASE).containsMatchIn(st)) return true
+            if (Regex("꺼짐|사용 안|off\\b", RegexOption.IGNORE_CASE).containsMatchIn(st)) return false
+            if (n.isClickable) break
+            n = n.parent
+        }
+        return try {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                am.communicationDevice?.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            else { @Suppress("DEPRECATION") val v = am.isSpeakerphoneOn; v }
+        } catch (_: Exception) { null }
     }
 
     private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; "spk" -> "스피커"; else -> "통화" }
