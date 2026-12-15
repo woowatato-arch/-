@@ -5,8 +5,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.audiofx.LoudnessEnhancer
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -60,21 +62,84 @@ object Actions {
         try { ctx.startActivity(wake) } catch (_: Exception) {}
     }
 
-    /** 실행할 때 짧은 '띡' */
-    private fun feedback(ctx: Context) = tone(ctx, ToneGenerator.TONE_PROP_ACK, 160, longArrayOf(0, 60))
+    /** '띵동' 길이(ms). 이 시간 동안은 마이크가 자기 소리를 듣지 않게 한다 */
+    const val WAKE_MS = 560L
 
-    /** 이름을 알아들었을 때 '띵동' (명령을 기다려요). 무음·진동 모드에서도 들리게 미디어 음량으로 */
-    fun wakeBeep(ctx: Context) {
-        if (!Prefs(ctx).beep) return
-        tone(ctx, ToneGenerator.TONE_PROP_BEEP2, 260, longArrayOf(0, 70, 80, 70))
+    /** 실행할 때 짧은 '띡' */
+    private fun feedback(ctx: Context) {
+        play(ctx, chime(listOf(1568.0 to 0.13)))
+        vibrate(ctx, longArrayOf(0, 60))
     }
 
-    private fun tone(ctx: Context, t: Int, ms: Int, vib: LongArray) {
-        try {
-            val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
-            tg.startTone(t, ms)
-            android.os.Handler(ctx.mainLooper).postDelayed({ tg.release() }, ms + 300L)
-        } catch (_: Exception) {}
+    /** 이름을 알아들었을 때 '띵동' (명령을 기다려요). 무음·진동 모드에서도 들리게 미디어 음량으로 */
+    fun wakeBeep(ctx: Context, force: Boolean = false) {
+        if (!force && !Prefs(ctx).beep) return
+        play(ctx, chime(listOf(1318.5 to 0.20, 1046.5 to 0.34)))
+        vibrate(ctx, longArrayOf(0, 70, 80, 70))
+    }
+
+    private const val SR = 44100
+
+    /** 종소리 같은 음 만들기: (주파수, 길이초) 차례로. 배음을 섞어 작은 스피커에서도 또렷하게 */
+    private fun chime(notes: List<Pair<Double, Double>>): FloatArray {
+        val total = notes.sumOf { (SR * it.second).toInt() }
+        val out = FloatArray(total); var off = 0
+        for ((f, sec) in notes) {
+            val n = (SR * sec).toInt()
+            for (i in 0 until n) {
+                val t = i.toDouble() / SR
+                val env = minOf(1.0, i / (SR * 0.004)) * kotlin.math.exp(-t * 5.5)
+                val w = 2 * Math.PI * f * t
+                val v = kotlin.math.sin(w) + 0.45 * kotlin.math.sin(2 * w) + 0.2 * kotlin.math.sin(3 * w)
+                out[off + i] += (v * env / 1.65).toFloat()
+            }
+            off += n
+        }
+        return out
+    }
+
+    /**
+     * 소리 내기: ① 크기(%) ② 증폭(dB) — 소리를 압축해 평균 크기를 올리고(찌그러짐 없이),
+     * 안드로이드 음량 증폭기(LoudnessEnhancer)로 미디어 음량 최대보다 더 키운다
+     */
+    private fun play(ctx: Context, wave: FloatArray) {
+        val p = Prefs(ctx)
+        val vol = p.beepVol / 100f
+        val boostDb = p.beepBoost
+        val drive = Math.pow(10.0, boostDb / 20.0).toFloat()          // 0dB→1배, 15dB→5.6배
+        val norm = kotlin.math.tanh(drive.toDouble()).toFloat()
+        val pcm = ShortArray(wave.size) {
+            val x = kotlin.math.tanh((wave[it] * drive).toDouble()).toFloat() / norm
+            (x * vol * 32000f).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        Thread {
+            var track: AudioTrack? = null; var le: LoudnessEnhancer? = null
+            try {
+                track = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SR)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.size * 2).build()
+                track.write(pcm, 0, pcm.size)
+                if (boostDb > 0) try {
+                    le = LoudnessEnhancer(track.audioSessionId).apply {
+                        setTargetGain(boostDb * 100); enabled = true }
+                } catch (_: Exception) {}
+                track.play()
+                Thread.sleep(pcm.size * 1000L / SR + 150)
+            } catch (_: Exception) {
+            } finally {
+                try { le?.release() } catch (_: Exception) {}
+                try { track?.release() } catch (_: Exception) {}
+            }
+        }.start()
+    }
+
+    private fun vibrate(ctx: Context, vib: LongArray) {
         try {
             @Suppress("DEPRECATION")
             ctx.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(vib, -1))

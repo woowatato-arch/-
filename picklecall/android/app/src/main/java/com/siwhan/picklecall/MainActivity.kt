@@ -112,6 +112,7 @@ class MainActivity : Activity() {
                 .put("targetPkg", p.targetPkg).put("targetLabel", p.targetLabel)
                 .put("targetOk", p.targetPkg.isNotEmpty() && packageManager.getLaunchIntentForPackage(p.targetPkg) != null)
                 .put("threshold", p.threshold.toDouble()).put("beep", p.beep).put("saver", p.saver)
+                .put("cmdWait", p.cmdWaitSec).put("beepVol", p.beepVol).put("beepBoost", p.beepBoost)
                 .put("noiseStrong", p.noiseStrong).put("nearDb", p.nearDb.toDouble())
                 .put("startOnly", p.startOnly).put("learn", p.learn)
                 .put("tapLearned", p.tapLearned).put("tapDesc", p.tapDesc)
@@ -134,6 +135,9 @@ class MainActivity : Activity() {
             if (o.has("tapTexts")) o.getString("tapTexts").trim().let { if (it.isNotEmpty()) p.tapTexts = it }
             if (o.has("threshold")) p.threshold = o.getDouble("threshold").toFloat()
             if (o.has("beep")) p.beep = o.getBoolean("beep")
+            if (o.has("cmdWait")) p.cmdWaitSec = o.getInt("cmdWait")
+            if (o.has("beepVol")) p.beepVol = o.getInt("beepVol")
+            if (o.has("beepBoost")) p.beepBoost = o.getInt("beepBoost")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
             if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
             if (o.has("nearDb")) p.nearDb = o.getDouble("nearDb").toFloat()
@@ -141,6 +145,9 @@ class MainActivity : Activity() {
             if (o.has("learn")) p.learn = o.getBoolean("learn")
             if (o.has("targetPkg")) { p.targetPkg = o.getString("targetPkg"); p.targetLabel = o.optString("targetLabel") }
         }
+
+        /** 설정 화면에서 호출음 미리 듣기 */
+        @JavascriptInterface fun testBeep() { Actions.wakeBeep(this@MainActivity, force = true) }
 
         @JavascriptInterface
         fun listApps(): String {

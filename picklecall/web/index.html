@@ -166,7 +166,7 @@ details[open] summary::after{content:"접기"}
       <div><div class="say" id="say3">피클 녹음 켜</div><div class="d" id="act3">피클 앱의 🎤 음성 녹음 켜기 · ‘녹음 꺼’로 끄기</div></div>
       <div style="margin-left:auto;display:flex;gap:6px;flex:none"><button class="ghost" style="margin:0" data-test="micOn">켜기</button><button class="ghost" style="margin:0" data-test="micOff">끄기</button></div>
     </div>
-    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 5초 동안 <b>연락줘 · 녹음 켜 · 녹음 꺼</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락줘 · 녹음 켜 · 녹음 꺼</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
     <div class="cmd">
       <div class="ic">🌙</div>
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
@@ -186,6 +186,12 @@ details[open] summary::after{content:"접기"}
       <div class="d" style="margin-bottom:8px">높일수록 다른 사람 목소리에 덜 반응해요. 내 목소리도 잘 안 받으면 낮추세요.</div>
       <input type="range" id="th" min="0" max="0.9" step="0.05">
       <div class="scale"><span>끔</span><span>느슨</span><span>엄격</span></div>
+    </div>
+    <div class="row" style="display:block">
+      <div style="display:flex;justify-content:space-between"><b>명령 기다리는 시간</b><span class="val" id="waitV">5초</span></div>
+      <div class="d" style="margin-bottom:8px">‘띵동’ 뒤 명령(연락줘·녹음 켜/꺼)을 이만큼 기다려요. 말이 없으면 피클만 열어요.</div>
+      <input type="range" id="wait" min="3" max="20" step="1">
+      <div class="scale"><span>3초</span><span>10초</span><span>20초</span></div>
     </div>
     <div class="row" style="display:block">
       <div style="display:flex;justify-content:space-between"><b>가까운 목소리만</b><span class="val" id="nearV">보통</span></div>
@@ -213,6 +219,18 @@ details[open] summary::after{content:"접기"}
       <button class="pri" id="teachMicBtn">알려주기</button></div>
     <div class="row"><div><b>응답음·진동</b><div class="d">알아들으면 ‘띵동’ 하고 알려줘요 (미디어 음량)</div></div>
       <label class="sw"><input type="checkbox" id="beep"><span></span></label></div>
+    <div class="row" style="display:block">
+      <div style="display:flex;justify-content:space-between"><b>호출음 크기</b><span class="val" id="volV">100%</span></div>
+      <input type="range" id="bvol" min="10" max="100" step="10">
+      <div class="scale"><span>작게</span><span>중간</span><span>최대</span></div>
+    </div>
+    <div class="row" style="display:block">
+      <div style="display:flex;justify-content:space-between"><b>호출음 증폭</b><span class="val" id="boostV">+9dB</span></div>
+      <div class="d" style="margin-bottom:8px">미디어 음량을 최대로 해도 작을 때 더 키워요. 높을수록 크고 날카로워져요.</div>
+      <input type="range" id="boost" min="0" max="15" step="3">
+      <div class="scale"><span>끔</span><span>2배</span><span>최대 (약 5배)</span></div>
+      <button class="ghost" id="beepTest" style="margin-top:10px;width:100%">🔔 띵동 들어보기</button>
+    </div>
     <div class="row"><div><b>절전 듣기</b><div class="d">조용할 때는 인식을 쉬어 배터리를 아껴요</div></div>
       <label class="sw"><input type="checkbox" id="saver"><span></span></label></div>
   </section>
@@ -296,7 +314,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'짱구야',callWord:'연락줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -322,6 +340,11 @@ if (!native) {
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
     test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
     clearLog:()=>{st.log=[]},
+    testBeep:()=>{try{const a=new (window.AudioContext||window.webkitAudioContext)(),g=a.createGain();
+      g.gain.value=st.beepVol/100*Math.min(1,0.4+st.beepBoost/25);g.connect(a.destination);
+      [[1318.5,0,.2],[1046.5,.2,.34]].forEach(([f,t,d])=>{const o=a.createOscillator(),e=a.createGain();o.frequency.value=f;
+        e.gain.setValueAtTime(1,a.currentTime+t);e.gain.exponentialRampToValueAtTime(.01,a.currentTime+t+d);
+        o.connect(e).connect(g);o.start(a.currentTime+t);o.stop(a.currentTime+t+d)})}catch(e){}},
     nameCandidates:()=>JSON.stringify(['짱구야','하이추추','피클아','헤이피클','자비스','비서야','도우미야','친구야','오케이짱구','똘똘아','반디야','코코야'].map(n=>({name:n,score:PK.nameScore(n),trial:''}))),
     nameScore:(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%997;return n.length<2?20:60+(h%35)},
     trialBegin:(n)=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i++>=3){clearInterval(t);return}fake({type:'trial',name:n,text:n,ok:Math.random()>.3})},1200);return true},
@@ -384,6 +407,9 @@ function render(){
   if (document.activeElement!==$('callWord')) $('callWord').value = S.callWord;
   if (document.activeElement!==$('tapTexts')) $('tapTexts').value = S.tapTexts;
   $('beep').checked = S.beep; $('saver').checked = S.saver;
+  const wt=$('wait'); if (document.activeElement!==wt) wt.value = S.cmdWait; waitLabel(+wt.value);
+  const bv=$('bvol'); if (document.activeElement!==bv) bv.value = S.beepVol; $('volV').textContent = bv.value+'%';
+  const bo=$('boost'); if (document.activeElement!==bo) bo.value = S.beepBoost; boostLabel(+bo.value);
   $('teachD').textContent = S.tapLearned ? `배운 버튼: ${S.tapDesc||'아이콘 버튼'} · ‘전화줘’ 때 이 버튼을 눌러요` : '안 알려 줘도 입력창 옆 📞를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요';
   $('teachBtn').textContent = S.tapLearned ? '다시' : '알려주기';
   $('teachBtn').className = S.tapLearned ? 'ghost' : 'pri';
@@ -397,6 +423,8 @@ function render(){
     return `<li><span class="dot ${l.ok?'':'no'}"></span><div><b>${kinds[l.k]||l.k}</b> ${esc(l.x)}<span style="color:var(--mute)">${sc}</span></div><span class="tm">${tm}</span></li>`;
   }).join('') : '<li class="empty">아직 기록이 없어요</li>';
 }
+function waitLabel(v){ $('waitV').textContent = v+'초'; $('waitTxt').textContent = v+'초'; }
+function boostLabel(v){ $('boostV').textContent = v<=0 ? '끔' : `+${v}dB (약 ${Math.pow(10,v/20).toFixed(1)}배)`; }
 function nearLabel(v){
   $('nearV').textContent = v<=0 ? '끔' : v<=6 ? `느슨 ${v}dB` : v<=15 ? `보통 ${v}dB` : `엄격 ${v}dB`;
 }
@@ -427,6 +455,13 @@ $('th').onchange = e=>save({threshold:+e.target.value});
 $('callWord').onchange = e=>save({callWord:e.target.value});
 $('tapTexts').onchange = e=>save({tapTexts:e.target.value});
 $('beep').onchange = e=>save({beep:e.target.checked});
+$('wait').oninput = e=>waitLabel(+e.target.value);
+$('wait').onchange = e=>save({cmdWait:+e.target.value});
+$('bvol').oninput = e=>$('volV').textContent = e.target.value+'%';
+$('bvol').onchange = e=>{ save({beepVol:+e.target.value}); PK.testBeep && PK.testBeep(); };
+$('boost').oninput = e=>boostLabel(+e.target.value);
+$('boost').onchange = e=>{ save({beepBoost:+e.target.value}); PK.testBeep && PK.testBeep(); };
+$('beepTest').onclick = ()=>{ if (PK.testBeep) PK.testBeep(); else toast('앱에서만 소리가 나요'); };
 $('saver').onchange = e=>save({saver:e.target.checked});
 $('startOnly').onchange = e=>save({startOnly:e.target.checked});
 $('noiseStrong').onchange = e=>save({noiseStrong:e.target.checked});
@@ -575,7 +610,7 @@ window.onNative = (o)=>{
   }
   if (o.type==='error') toast(o.msg);
   if (o.type==='taught') toast(o.which==='mic' ? `녹음 버튼을 배웠어요! ‘${S.name} 녹음 켜’ 해 보세요` : `통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
-  if (o.type==='cmdmode') { toast(`띵동! 명령을 말씀하세요: ${S.callWord} · 녹음 켜 · 녹음 꺼`); return; }
+  if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 녹음 켜 · 녹음 꺼`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }
   load();

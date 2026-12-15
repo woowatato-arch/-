@@ -359,7 +359,7 @@ class ListenService : Service() {
         }
         lastHeard = text
 
-        // 두 단계 호출: 이름을 부른 뒤 8초 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
+        // 두 단계 호출: 이름을 부른 뒤 정해 둔 시간 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
         if (cmdMode) {
             val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
             if (cmd != null) {
@@ -391,12 +391,12 @@ class ListenService : Service() {
         // 3) 내 목소리인지
         if (!voiceOk(seg, kind, text, relaxed = false)) return
         if (hit.cmd != null) { pendingOpen = false; act(kind, text); return }
-        // 이름만 불렀으면: '띵동' → 5초 동안 명령을 먼저 듣고, 없으면 앱만 연다
+        // 이름만 불렀으면: '띵동' → 정해 둔 시간(기본 5초) 동안 명령을 먼저 듣고, 없으면 앱만 연다
         // (앱을 먼저 열면 화면 전환 중 마이크를 놓치거나 다른 앱이 마이크를 가져갈 수 있어서)
         Actions.wakeBeep(this)
-        ignoreUntil = System.currentTimeMillis() + 450      // 띵동 소리는 듣지 않기
+        ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
         cmdZeroFrames = 0; cmdLoudest = 0.0
-        commandUntil = System.currentTimeMillis() + 5500
+        commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
         pendingOpen = true
         p.log("open", "$text · 명령을 기다려요", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }

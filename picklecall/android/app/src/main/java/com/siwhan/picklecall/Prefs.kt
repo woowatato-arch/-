@@ -39,6 +39,18 @@ class Prefs(ctx: Context) {
     var beep: Boolean
         get() = sp.getBoolean("beep", true)
         set(v) = sp.edit().putBoolean("beep", v).apply()
+    /** 이름을 부른 뒤 명령을 기다리는 시간(초) 3~20 */
+    var cmdWaitSec: Int
+        get() = sp.getInt("cmdWaitSec", 5)
+        set(v) = sp.edit().putInt("cmdWaitSec", v.coerceIn(3, 20)).apply()
+    /** 호출음 크기 10~100(%) */
+    var beepVol: Int
+        get() = sp.getInt("beepVol", 100)
+        set(v) = sp.edit().putInt("beepVol", v.coerceIn(10, 100)).apply()
+    /** 호출음 증폭 0~15(dB). 미디어 음량 위에 더 키운다 */
+    var beepBoost: Int
+        get() = sp.getInt("beepBoost", 9)
+        set(v) = sp.edit().putInt("beepBoost", v.coerceIn(0, 15)).apply()
     var saver: Boolean
         get() = sp.getBoolean("saver", true)
         set(v) = sp.edit().putBoolean("saver", v).apply()
