@@ -10,10 +10,12 @@
 ## 구성
 - 화면: `web/index.html` (WebView, `PK` 브리지로 앱 기능 호출)
 - 듣기: `ListenService` — 포그라운드 서비스, 화면이 꺼져도 마이크로 듣기
-- 음성 인식: [Vosk](https://alphacephei.com/vosk/) 한국어 소형 모델 (무료·오프라인, Apache 2.0)
-- 내 목소리 확인: Vosk 화자 모델 벡터를 등록 목소리와 코사인 유사도로 비교
+- 음성 인식: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (무료·오프라인, Apache 2.0)
+  - Silero VAD로 사람 목소리 구간만 골라냄
+  - 한국어 스트리밍 Zipformer(2024) + 지정이름 핫워드 가중치
+- 내 목소리 확인: 3D-Speaker CAM++ 성문을 등록 목소리와 코사인 유사도로 비교
 - 버튼 누르기: `TapService` 접근성 서비스 — ‘전화줘’ 직후 15초 동안만, 고른 앱 화면에서만 동작
-- 음성 모델 zip은 GitHub Actions 빌드 때 내려받아 APK에 넣는다 (저장소에는 넣지 않음)
+- 음성 모델·sherpa-onnx 라이브러리는 GitHub Actions 빌드 때 내려받아 APK에 넣는다 (저장소에는 넣지 않음)
 
 ## 참고한 앱 5개
 1. Google 어시스턴트·Gemini Voice Match → 여러 번 말해 목소리 등록

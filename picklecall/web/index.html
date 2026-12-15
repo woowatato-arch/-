@@ -261,6 +261,7 @@ details[open] summary::after{content:"접기"}
   <p class="d">‘피클 전화줘’ 때 통화 버튼을 대신 누르려면 접근성 권한이 필요해요.</p>
   <ol style="margin:0 0 6px;padding-left:20px;line-height:1.7;font-size:14.5px">
     <li><b>접근성 열기</b> › 설치된 앱 › <b>피클 호출 - 버튼 자동 누르기</b> 켜기</li>
+    <li>맨 위 <b>‘사용 안 함’ 스위치</b>를 켜세요 (‘바로가기’ 스위치 말고)</li>
     <li><b>‘앱의 액세스가 거부됨’</b>이 뜨면 ‘닫기’ 후 아래 <b>앱 정보 열기</b> › 오른쪽 위 <b>⋮</b> › <b>제한된 설정 허용</b></li>
     <li>⋮에 그 메뉴가 없으면: 설정 › 보안 및 개인정보 보호 › <b>자동 차단기</b>를 잠시 끄고 2번 다시</li>
     <li>다시 1번으로 가서 켜기 (자동 차단기는 다시 켜도 돼요)</li>
@@ -276,7 +277,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'피클',callWord:'전화줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.55,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -333,7 +334,7 @@ function render(){
   $('chip').classList.toggle('on', on);
   $('hero').classList.toggle('on', on && S.ready);
   $('heroT').textContent = `‘${S.name}’ 하고 불러 보세요`;
-  $('heroS').textContent = on ? (S.ready?'듣는 중 · 화면이 꺼져도 내 목소리에만 반응해요':'음성 모델 준비 중… 처음 한 번은 30초쯤 걸려요')
+  $('heroS').textContent = on ? (S.ready?'듣는 중 · 화면이 꺼져도 내 목소리에만 반응해요':'음성 모델 준비 중… 10초쯤 걸려요')
                               : '듣기를 켜면 화면이 꺼져 있어도 내 목소리에만 반응해요';
   $('mainBtn').textContent = on ? '듣기 멈추기' : '듣기 시작';
   $('mainBtn').className = 'big' + (on?' stop':'');
@@ -372,7 +373,7 @@ function nearLabel(v){
   $('nearV').textContent = v<=0 ? '끔' : v<=9 ? `느슨 ${v}dB` : v<=15 ? `보통 ${v}dB` : `엄격 ${v}dB`;
 }
 function thLabel(v){
-  $('thV').textContent = v<=0 ? '끔 (누구 목소리든 반응)' : v<0.45 ? `느슨 ${Math.round(v*100)}%` : v<0.65 ? `보통 ${Math.round(v*100)}%` : `엄격 ${Math.round(v*100)}%`;
+  $('thV').textContent = v<=0 ? '끔 (누구 목소리든 반응)' : v<0.3 ? `느슨 ${Math.round(v*100)}%` : v<0.55 ? `보통 ${Math.round(v*100)}%` : `엄격 ${Math.round(v*100)}%`;
 }
 
 // ---------- 동작 ----------

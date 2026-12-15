@@ -14,14 +14,14 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("name", v).apply()
     /** 등록할 때 인식기가 들은 '이름'의 다른 표기들 (예: 피클 → 피 클, 비클) */
     var nameVariants: List<String>
-        get() = strList("nameVariants")
-        set(v) = putList("nameVariants", v)
+        get() = strList("nameVariants2")
+        set(v) = putList("nameVariants2", v)
     var callWord: String
         get() = sp.getString("callWord", "전화줘") ?: "전화줘"
         set(v) = sp.edit().putString("callWord", v).apply()
     var callVariants: List<String>
-        get() = strList("callVariants")
-        set(v) = putList("callVariants", v)
+        get() = strList("callVariants2")
+        set(v) = putList("callVariants2", v)
     var targetPkg: String
         get() = sp.getString("targetPkg", "") ?: ""
         set(v) = sp.edit().putString("targetPkg", v).apply()
@@ -34,8 +34,8 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("tapTexts", v).apply()
     /** 목소리 일치 기준 0.0(끔) ~ 0.9(엄격) */
     var threshold: Float
-        get() = sp.getFloat("threshold", 0.55f)
-        set(v) = sp.edit().putFloat("threshold", v).apply()
+        get() = sp.getFloat("threshold2", 0.4f)
+        set(v) = sp.edit().putFloat("threshold2", v).apply()
     var beep: Boolean
         get() = sp.getBoolean("beep", true)
         set(v) = sp.edit().putBoolean("beep", v).apply()
@@ -80,7 +80,7 @@ class Prefs(ctx: Context) {
     /** 등록한 내 목소리 벡터들 */
     var voiceVecs: List<FloatArray>
         get() {
-            val arr = JSONArray(sp.getString("voiceVecs", "[]"))
+            val arr = JSONArray(sp.getString("voiceVecs2", "[]"))
             return (0 until arr.length()).map { i ->
                 val a = arr.getJSONArray(i); FloatArray(a.length()) { a.getDouble(it).toFloat() }
             }
@@ -88,7 +88,7 @@ class Prefs(ctx: Context) {
         set(v) {
             val arr = JSONArray()
             v.forEach { f -> arr.put(JSONArray().apply { f.forEach { put(it.toDouble()) } }) }
-            sp.edit().putString("voiceVecs", arr.toString()).apply()
+            sp.edit().putString("voiceVecs2", arr.toString()).apply()
         }
 
     fun log(kind: String, text: String, score: Float?, ok: Boolean) {

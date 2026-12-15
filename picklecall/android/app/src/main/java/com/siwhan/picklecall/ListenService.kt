@@ -18,11 +18,6 @@ import android.os.PowerManager
 import android.os.Build
 import android.os.IBinder
 import org.json.JSONObject
-import org.vosk.Model
-import org.vosk.Recognizer
-import org.vosk.SpeakerModel
-import java.io.File
-import java.util.zip.ZipInputStream
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -50,8 +45,6 @@ class ListenService : Service() {
         @Volatile var ui: ((JSONObject) -> Unit)? = null
         fun emit(o: JSONObject) { try { ui?.invoke(o) } catch (_: Exception) {} }
 
-        private var model: Model? = null
-        private var spkModel: SpeakerModel? = null
 
         fun send(ctx: Context, action: String) {
             val i = Intent(ctx, ListenService::class.java).setAction(action)
@@ -69,7 +62,6 @@ class ListenService : Service() {
     // 저음 잡음(웅웅·에어컨·차 소리) 거르는 120Hz 고역 필터 상태
     private var hx1 = 0.0; private var hx2 = 0.0; private var hy1 = 0.0; private var hy2 = 0.0
     // 지금 말하는 구간의 가장 큰 소리와 주변 소음 크기
-    @Volatile private var uttPeak = 0.0
     @Volatile private var noiseFloor = 200.0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -172,38 +164,13 @@ class ListenService : Service() {
         emit(o)
     }
 
-    // ---------- 음성 모델 준비 (처음 한 번 압축 풀기) ----------
-    private fun unzipAsset(asset: String, dir: File) {
-        val done = File(dir, ".ok")
-        if (done.exists()) return
-        dir.deleteRecursively(); dir.mkdirs()
-        ZipInputStream(assets.open(asset).buffered()).use { z ->
-            var e = z.nextEntry
-            while (e != null) {
-                // 맨 앞 폴더 이름(vosk-model-...)은 떼어 낸다
-                val rel = e.name.substringAfter('/', "")
-                if (rel.isNotEmpty() && !rel.contains("..")) {
-                    val f = File(dir, rel)
-                    if (e.isDirectory) f.mkdirs()
-                    else { f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) } }
-                }
-                e = z.nextEntry
-            }
-        }
-        done.writeText("1")
-    }
-
+    // ---------- 음성 모델 준비 ----------
     private fun prepare(): Boolean {
-        if (model != null && spkModel != null) return true
+        if (Engine.ready) return true
         return try {
-            status("음성 모델 준비 중… (처음 한 번 30초쯤)")
-            val ko = File(filesDir, "model-ko"); val spk = File(filesDir, "model-spk")
-            unzipAsset("model-ko.zip", ko)
-            unzipAsset("model-spk.zip", spk)
-            model = Model(ko.absolutePath)
-            spkModel = SpeakerModel(spk.absolutePath)
-            true
-        } catch (e: Exception) {
+            status("음성 모델 준비 중… (10초쯤)")
+            Engine.load(this)
+        } catch (e: Throwable) {
             emit(JSONObject().put("type", "error").put("msg", "음성 모델을 불러오지 못했어요: ${e.message}"))
             false
         }
@@ -258,12 +225,13 @@ class ListenService : Service() {
     private fun loop(my: Int) {
         if (!prepare()) { ready = false; android.os.Handler(mainLooper).post { p.wantRunning = false; enrolling = false; shutdown(); status() }; return }
         ready = true; status()
-        val rec = Recognizer(model, RATE.toFloat(), spkModel)
+        val vad = Engine.newVad(this)
         val am = getSystemService(AudioManager::class.java)
         var ar: AudioRecord? = null
-        val buf = ShortArray(1600)             // 0.1초
-        val pre = ArrayDeque<ShortArray>()      // 말 시작 직전 0.6초
-        var active = false; var silent = 0
+        val buf = ShortArray(1600)                 // 0.1초
+        val pend = FloatArray(512); var pn = 0     // VAD 한 번에 0.032초
+        val pre = ArrayDeque<FloatArray>()         // 쉬는 동안 직전 0.5초
+        var quietFrames = 0
         var strong = p.noiseStrong
 
         while (!quit && my == gen) {
@@ -279,70 +247,84 @@ class ListenService : Service() {
                 strong = p.noiseStrong
                 ar = openMic()
                 if (ar == null) { Thread.sleep(1500); continue }
-                rec.finalResult; active = false; silent = 0; pre.clear(); uttPeak = 0.0
+                vad.reset(); pn = 0; pre.clear(); quietFrames = 0
             }
             val n = ar.read(buf, 0, buf.size)
             if (n <= 0) continue
             highPass(buf, n)
             val level = rms(buf, n)
-            val gate = maxOf(noiseFloor * 2.2, 350.0)
-            if (level > gate) { if (level > uttPeak) uttPeak = level }
-            else if (!active) noiseFloor = noiseFloor * 0.98 + level * 0.02
-            else noiseFloor = noiseFloor * 0.999 + level * 0.001
+            val speaking = vad.isSpeechDetected()
+            if (!speaking) noiseFloor = noiseFloor * 0.97 + minOf(level, noiseFloor * 3) * 0.03
 
-            if (!p.saver || enrolling) {
-                if (rec.acceptWaveForm(buf, n)) handle(rec.result)
-                continue
-            }
-            // 절전: 조용할 때는 인식기를 쉬게 하고, 소리가 나면 직전 0.6초부터 넣는다
-            if (!active) {
-                if (level > gate) {
-                    active = true; silent = 0
-                    for (f in pre) rec.acceptWaveForm(f, f.size)
-                    pre.clear()
-                    if (rec.acceptWaveForm(buf, n)) handle(rec.result)
-                } else {
-                    pre.addLast(buf.copyOf(n)); if (pre.size > 6) pre.removeFirst()
+            val f = FloatArray(n) { buf[it] / 32768f }
+            // 절전: 오래 조용하면 VAD도 쉬고, 소리가 나면 직전 0.5초부터 넣는다
+            val gate = maxOf(noiseFloor * 1.8, 250.0)
+            if (p.saver && !enrolling && !speaking) {
+                quietFrames = if (level < gate) quietFrames + 1 else 0
+                if (quietFrames > 20) {
+                    pre.addLast(f); if (pre.size > 5) pre.removeFirst()
+                    continue
                 }
-            } else {
-                if (rec.acceptWaveForm(buf, n)) handle(rec.result)
-                silent = if (level < gate) silent + 1 else 0
-                if (silent >= 10) { handle(rec.finalResult); active = false; silent = 0 }
+            }
+            val chunks = ArrayList<FloatArray>()
+            while (pre.isNotEmpty()) chunks.add(pre.removeFirst())
+            chunks.add(f)
+            for (c in chunks) for (x in c) {
+                pend[pn++] = x
+                if (pn == 512) { vad.acceptWaveform(pend.copyOf()); pn = 0 }
+            }
+            while (!vad.empty()) {
+                val seg = vad.front().samples
+                vad.pop()
+                try { handleSegment(seg) } catch (e: Throwable) {
+                    emit(JSONObject().put("type", "error").put("msg", "인식 오류: ${e.message}"))
+                }
             }
         }
         ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }
         releaseFx()
-        rec.close()
+        vad.release()
     }
 
-    private fun handle(json: String) {
-        val peak = uttPeak; uttPeak = 0.0
-        val o = try { JSONObject(json) } catch (e: Exception) { return }
-        val text = o.optString("text").trim()
-        if (text.isEmpty()) return
-        val spk = o.optJSONArray("spk")?.let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } }
-        val spkFrames = o.optInt("spk_frames", 0)
-        lastHeard = text
+    /** 말소리 구간 하나를 처리 */
+    private fun handleSegment(seg: FloatArray) {
+        val dur = seg.size / RATE.toFloat()
+        if (dur < 0.3f) return
+        // 가장 큰 0.1초 구간의 크기 (가까이서 말할수록 크다)
+        var peak = 0.0
+        var i = 0
+        while (i + 1600 <= seg.size) {
+            var sum = 0.0
+            for (k in i until i + 1600) { val v = seg[k] * 32768.0; sum += v * v }
+            peak = maxOf(peak, sqrt(sum / 1600)); i += 1600
+        }
+        val hot = Engine.hotwords(p.name, p.callWord)
 
         if (enrolling) {
+            val text = Engine.recognize(seg, hot)
+            val vec = if (dur >= 0.5f) Engine.embed(seg) else null
             val idx: Int
-            val good = spk != null && spkFrames >= 15
-            synchronized(enrollSamples) { enrollSamples.add(text to (if (good) spk else null)); idx = enrollSamples.size - 1 }
-            emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text).put("spk", good))
+            synchronized(enrollSamples) { enrollSamples.add(text to vec); idx = enrollSamples.size - 1 }
+            emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text.ifEmpty { "(알아듣지 못함)" }).put("spk", vec != null))
             return
         }
+        // 길게 이어지는 말(대화·TV)은 부르는 소리가 아니다
+        if (p.startOnly && dur > 4.5f) return
 
+        val text = Engine.recognize(seg, hot)
+        if (text.isEmpty()) return
+        lastHeard = text
         val hit = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
         emit(JSONObject().put("type", "heard").put("text", text).put("hit", hit.nameFound))
         if (!hit.nameFound) return
         val kind = if (hit.call) "call" else "open"
 
-        // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 '피클'은 무시)
+        // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 이름은 무시)
         if (p.startOnly && (hit.start > 2 || hit.extra > 4)) {
             reject(kind, "$text · 대화 속 이름이라 무시", null); return
         }
-        // 2) 가까이서 또렷하게 말했는지 (멀리서 나는 소리·TV는 주변 소음과 크기 차이가 작다)
-        val snr = if (peak > 0) 20 * log10(peak / maxOf(noiseFloor, 50.0)) else 0.0
+        // 2) 가까이서 또렷하게 말했는지
+        val snr = 20 * log10(peak / maxOf(noiseFloor, 30.0))
         if (p.nearDb > 0f && snr < p.nearDb) {
             reject(kind, "$text · 멀리서 들린 소리(${snr.toInt()}dB)라 무시", null); return
         }
@@ -352,13 +334,12 @@ class ListenService : Service() {
         if (th > 0f) {
             val vecs = p.voiceVecs
             if (vecs.isEmpty()) { reject(kind, "$text · 목소리 미등록", null); return }
-            if (spk == null || spkFrames < 15) { reject(kind, "$text · 목소리 확인 불가(너무 짧음)", null); return }
-            val sims = vecs.map { Match.cosine(spk, it) }.sortedDescending()
-            score = sims.take(3).average().toFloat()
+            val v = Engine.embed(seg)
+            if (v == null) { reject(kind, "$text · 목소리 확인 불가(너무 짧음)", null); return }
+            score = vecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat()
             if (score < th) { reject(kind, "$text · 다른 목소리", score); return }
-            // 확실한 내 목소리면 배워 둔다 (처음 등록한 5개는 남기고, 최근 것 최대 10개)
-            if (p.learn && score >= th + 0.08f) {
-                val list = vecs.toMutableList(); list.add(spk)
+            if (p.learn && score >= th + 0.1f) {
+                val list = vecs.toMutableList(); list.add(v)
                 while (list.size > 15) list.removeAt(5)
                 p.voiceVecs = list
             }

@@ -154,7 +154,15 @@ class MainActivity : Activity() {
             requestPermissions(list.toTypedArray(), 1)
         }
         @JavascriptInterface fun openAccess() = runOnUiThread {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            // 가능하면 '피클 호출 - 버튼 자동 누르기' 설정 화면을 바로 연다
+            val me = android.content.ComponentName(this@MainActivity, TapService::class.java).flattenToString()
+            try {
+                if (Build.VERSION.SDK_INT < 33) throw Exception()
+                startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, me))
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         }
         @JavascriptInterface fun openOverlay() = runOnUiThread {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
