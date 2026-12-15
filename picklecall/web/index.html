@@ -160,6 +160,11 @@ details[open] summary::after{content:"접기"}
       <div><div class="say" id="say2">피클 전화줘</div><div class="d" id="act2">피클 앱의 ‘통화하기’ 자동 실행</div></div>
       <button class="ghost" data-test="1">테스트</button>
     </div>
+    <div class="cmd">
+      <div class="ic">🌙</div>
+      <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
+      <button class="ghost" id="offTest">시작</button>
+    </div>
   </section>
 
   <section class="card">
@@ -175,6 +180,18 @@ details[open] summary::after{content:"접기"}
       <input type="range" id="th" min="0" max="0.9" step="0.05">
       <div class="scale"><span>끔</span><span>느슨</span><span>엄격</span></div>
     </div>
+    <div class="row" style="display:block">
+      <div style="display:flex;justify-content:space-between"><b>가까운 목소리만</b><span class="val" id="nearV">보통</span></div>
+      <div class="d" style="margin-bottom:8px">주변 소음보다 또렷하게 큰 목소리에만 반응해요. TV·옆 사람 말소리를 걸러요.</div>
+      <input type="range" id="near" min="0" max="24" step="3">
+      <div class="scale"><span>끔</span><span>보통</span><span>바로 앞에서만</span></div>
+    </div>
+    <div class="row"><div><b>짧게 부를 때만</b><div class="d">문장 맨 앞의 ‘이름’ 또는 ‘이름 전화줘’에만 반응. 대화·TV 속 이름은 무시</div></div>
+      <label class="sw"><input type="checkbox" id="startOnly"><span></span></label></div>
+    <div class="row"><div><b>소음 제거 강하게</b><div class="d">시끄러운 곳(차 안·식당)에서 켜세요. 통화용 마이크 처리를 써요</div></div>
+      <label class="sw"><input type="checkbox" id="noiseStrong"><span></span></label></div>
+    <div class="row"><div><b>내 목소리 계속 배우기</b><div class="d">확실히 내 목소리로 부를 때마다 조금씩 더 정확해져요</div></div>
+      <label class="sw"><input type="checkbox" id="learn"><span></span></label></div>
     <div class="row" style="display:block">
       <b>전화 명령어</b><div class="d" style="margin-bottom:8px">이름 뒤에 붙여 말하는 말</div>
       <input type="text" id="callWord" maxlength="12">
@@ -198,7 +215,7 @@ details[open] summary::after{content:"접기"}
     <details>
       <summary>이 앱이 참고한 앱 5개</summary>
       <ul class="ref">
-        <li><b>Google 어시스턴트·Gemini (Voice Match)</b><span>여러 번 말해 목소리를 등록하고 내 목소리에만 반응 → <em>목소리 등록 5회</em></span></li>
+        <li><b>Google 어시스턴트·Gemini (Voice Match)</b><span>여러 번 말해 목소리를 등록하고 내 목소리에만 반응, 잠금 화면에서도 호출 → <em>목소리 등록·계속 배우기·잠금 화면 열기</em></span></li>
         <li><b>삼성 빅스비 (음성 호출)</b><span>호출어 바꾸기, 반응 민감도, 응답음 → <em>지정이름·일치 기준·띵 소리</em></span></li>
         <li><b>Google 음성 액세스 (Voice Access)</b><span>화면 버튼 이름을 말하면 대신 눌러 줌 → <em>‘통화하기’ 자동 누르기</em></span></li>
         <li><b>박수·휘파람으로 폰 찾기 앱</b><span>화면이 꺼져도 듣고 절전 옵션·테스트 버튼 제공 → <em>백그라운드 듣기·절전·테스트</em></span></li>
@@ -244,8 +261,8 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'피클',callWord:'전화줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.55,beep:true,saver:true,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
-    perms:{mic:false,notif:false,access:false,overlay:false,battery:false},log:[]};
+    threshold:.55,beep:true,saver:true,noiseStrong:false,nearDb:12,startOnly:true,learn:true,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
   window.PK = {
@@ -256,6 +273,8 @@ if (!native) {
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
     openOverlay:()=>{st.perms.overlay=true;fake({type:'refresh'})},
     openBattery:()=>{st.perms.battery=true;fake({type:'refresh'})},
+    openFullScreen:()=>{st.perms.fullscreen=true;fake({type:'refresh'})},
+    testLater:(c,sec)=>{setTimeout(()=>PK.test(c),sec*1000)},
     start:()=>{if(!st.perms.mic)return false;st.running=true;fake({type:'status'});return true},
     stop:()=>{st.running=false;fake({type:'status'})},
     enrollBegin:()=>{if(!st.perms.mic)return false;idx=0;st.enrolling=true;
@@ -285,6 +304,7 @@ function steps(){
     {ok:p.mic&&p.notif, t:'마이크·알림 허용', d:'이름을 듣고, 듣는 중임을 알림으로 표시', b:'허용', f:()=>PK.requestMic()},
     {ok:p.access, t:'버튼 자동 누르기', d:'설정 › 접근성 › 설치된 앱 › ‘피클 호출’ 켜기', b:'켜기', f:()=>PK.openAccess()},
     {ok:p.overlay, t:'다른 앱 위에 표시', d:'화면이 꺼져 있을 때도 앱을 바로 열기', b:'허용', f:()=>PK.openOverlay()},
+    {ok:p.fullscreen!==false, t:'잠금 화면에서 열기', d:'꺼진·잠긴 화면에서 부르면 화면을 켜고 띄우기 (전체 화면 알림)', b:'허용', f:()=>PK.openFullScreen()},
     {ok:p.battery, opt:true, t:'배터리 최적화 제외', d:'오래 두어도 듣기가 꺼지지 않게 (삼성: 앱 절전 예외)', b:'허용', f:()=>PK.openBattery()},
   ];
 }
@@ -317,13 +337,18 @@ function render(){
   if (document.activeElement!==$('callWord')) $('callWord').value = S.callWord;
   if (document.activeElement!==$('tapTexts')) $('tapTexts').value = S.tapTexts;
   $('beep').checked = S.beep; $('saver').checked = S.saver;
+  $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
+  const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
   const kinds={open:'열기',call:'전화',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    const sc = l.s!=null ? ` · 일치 ${Math.round(l.s*100)}%` : '';
+    const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
     return `<li><span class="dot ${l.ok?'':'no'}"></span><div><b>${kinds[l.k]||l.k}</b> ${esc(l.x)}<span style="color:var(--mute)">${sc}</span></div><span class="tm">${tm}</span></li>`;
   }).join('') : '<li class="empty">아직 기록이 없어요</li>';
+}
+function nearLabel(v){
+  $('nearV').textContent = v<=0 ? '끔' : v<=9 ? `느슨 ${v}dB` : v<=15 ? `보통 ${v}dB` : `엄격 ${v}dB`;
 }
 function thLabel(v){
   $('thV').textContent = v<=0 ? '끔 (누구 목소리든 반응)' : v<0.45 ? `느슨 ${Math.round(v*100)}%` : v<0.65 ? `보통 ${Math.round(v*100)}%` : `엄격 ${Math.round(v*100)}%`;
@@ -353,6 +378,16 @@ $('callWord').onchange = e=>save({callWord:e.target.value});
 $('tapTexts').onchange = e=>save({tapTexts:e.target.value});
 $('beep').onchange = e=>save({beep:e.target.checked});
 $('saver').onchange = e=>save({saver:e.target.checked});
+$('startOnly').onchange = e=>save({startOnly:e.target.checked});
+$('noiseStrong').onchange = e=>save({noiseStrong:e.target.checked});
+$('learn').onchange = e=>save({learn:e.target.checked});
+$('near').oninput = e=>nearLabel(+e.target.value);
+$('near').onchange = e=>save({nearDb:+e.target.value});
+$('offTest').onclick = ()=>{
+  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
+  PK.testLater(false, 10);
+  toast('지금 화면을 끄세요. 10초 뒤 화면이 켜지며 열려요');
+};
 $('clr').onclick = e=>{ e.preventDefault(); PK.clearLog(); load(); };
 
 // 창 열고 닫기

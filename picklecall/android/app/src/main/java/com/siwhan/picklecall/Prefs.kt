@@ -42,6 +42,22 @@ class Prefs(ctx: Context) {
     var saver: Boolean
         get() = sp.getBoolean("saver", true)
         set(v) = sp.edit().putBoolean("saver", v).apply()
+    /** 소음 제거 강하게 (통화용 마이크 처리 사용) */
+    var noiseStrong: Boolean
+        get() = sp.getBoolean("noiseStrong", false)
+        set(v) = sp.edit().putBoolean("noiseStrong", v).apply()
+    /** 가까운 목소리만: 주변 소음보다 이만큼(dB) 커야 반응. 0 = 끔 */
+    var nearDb: Float
+        get() = sp.getFloat("nearDb", 12f)
+        set(v) = sp.edit().putFloat("nearDb", v).apply()
+    /** 문장 맨 앞에서 짧게 부를 때만 반응 (TV·대화 속 '피클'은 무시) */
+    var startOnly: Boolean
+        get() = sp.getBoolean("startOnly", true)
+        set(v) = sp.edit().putBoolean("startOnly", v).apply()
+    /** 확실히 내 목소리로 호출됐을 때 그 목소리를 더 배워 둔다 */
+    var learn: Boolean
+        get() = sp.getBoolean("learn", true)
+        set(v) = sp.edit().putBoolean("learn", v).apply()
     var wantRunning: Boolean
         get() = sp.getBoolean("wantRunning", false)
         set(v) = sp.edit().putBoolean("wantRunning", v).apply()

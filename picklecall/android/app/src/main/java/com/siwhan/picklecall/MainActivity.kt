@@ -45,6 +45,15 @@ class MainActivity : Activity() {
         setContentView(web)
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ListenService.ui = { o -> runOnUiThread { push(o) } }
+        autoStart(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); autoStart(intent) }
+
+    /** '멈췄어요' 알림을 눌러 들어오면 바로 다시 듣기 시작 */
+    private fun autoStart(i: Intent?) {
+        if (i?.getBooleanExtra("autostart", false) == true && has(Manifest.permission.RECORD_AUDIO))
+            ListenService.send(this, ListenService.ACT_START)
     }
 
     private fun push(o: JSONObject) {
@@ -96,11 +105,15 @@ class MainActivity : Activity() {
                 .put("access", TapService.enabled(this@MainActivity))
                 .put("overlay", Settings.canDrawOverlays(this@MainActivity))
                 .put("battery", pm.isIgnoringBatteryOptimizations(packageName))
+                .put("fullscreen", Build.VERSION.SDK_INT < 34 ||
+                    getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent())
             return JSONObject()
                 .put("name", p.name).put("callWord", p.callWord).put("tapTexts", p.tapTexts)
                 .put("targetPkg", p.targetPkg).put("targetLabel", p.targetLabel)
                 .put("targetOk", p.targetPkg.isNotEmpty() && packageManager.getLaunchIntentForPackage(p.targetPkg) != null)
                 .put("threshold", p.threshold.toDouble()).put("beep", p.beep).put("saver", p.saver)
+                .put("noiseStrong", p.noiseStrong).put("nearDb", p.nearDb.toDouble())
+                .put("startOnly", p.startOnly).put("learn", p.learn)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
                 .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
@@ -120,6 +133,10 @@ class MainActivity : Activity() {
             if (o.has("threshold")) p.threshold = o.getDouble("threshold").toFloat()
             if (o.has("beep")) p.beep = o.getBoolean("beep")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
+            if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
+            if (o.has("nearDb")) p.nearDb = o.getDouble("nearDb").toFloat()
+            if (o.has("startOnly")) p.startOnly = o.getBoolean("startOnly")
+            if (o.has("learn")) p.learn = o.getBoolean("learn")
             if (o.has("targetPkg")) { p.targetPkg = o.getString("targetPkg"); p.targetLabel = o.optString("targetLabel") }
         }
 
@@ -140,6 +157,13 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun openOverlay() = runOnUiThread {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        @JavascriptInterface fun openFullScreen() = runOnUiThread {
+            try {
+                startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:$packageName")))
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
         }
         @JavascriptInterface fun openBattery() = runOnUiThread {
             try {
@@ -188,6 +212,16 @@ class MainActivity : Activity() {
         @JavascriptInterface fun test(call: Boolean) = runOnUiThread {
             p.log(if (call) "call" else "open", "테스트 버튼", null, true)
             Actions.fire(this@MainActivity, call)
+        }
+        /** 화면을 끄고 확인할 수 있게 몇 초 뒤에 실행 */
+        @JavascriptInterface fun testLater(call: Boolean, sec: Int) {
+            val wl = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "picklecall:test")
+            wl.acquire((sec + 5) * 1000L)
+            android.os.Handler(mainLooper).postDelayed({
+                p.log(if (call) "call" else "open", "꺼진 화면 테스트", null, true)
+                Actions.fire(applicationContext, call)
+            }, sec * 1000L)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
     }

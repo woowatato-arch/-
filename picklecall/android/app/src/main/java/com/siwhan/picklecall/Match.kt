@@ -7,7 +7,7 @@ import kotlin.math.sqrt
  * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
  */
 object Match {
-    data class Hit(val nameFound: Boolean, val call: Boolean)
+    data class Hit(val nameFound: Boolean, val call: Boolean, val start: Int = -1, val extra: Int = 0)
 
     private const val CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
     private const val JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
@@ -42,37 +42,47 @@ object Match {
     }
 
     /** text 안에서 key 와 가장 비슷한 구간. 반환: (유사도 0~1, 구간 끝 글자 위치) */
-    fun best(text: String, key: String): Pair<Float, Int> {
-        if (key.isEmpty() || text.isEmpty()) return 0f to -1
+    fun best(text: String, key: String): Pair<Float, Int> = bestAt(text, key).let { it.first to it.third }
+
+    /** 반환: (유사도, 시작 위치, 끝 위치) */
+    fun bestAt(text: String, key: String): Triple<Float, Int, Int> {
+        if (key.isEmpty() || text.isEmpty()) return Triple(0f, -1, -1)
         val idx = text.indexOf(key)
-        if (idx >= 0) return 1f to idx + key.length
+        if (idx >= 0) return Triple(1f, idx, idx + key.length)
         val kj = jamo(key)
-        var bestS = 0f; var bestEnd = -1
+        var bestS = 0f; var bestEnd = -1; var bestSt = -1
         for (len in maxOf(1, key.length - 1)..key.length + 1) {
             for (st in 0..text.length - len) {
                 if (st + len > text.length) break
                 val wj = jamo(text.substring(st, st + len))
                 val s = 1f - lev(wj, kj).toFloat() / maxOf(wj.length, kj.length)
-                if (s > bestS) { bestS = s; bestEnd = st + len }
+                if (s > bestS) { bestS = s; bestEnd = st + len; bestSt = st }
             }
         }
-        return bestS to bestEnd
+        return Triple(bestS, bestSt, bestEnd)
     }
 
     fun find(raw: String, name: String, nameVars: List<String>, callWord: String, callVars: List<String>): Hit {
         val t = norm(raw)
-        var nameS = 0f; var end = -1
+        var nameS = 0f; var end = -1; var start = -1
         for (k in (listOf(name) + nameVars).map(::norm).filter { it.isNotEmpty() }.distinct()) {
-            val (s, e) = best(t, k)
-            if (s > nameS) { nameS = s; end = e }
+            val (s, st, e) = bestAt(t, k)
+            if (s > nameS) { nameS = s; end = e; start = st }
         }
         // 짧은 이름일수록 조금 더 엄격하게
         val need = if (norm(name).length <= 2) 0.8f else 0.72f
         if (nameS < need) return Hit(false, false)
         val rest = if (end in 0..t.length) t.substring(end) else t
         val callKeys = (listOf(callWord, "전화", "전화줘", "전화해") + callVars).map(::norm).filter { it.isNotEmpty() }.distinct()
-        val call = callKeys.any { best(rest, it).first >= 0.75f }
-        return Hit(true, call)
+        var callEnd = -1
+        for (k in callKeys) {
+            val (s, e) = best(rest, k)
+            if (s >= 0.75f) { callEnd = maxOf(callEnd, e) }
+        }
+        val call = callEnd >= 0
+        // 이름(·전화줘) 뒤에 남은 다른 말의 글자 수: 길면 대화나 TV 소리일 가능성이 높다
+        val extra = if (call) rest.length - callEnd else rest.length
+        return Hit(true, call, start, extra)
     }
 
     /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */

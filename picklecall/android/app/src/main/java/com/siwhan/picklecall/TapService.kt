@@ -32,11 +32,18 @@ class TapService : AccessibilityService() {
             appCtx = ctx.applicationContext
             steps = texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }
             if (steps.isEmpty()) return
-            step = 0; lastTap = 0; deadline = System.currentTimeMillis() + 15000
+            step = 0; lastTap = 0; deadline = System.currentTimeMillis() + 45000
             pkg = target
             if (inst == null) {
                 done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 '${steps[0]}'을(를) 누르지 못했어요")
             } else inst?.kick()
+        }
+
+        /** 잠금 해제 뒤 앱이 열리는 순간부터 다시 15초 동안 버튼을 찾는다 */
+        fun restartClock() {
+            if (pkg == null) return
+            deadline = System.currentTimeMillis() + 15000
+            inst?.kick()
         }
 
         fun enabled(ctx: Context): Boolean {
