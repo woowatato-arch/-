@@ -17,8 +17,8 @@ class Prefs(ctx: Context) {
         get() = strList("nameVariants2")
         set(v) = putList("nameVariants2", v)
     var callWord: String
-        get() = sp.getString("callWord", "전화줘") ?: "전화줘"
-        set(v) = sp.edit().putString("callWord", v).apply()
+        get() = sp.getString("callWord2", "연락줘") ?: "연락줘"
+        set(v) = sp.edit().putString("callWord2", v).apply()
     var callVariants: List<String>
         get() = strList("callVariants2")
         set(v) = putList("callVariants2", v)
@@ -73,6 +73,20 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putFloat("tapFy", v).apply()
     val tapLearned: Boolean get() = tapId.isNotEmpty() || tapDesc.isNotEmpty() || tapFx >= 0f
     fun clearTap() { tapId = ""; tapDesc = ""; tapFx = -1f; tapFy = -1f }
+
+    /** 직접 알려 준 버튼: which = "call"(통화) 또는 "mic"(🎤 녹음) */
+    data class Btn(val id: String, val desc: String, val fx: Float, val fy: Float) {
+        val learned get() = id.isNotEmpty() || desc.isNotEmpty() || fx >= 0f
+    }
+    fun btn(which: String): Btn =
+        if (which == "mic") Btn(sp.getString("micId", "") ?: "", sp.getString("micDesc", "") ?: "",
+            sp.getFloat("micFx", -1f), sp.getFloat("micFy", -1f))
+        else Btn(tapId, tapDesc, tapFx, tapFy)
+    fun setBtn(which: String, b: Btn) {
+        if (which == "mic") sp.edit().putString("micId", b.id).putString("micDesc", b.desc)
+            .putFloat("micFx", b.fx).putFloat("micFy", b.fy).apply()
+        else { tapId = b.id; tapDesc = b.desc; tapFx = b.fx; tapFy = b.fy }
+    }
     var wantRunning: Boolean
         get() = sp.getBoolean("wantRunning", false)
         set(v) = sp.edit().putBoolean("wantRunning", v).apply()

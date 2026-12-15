@@ -94,7 +94,9 @@ object Engine {
         val lines = mutableListOf<String>()
         phrase(name)?.let { lines += "$it :3.0" }
         phrase("$name $callWord")?.let { lines += "$it :3.0" }
-        phrase(callWord)?.let { lines += "$it :1.5" }
+        phrase(callWord)?.let { lines += "$it :2.0" }
+        phrase("녹음 켜")?.let { lines += "$it :2.0" }
+        phrase("녹음 꺼")?.let { lines += "$it :2.0" }
         return lines.joinToString("/")
     }
 

@@ -115,6 +115,7 @@ class MainActivity : Activity() {
                 .put("noiseStrong", p.noiseStrong).put("nearDb", p.nearDb.toDouble())
                 .put("startOnly", p.startOnly).put("learn", p.learn)
                 .put("tapLearned", p.tapLearned).put("tapDesc", p.tapDesc)
+                .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
                 .put("ready", ListenService.ready).put("enrolling", ListenService.enrolling)
@@ -218,25 +219,25 @@ class MainActivity : Activity() {
             return JSONObject().put("voices", vecs.size).put("names", JSONArray(p.nameVariants)).toString()
         }
 
-        @JavascriptInterface fun test(call: Boolean) = runOnUiThread {
-            p.log(if (call) "call" else "open", "테스트 버튼", null, true)
-            Actions.fire(this@MainActivity, call)
+        @JavascriptInterface fun test(kind: String) = runOnUiThread {
+            p.log(kind, "테스트 버튼", null, true)
+            Actions.fire(this@MainActivity, kind)
         }
         /** 화면을 끄고 확인할 수 있게 몇 초 뒤에 실행 */
-        @JavascriptInterface fun testLater(call: Boolean, sec: Int) {
+        @JavascriptInterface fun testLater(kind: String, sec: Int) {
             val wl = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "picklecall:test")
             wl.acquire((sec + 5) * 1000L)
             android.os.Handler(mainLooper).postDelayed({
-                p.log(if (call) "call" else "open", "꺼진 화면 테스트", null, true)
-                Actions.fire(applicationContext, call)
+                p.log(kind, "꺼진 화면 테스트", null, true)
+                Actions.fire(applicationContext, kind)
             }, sec * 1000L)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
 
         /** 통화 버튼 알려주기: 피클을 열고, 사용자가 누르는 버튼을 기억 */
-        @JavascriptInterface fun teachTap(): Boolean {
-            if (!TapService.teach(this@MainActivity, p.targetPkg)) return false
+        @JavascriptInterface fun teachTap(which: String): Boolean {
+            if (!TapService.teach(this@MainActivity, p.targetPkg, which)) return false
             runOnUiThread {
                 packageManager.getLaunchIntentForPackage(p.targetPkg)?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(it)
@@ -244,7 +245,9 @@ class MainActivity : Activity() {
             }
             return true
         }
-        @JavascriptInterface fun clearTap() { p.clearTap() }
+        @JavascriptInterface fun clearTap(which: String) {
+            if (which == "mic") p.setBtn("mic", Prefs.Btn("", "", -1f, -1f)) else p.clearTap()
+        }
         /** '앱 정보' 화면: ⋮ › 제한된 설정 허용 */
         @JavascriptInterface fun openAppInfo() = runOnUiThread {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

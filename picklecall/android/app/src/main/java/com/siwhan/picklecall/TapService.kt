@@ -4,61 +4,70 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.TextView
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.TextView
 import org.json.JSONObject
 
 /**
- * '전화줘' 명령 직후에만, 고른 앱(피클) 화면에서 정해 둔 버튼 글자('통화하기')를 찾아 눌러 준다.
- * (구글 '음성 액세스'처럼 화면의 버튼 이름으로 누르는 방식)
+ * 음성 명령 직후에만, 고른 앱(피클) 화면의 버튼을 대신 눌러 준다.
+ * - which = "call": 📞 통화 버튼 ('연락줘')
+ * - which = "mic" : 🎤 음성 녹음 버튼 ('녹음 켜/꺼')
+ * 찾는 순서: 직접 알려 준 버튼 → 자동 찾기(설명 글자, 입력창 줄 오른쪽 버튼) → 설정한 버튼 글자
  */
 class TapService : AccessibilityService() {
 
     companion object {
         @Volatile private var inst: TapService? = null
         @Volatile private var pkg: String? = null
+        @Volatile private var which = "call"
+        @Volatile private var label = ""
         @Volatile private var steps: List<String> = emptyList()
         @Volatile private var step = 0
         @Volatile private var deadline = 0L
         @Volatile private var lastTap = 0L
+        @Volatile private var shownAt = 0L
         private var appCtx: Context? = null
         @Volatile private var teachPkg: String? = null
-        @Volatile private var teachUntil = 0L
-        @Volatile private var shownAt = 0L
+        @Volatile private var teachWhich = "call"
 
-        /** 다음에 사용자가 대상 앱에서 누르는 버튼을 '통화 버튼'으로 기억한다 (1분 동안) */
-        fun teach(ctx: Context, target: String): Boolean {
+        private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
+        private val MIC_KW = Regex("마이크|녹음|음성\\s*입력|받아쓰기|mic|record|dictat|speech", RegexOption.IGNORE_CASE)
+
+        /** 버튼 알려주기: 대상 앱 위에 안내 막을 띄우고, 누른 자리를 기억 */
+        fun teach(ctx: Context, target: String, w: String): Boolean {
             appCtx = ctx.applicationContext
             if (inst == null) return false
             pkg = null
-            teachPkg = target; teachUntil = System.currentTimeMillis() + 60000
-            // 피클이 뜬 뒤 화면 위에 안내 막을 띄워, 누른 자리를 기억한다
+            teachPkg = target; teachWhich = w
             inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 1800)
             return true
         }
 
-        fun arm(ctx: Context, target: String, texts: String) {
+        /** w: "call" 또는 "mic" */
+        fun arm(ctx: Context, target: String, w: String, texts: String) {
             appCtx = ctx.applicationContext
-            steps = texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }
-            if (steps.isEmpty()) return
+            which = w
+            label = if (w == "mic") "🎤 녹음 버튼" else "📞 통화 버튼"
+            steps = if (w == "mic") listOf("") else
+                texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
             step = 0; lastTap = 0; shownAt = 0; deadline = System.currentTimeMillis() + 45000
             pkg = target
-            if (inst == null) {
-                done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 '${steps[0]}'을(를) 누르지 못했어요")
-            } else inst?.kick()
+            if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
+            else inst?.kick()
         }
 
         /** 잠금 해제 뒤 앱이 열리는 순간부터 다시 15초 동안 버튼을 찾는다 */
@@ -93,24 +102,26 @@ class TapService : AccessibilityService() {
     }
 
     override fun onServiceConnected() { inst = this; appCtx = applicationContext }
-    override fun onDestroy() { if (inst === this) inst = null; super.onDestroy() }
+    override fun onDestroy() { hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
     override fun onInterrupt() {}
 
     fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        if (e == null) return
-        val tp = teachPkg
-        if (tp != null) {
-            if (System.currentTimeMillis() > teachUntil) teachPkg = null
-            else if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && e.packageName?.toString() == tp) learn(e)
-            return
-        }
+        if (e == null || teachPkg != null) return
         val target = pkg ?: return
         if (e.packageName?.toString() == target) {
             if (shownAt == 0L) shownAt = System.currentTimeMillis()
             tryTap()
         }
+    }
+
+    // ---------- 찾기·누르기 ----------
+    private fun roots(target: String): List<AccessibilityNodeInfo> {
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
+        rootInActiveWindow?.let { if (it.packageName?.toString() == target && out.none { o -> o == it }) out.add(it) }
+        return out
     }
 
     private fun screen(): Pair<Int, Int> {
@@ -122,14 +133,113 @@ class TapService : AccessibilityService() {
         return m.widthPixels to m.heightPixels
     }
 
-    /** 반투명 안내 막: 사용자가 누른 위치를 '통화 버튼'으로 저장 */
+    private fun walk(n: AccessibilityNodeInfo, depth: Int = 0, f: (AccessibilityNodeInfo) -> Unit) {
+        if (depth > 40) return
+        f(n)
+        for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1, f) }
+    }
+
+    private fun info(n: AccessibilityNodeInfo) =
+        "${n.contentDescription ?: ""} ${n.text ?: ""} ${n.viewIdResourceName ?: ""}"
+
+    /** 자동 찾기: 설명 글자로, 없으면 입력창 줄의 오른쪽 버튼들 (피클: + 입력창 🎤 📞) */
+    private fun autoFind(root: AccessibilityNodeInfo, w: String): AccessibilityNodeInfo? {
+        val clicks = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
+        var edit: Rect? = null
+        walk(root) { n ->
+            if (!n.isVisibleToUser) return@walk
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (n.className?.toString()?.contains("EditText") == true) edit = r
+            if (n.isClickable) clicks += n to r
+        }
+        val byWord = if (w == "mic") clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
+                     else clicks.firstOrNull { CALL_KW.containsMatchIn(info(it.first)) }
+        if (byWord != null) return byWord.first
+        val e = edit ?: return null
+        val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
+            .sortedByDescending { it.second.right }
+        // 맨 오른쪽 = 📞, 그 왼쪽 = 🎤
+        return if (w == "mic") row.getOrNull(1)?.first else row.firstOrNull()?.first
+    }
+
+    /** 직접 알려 준 버튼: ID → 설명 → 같은 자리 */
+    private fun learnedTap(root: AccessibilityNodeInfo, w: String, now: Long): Boolean {
+        val b = Prefs(this).btn(w)
+        if (!b.learned) return false
+        if (b.id.isNotEmpty()) root.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
+        if (b.desc.isNotEmpty()) root.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
+        if (b.fx >= 0f && shownAt > 0 && now - shownAt > 2500) {
+            val (sw, sh) = screen()
+            return tapAt(b.fx * sw, b.fy * sh)
+        }
+        return false
+    }
+
+    private fun tryTap() {
+        val target = pkg ?: return
+        val now = System.currentTimeMillis()
+        val want = steps.getOrNull(step) ?: return
+        if (now > deadline) {
+            done(false, "$label 을(를) 찾지 못했어요 · 세부 설정에서 '${if (which == "mic") "녹음" else "통화"} 버튼 알려주기'를 해 주세요")
+            return
+        }
+        if (now - lastTap < 1200) return
+        val last = step == steps.size - 1
+        val rs = roots(target)
+        if (last) {
+            // 1) 직접 알려 준 버튼
+            if (Prefs(this).btn(which).learned) {
+                for (r in rs) if (learnedTap(r, which, now)) { finish(now, "알려 준 $label 을(를) 눌렀어요"); return }
+                return
+            }
+            // 2) 자동 찾기 (앱이 다 뜨도록 2초 뒤)
+            if (shownAt > 0 && now - shownAt > 2000) {
+                for (r in rs) {
+                    val a = autoFind(r, which) ?: continue
+                    if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요"); return }
+                }
+            }
+        }
+        // 3) 버튼 글자 (여러 단계일 때 앞 단계들)
+        if (want.isEmpty()) return
+        for (r in rs) {
+            val found = r.findAccessibilityNodeInfosByText(want).filter { it.isVisibleToUser && it.className?.toString()?.contains("EditText") != true }
+            val node = found.firstOrNull { (it.text?.toString() ?: it.contentDescription?.toString())?.trim() == want } ?: continue
+            if (press(node)) {
+                lastTap = now; step++
+                if (step >= steps.size) done(true, "'${steps.joinToString(" → ")}' 자동으로 눌렀어요")
+                else deadline = now + 10000
+                return
+            }
+        }
+    }
+
+    private fun finish(now: Long, msg: String) { lastTap = now; step++; done(true, msg) }
+
+    private fun press(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null && !n.isClickable) n = n.parent
+        if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val r = Rect(); node.getBoundsInScreen(r)
+        if (r.isEmpty) return false
+        return tapAt(r.exactCenterX(), r.exactCenterY())
+    }
+
+    private fun tapAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        return dispatchGesture(GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
+    }
+
+    // ---------- 버튼 알려주기 (화면 위 안내 막) ----------
     fun showTeachOverlay() {
         if (teachPkg == null || overlay != null) return
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
+        val what = if (teachWhich == "mic") "🎤 녹음(마이크) 버튼" else "📞 통화 버튼"
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#55000000")) }
         val tip = TextView(this).apply {
-            text = "📞 통화 버튼 자리를 눌러 주세요\n(위쪽 이 글씨를 누르면 취소)"
+            text = "$what 자리를 눌러 주세요\n(이 글씨를 누르면 취소)"
             textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#E61F9D62"))
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
@@ -158,11 +268,10 @@ class TapService : AccessibilityService() {
 
     private fun saveTouch(x: Float, y: Float) {
         val target = teachPkg ?: return
+        val w = teachWhich
         hideOverlay(); teachPkg = null
-        val p = Prefs(this)
-        val (w, hh) = screen()
-        p.tapFx = x / w; p.tapFy = y / hh
-        // 그 자리에 있는 버튼의 ID·설명도 함께 기억 (화면 배치가 조금 바뀌어도 찾게)
+        val (sw, sh) = screen()
+        // 그 자리에 있는 가장 작은 버튼의 ID·설명도 함께 기억 (배치가 조금 바뀌어도 찾게)
         var best: AccessibilityNodeInfo? = null; var bestArea = Int.MAX_VALUE
         for (root in roots(target)) walk(root) { n ->
             val r = Rect(); n.getBoundsInScreen(r)
@@ -171,145 +280,15 @@ class TapService : AccessibilityService() {
                 if (a in 1 until bestArea) { best = n; bestArea = a }
             }
         }
-        p.tapId = best?.viewIdResourceName ?: ""
-        p.tapDesc = (best?.contentDescription ?: best?.text ?: "").toString().trim()
-        val name = p.tapDesc.ifEmpty { "아이콘 버튼" }
-        p.log("tap", "통화 버튼을 배웠어요: $name (화면 ${(p.tapFx * 100).toInt()}%, ${(p.tapFy * 100).toInt()}%)", null, true)
-        ListenService.emit(JSONObject().put("type", "taught").put("name", name))
-        try {
-            startActivity(android.content.Intent(this, MainActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        } catch (_: Exception) {}
-    }
-
-    private fun walk(n: AccessibilityNodeInfo, depth: Int = 0, f: (AccessibilityNodeInfo) -> Unit) {
-        if (depth > 40) return
-        f(n)
-        for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1, f) }
-    }
-
-    /**
-     * 알려 주지 않았을 때 자동으로 통화 버튼 찾기
-     * 1) 설명·ID에 '통화/전화/call/phone'이 있는 버튼
-     * 2) 메시지 입력창과 같은 줄에서 맨 오른쪽 버튼 (피클: + 입력창 🎤 📞)
-     */
-    private fun autoFind(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val clicks = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
-        var edit: Rect? = null
-        walk(root) { n ->
-            if (!n.isVisibleToUser) return@walk
-            val r = Rect(); n.getBoundsInScreen(r)
-            if (n.className?.toString()?.contains("EditText") == true) edit = r
-            if (n.isClickable) clicks += n to r
-        }
-        val kw = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
-        clicks.firstOrNull { (n, _) ->
-            kw.containsMatchIn("${n.contentDescription ?: ""} ${n.text ?: ""} ${n.viewIdResourceName ?: ""}")
-        }?.let { return it.first }
-        val e = edit ?: return null
-        return clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.left >= e.right - 10 }
-            .maxByOrNull { it.second.right }?.first
-    }
-
-    private fun learn(e: AccessibilityEvent) {
-        val src = e.source ?: return
-        hideOverlay()
         val p = Prefs(this)
-        val r = Rect(); src.getBoundsInScreen(r)
-        val (w, h) = screen()
-        p.tapId = src.viewIdResourceName ?: ""
-        p.tapDesc = (src.contentDescription ?: src.text ?: e.contentDescription ?: "").toString().trim()
-        if (!r.isEmpty && w > 0 && h > 0) { p.tapFx = r.exactCenterX() / w; p.tapFy = r.exactCenterY() / h }
-        teachPkg = null
-        val where = "화면 ${(p.tapFx * 100).toInt()}%, ${(p.tapFy * 100).toInt()}% 위치"
-        val name = p.tapDesc.ifEmpty { "아이콘 버튼" }
-        p.log("tap", "통화 버튼을 배웠어요: $name ($where)", null, true)
-        ListenService.emit(JSONObject().put("type", "taught").put("name", name))
-        // 배운 뒤 피클 호출 화면으로 돌아간다
+        val desc = (best?.contentDescription ?: best?.text ?: "").toString().trim()
+        p.setBtn(w, Prefs.Btn(best?.viewIdResourceName ?: "", desc, x / sw, y / sh))
+        val name = desc.ifEmpty { "아이콘 버튼" }
+        p.log("tap", "${if (w == "mic") "녹음" else "통화"} 버튼을 배웠어요: $name", null, true)
+        ListenService.emit(JSONObject().put("type", "taught").put("which", w).put("name", name))
         try {
-            startActivity(android.content.Intent(this, MainActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (_: Exception) {}
-    }
-
-    /** 배워 둔 버튼 찾기: 버튼 ID → 버튼 설명 → 같은 위치 톡 누르기 */
-    private fun learnedTap(root: AccessibilityNodeInfo, now: Long): Boolean {
-        val p = Prefs(this)
-        if (!p.tapLearned) return false
-        if (p.tapId.isNotEmpty()) {
-            root.findAccessibilityNodeInfosByViewId(p.tapId).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
-        }
-        if (p.tapDesc.isNotEmpty()) {
-            root.findAccessibilityNodeInfosByText(p.tapDesc).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
-        }
-        // 화면이 다 그려지도록 앱이 뜬 뒤 2.5초 기다렸다가 같은 자리를 누른다
-        if (p.tapFx >= 0f && shownAt > 0 && now - shownAt > 2500) {
-            val (w, h) = screen()
-            return tapAt(p.tapFx * w, p.tapFy * h)
-        }
-        return false
-    }
-
-    private fun tapAt(x: Float, y: Float): Boolean {
-        val path = Path().apply { moveTo(x, y) }
-        return dispatchGesture(GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
-    }
-
-    private fun roots(target: String): List<AccessibilityNodeInfo> {
-        val out = mutableListOf<AccessibilityNodeInfo>()
-        try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
-        rootInActiveWindow?.let { if (it.packageName?.toString() == target) out.add(it) }
-        return out
-    }
-
-    private fun tryTap() {
-        val target = pkg ?: return
-        val now = System.currentTimeMillis()
-        val want = steps.getOrNull(step) ?: return
-        if (now > deadline) { done(false, "'$want' 버튼을 찾지 못했어요 · 설정에서 '통화 버튼 알려주기'를 해 주세요"); return }
-        if (now - lastTap < 1200) return
-        val last = step == steps.size - 1
-        // 직접 알려 준 버튼이 있으면 마지막 단계는 그것만 누른다 (대화 글자 '통화하기'를 잘못 누르지 않게)
-        if (last && Prefs(this).tapLearned) {
-            for (root in roots(target)) {
-                if (learnedTap(root, now)) {
-                    lastTap = now; step++
-                    done(true, "배워 둔 통화 버튼을 눌렀어요"); return
-                }
-            }
-            return
-        }
-        if (last && shownAt > 0 && now - shownAt > 2000) {
-            for (root in roots(target)) {
-                val a = autoFind(root) ?: continue
-                if (press(a)) {
-                    lastTap = now; step++
-                    done(true, "통화 버튼을 자동으로 찾아 눌렀어요 (${a.contentDescription ?: "입력창 오른쪽 버튼"})"); return
-                }
-            }
-        }
-        for (root in roots(target)) {
-            val found = root.findAccessibilityNodeInfosByText(want).filter { it.isVisibleToUser }
-            val node = found.firstOrNull { (it.text?.toString() ?: it.contentDescription?.toString())?.trim() == want }
-                ?: found.firstOrNull() ?: continue
-            if (press(node)) {
-                lastTap = now
-                step++
-                if (step >= steps.size) done(true, "'${steps.joinToString(" → ")}' 자동으로 눌렀어요")
-                else deadline = now + 10000
-                return
-            }
-        }
-    }
-
-    private fun press(node: AccessibilityNodeInfo): Boolean {
-        var n: AccessibilityNodeInfo? = node
-        while (n != null && !n.isClickable) n = n.parent
-        if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-        // 눌리는 부모가 없으면 그 자리를 손가락처럼 톡 누른다
-        val r = Rect(); node.getBoundsInScreen(r)
-        if (r.isEmpty) return false
-        return tapAt(r.exactCenterX(), r.exactCenterY())
     }
 }

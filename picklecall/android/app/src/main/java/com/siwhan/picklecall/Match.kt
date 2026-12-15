@@ -7,7 +7,10 @@ import kotlin.math.sqrt
  * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
  */
 object Match {
-    data class Hit(val nameFound: Boolean, val call: Boolean, val start: Int = -1, val extra: Int = 0)
+    /** cmd: null(이름만) / "call" / "micOn" / "micOff" */
+    data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0) {
+        val call get() = cmd == "call"
+    }
 
     private const val CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
     private const val JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
@@ -71,18 +74,29 @@ object Match {
         }
         // 짧은 이름일수록 조금 더 엄격하게
         val need = if (norm(name).length <= 2) 0.8f else 0.68f
-        if (nameS < need) return Hit(false, false)
+        if (nameS < need) return Hit(false, null)
         val rest = if (end in 0..t.length) t.substring(end) else t
-        val callKeys = (listOf(callWord, "전화", "전화줘", "전화해") + callVars).map(::norm).filter { it.isNotEmpty() }.distinct()
-        var callEnd = -1
-        for (k in callKeys) {
-            val (s, e) = best(rest, k)
-            if (s >= 0.75f) { callEnd = maxOf(callEnd, e) }
+        val (cmd, cmdEnd) = command(rest, callWord, callVars)
+        // 이름(·명령) 뒤에 남은 다른 말의 글자 수: 길면 대화나 TV 소리일 가능성이 높다
+        val extra = if (cmd != null) rest.length - cmdEnd else rest.length
+        return Hit(true, cmd, start, extra)
+    }
+
+    /** 명령 찾기: 가장 비슷한 명령 하나 (녹음 켜/꺼처럼 한 글자 차이도 구별) */
+    fun command(raw: String, callWord: String, callVars: List<String>): Pair<String?, Int> {
+        val t = norm(raw)
+        if (t.isEmpty()) return null to -1
+        val keys = mutableListOf<Pair<String, String>>()
+        (listOf(callWord, "연락줘", "연락해", "연락해줘", "연락", "전화줘", "전화해", "전화") + callVars)
+            .forEach { keys += "call" to norm(it) }
+        listOf("녹음켜", "녹음켜줘", "녹음시작", "녹음해", "녹음해줘", "녹음켜기").forEach { keys += "micOn" to it }
+        listOf("녹음꺼", "녹음꺼줘", "녹음중지", "녹음멈춰", "녹음끝", "녹음그만", "녹음끄기", "녹음종료").forEach { keys += "micOff" to it }
+        var bestK: String? = null; var bestS = 0f; var bestE = -1
+        for ((k, key) in keys.filter { it.second.isNotEmpty() }) {
+            val (sc, e) = best(t, key)
+            if (sc > bestS + 0.001f) { bestS = sc; bestK = k; bestE = e }
         }
-        val call = callEnd >= 0
-        // 이름(·전화줘) 뒤에 남은 다른 말의 글자 수: 길면 대화나 TV 소리일 가능성이 높다
-        val extra = if (call) rest.length - callEnd else rest.length
-        return Hit(true, call, start, extra)
+        return if (bestS >= 0.75f) bestK to bestE else null to -1
     }
 
     /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */

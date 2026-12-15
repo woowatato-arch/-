@@ -39,6 +39,8 @@ class ListenService : Service() {
         @Volatile var enrolling = false
         @Volatile var pausedUntil = 0L
         @Volatile var lastHeard = ""
+        /** 이름만 불렀을 때 이어서 명령을 기다리는 시간 */
+        @Volatile var commandUntil = 0L
         val enrollSamples = mutableListOf<Pair<String, FloatArray?>>()
 
         /** 화면(WebView)으로 소식을 보내는 통로 */
@@ -315,10 +317,24 @@ class ListenService : Service() {
         val text = Engine.recognize(seg, hot)
         if (text.isEmpty()) return
         lastHeard = text
+        val now = System.currentTimeMillis()
+
+        // 두 단계 호출: 이름을 부른 뒤 5초 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
+        if (now < commandUntil) {
+            val (cmd, _) = Match.command(text, p.callWord, p.callVariants)
+            if (cmd != null) {
+                emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
+                commandUntil = 0
+                if (!voiceOk(seg, cmd, text, relaxed = true)) return
+                act(cmd, text)
+                return
+            }
+        }
+
         val hit = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
         emit(JSONObject().put("type", "heard").put("text", text).put("hit", hit.nameFound))
         if (!hit.nameFound) return
-        val kind = if (hit.call) "call" else "open"
+        val kind = hit.cmd ?: "open"
 
         // 1) 문장 맨 앞에서 짧게 불렀는지 (TV·남의 대화 속 이름은 무시)
         if (p.startOnly && (hit.start > 2 || hit.extra > 4)) {
@@ -329,26 +345,44 @@ class ListenService : Service() {
         if (p.nearDb > 0f && snr < p.nearDb) {
             reject(kind, "$text · 멀리서 들린 소리(${snr.toInt()}dB)라 무시", null); return
         }
-        // 3) 내 목소리인지 (등록한 목소리 중 가장 비슷한 3개의 평균)
-        val th = p.threshold
-        var score: Float? = null
-        if (th > 0f) {
-            val vecs = p.voiceVecs
-            if (vecs.isEmpty()) { reject(kind, "$text · 목소리 미등록", null); return }
-            val v = Engine.embed(seg)
-            if (v == null) { reject(kind, "$text · 목소리 확인 불가(너무 짧음)", null); return }
-            score = vecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat()
-            if (score < th) { reject(kind, "$text · 다른 목소리", score); return }
-            if (p.learn && score >= th + 0.1f) {
-                val list = vecs.toMutableList(); list.add(v)
-                while (list.size > 15) list.removeAt(5)
-                p.voiceVecs = list
-            }
+        // 3) 내 목소리인지
+        if (!voiceOk(seg, kind, text, relaxed = false)) return
+        act(kind, text)
+        // 이름만 불렀으면 '띵' 뒤 5초 동안 명령을 기다린다
+        if (hit.cmd == null) {
+            commandUntil = System.currentTimeMillis() + 6000
+            emit(JSONObject().put("type", "cmdmode"))
         }
-        p.log(kind, text, score, true)
+    }
+
+    private var lastScore: Float? = null
+
+    /** 등록한 목소리 중 가장 비슷한 3개의 평균으로 내 목소리인지 확인 */
+    private fun voiceOk(seg: FloatArray, kind: String, text: String, relaxed: Boolean): Boolean {
+        lastScore = null
+        if (p.threshold <= 0f) return true
+        val th = p.threshold - if (relaxed) 0.1f else 0f
+        val vecs = p.voiceVecs
+        if (vecs.isEmpty()) { reject(kind, "$text · 목소리 미등록", null); return false }
+        val v = Engine.embed(seg)
+        if (v == null) { reject(kind, "$text · 목소리 확인 불가(너무 짧음)", null); return false }
+        val score = vecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat()
+        lastScore = score
+        if (score < th) { reject(kind, "$text · 다른 목소리", score); return false }
+        if (!relaxed && p.learn && score >= th + 0.1f) {
+            val list = vecs.toMutableList(); list.add(v)
+            while (list.size > 15) list.removeAt(5)
+            p.voiceVecs = list
+        }
+        return true
+    }
+
+    private fun act(kind: String, text: String) {
+        p.log(kind, text, lastScore, true)
         emit(JSONObject().put("type", "log"))
-        pausedUntil = System.currentTimeMillis() + if (hit.call) 8000 else 4000
-        Actions.fire(this, hit.call)
+        // 피클 통화와 겹치지 않게 잠시 쉬고, 이름만 부른 뒤에는 바로 다시 듣는다
+        pausedUntil = System.currentTimeMillis() + when (kind) { "call" -> 8000L; "open" -> 600L; else -> 1500L }
+        Actions.fire(this, kind)
     }
 
     private fun reject(kind: String, why: String, score: Float?) {

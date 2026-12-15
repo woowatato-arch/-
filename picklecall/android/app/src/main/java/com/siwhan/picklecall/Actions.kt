@@ -16,7 +16,9 @@ import org.json.JSONObject
 object Actions {
     const val NOTI_ID = 7
 
-    fun fire(ctx: Context, call: Boolean) {
+    /** kind: "open"(앱 열기) / "call"(📞) / "micOn"·"micOff"(🎤) */
+    fun fire(ctx: Context, kind: String) {
+        val call = kind == "call"
         val p = Prefs(ctx)
         if (p.beep) feedback(ctx)
         if (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null) {
@@ -24,7 +26,10 @@ object Actions {
             ListenService.emit(JSONObject().put("type", "log"))
             return
         }
-        if (call) TapService.arm(ctx, p.targetPkg, p.tapTexts)
+        when (kind) {
+            "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts)
+            "micOn", "micOff" -> TapService.arm(ctx, p.targetPkg, "mic", "")
+        }
 
         // 꺼진 화면도 잠깐 켠다
         try {
@@ -36,13 +41,14 @@ object Actions {
 
         val wake = Intent(ctx, WakeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra("call", call)
+            .putExtra("call", kind != "open")
         // 보조 통로: 바로 열지 못하는 기기에서는 알림(전체 화면)으로 연다
         val pi = PendingIntent.getActivity(ctx, 3, wake,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, "alert")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(if (call) "${p.targetLabel.ifEmpty { "앱" }} 통화하기" else "${p.targetLabel.ifEmpty { "앱" }} 열기")
+            .setContentTitle("${p.targetLabel.ifEmpty { "앱" }} " + when (kind) {
+                "call" -> "통화하기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"; else -> "열기" })
             .setContentText("눌러서 열기")
             .setCategory(Notification.CATEGORY_CALL)
             .setContentIntent(pi)

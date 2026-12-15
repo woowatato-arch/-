@@ -153,13 +153,19 @@ details[open] summary::after{content:"접기"}
     <div class="cmd">
       <div class="ic">📱</div>
       <div><div class="say" id="say1">피클</div><div class="d" id="act1">피클 앱 열기</div></div>
-      <button class="ghost" data-test="0">테스트</button>
+      <button class="ghost" data-test="open">테스트</button>
     </div>
     <div class="cmd">
       <div class="ic">📞</div>
-      <div><div class="say" id="say2">피클 전화줘</div><div class="d" id="act2">피클 앱의 ‘통화하기’ 자동 실행</div></div>
-      <button class="ghost" data-test="1">테스트</button>
+      <div><div class="say" id="say2">피클 연락줘</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
+      <button class="ghost" data-test="call">테스트</button>
     </div>
+    <div class="cmd">
+      <div class="ic">🎤</div>
+      <div><div class="say" id="say3">피클 녹음 켜</div><div class="d" id="act3">피클 앱의 🎤 음성 녹음 켜기 · ‘녹음 꺼’로 끄기</div></div>
+      <div style="margin-left:auto;display:flex;gap:6px;flex:none"><button class="ghost" style="margin:0" data-test="micOn">켜기</button><button class="ghost" style="margin:0" data-test="micOff">끄기</button></div>
+    </div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵’ 소리 뒤 5초 동안 <b>연락줘 · 녹음 켜 · 녹음 꺼</b>를 바로 말할 수 있어요.</div>
     <div class="cmd">
       <div class="ic">🌙</div>
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
@@ -186,14 +192,14 @@ details[open] summary::after{content:"접기"}
       <input type="range" id="near" min="0" max="24" step="3">
       <div class="scale"><span>끔</span><span>보통</span><span>바로 앞에서만</span></div>
     </div>
-    <div class="row"><div><b>짧게 부를 때만</b><div class="d">문장 맨 앞의 ‘이름’ 또는 ‘이름 전화줘’에만 반응. 대화·TV 속 이름은 무시</div></div>
+    <div class="row"><div><b>짧게 부를 때만</b><div class="d">문장 맨 앞의 ‘이름’ 또는 ‘이름 + 명령’에만 반응. 대화·TV 속 이름은 무시</div></div>
       <label class="sw"><input type="checkbox" id="startOnly"><span></span></label></div>
     <div class="row"><div><b>소음 제거 강하게</b><div class="d">시끄러운 곳(차 안·식당)에서 켜세요. 통화용 마이크 처리를 써요</div></div>
       <label class="sw"><input type="checkbox" id="noiseStrong"><span></span></label></div>
     <div class="row"><div><b>내 목소리 계속 배우기</b><div class="d">확실히 내 목소리로 부를 때마다 조금씩 더 정확해져요</div></div>
       <label class="sw"><input type="checkbox" id="learn"><span></span></label></div>
     <div class="row" style="display:block">
-      <b>전화 명령어</b><div class="d" style="margin-bottom:8px">이름 뒤에 붙여 말하는 말</div>
+      <b>연락 명령어</b><div class="d" style="margin-bottom:8px">이름 뒤에 붙여 말하는 말</div>
       <input type="text" id="callWord" maxlength="12">
     </div>
     <div class="row" style="display:block">
@@ -202,6 +208,8 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="row"><div><b>통화 버튼 알려주기</b><div class="d" id="teachD">안 알려 줘도 입력창 옆 📞를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요</div></div>
       <button class="pri" id="teachBtn">알려주기</button></div>
+    <div class="row"><div><b>녹음 버튼 알려주기</b><div class="d" id="teachMicD">안 알려 줘도 📞 왼쪽 🎤를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요</div></div>
+      <button class="pri" id="teachMicBtn">알려주기</button></div>
     <div class="row"><div><b>응답음·진동</b><div class="d">알아들으면 ‘띵’ 하고 알려줘요</div></div>
       <label class="sw"><input type="checkbox" id="beep"><span></span></label></div>
     <div class="row"><div><b>절전 듣기</b><div class="d">조용할 때는 인식을 쉬어 배터리를 아껴요</div></div>
@@ -276,8 +284,8 @@ details[open] summary::after{content:"접기"}
 const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
-  const st = {name:'피클',callWord:'전화줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+  const st = {name:'피클',callWord:'연락줘',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
+    threshold:.4,beep:true,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -289,11 +297,11 @@ if (!native) {
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
     openOverlay:()=>{st.perms.overlay=true;fake({type:'refresh'})},
     openBattery:()=>{st.perms.battery=true;fake({type:'refresh'})},
-    teachTap:()=>{setTimeout(()=>{st.tapLearned=true;fake({type:'taught',name:'아이콘 버튼'})},1500);return true},
-    clearTap:()=>{st.tapLearned=false},
+    teachTap:(w)=>{setTimeout(()=>{if(w==='mic')st.micLearned=true;else st.tapLearned=true;fake({type:'taught',which:w,name:'아이콘 버튼'})},1500);return true},
+    clearTap:(w)=>{if(w==='mic')st.micLearned=false;else st.tapLearned=false},
     openAppInfo:()=>{},
     openFullScreen:()=>{st.perms.fullscreen=true;fake({type:'refresh'})},
-    testLater:(c,sec)=>{setTimeout(()=>PK.test(c),sec*1000)},
+    testLater:(k,sec)=>{setTimeout(()=>PK.test(k),sec*1000)},
     start:()=>{if(!st.perms.mic)return false;st.running=true;fake({type:'status'});return true},
     stop:()=>{st.running=false;fake({type:'status'})},
     enrollBegin:()=>{if(!st.perms.mic)return false;idx=0;st.enrolling=true;
@@ -301,7 +309,7 @@ if (!native) {
         const call=PLAN[k]==='call'; fake({type:'enroll',idx:idx++,text:call?st.name+' 전화 줘':st.name,spk:true})},1600);return true},
     enrollCancel:()=>{clearInterval(timer);st.enrolling=false},
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
-    test:(c)=>{st.log.unshift({t:Date.now(),k:c?'call':'open',x:'테스트 버튼',ok:true});fake({type:'log'});toast(c?'통화하기를 실행했어요 (미리보기)':'앱을 열었어요 (미리보기)')},
+    test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
     clearLog:()=>{st.log=[]}
   };
 }
@@ -340,9 +348,14 @@ function render(){
   $('mainBtn').className = 'big' + (on?' stop':'');
   $('say1').textContent = S.name;
   $('say2').textContent = `${S.name} ${S.callWord}`;
+  $('say3').textContent = `${S.name} 녹음 켜`;
   const lab = S.targetLabel || '선택한 앱';
   $('act1').textContent = `${lab} 앱 열기`;
-  $('act2').textContent = `${lab} 앱의 ‘${S.tapTexts.split(',')[0].trim()}’ 자동 실행`;
+  $('act2').textContent = `${lab} 앱의 📞 통화 자동 실행`;
+  $('act3').textContent = `${lab} 앱의 🎤 음성 녹음 켜기 · ‘녹음 꺼’로 끄기`;
+  $('teachMicD').textContent = S.micLearned ? `배운 버튼: ${S.micDesc||'아이콘 버튼'} · ‘녹음 켜/꺼’ 때 이 버튼을 눌러요` : '안 알려 줘도 📞 왼쪽 🎤를 자동으로 찾아요. 잘 안 되면 직접 알려 주세요';
+  $('teachMicBtn').textContent = S.micLearned ? '다시' : '알려주기';
+  $('teachMicBtn').className = S.micLearned ? 'ghost' : 'pri';
 
   const st = steps(); stepFns = st.map(s=>s.f);
   const need = st.filter(s=>!s.opt);
@@ -362,7 +375,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={open:'열기',call:'전화',tap:'버튼',error:'오류'};
+  const kinds={open:'열기',call:'연락',micOn:'녹음 켜기',micOff:'녹음 끄기',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
@@ -389,8 +402,8 @@ document.addEventListener('click', e=>{
   const s = e.target.closest('[data-step]'); if (s) stepFns[+s.dataset.step]();
   const t = e.target.closest('[data-test]'); if (t) {
     if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
-    if (t.dataset.test==='1' && !S.perms.access) toast('‘버튼 자동 누르기’를 켜야 통화하기가 눌려요');
-    PK.test(t.dataset.test==='1');
+    if (t.dataset.test!=='open' && !S.perms.access) toast('‘버튼 자동 누르기’를 켜야 버튼이 눌려요');
+    PK.test(t.dataset.test);
   }
   if (e.target.closest('[data-close]')) closeSheets();
 });
@@ -410,12 +423,18 @@ $('accInfo').onclick = ()=>{ closeSheets(); PK.openAppInfo(); };
 $('teachBtn').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
-  if (PK.teachTap()) toast(`${S.targetLabel} 화면에 안내가 뜨면 📞 자리를 눌러 주세요`);
+  if (PK.teachTap('call')) toast(`${S.targetLabel} 화면에 안내가 뜨면 📞 자리를 눌러 주세요`);
+  else toast('‘버튼 자동 누르기’가 꺼져 있어요');
+};
+$('teachMicBtn').onclick = ()=>{
+  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
+  if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
+  if (PK.teachTap('mic')) toast(`${S.targetLabel} 화면에 안내가 뜨면 🎤 자리를 눌러 주세요`);
   else toast('‘버튼 자동 누르기’가 꺼져 있어요');
 };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
-  PK.testLater(false, 10);
+  PK.testLater('open', 10);
   toast('지금 화면을 끄세요. 10초 뒤 화면이 켜지며 열려요');
 };
 $('clr').onclick = e=>{ e.preventDefault(); PK.clearLog(); load(); };
@@ -497,7 +516,8 @@ window.onNative = (o)=>{
     return;
   }
   if (o.type==='error') toast(o.msg);
-  if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
+  if (o.type==='taught') toast(o.which==='mic' ? `녹음 버튼을 배웠어요! ‘${S.name} 녹음 켜’ 해 보세요` : `통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
+  if (o.type==='cmdmode') { toast(`명령을 말씀하세요: ${S.callWord} · 녹음 켜 · 녹음 꺼`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }
   load();
