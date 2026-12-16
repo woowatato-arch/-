@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161B">
+<title>폰 정리 도우미</title>
+<meta name="claude:search" content="삼성 갤럭시용 핸드폰 정리·보안 점검 앱 화면. 건강 점수, 저장공간 분석, 불필요 파일·중복 파일 정리, 안 쓰는 앱 관리, 보안 점검 목록을 노랑·검정 카드형 디자인으로 보여 줍니다. 폰 클리너, 저장공간 정리 앱과 비슷합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#F3F4F6; --card:#FFFFFF; --ink:#14161B; --ink2:#4B5160; --ink3:#8A90A0; --line:#E6E8EC;
+  --brand:#FFC629; --brandInk:#14161B; --brandSoft:#FFF6D6;
+  --ok:#12A150; --okSoft:#E5F6EC; --warn:#E07B00; --warnSoft:#FFF1DE; --bad:#E5484D; --badSoft:#FDECEC;
+  --blue:#2F6FEB; --blueSoft:#E8F0FE;
+  --c1:#2F6FEB; --c2:#8B5CF6; --c3:#12A150; --c4:#E07B00; --c5:#9AA1AE;
+  --r:18px; --shadow:0 1px 2px rgba(20,22,27,.04),0 4px 16px rgba(20,22,27,.05);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0E0F12; --card:#1A1C21; --ink:#F2F3F5; --ink2:#B7BCC7; --ink3:#7D8391; --line:#2A2D34;
+  --brandSoft:#3A3112; --okSoft:#12301F; --warnSoft:#3A2810; --badSoft:#3A1719; --blueSoft:#15233F;
+  --c5:#5D6370; --shadow:none;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:16px;letter-spacing:-.01em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:96px}
+/* 상단 */
+.top{position:sticky;top:0;z-index:5;background:#14161B;color:#fff;padding:14px 20px 16px;padding-top:calc(14px + env(safe-area-inset-top))}
+.top .row{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center}
+.top h1{font-size:18px;font-weight:800;margin:0}
+.top .sub{font-size:12px;color:#9DA3B0;margin-left:auto}
+.demo{margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:var(--blueSoft);color:var(--blue);font-size:13px;line-height:1.45}
+section.view{display:none;padding:4px 16px 0}
+section.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-top:12px;box-shadow:var(--shadow)}
+.h2{font-size:15px;font-weight:700;margin:22px 4px 2px;color:var(--ink2)}
+.muted{color:var(--ink3);font-size:13px;line-height:1.5}
+/* 점수 */
+.hero{display:flex;gap:18px;align-items:center}
+.ring{position:relative;width:128px;height:128px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring b{font-size:38px;font-weight:800;line-height:1;display:block}
+.ring small{font-size:12px;color:var(--ink3);display:block;margin-top:4px}
+.grade{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
+.hero h3{margin:8px 0 4px;font-size:19px;line-height:1.3}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:14px;font-weight:700;font-size:16px;transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--brand);color:var(--brandInk)}
+.btn.dark{background:var(--ink);color:var(--card)}
+.btn.ghost{background:var(--bg);color:var(--ink)}
+.btn.sm{width:auto;padding:9px 14px;font-size:14px;border-radius:11px}
+.btn[disabled]{opacity:.45}
+/* 저장공간 막대 */
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line);margin:14px 0 12px}
+.bar i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:7px;color:var(--ink2)}
+.legend em{font-style:normal;margin-left:auto;color:var(--ink);font-weight:600}
+.dot{width:9px;height:9px;border-radius:3px;flex:none}
+.big{font-size:26px;font-weight:800}
+/* 요약 타일 */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tile{background:var(--card);border-radius:16px;padding:14px 12px;box-shadow:var(--shadow);text-align:left}
+.tile b{display:block;font-size:20px;font-weight:800;margin-top:6px}
+.tile span{font-size:12px;color:var(--ink3)}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+/* 리스트 */
+.item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .t{flex:1;min-width:0}
+.item .t b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t span{font-size:12.5px;color:var(--ink3);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .v{font-weight:700;font-size:14px;white-space:nowrap}
+.chk{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);flex:none;display:grid;place-items:center;transition:.15s}
+.chk.on{background:var(--ink);border-color:var(--ink)}
+.chk.on::after{content:"";width:6px;height:11px;border:solid var(--card);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.group{cursor:pointer}
+.caret{transition:transform .2s;color:var(--ink3)}
+.open .caret{transform:rotate(90deg)}
+.sub-list{display:none;padding:0 0 6px 36px}
+.open + .sub-list{display:block}
+.sub-list .item{padding:10px 0}
+.sub-list .item .t b{font-size:13.5px;font-weight:500}
+.tag{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:var(--okSoft);color:var(--ok)} .tag.warn{background:var(--warnSoft);color:var(--warn)} .tag.bad{background:var(--badSoft);color:var(--bad)} .tag.info{background:var(--blueSoft);color:var(--blue)}
+.appicon{width:40px;height:40px;border-radius:11px;flex:none;background:var(--bg);object-fit:cover;display:grid;place-items:center;font-weight:800;color:var(--ink3)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.chip{flex:none;padding:8px 14px;border-radius:99px;background:var(--card);font-size:14px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow)}
+.chip.on{background:var(--ink);color:var(--card)}
+.acts{display:flex;gap:6px}
+.notice{display:flex;gap:12px;align-items:flex-start;background:var(--brandSoft);border-radius:var(--r);padding:16px;margin-top:12px}
+.notice > div > b{display:block;margin-bottom:3px}
+.item .t span.tag{display:inline-block;margin-top:0;vertical-align:2px}
+.item .t span.tag.ok{color:var(--ok)} .item .t span.tag.warn{color:var(--warn)} .item .t span.tag.bad{color:var(--bad)}
+.btn.card{background:var(--card);box-shadow:var(--shadow)}
+.notice .btn{margin-top:10px}
+/* 하단 */
+.sticky{position:fixed;left:0;right:0;bottom:72px;z-index:6;padding:0 16px;pointer-events:none}
+.sticky .btn{max-width:448px;margin:0 auto;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav .in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{padding:9px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--ink3)}
+nav button.on{color:var(--ink)}
+nav button.on svg{stroke:var(--ink)}
+nav svg{width:24px;height:24px;stroke:var(--ink3);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* 시트 */
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.dim.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{margin:0 0 8px;font-size:20px}
+.sheet .btns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.kv:first-of-type{border-top:0}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:.25s;pointer-events:none;max-width:90%}
+.toast.on{opacity:1}
+.spin{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:26px 10px;color:var(--ink3);font-size:14px}
+.hist .item .v{color:var(--ok)}
+.foot{font-size:12px;color:var(--ink3);text-align:center;padding:24px 0 8px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="row">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14161B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+      <h1>폰 정리 도우미</h1>
+      <span class="sub" id="model"></span>
+    </div>
+  </header>
+  <div id="demoBox"></div>
+
+  <!-- 홈 -->
+  <section class="view on" id="v-home">
+    <div class="card">
+      <div class="hero">
+        <div class="ring">
+          <svg width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="var(--line)" stroke-width="12" fill="none"/><circle id="ringArc" cx="64" cy="64" r="54" stroke="var(--brand)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="339.3" style="transition:stroke-dashoffset 1s ease"/></svg>
+          <div class="num"><div><b id="score">–</b><small>건강 점수</small></div></div>
+        </div>
+        <div>
+          <span class="grade" id="grade" style="background:var(--bg);color:var(--ink3)">점검 전</span>
+          <h3 id="heroMsg">한 번의 점검으로<br>정리할 곳을 찾아요</h3>
+          <div class="muted" id="lastScan">아직 점검하지 않았어요</div>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button class="btn pri" id="scanBtn" onclick="fullScan()">빠른 점검 시작</button></div>
+    </div>
+
+    <div id="permBox"></div>
+
+    <div class="tiles">
+      <button class="tile" onclick="go('clean')"><div class="ico" style="background:var(--brandSoft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B88700" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div><b id="tJunk">–</b><span>정리 가능</span></button>
+      <button class="tile" onclick="go('apps');setFilter('unused')"><div class="ico" style="background:var(--blueSoft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div><b id="tApps">–</b><span>안 쓰는 앱</span></button>
+      <button class="tile" onclick="go('sec')"><div class="ico" style="background:var(--badSoft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M12 9v4M12 16h.01"/></svg></div><b id="tSec">–</b><span>보안 주의</span></button>
+    </div>
+
+    <div class="h2">저장공간</div>
+    <div class="card">
+      <div style="display:flex;align-items:baseline;gap:8px"><span class="big" id="usedTxt">–</span><span class="muted" id="totalTxt"></span></div>
+      <div class="bar" id="bar"></div>
+      <div class="legend" id="legend"></div>
+      <div style="margin-top:14px" class="acts"><button class="btn ghost sm" onclick="openSet('storage')">휴대전화 저장공간 설정</button><button class="btn ghost sm" onclick="openSet('devicecare')">디바이스 케어</button></div>
+    </div>
+
+    <div class="h2">정리 리포트 (최근 30일)</div>
+    <div class="card hist">
+      <div style="display:flex;align-items:baseline;gap:8px"><span class="big" id="histSum">0 B</span><span class="muted">확보한 공간</span></div>
+      <div id="histList" style="margin-top:6px"></div>
+    </div>
+    <div class="foot">삭제는 매번 확인 후 진행하고, 보안 설정은 직접 바꾸지 않고<br>설정 화면만 열어 드려요.</div>
+  </section>
+
+  <!-- 정리 -->
+  <section class="view" id="v-clean">
+    <div id="cleanBody"><div class="card empty">먼저 홈에서 <b>빠른 점검</b>을 눌러 주세요.</div></div>
+    <div style="height:70px"></div>
+  </section>
+
+  <!-- 앱 -->
+  <section class="view" id="v-apps">
+    <div class="chips" id="chips"></div>
+    <div class="card" id="appList"><div class="empty">점검 후 앱 목록이 나와요.</div></div>
+    <div class="muted" style="padding:12px 6px">캐시 삭제·강제 중지는 안드로이드 정책상 각 앱의 <b>앱 정보</b> 화면에서 직접 눌러야 해요. 버튼을 누르면 그 화면으로 바로 이동합니다.</div>
+  </section>
+
+  <!-- 보안 -->
+  <section class="view" id="v-sec">
+    <div id="secBody"><div class="card empty">점검 후 보안 상태가 나와요.</div></div>
+  </section>
+</div>
+
+<div class="sticky" id="sticky" style="display:none"><button class="btn dark" id="cleanBtn" onclick="askClean()">정리하기</button></div>
+
+<nav><div class="in">
+  <button class="on" data-v="home" onclick="go('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
+  <button data-v="clean" onclick="go('clean')"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>정리</button>
+  <button data-v="apps" onclick="go('apps')"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>앱 관리</button>
+  <button data-v="sec" onclick="go('sec')"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>보안</button>
+</div></nav>
+
+<div class="dim" id="dim" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 기본 ===== */
+const N = window.Clean || null;          // 안드로이드 앱의 네이티브 기능
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+const S = {info:null, files:null, apps:null, sec:null, sel:new Set(), filter:'unused', busy:0, scannedAt:0};
+const store = {
+  get(k,d){try{const v=localStorage.getItem('pc_'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('pc_'+k,JSON.stringify(v))}catch(e){}}
+};
+function fmt(b){if(!b||b<0)return '0 B';const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return (i>=3?b.toFixed(1):Math.round(b))+' '+u[i]}
+function ago(t){if(!t)return '사용 기록 없음';const d=Math.floor((Date.now()-t)/DAY);return d<=0?'오늘 사용':d+'일 전 사용'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function go(v){document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('sticky').style.display=(v==='clean'&&S.files)?'block':'none';window.scrollTo(0,0)}
+function openSet(name,pkg){if(N){N.open(name,pkg||'')}else toast('안드로이드 앱에서 설정 화면이 열려요')}
+
+/* ===== 네이티브 연결 ===== */
+const waiters = {};
+window.onNative = function(kind, json){
+  let d; try{d=JSON.parse(json)}catch(e){d={}}
+  if(kind==='resume'){if(S.busy)return;refreshInfo(); if(S.apps) loadApps(); if(S.sec) loadSec(); return}
+  const w = waiters[kind]; delete waiters[kind]; if(w) w(d);
+};
+function ask(kind, fn, ...args){
+  return new Promise(res=>{
+    waiters[kind]=res;
+    if(N){ try{ N[fn](...args) }catch(e){ delete waiters[kind]; res({error:String(e)}) } }
+    else setTimeout(()=>window.onNative(kind, JSON.stringify(DEMO[kind]?DEMO[kind](...args):{})), 700+Math.random()*600);
+  });
+}
+
+/* ===== 미리보기용 예시 데이터 (브라우저에서만) ===== */
+const GB=1073741824, MB=1048576;
+const DEMO = {
+  info:()=>({model:'Galaxy (미리보기)',release:'14',sdk:34,total:256*GB,free:41*GB,perms:{usage:true,allFiles:true},cats:{images:38*GB,videos:61*GB,audio:3*GB,apps:72*GB,other:41*GB},ramTotal:8*GB,ramAvail:3.1*GB}),
+  files:()=>({
+    apks:[{path:'/Download/KakaoTalk_10.5.apk',size:212*MB,installed:true},{path:'/Download/onnuri.apk',size:9*MB,installed:true},{path:'/Download/old_game_v1.apk',size:640*MB,installed:false}],
+    thumbs:[{path:'/DCIM/.thumbnails',size:1.3*GB}],
+    temp:[{path:'/Android/media/com.app/cache.tmp',size:85*MB},{path:'/Documents/log_2025.log',size:12*MB}],
+    empty:[{path:'/Pictures/새 폴더',size:0},{path:'/Download/temp',size:0},{path:'/Movies/edit',size:0}],
+    large:[{path:'/DCIM/Camera/20251003_가족여행.mp4',size:3.4*GB,mod:Date.now()-200*DAY},{path:'/Movies/녹화_0412.mp4',size:1.9*GB,mod:Date.now()-240*DAY},{path:'/Download/manual_scan.pdf',size:420*MB,mod:Date.now()-400*DAY}],
+    dups:[[{path:'/DCIM/Camera/IMG_2031.jpg',size:6.2*MB,mod:Date.now()-50*DAY},{path:'/Pictures/KakaoTalk/IMG_2031.jpg',size:6.2*MB,mod:Date.now()-49*DAY}],[{path:'/Download/견적서.pdf',size:2.1*MB,mod:Date.now()-90*DAY},{path:'/Download/견적서(1).pdf',size:2.1*MB,mod:Date.now()-90*DAY},{path:'/Documents/견적서.pdf',size:2.1*MB,mod:Date.now()-80*DAY}]],
+    oldDl:[{path:'/Download/2024_연말정산.zip',size:180*MB,mod:Date.now()-330*DAY},{path:'/Download/설치파일.exe',size:95*MB,mod:Date.now()-210*DAY}],
+    shots:[{path:'/DCIM/Screenshots/Screenshot_20250102.jpg',size:1.1*MB,mod:Date.now()-340*DAY},{path:'/DCIM/Screenshots/Screenshot_20250311.jpg',size:0.9*MB,mod:Date.now()-280*DAY}]
+  }),
+  apps:()=>({apps:[
+    {pkg:'com.game.puzzle',label:'퍼즐 월드',appB:1.2*GB,dataB:800*MB,cacheB:420*MB,lastUsed:Date.now()-92*DAY,source:'play'},
+    {pkg:'com.shop.mall',label:'쇼핑몰 앱',appB:180*MB,dataB:90*MB,cacheB:610*MB,lastUsed:Date.now()-45*DAY,source:'play'},
+    {pkg:'com.kakao.talk',label:'카카오톡',appB:420*MB,dataB:6.8*GB,cacheB:1.1*GB,lastUsed:Date.now(),source:'play'},
+    {pkg:'com.youtube',label:'YouTube',appB:300*MB,dataB:200*MB,cacheB:950*MB,lastUsed:Date.now()-DAY,source:'play'},
+    {pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기',appB:9*MB,dataB:2*MB,cacheB:4*MB,lastUsed:Date.now()-3*DAY,source:'unknown'},
+    {pkg:'com.tour.guide',label:'여행 가이드',appB:96*MB,dataB:30*MB,cacheB:60*MB,lastUsed:0,source:'galaxy'}
+  ]}),
+  security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기'}],access:[{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
+  deleted:(json)=>{const p=JSON.parse(json);let f=0;p.forEach(x=>{f+=sizeOf(x)});return {count:p.length,freed:f,failed:0,trashed:0}}
+};
+function sizeOf(path){const all=allFileItems();const it=all.find(x=>x.path===path);return it?it.size:0}
+
+/* ===== 점검 ===== */
+async function refreshInfo(){S.info=await ask('info','info');renderHome()}
+async function fullScan(){
+  if(S.busy) return; S.busy=1;
+  const b=$('scanBtn'); b.disabled=true; b.innerHTML='<span class="spin"></span> 점검 중…';
+  await refreshInfo();
+  const p=S.info.perms||{};
+  const jobs=[loadSec()];
+  if(p.allFiles) jobs.push(loadFiles());
+  if(p.usage) jobs.push(loadApps());
+  await Promise.all(jobs);
+  S.scannedAt=Date.now(); store.set('scannedAt',S.scannedAt);
+  S.busy=0; b.disabled=false; b.textContent='다시 점검하기';
+  renderHome(); renderClean(); renderApps(); renderSec();
+  if(!p.allFiles||!p.usage) toast('권한을 허용하면 더 정확히 점검해요');
+  else toast('점검을 마쳤어요');
+}
+async function loadFiles(){S.files=await ask('files','scanFiles');S.sel=new Set(defaultSel());renderClean();}
+async function loadApps(){S.apps=(await ask('apps','scanApps')).apps||[];renderApps();renderHome()}
+async function loadSec(){S.sec=await ask('security','security');renderSec();renderHome()}
+
+/* ===== 점수 ===== */
+function junkGroups(){
+  const f=S.files; if(!f) return [];
+  return [
+    {key:'apks', name:'설치 끝난 APK 파일', desc:'이미 설치했거나 오래된 설치 파일', items:(f.apks||[]).map(x=>({...x,note:x.installed?'설치됨':'미설치'})), safe:true, pre:x=>x.installed},
+    {key:'thumbs', name:'썸네일 캐시', desc:'사진 미리보기 그림. 지우면 다시 만들어져요', items:f.thumbs||[], safe:true, pre:()=>true},
+    {key:'temp', name:'임시·로그 파일', desc:'.tmp · .log 등 남은 작업 파일', items:f.temp||[], safe:true, pre:()=>true},
+    {key:'empty', name:'빈 폴더', desc:'안에 아무것도 없는 폴더', items:f.empty||[], safe:true, pre:()=>true},
+  ];
+}
+function reviewGroups(){
+  const f=S.files; if(!f) return [];
+  const dups=[]; (f.dups||[]).forEach(g=>{const s=[...g].sort((a,b)=>(a.mod||0)-(b.mod||0)); s.slice(1).forEach(x=>dups.push({...x,note:'원본: '+short(s[0].path)}))});
+  return [
+    {key:'large', name:'큰 파일 (100MB 이상)', desc:'동영상·압축파일 등 공간을 많이 쓰는 파일', items:f.large||[]},
+    {key:'dups', name:'중복 파일', desc:'내용이 똑같은 사본 (가장 오래된 원본은 남김)', items:dups},
+    {key:'oldDl', name:'오래된 다운로드 (90일+)', desc:'다운로드 폴더에 오래 남은 파일', items:f.oldDl||[]},
+    {key:'shots', name:'오래된 스크린샷 (60일+)', desc:'캡처 화면은 휴지통으로 옮겨져요', items:f.shots||[]},
+  ];
+}
+function allFileItems(){return [...junkGroups(),...reviewGroups()].flatMap(g=>g.items)}
+function defaultSel(){return junkGroups().flatMap(g=>g.items.filter(g.pre||(()=>false)).map(x=>x.path))}
+function junkTotal(){return junkGroups().reduce((a,g)=>a+g.items.reduce((s,x)=>s+(x.size||0),0),0)}
+function unusedApps(){return (S.apps||[]).filter(a=>(!a.lastUsed||Date.now()-a.lastUsed>30*DAY)&&!(a.installed&&Date.now()-a.installed<30*DAY))}
+function secIssues(){return secItems().filter(x=>x.lv!=='ok')}
+function score(){
+  if(!S.info) return null;
+  let s=100;
+  const freeR=S.info.free/S.info.total; if(freeR<.25) s-=Math.round((.25-freeR)*120);
+  if(S.files) s-=Math.min(15,Math.round(junkTotal()/GB*4));
+  if(S.apps) s-=Math.min(10,unusedApps().length*2);
+  if(S.sec) secItems().forEach(x=>{s-= x.lv==='bad'?10:x.lv==='warn'?4:0});
+  return Math.max(5,Math.min(100,s));
+}
+function short(p){p=String(p).replace(/^\/storage\/emulated\/0/,'');return p.length>38?'…'+p.slice(-36):p}
+
+/* ===== 홈 ===== */
+function renderHome(){
+  const i=S.info; if(!i) return;
+  $('model').textContent=(i.model||'')+(i.release?' · Android '+i.release:'');
+  const used=i.total-i.free;
+  $('usedTxt').textContent=fmt(used)+' 사용'; $('totalTxt').textContent='/ '+fmt(i.total)+' · 여유 '+fmt(i.free);
+  const c=i.cats||{}; const parts=[['사진',c.images,'--c1'],['동영상',c.videos,'--c2'],['앱',c.apps,'--c3'],['음악·문서',(c.audio||0),'--c4']];
+  const known=parts.reduce((a,p)=>a+(p[1]||0),0); parts.push(['기타·시스템',Math.max(0,used-known),'--c5']);
+  $('bar').innerHTML=parts.map(p=>`<i style="width:${(p[1]||0)/i.total*100}%;background:var(${p[2]})"></i>`).join('');
+  $('legend').innerHTML=parts.map(p=>`<span><i class="dot" style="background:var(${p[2]})"></i>${p[0]}<em>${fmt(p[1])}</em></span>`).join('')+`<span><i class="dot" style="background:var(--line)"></i>여유 공간<em>${fmt(i.free)}</em></span>`;
+  // 권한 안내
+  const p=i.perms||{}; let h='';
+  if(N && !p.allFiles) h+=permCard('파일 점검 권한이 필요해요','중복·큰 파일과 남은 설치파일을 찾으려면 <b>모든 파일 접근</b>을 허용해 주세요. 앱은 파일을 밖으로 보내지 않고, 삭제는 매번 확인 후에만 해요.','allfiles','권한 설정 열기');
+  if(N && !p.usage) h+=permCard('앱 사용 기록 권한이 필요해요','안 쓰는 앱과 앱별 용량·캐시를 보려면 <b>사용 정보 접근</b>을 허용해 주세요.','usage','권한 설정 열기');
+  $('permBox').innerHTML=h;
+  // 점수
+  const sc=score();
+  if(S.scannedAt&&sc!=null){
+    $('score').textContent=sc; $('ringArc').style.strokeDashoffset=339.3*(1-sc/100);
+    const g=sc>=85?['아주 좋음','var(--okSoft)','var(--ok)','var(--ok)']:sc>=65?['양호','var(--brandSoft)','#B88700','var(--brand)']:sc>=45?['정리 필요','var(--warnSoft)','var(--warn)','var(--warn)']:['관리 시급','var(--badSoft)','var(--bad)','var(--bad)'];
+    const gr=$('grade'); gr.textContent=g[0]; gr.style.background=g[1]; gr.style.color=g[2]; $('ringArc').style.stroke=g[3];
+    const jt=junkTotal(), n=secIssues().length;
+    $('heroMsg').innerHTML= jt>0?`<b>${fmt(jt)}</b> 바로 정리할 수 있어요`: n?`보안 항목 <b>${n}건</b>을 확인해 주세요`:'폰 상태가 깔끔해요';
+    $('lastScan').textContent='마지막 점검 '+new Date(S.scannedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  }
+  $('tJunk').textContent=S.files?fmt(junkTotal()):'–';
+  $('tApps').textContent=S.apps?unusedApps().length+'개':'–';
+  $('tSec').textContent=S.sec?secIssues().length+'건':'–';
+  renderHist();
+}
+function permCard(t,d,set,btn){return `<div class="notice"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B88700" stroke-width="2.2" stroke-linecap="round" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><div style="flex:1"><b>${t}</b><div class="muted" style="color:var(--ink2)">${d}</div><button class="btn dark sm" onclick="openSet('${set}')">${btn}</button></div></div>`}
+function renderHist(){
+  const h=store.get('hist',[]).filter(x=>Date.now()-x.t<30*DAY);
+  $('histSum').textContent=fmt(h.reduce((a,x)=>a+x.freed,0));
+  $('histList').innerHTML=h.length?h.slice(-5).reverse().map(x=>`<div class="item"><div class="t"><b>${esc(x.what)}</b><span>${new Date(x.t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${x.count}개</span></div><div class="v">+${fmt(x.freed)}</div></div>`).join(''):'<div class="muted" style="padding-top:6px">정리 기록이 아직 없어요.</div>';
+}
+
+/* ===== 정리 ===== */
+const openG = new Set();
+function renderClean(){
+  if(!S.files){
+    if(S.info && N && !(S.info.perms||{}).allFiles) $('cleanBody').innerHTML=permCard('파일 점검 권한이 필요해요','<b>모든 파일 접근</b>을 허용하면 정리할 파일을 찾아 드려요.','allfiles','권한 설정 열기');
+    return;
+  }
+  const grp=(g,i)=>{
+    const tot=g.items.reduce((a,x)=>a+(x.size||0),0);
+    const selN=g.items.filter(x=>S.sel.has(x.path)).length;
+    const all=g.items.length&&selN===g.items.length;
+    return `<div class="item group ${openG.has(g.key)?'open':''}" onclick="toggleOpen('${g.key}')">
+      <button class="chk ${all?'on':''}" onclick="event.stopPropagation();selGroup('${g.key}',${!all})" ${g.items.length?'':'disabled'} aria-label="전체 선택"></button>
+      <div class="t"><b>${g.name}</b><span>${g.items.length?g.items.length+'개 · '+(selN?selN+'개 선택':g.desc):'찾은 항목 없음'}</span></div>
+      <div class="v">${fmt(tot)}</div><svg class="caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div class="sub-list">${g.items.map(x=>`<div class="item" onclick="selOne('${encodeURIComponent(x.path)}')"><span class="chk ${S.sel.has(x.path)?'on':''}"></span><div class="t"><b>${esc(x.path.split('/').pop()||x.path)}</b><span>${esc(x.note?x.note+' · ':'')}${esc(short(x.path))}</span></div><div class="v" style="font-weight:500">${x.size?fmt(x.size):''}</div></div>`).join('')}</div>`;
+  };
+  const cacheApps=(S.apps||[]).filter(a=>a.cacheB>0).sort((a,b)=>b.cacheB-a.cacheB).slice(0,5);
+  const cacheTot=(S.apps||[]).reduce((a,x)=>a+(x.cacheB||0),0);
+  $('cleanBody').innerHTML=`
+    <div class="h2">불필요한 파일 <span class="tag ok" style="margin-left:4px">안전</span></div>
+    <div class="card" style="padding:6px 18px">${junkGroups().map(grp).join('')}</div>
+    <div class="h2">확인이 필요한 파일 <span class="tag warn" style="margin-left:4px">직접 선택</span></div>
+    <div class="card" style="padding:6px 18px">${reviewGroups().map(grp).join('')}</div>
+    <div class="h2">숨은 캐시 <span class="tag info" style="margin-left:4px">${S.apps?fmt(cacheTot):'앱 점검 필요'}</span></div>
+    <div class="card" style="padding:6px 18px">
+      ${cacheApps.length?cacheApps.map(appRow.bind(null,'cache')).join(''):'<div class="empty">앱 사용 기록 권한을 허용하면 캐시가 큰 앱을 보여 드려요.</div>'}
+      <div class="muted" style="padding:10px 0 12px">앱마다 <b>앱 정보 → 저장공간 → 캐시 삭제</b>를 누르면 돼요. 로그인·사진 등 데이터는 지워지지 않아요.</div>
+    </div>`;
+  updateSticky();
+}
+function toggleOpen(k){openG.has(k)?openG.delete(k):openG.add(k);renderClean()}
+function selGroup(k,on){const g=[...junkGroups(),...reviewGroups()].find(x=>x.key===k);g.items.forEach(x=>on?S.sel.add(x.path):S.sel.delete(x.path));renderClean()}
+function selOne(p){p=decodeURIComponent(p);S.sel.has(p)?S.sel.delete(p):S.sel.add(p);renderClean()}
+function selected(){const m=new Map();allFileItems().forEach(x=>{if(S.sel.has(x.path))m.set(x.path,x)});return [...m.values()]}
+function updateSticky(){
+  const s=selected(), t=s.reduce((a,x)=>a+(x.size||0),0);
+  const b=$('cleanBtn'); b.textContent=s.length?`${s.length}개 · ${fmt(t)} 정리하기`:'정리할 항목을 선택하세요'; b.disabled=!s.length;
+  $('sticky').style.display=$('v-clean').classList.contains('on')?'block':'none';
+}
+function askClean(){
+  const s=selected(); if(!s.length) return;
+  const t=s.reduce((a,x)=>a+(x.size||0),0);
+  const media=s.filter(x=>/\.(jpe?g|png|heic|webp|gif|mp4|mov|3gp|mkv)$/i.test(x.path)).length;
+  const reviewN=s.filter(x=>reviewGroups().some(g=>g.items.some(y=>y.path===x.path))).length;
+  sheet(`<h3>${s.length}개 항목을 정리할까요?</h3>
+    <div class="muted" style="margin-bottom:10px">선택한 항목만 지워요. 아래 내용을 확인해 주세요.</div>
+    <div class="kv"><span>확보할 공간</span><b>${fmt(t)}</b></div>
+    <div class="kv"><span>사진·동영상 (휴지통으로 이동)</span><b>${media}개</b></div>
+    <div class="kv"><span>그 밖의 파일 (바로 삭제)</span><b style="color:var(--bad)">${s.length-media}개</b></div>
+    ${reviewN?`<div class="notice" style="background:var(--warnSoft);margin-top:12px"><div class="muted" style="color:var(--warn)">직접 고른 파일 <b>${reviewN}개</b>가 포함돼 있어요. 바로 삭제되는 파일은 되돌릴 수 없어요.</div></div>`:''}
+    <div class="btns"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn dark" onclick="doClean()">정리하기</button></div>`);
+}
+async function doClean(){
+  const s=selected(); closeSheet();
+  const b=$('cleanBtn'); b.disabled=true; b.innerHTML='<span class="spin"></span> 정리 중…';
+  const r=await ask('deleted','deleteFiles',JSON.stringify(s.map(x=>x.path)));
+  if(r.error){toast('정리하지 못했어요: '+r.error);updateSticky();return}
+  const h=store.get('hist',[]); h.push({t:Date.now(),freed:r.freed||0,count:r.count||0,what:'파일 정리'}); store.set('hist',h.slice(-50));
+  sheet(`<div style="text-align:center;padding:8px 0"><div class="ico" style="width:64px;height:64px;border-radius:20px;background:var(--okSoft);margin:0 auto 12px"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+    <h3>${fmt(r.freed)} 확보했어요</h3><div class="muted">${r.count}개 정리${r.trashed?` · 사진·동영상 ${r.trashed}개는 갤러리 휴지통에 30일간 보관`:''}${r.failed?` · ${r.failed}개는 지우지 못했어요`:''}</div></div>
+    <button class="btn pri" style="margin-top:16px" onclick="closeSheet()">확인</button>`);
+  await refreshInfo(); if(N) await loadFiles(); else {const del=new Set(s.map(x=>x.path));const f=S.files;Object.keys(f).forEach(k=>{f[k]=k==='dups'?f[k].map(g=>g.filter(x=>!del.has(x.path))).filter(g=>g.length>1):f[k].filter(x=>!del.has(x.path))});S.sel.clear();renderClean()}
+  renderHome();
+}
+
+/* ===== 앱 관리 ===== */
+const FILTERS=[['unused','안 쓰는 앱'],['size','용량 큰 순'],['cache','캐시 큰 순'],['unknown','출처 불명']];
+function setFilter(f){S.filter=f;renderApps()}
+function appRow(mode,a){
+  const tot=(a.appB||0)+(a.dataB||0)+(a.cacheB||0);
+  const sub= mode==='cache'?'캐시 '+fmt(a.cacheB): mode==='size'?'앱 '+fmt(a.appB)+' · 데이터 '+fmt(a.dataB): mode==='unknown'?'Play/Galaxy 스토어 밖에서 설치':ago(a.lastUsed);
+  const icon=a.icon?`<img class="appicon" src="data:image/png;base64,${a.icon}" alt="">`:`<div class="appicon">${esc((a.label||'?')[0])}</div>`;
+  const right= mode==='cache'?`<button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">캐시 삭제</button>`:`<div class="acts"><button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">앱 정보</button><button class="btn ghost sm" style="color:var(--bad)" onclick="askUninstall('${a.pkg}')">삭제</button></div>`;
+  return `<div class="item">${icon}<div class="t"><b>${esc(a.label)}</b><span>${mode==='cache'?'':fmt(tot)+' · '}${sub}</span></div>${right}</div>`;
+}
+function renderApps(){
+  $('chips').innerHTML=FILTERS.map(f=>`<button class="chip ${S.filter===f[0]?'on':''}" onclick="setFilter('${f[0]}')">${f[1]}</button>`).join('');
+  if(!S.apps){ if(S.info&&N&&!(S.info.perms||{}).usage) $('appList').innerHTML=permCard('앱 사용 기록 권한이 필요해요','<b>사용 정보 접근</b>을 허용하면 앱별 용량과 마지막 사용일을 보여 드려요.','usage','권한 설정 열기'); return }
+  let l=[...S.apps], mode=S.filter;
+  if(mode==='unused') l=unusedApps().sort((a,b)=>(a.lastUsed||0)-(b.lastUsed||0));
+  if(mode==='size') l.sort((a,b)=>(b.appB+b.dataB+b.cacheB)-(a.appB+a.dataB+a.cacheB));
+  if(mode==='cache') l=l.filter(a=>a.cacheB>0).sort((a,b)=>b.cacheB-a.cacheB);
+  if(mode==='unknown') l=l.filter(a=>a.source==='unknown');
+  $('appList').innerHTML= l.length? `<div class="muted" style="padding-bottom:4px">${mode==='unused'?'30일 넘게 열지 않은 앱 ':''}${l.length}개</div>`+l.slice(0,80).map(appRow.bind(null,mode)).join('') : '<div class="empty">해당하는 앱이 없어요 👍</div>';
+}
+function askUninstall(pkg){
+  const a=(S.apps||[]).find(x=>x.pkg===pkg);
+  sheet(`<h3>‘${esc(a?a.label:pkg)}’ 앱을 삭제할까요?</h3><div class="muted">휴대폰의 삭제 확인창이 한 번 더 뜨고, 거기서 확인해야 삭제돼요. 앱 안의 데이터도 함께 지워져요.</div>
+  <div class="btns"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn dark" style="background:var(--bad);color:#fff" onclick="closeSheet();N?N.uninstall('${pkg}'):toast('안드로이드 앱에서 삭제창이 열려요')">삭제 진행</button></div>`);
+}
+
+/* ===== 보안 ===== */
+function secItems(){
+  const s=S.sec; if(!s) return [];
+  const out=[];
+  const patchDays=s.patch?Math.floor((Date.now()-new Date(s.patch).getTime())/DAY):null;
+  out.push({k:'잠금 화면',lv:s.secure?'ok':'bad',d:s.secure?'비밀번호·패턴·생체인증이 설정돼 있어요':'잠금이 없어 분실 시 누구나 열 수 있어요',set:'lock'});
+  out.push({k:'보안 업데이트',lv:patchDays==null?'warn':patchDays>180?'bad':patchDays>90?'warn':'ok',d:s.patch?`보안 패치 ${s.patch} (${patchDays}일 전)`:'패치 날짜를 알 수 없어요',set:'update'});
+  out.push({k:'개발자 옵션',lv:s.dev?'warn':'ok',d:s.dev?'켜져 있어요. 쓰지 않으면 끄는 게 안전해요':'꺼져 있어요',set:'dev'});
+  out.push({k:'USB 디버깅',lv:s.adb?'bad':'ok',d:s.adb?'켜져 있으면 PC 연결로 폰을 조작할 수 있어요':'꺼져 있어요',set:'dev'});
+  const w=s.wifi||{}; const open=w.security&&/open|none|없음|wep/i.test(w.security);
+  out.push({k:'Wi-Fi 보안',lv:!w.connected?'ok':open?'bad':w.security&&w.security!=='unknown'?'ok':'warn',d:!w.connected?'Wi-Fi에 연결돼 있지 않아요':open?`비밀번호 없는/약한 Wi-Fi(${w.security})에 연결됨`:w.security&&w.security!=='unknown'?`${w.security} 암호화 연결`:'보안 방식을 확인할 수 없어요',set:'wifi'});
+  out.push({k:'출처 불명 앱',lv:(s.unknownApps||[]).length?'warn':'ok',d:(s.unknownApps||[]).length?`${s.unknownApps.length}개 — 스토어 밖에서 설치한 앱`:'모두 공식 스토어에서 설치됨',list:s.unknownApps,set:'unknown'});
+  out.push({k:'접근성 권한 앱',lv:(s.access||[]).length?'warn':'ok',d:(s.access||[]).length?'화면을 읽고 대신 누를 수 있는 앱이에요. 아는 앱인지 확인하세요':'접근성 권한을 가진 앱이 없어요',list:s.access,set:'accessibility'});
+  out.push({k:'기기 관리자 앱',lv:(s.admins||[]).length?'warn':'ok',d:(s.admins||[]).length?'삭제를 막을 수 있는 권한을 가진 앱':'없어요',list:s.admins,set:'admin'});
+  out.push({k:'민감 권한 앱',lv:(s.risky||[]).length?'warn':'ok',d:(s.risky||[]).length?'문자·통화기록 권한을 받은 앱이에요':'문자·통화기록 권한을 가진 앱이 없어요',list:(s.risky||[]).map(x=>({...x,label:x.label+' ('+(x.perms||[]).map(p=>({SMS:'문자',CALL_LOG:'통화기록',MIC:'마이크',CONTACTS:'연락처'}[p]||p)).join('·')+')'})),set:'perms'});
+  out.push({k:'루팅 여부',lv:s.rooted?'bad':'ok',d:s.rooted?'루팅 흔적이 있어요. 금융앱·보안에 위험해요':'루팅 흔적이 없어요',set:''});
+  out.push({k:'저장소 암호화',lv:s.encrypted?'ok':'warn',d:s.encrypted?'기기 데이터가 암호화돼 있어요':'암호화 상태를 확인하세요',set:'lock'});
+  return out;
+}
+function renderSec(){
+  if(!S.sec) return;
+  const it=secItems(), bad=it.filter(x=>x.lv==='bad').length, warn=it.filter(x=>x.lv==='warn').length;
+  const lv=bad?['bad','위험 항목이 있어요']:warn?['warn','확인할 항목이 있어요']:['ok','안전해요'];
+  const lab={ok:'안전',warn:'주의',bad:'위험'};
+  $('secBody').innerHTML=`
+    <div class="card" style="display:flex;gap:14px;align-items:center">
+      <div class="ico" style="width:52px;height:52px;border-radius:16px;background:var(--${lv[0]}Soft)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--${lv[0]})" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>${lv[0]==='ok'?'<path d="M8.5 12l2.5 2.5 4.5-5"/>':'<path d="M12 8v4M12 15.5h.01"/>'}</svg></div>
+      <div><div style="font-size:19px;font-weight:800">${lv[1]}</div><div class="muted">위험 ${bad} · 주의 ${warn} · 안전 ${it.length-bad-warn}</div></div>
+    </div>
+    <div class="card" style="padding:6px 18px">${it.sort((a,b)=>({bad:0,warn:1,ok:2}[a.lv])-({bad:0,warn:1,ok:2}[b.lv])).map(x=>`
+      <div class="item" style="align-items:flex-start"><div class="t"><b style="white-space:normal">${x.k} <span class="tag ${x.lv}" style="margin-left:4px">${lab[x.lv]}</span></b><span style="white-space:normal;line-height:1.45">${esc(x.d)}</span>
+      ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,6).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1">${esc(a.label)}</span>${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}</div>`:''}</div>
+      ${x.set&&x.lv!=='ok'?`<button class="btn ghost sm" onclick="openSet('${x.set}')">설정 열기</button>`:''}</div>`).join('')}</div>
+    <div class="notice" style="background:var(--blueSoft)"><div class="muted" style="color:var(--ink2)">이 앱은 보안 설정을 <b>직접 바꾸지 않아요.</b> ‘설정 열기’를 누르면 해당 설정 화면으로 이동하고, 바꿀지는 직접 정하시면 돼요.</div></div>
+    <div style="margin-top:12px" class="acts"><button class="btn card sm" onclick="openSet('update')">소프트웨어 업데이트</button><button class="btn card sm" onclick="openSet('security')">보안 및 개인정보</button></div>`;
+}
+
+/* ===== 시트 ===== */
+function sheet(h){$('sheet').innerHTML=h;$('dim').classList.add('on')}
+function closeSheet(){$('dim').classList.remove('on');updateSticky()}
+
+/* ===== 시작 ===== */
+if(!N) $('demoBox').innerHTML='<div class="demo"><b>미리보기 화면</b>이에요. 표시되는 숫자는 예시이며, 실제 점검·정리는 삼성폰에 설치한 앱에서 동작해요.</div>';
+S.scannedAt=0;
+refreshInfo().then(()=>{renderApps()});
+</script>
+</body>
+</html>
