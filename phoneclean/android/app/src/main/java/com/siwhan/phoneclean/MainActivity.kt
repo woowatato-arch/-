@@ -59,6 +59,21 @@ class CleanBridge(private val act: MainActivity) {
         act.emit(kind, out.toString())
     }
 
+    @Volatile private var lastProg = 0L
+    private fun progress(stage: String, n: Int, total: Int = 0) {
+        val t = System.currentTimeMillis()
+        if (t - lastProg < 400) return
+        lastProg = t
+        act.emit("progress", JSONObject().put("stage", stage).put("n", n).put("total", total).toString())
+    }
+
+    /** 큰 목록은 용량 큰 순으로 잘라서 보낸다 (화면·전송이 멈추지 않게) */
+    private fun top(a: JSONArray, max: Int): JSONArray {
+        if (a.length() <= max) return a
+        val l = (0 until a.length()).map { a.getJSONObject(it) }.sortedByDescending { it.optLong("size") }
+        return JSONArray().apply { l.take(max).forEach { put(it) } }
+    }
+
     // ---------- 권한 상태 ----------
     private fun hasUsage(): Boolean = try {
         val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -122,9 +137,14 @@ class CleanBridge(private val act: MainActivity) {
         val now = System.currentTimeMillis()
         val dl = File(root, Environment.DIRECTORY_DOWNLOADS).absolutePath
         var count = 0
+        val start = System.currentTimeMillis()
+        val limitMs = 60_000L          // 파일 찾기는 최대 60초
+        var partial = false
 
         fun walk(dir: File, depth: Int) {
-            if (depth > 14 || count > 300_000) return
+            if (depth > 14 || count > 300_000 || partial) return
+            if (System.currentTimeMillis() - start > limitMs) { partial = true; return }
+            progress("files", count)
             val kids = dir.listFiles() ?: return
             if (kids.isEmpty()) {
                 val top = depth == 1 && dir.name.lowercase() in standardTop
@@ -138,6 +158,7 @@ class CleanBridge(private val act: MainActivity) {
                     val ln = name.lowercase()
                     if (depth == 1 && ln == "android") { // Android/media 안의 임시 파일만 본다
                         File(f, "media").takeIf { it.isDirectory }?.walkTopDown()?.maxDepth(6)?.filter { it.isFile }?.forEach {
+                            count++
                             val n2 = it.name.lowercase()
                             if ((n2.endsWith(".tmp") || n2.endsWith(".temp") || n2.endsWith(".log")) && it.length() > 0) temp.put(item(it))
                         }
@@ -163,21 +184,26 @@ class CleanBridge(private val act: MainActivity) {
         }
         walk(root, 1)
 
-        // 중복: 크기 같음 → 앞뒤 64KB 해시 → 전체 해시
+        // 중복: 크기 같음 → 앞·중간·뒤 64KB 해시 → (64MB 이하만) 전체 해시. 최대 40초.
         val dups = JSONArray()
-        for ((_, list) in bySize) {
-            if (list.size < 2) continue
+        val groups = bySize.values.filter { it.size in 2..50 }.sortedByDescending { it[0].length() }
+        val dupStart = System.currentTimeMillis()
+        for ((gi, list) in groups.withIndex()) {
+            if (System.currentTimeMillis() - dupStart > 40_000L || dups.length() >= 300) { partial = true; break }
+            progress("dups", gi, groups.size)
             val quick = list.groupBy { partialHash(it) }
-            for ((_, l2) in quick) {
-                if (l2.size < 2) continue
-                val full = l2.filter { it.length() <= 1024L * 1024 * 1024 }.groupBy { fullHash(it) }
-                for ((h, g) in full) if (h.isNotEmpty() && g.size > 1) {
+            for ((qh, l2) in quick) {
+                if (qh.isEmpty() || l2.size < 2) continue
+                val same = if (l2[0].length() <= 64L * 1024 * 1024) l2.groupBy { fullHash(it) }.filterKeys { it.isNotEmpty() }.values
+                           else listOf(l2)   // 아주 큰 파일은 세 군데 표본 해시로 판정
+                for (g in same) if (g.size > 1) {
                     val arr = JSONArray(); g.forEach { arr.put(item(it)) }; dups.put(arr)
                 }
             }
         }
-        JSONObject().put("apks", apks).put("thumbs", thumbs).put("temp", temp).put("empty", empty)
-            .put("large", large).put("dups", dups).put("oldDl", oldDl).put("shots", shots)
+        JSONObject().put("apks", top(apks, 300)).put("thumbs", thumbs).put("temp", top(temp, 500)).put("empty", top(empty, 500))
+            .put("large", top(large, 300)).put("dups", dups).put("oldDl", top(oldDl, 300)).put("shots", top(shots, 500))
+            .put("partial", partial).put("scanned", count).put("secs", (System.currentTimeMillis() - start) / 1000)
     } }
 
     private fun apkInstalled(f: File): Boolean {
@@ -195,7 +221,9 @@ class CleanBridge(private val act: MainActivity) {
         val md = MessageDigest.getInstance("MD5"); val buf = ByteArray(65536)
         RandomAccessFile(f, "r").use { r ->
             var n = r.read(buf); if (n > 0) md.update(buf, 0, n)
-            if (r.length() > 131072) { r.seek(r.length() - 65536); n = r.read(buf); if (n > 0) md.update(buf, 0, n) }
+            val len = r.length()
+            if (len > 196608) { r.seek(len / 2); n = r.read(buf); if (n > 0) md.update(buf, 0, n) }
+            if (len > 131072) { r.seek(len - 65536); n = r.read(buf); if (n > 0) md.update(buf, 0, n) }
         }
         md.digest().joinToString("") { "%02x".format(it) }
     } catch (e: Throwable) { "" }

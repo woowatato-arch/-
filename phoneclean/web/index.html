@@ -229,6 +229,7 @@ function openSet(name,pkg){if(N){N.open(name,pkg||'')}else toast('안드로이�
 const waiters = {};
 window.onNative = function(kind, json){
   let d; try{d=JSON.parse(json)}catch(e){d={}}
+  if(kind==='progress'){showProg(d);return}
   if(kind==='resume'){if(S.busy)return;refreshInfo(); if(S.apps) loadApps(); if(S.sec) loadSec(); return}
   const w = waiters[kind]; delete waiters[kind]; if(w) w(d);
 };
@@ -275,14 +276,21 @@ async function fullScan(){
   await refreshInfo();
   const p=S.info.perms||{};
   const jobs=[loadSec()];
-  if(p.allFiles) jobs.push(loadFiles());
   if(p.usage) jobs.push(loadApps());
+  if(p.allFiles){ b.innerHTML='<span class="spin"></span> 파일 찾는 중…'; jobs.push(loadFiles()); }
   await Promise.all(jobs);
   S.scannedAt=Date.now(); store.set('scannedAt',S.scannedAt);
   S.busy=0; b.disabled=false; b.textContent='다시 점검하기';
   renderHome(); renderClean(); renderApps(); renderSec();
-  if(!p.allFiles||!p.usage) toast('권한을 허용하면 더 정확히 점검해요');
+  if(S.files&&S.files.error) toast('파일 점검 오류: '+S.files.error);
+  else if(S.files&&S.files.partial) toast('파일이 많아 일부만 점검했어요 ('+(S.files.scanned||0).toLocaleString()+'개)');
+  else if(!p.allFiles||!p.usage) toast('권한을 허용하면 더 정확히 점검해요');
   else toast('점검을 마쳤어요');
+}
+function showProg(d){
+  const b=$('scanBtn'); if(!S.busy||!b) return;
+  const t=d.stage==='dups'?'중복 파일 비교 '+d.n+'/'+d.total:'파일 찾는 중 '+(d.n||0).toLocaleString()+'개';
+  b.innerHTML='<span class="spin"></span> '+t;
 }
 async function loadFiles(){S.files=await ask('files','scanFiles');S.sel=new Set(defaultSel());renderClean();}
 async function loadApps(){S.apps=(await ask('apps','scanApps')).apps||[];renderApps();renderHome()}
