@@ -180,11 +180,13 @@ class CleanBridge(private val act: MainActivity) {
             .put("large", large).put("dups", dups).put("oldDl", oldDl).put("shots", shots)
     } }
 
-    private fun apkInstalled(f: File): Boolean = try {
-        val a = pm.getPackageArchiveInfo(f.absolutePath, 0) ?: return false
-        val i = pm.getPackageInfo(a.packageName, 0)
-        vc(i) >= vc(a)
-    } catch (e: Throwable) { false }
+    private fun apkInstalled(f: File): Boolean {
+        return try {
+            val a = pm.getPackageArchiveInfo(f.absolutePath, 0) ?: return false
+            val i = pm.getPackageInfo(a.packageName, 0)
+            vc(i) >= vc(a)
+        } catch (e: Throwable) { false }
+    }
 
     @Suppress("DEPRECATION")
     private fun vc(p: PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
