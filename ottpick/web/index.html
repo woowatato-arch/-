@@ -65,7 +65,7 @@ button,a.btn{font:inherit;cursor:pointer;min-height:48px;border-radius:14px}
   <div class="hero"><div class="in">
     <p class="k">MBTI로 고르는 OTT 큐레이션</p>
     <h1>오늘 뭐 볼까</h1>
-    <p class="d">내 성향에 맞는 작품을 넷플릭스, 티빙, 쿠팡플레이, 디즈니+, 웨이브에서 다섯 편씩 골라 드려요.</p>
+    <p class="d">내 성향에 맞는 작품을 넷플릭스, 티빙, 쿠팡플레이, 디즈니+, 웨이브에서 열 편씩 골라 드려요. 추천은 매월 1일과 16일에 새로 바뀌어요.</p>
   </div></div>
   <div class="in lift">
     <div class="box">
@@ -147,17 +147,29 @@ button,a.btn{font:inherit;cursor:pointer;min-height:48px;border-radius:14px}
 .my{display:flex;align-items:center}.my small{font-size:14px;color:var(--mute);margin-right:4px;white-space:nowrap}
 .my button{background:none;border:0;min-height:40px;width:32px;font-size:22px;line-height:1;color:var(--line);padding:0;border-radius:8px}
 .my button.f{color:var(--red)}
-.watch{display:flex;align-items:center;justify-content:center;margin-top:12px;background:var(--c);color:#fff;text-decoration:none;font-weight:700;font-size:15px;min-height:46px}
-.hint{font-size:13px;color:var(--mute);text-align:center;margin:4px 0 0}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.seen{background:none;border:1px solid var(--line);color:var(--ink);padding:0 16px;font-size:15px;font-weight:500;min-height:46px}
+.watch{display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;text-decoration:none;font-weight:700;font-size:15px;min-height:46px}
+.upd{display:inline-block;margin-top:10px!important;background:var(--soft);color:light-dark(#6b4b00,#ffd76a)!important;font-weight:700;font-size:14px!important;padding:4px 12px;border-radius:99px}
+.seenbox{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 16px}
+.seenbox summary{cursor:pointer;padding:14px 0;font-weight:700;list-style:none}.seenbox summary::-webkit-details-marker{display:none}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.srow button{min-height:40px;background:none;border:1px solid var(--line);color:var(--ink);padding:0 12px;font-size:14px;flex:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-size:15px;width:max-content;max-width:calc(100% - 32px);z-index:9}
+#toastMsg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast button{min-height:40px;background:var(--pop);color:#21171c;border:0;padding:0 14px;font-weight:700;flex:none}
+.toast[hidden]{display:none}
 </style>
 <section data-page="picks">
   <div class="in pkhead">
     <h2 id="pkTitle"></h2>
-    <p>별점을 주면 마음에 드는 작품이 위로 올라가요.</p>
+    <p>별점을 주면 마음에 드는 작품이 위로 올라가요. 이미 본 작품은 '봤어요'를 누르면 빠지고 다른 작품이 채워져요.</p>
+    <p class="upd" id="upd"></p>
   </div>
   <nav class="tabs" role="tablist"><div class="in" id="tabs"></div></nav>
   <div class="in">
     <div class="list" id="list"></div>
+    <details class="seenbox" id="seenbox"><summary id="seenSum"></summary><div id="seenList"></div></details>
     <p class="note">작품 목록은 2026년 12월 기준이에요. OTT 제공 여부는 바뀔 수 있어요.</p>
   </div>
   <div class="dock" style="grid-template-columns:1fr 1fr">
@@ -166,6 +178,7 @@ button,a.btn{font:inherit;cursor:pointer;min-height:48px;border-radius:14px}
   </div>
 </section>
 
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button type="button" id="undo">되돌리기</button></div>
 <script>
 {
 const OTT={
@@ -175,7 +188,7 @@ const OTT={
   dp:{n:'디즈니+',c:'#0b2f7a',u:'https://www.disneyplus.com/search?q='},
   wv:{n:'웨이브',c:'#1351f9',u:'https://www.wavve.com/search?searchWord='}
 };
-const T=[
+const RAW=[
 ['nf','오징어 게임',2021,'스릴러 드라마','벼랑 끝 사람들이 목숨을 건 게임에 들어선다'],
 ['nf','더 글로리',2022,'스릴러 드라마','오랜 시간 준비한 학교폭력 피해자의 복수극'],
 ['nf','킹덤',2019,'시대극 스릴러 판타지','역병이 번진 조선, 왕좌를 둘러싼 생존 싸움'],
@@ -233,8 +246,49 @@ const T=[
 ['wv','악귀',2023,'미스터리 스릴러 판타지','악귀에 씐 청년과 그를 지키려는 교수'],
 ['wv','런닝맨',2010,'예능 코미디','매주 새로운 미션, 이름표 떼기의 전설'],
 ['wv','나 혼자 산다',2013,'예능','혼자 사는 스타들의 꾸밈없는 일상'],
-['wv','그것이 알고싶다',1992,'다큐 미스터리 범죄','풀리지 않은 사건을 끝까지 추적한다']
-].map(([o,t,y,g,d])=>({o,t,y,g:g.split(' '),d}));
+['wv','그것이 알고싶다',1992,'다큐 미스터리 범죄','풀리지 않은 사건을 끝까지 추적한다'],
+['nf','지금 우리 학교는',2022,'스릴러 청춘 액션','좀비가 퍼진 고등학교에 갇힌 학생들'],
+['nf','스위트홈',2020,'판타지 액션 스릴러','욕망이 괴물로 변하는 세상, 낡은 아파트의 생존자들'],
+['nf','수리남',2022,'범죄 액션','남미 마약왕을 잡는 작전에 뛰어든 사업가'],
+['nf','D.P.',2021,'드라마 직업물','탈영병을 쫓는 군무이탈 체포조의 이야기'],
+['nf','살인자ㅇ난감',2024,'스릴러 범죄 미스터리','우연한 살인 뒤 악인을 알아보게 된 청년'],
+['nf','중증외상센터',2025,'직업물 드라마 액션','천재 외상외과 의사가 꾸리는 응급 팀'],
+['nf','솔로지옥',2021,'예능 로맨스','무인도에서 펼쳐지는 연애 리얼리티'],
+['nf','데블스 플랜',2023,'예능 미스터리','두뇌 게임으로 겨루는 합숙 서바이벌'],
+['nf','브리저튼',2020,'로맨스 시대극','19세기 런던 사교계의 사랑과 소문'],
+['nf','성난 사람들',2023,'코미디 드라마','도로 위 시비가 번진 두 사람의 집착'],
+['nf','나의 해방일지',2022,'드라마 로맨스','지루한 일상에서 해방을 꿈꾸는 삼남매'],
+['nf','기생수: 더 그레이',2024,'판타지 액션 스릴러','인간을 숙주로 삼는 기생 생물과의 싸움'],
+['tv','눈물의 여왕',2024,'로맨스 코미디 드라마','재벌가 상속녀와 시골 출신 남편의 위기 부부'],
+['tv','내 남편과 결혼해줘',2024,'로맨스 판타지 드라마','배신당한 과거로 돌아가 운명을 바꾸는 여자'],
+['tv','우씨왕후',2024,'시대극 액션','왕이 죽은 밤, 왕비가 벌이는 권력 싸움'],
+['tv','좋거나 나쁜 동재',2024,'범죄 직업물','비리 검사 서동재의 생존 분투기'],
+['tv','미생',2014,'직업물 드라마','바둑만 알던 청년의 종합상사 계약직 생활'],
+['tv','신서유기',2015,'예능 코미디','멤버들이 게임과 미션으로 떠나는 여행'],
+['tv','스터디그룹',2025,'액션 코미디 청춘','공부하려다 싸움에 휘말리는 모범생'],
+['tv','언젠가는 슬기로운 전공의생활',2025,'직업물 드라마 청춘','산부인과 1년 차 전공의들의 성장기'],
+['cp','하이드',2024,'스릴러 미스터리','사라진 남편을 쫓다 마주한 비밀'],
+['cp','새벽 2시의 신데렐라',2024,'로맨스 코미디','재벌 2세 남자친구와 헤어지려는 직장인'],
+['cp','뉴토피아',2025,'액션 코미디','좀비 사태 속 군인 남자친구를 찾아가는 여자'],
+['dp','최악의 악',2023,'범죄 액션','마약 조직에 잠입한 경찰의 위험한 이중생활'],
+['dp','비질란테',2023,'액션 범죄','낮에는 경찰대생, 밤에는 법 밖의 심판자'],
+['dp','폭군',2024,'액션 스릴러','비밀 프로그램 샘플을 둘러싼 쟁탈전'],
+['dp','하이퍼나이프',2025,'직업물 스릴러','천재 의사와 그를 몰락시킨 스승의 재회'],
+['dp','나인 퍼즐',2025,'미스터리 범죄','10년 전 사건과 이어진 연쇄 살인의 퍼즐'],
+['dp','파인: 촌뜨기들',2025,'범죄 시대극','바다 속 보물선을 노리는 1970년대 사람들'],
+['dp','북극성',2025,'스릴러 로맨스','전직 대사가 남편 피살의 진실을 쫓는다'],
+['wv','굿파트너',2024,'직업물 드라마','이혼 전문 변호사 선후배의 사건 일지'],
+['wv','지금 거신 전화는',2024,'로맨스 스릴러','협박 전화로 얽힌 정략결혼 부부'],
+['wv','수사반장 1958',2024,'범죄 시대극','1958년 형사들의 맨손 수사'],
+['wv','나의 완벽한 비서',2025,'로맨스 코미디 직업물','일밖에 모르는 대표와 육아 대디 비서'],
+['wv','귀궁',2025,'판타지 시대극 로맨스','이무기에 씐 검서관과 무녀의 이야기'],
+['wv','놀면 뭐하니?',2019,'예능 코미디','매번 새로운 프로젝트에 도전하는 예능'],
+['wv','1박 2일',2007,'예능','복불복과 함께 떠나는 국내 여행'],
+['wv','미운 우리 새끼',2016,'예능 코미디','엄마들이 지켜보는 다 큰 아들의 일상'],
+['wv','펜트하우스',2020,'드라마 스릴러','최상류층 아파트에 얽힌 욕망과 복수']
+];
+const toT=a=>a.map(([o,t,y,g,d])=>({o,t,y,g:g.split(' '),d}));
+let T=toT(RAW);
 
 const LW={
  E:{예능:3,코미디:2,액션:2,로맨스:1},I:{드라마:2,미스터리:2,판타지:1,다큐:1,애니:1},
@@ -273,9 +327,9 @@ const QZ=[
  ['평소 시청 습관은?','계획대로 한 편씩, 결말은 꼭 확인','끌리는 대로 이것저것 틀기']
 ];
 
-let st={type:'',r:{},tab:'all'};
+let st={type:'',r:{},w:{},tab:'all'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('ottmbti')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('ottmbti',JSON.stringify({type:st.type,r:st.r}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('ottmbti',JSON.stringify({type:st.type,r:st.r,w:st.w}))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const key=x=>x.o+'|'+x.t;
@@ -285,11 +339,19 @@ function scored(tp){
   const w=weights(tp);
   const raw=T.map(x=>x.g.reduce((s,g)=>s+(w[g]||0),0)/Math.sqrt(x.g.length));
   const lo=Math.min(...raw),hi=Math.max(...raw);
-  return T.map((x,i)=>({...x,m:Math.round((2.5+2.5*(raw[i]-lo)/(hi-lo||1))*2)/2}));
+  return T.map((x,i)=>{const n=(raw[i]-lo)/(hi-lo||1);return {...x,n,m:Math.round((2.5+2.5*n)*2)/2}});
 }
+/* 15일 주기: 매월 1일과 16일에 추천이 새로 바뀐다 */
+const N=10;
+const period=(d=new Date())=>d.getFullYear()*24+d.getMonth()*2+(d.getDate()>=16?1:0);
+const curStart=(d=new Date())=>new Date(d.getFullYear(),d.getMonth(),d.getDate()>=16?16:1);
+const nextStart=(d=new Date())=>d.getDate()>=16?new Date(d.getFullYear(),d.getMonth()+1,1):new Date(d.getFullYear(),d.getMonth(),16);
+const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+function rnd(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
 function picks(tp){
-  const all=scored(tp),out={};
-  for(const o in OTT)out[o]=all.filter(x=>x.o===o).sort((a,b)=>b.m-a.m||b.y-a.y).slice(0,5);
+  const all=scored(tp),pd=period(),out={};
+  for(const o in OTT)out[o]=all.filter(x=>x.o===o&&!st.w[x.t])
+    .map(x=>({...x,k:x.n+rnd(pd+'|'+x.t)*0.45})).sort((a,b)=>b.k-a.k).slice(0,N);
   return out;
 }
 const pref=x=>st.r[key(x)]||x.m;
@@ -355,7 +417,8 @@ function card(x,i){
         <span class="match">취향 적중 <span class="s">${starTxt(x.m)}</span><b>${x.m.toFixed(1)}</b></span>
         <span class="my" data-k="${esc(key(x))}" aria-label="내 별점"><small>내 별점</small>${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=my?'f':''}" aria-label="${n}점 주기" aria-pressed="${n===my}">★</button>`).join('')}</span>
       </div>
-      <a class="btn watch" href="${o.u+encodeURIComponent(x.t)}" target="_blank" rel="noopener">${o.n}에서 보기</a>
+      <div class="acts"><a class="btn watch" href="${o.u+encodeURIComponent(x.t)}" target="_blank" rel="noopener">${o.n}에서 보기</a>
+      <button type="button" class="seen" data-t="${esc(x.t)}">봤어요</button></div>
     </div></article>`;
 }
 let lastMoved='';
@@ -367,10 +430,27 @@ function renderList(){
 function renderPicks(){
   P=picks(st.type);
   $('pkTitle').textContent=`${st.type} ${NICK[st.type][0]}의 추천작`;
-  renderTabs();renderList();
+  $('upd').textContent=`${md(curStart())} 추천 · 다음 교체 ${md(nextStart())}`;
+  renderTabs();renderList();renderSeen();
 }
+function renderSeen(){
+  const ks=Object.keys(st.w).sort((a,b)=>st.w[b]-st.w[a]);
+  $('seenbox').hidden=!ks.length;
+  $('seenSum').textContent=`본 작품 ${ks.length}편 (추천에서 빠짐)`;
+  $('seenList').innerHTML=ks.map(t=>`<div class="srow"><span>${esc(t)}</span><button type="button" data-t="${esc(t)}">추천에 다시 넣기</button></div>`).join('');
+}
+let undoT='',toastTimer=0;
+function toast(msg,t){
+  undoT=t;$('toastMsg').textContent=msg;$('toast').hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true},4000);
+}
+function setSeen(t,on){if(on)st.w[t]=Date.now();else delete st.w[t];save();renderPicks()}
+$('undo').addEventListener('click',()=>{if(undoT)setSeen(undoT,false);$('toast').hidden=true});
+$('seenList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSeen(b.dataset.t,false)});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.k;renderTabs();renderList();b.scrollIntoView({inline:'center',block:'nearest'})});
 $('list').addEventListener('click',e=>{
+  const sb=e.target.closest('.seen');
+  if(sb){const t=sb.dataset.t;setSeen(t,true);toast(`본 작품으로 옮김: ${t}`,t);return}
   const b=e.target.closest('.my button');if(!b)return;
   const k=b.parentElement.dataset.k,n=+b.dataset.n;
   if(st.r[k]===n)delete st.r[k];else st.r[k]=n;
@@ -392,6 +472,16 @@ function route(){
   scrollTo(0,0);
 }
 addEventListener('hashchange',route);
+const REMOTE='https://raw.githubusercontent.com/woowatato-arch/-/main/ottpick/web/catalog.json';
+(async()=>{try{
+  const c=new AbortController();setTimeout(()=>c.abort(),6000);
+  const r=await fetch(REMOTE,{signal:c.signal,cache:'no-store'});if(!r.ok)return;
+  const j=await r.json();const a=Array.isArray(j)?j:j.items;
+  if(!Array.isArray(a)||a.length<30)return;
+  const ok=a.filter(x=>Array.isArray(x)&&OTT[x[0]]&&typeof x[1]==='string'&&typeof x[3]==='string');
+  if(ok.length<30)return;
+  T=toT(ok);if(location.hash==='#picks')renderPicks();
+}catch(e){}})();
 setType(st.type&&NICK[st.type]?st.type:'');
 route();
 }
