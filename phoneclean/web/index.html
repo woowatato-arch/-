@@ -29,8 +29,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:#14161B;color:#fff;padding:14px 20px 16px;padding-top:calc(14px + env(safe-area-inset-top))}
 .top .row{display:flex;align-items:center;gap:10px}
 .logo{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center}
-.top h1{font-size:18px;font-weight:800;margin:0}
-.top .sub{font-size:12px;color:#9DA3B0;margin-left:auto}
+.top h1{font-size:18px;font-weight:800;margin:0;white-space:nowrap;flex:none}
+.top .sub{font-size:12px;color:#9DA3B0;margin-left:auto;min-width:0;text-align:right;word-break:keep-all;line-height:1.35}
 .demo{margin:12px 16px 0;padding:10px 14px;border-radius:12px;background:var(--blueSoft);color:var(--blue);font-size:13px;line-height:1.45}
 section.view{display:none;padding:4px 16px 0}
 section.view.on{display:block;animation:fade .25s ease}
@@ -39,14 +39,16 @@ section.view.on{display:block;animation:fade .25s ease}
 .h2{font-size:15px;font-weight:700;margin:22px 4px 2px;color:var(--ink2)}
 .muted{color:var(--ink3);font-size:13px;line-height:1.5}
 /* 점수 */
-.hero{display:flex;gap:18px;align-items:center}
-.ring{position:relative;width:128px;height:128px;flex:none}
-.ring svg{transform:rotate(-90deg)}
+.hero{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;align-items:center}
+.hero>.htx{flex:1 1 11em;min-width:0;word-break:keep-all;overflow-wrap:break-word;container-type:inline-size}
+@container (min-width:215px){.htx>div{text-align:center}}
+.ring{position:relative;width:104px;height:104px;flex:none}
+.ring svg{transform:rotate(-90deg);width:100%;height:100%}
 .ring .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.ring b{font-size:38px;font-weight:800;line-height:1;display:block}
-.ring small{font-size:12px;color:var(--ink3);display:block;margin-top:4px}
+.ring b{font-size:32px;font-weight:800;line-height:1;display:block}
+.ring small{font-size:11px;color:var(--ink3);display:block;margin-top:4px}
 .grade{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
-.hero h3{margin:8px 0 4px;font-size:19px;line-height:1.3}
+.hero h3{margin:8px 0 4px;font-size:17px;line-height:1.35;letter-spacing:-.3px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:14px;font-weight:700;font-size:16px;transition:transform .08s}
 .btn:active{transform:scale(.98)}
 .btn.pri{background:var(--brand);color:var(--brandInk)}
@@ -141,14 +143,14 @@ nav svg{width:24px;height:24px;stroke:var(--ink3);fill:none;stroke-width:1.9;str
     <div class="card">
       <div class="hero">
         <div class="ring">
-          <svg width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="var(--line)" stroke-width="12" fill="none"/><circle id="ringArc" cx="64" cy="64" r="54" stroke="var(--brand)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="339.3" style="transition:stroke-dashoffset 1s ease"/></svg>
+          <svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" stroke="var(--line)" stroke-width="12" fill="none"/><circle id="ringArc" cx="64" cy="64" r="54" stroke="var(--brand)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="339.3" style="transition:stroke-dashoffset 1s ease"/></svg>
           <div class="num"><div><b id="score">–</b><small>건강 점수</small></div></div>
         </div>
-        <div>
+        <div class="htx"><div>
           <span class="grade" id="grade" style="background:var(--bg);color:var(--ink3)">점검 전</span>
           <h3 id="heroMsg">한 번의 점검으로<br>정리할 곳을 찾아요</h3>
           <div class="muted" id="lastScan">아직 점검하지 않았어요</div>
-        </div>
+        </div></div>
       </div>
       <div style="margin-top:16px"><button class="btn pri" id="scanBtn" onclick="fullScan()">빠른 점검 시작</button></div>
     </div>
