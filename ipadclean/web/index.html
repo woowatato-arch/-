@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아이패드 정리">
+<title>아이패드 정리 도우미</title>
+<meta name="claude:search" content="아이패드 미니용 정리·보안 점검 웹앱. 사진·동영상을 골라 중복 사진과 큰 동영상을 찾고, iPadOS 최신 버전과 보안 설정을 체크리스트로 점검하고, 의심 문자·링크를 악성 URL 목록과 대조합니다. 노랑·검정 카드형 디자인의 아이패드 클리너, 보안 점검 앱과 비슷합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f3f6,#0e0f12);--card:light-dark(#fff,#1a1c21);--ink:light-dark(#14161a,#f2f3f5);--ink2:light-dark(#3d424c,#c9ccd3);--ink3:light-dark(#7b818c,#8d929c);--line:light-dark(#e6e8ec,#2a2d34);
+--y:#ffc52e;--ySoft:light-dark(#fff4cf,#3a3014);--top:#16171b;
+--ok:light-dark(#1f9d55,#4cc985);--okSoft:light-dark(#e3f6ea,#15301f);--warn:light-dark(#d97706,#f5a524);--warnSoft:light-dark(#fff1dc,#3a2a10);--bad:light-dark(#e0393e,#ff6b6f);--badSoft:light-dark(#fde6e7,#3d1719);--blue:light-dark(#2563eb,#6ea2ff);--blueSoft:light-dark(#e6efff,#16233d);
+--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;overflow-x:clip;word-break:keep-all;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--top);color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 24px 0;position:sticky;top:0;z-index:5}
+.hd{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--y);display:grid;place-items:center;flex:none}
+.hd h1{font-size:21px;margin:0;font-weight:800;white-space:nowrap}
+.hd .dev{margin-left:auto;font-size:13px;color:#9ca1ad;text-align:right}
+nav{display:flex;gap:4px;max-width:1100px;margin:12px auto 0;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;padding:12px 16px 13px;color:#a7acb7;font-weight:700;font-size:15px;border-bottom:3px solid transparent;min-height:44px}
+nav button.on{color:#fff;border-color:var(--y)}
+main{max-width:1100px;margin:0 auto;padding:20px 24px calc(40px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+.grid>.card{margin:0}
+h2{font-size:28px;line-height:1.15;margin:4px 0 6px;letter-spacing:-.4px}
+h3{font-size:18px;margin:0 0 4px}
+.muted{color:var(--ink3);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:14px;font-weight:700;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--y);color:#16171b}.btn.dark{background:var(--ink);color:var(--card)}.btn.ghost{background:var(--bg)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13.5px;border-radius:11px}
+.btn:disabled{opacity:.5}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;vertical-align:middle;white-space:nowrap}
+.tag.ok{background:var(--okSoft);color:var(--ok)}.tag.warn{background:var(--warnSoft);color:var(--warn)}.tag.bad{background:var(--badSoft);color:var(--bad)}.tag.info{background:var(--blueSoft);color:var(--blue)}.tag.gray{background:var(--bg);color:var(--ink3)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1}.row .t b{display:block}.row .t span{font-size:13.5px;color:var(--ink3)}
+.note{background:var(--blueSoft);border-radius:16px;padding:14px 16px;font-size:14px;color:var(--ink2);margin-bottom:16px}
+.spin{width:16px;height:16px;border:2.5px solid rgba(0,0,0,.18);border-top-color:currentColor;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+input[type=text],input[type=number],select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+textarea{min-height:120px;resize:vertical}
+label.f{display:block;font-size:13.5px;font-weight:700;color:var(--ink2);margin:10px 0 6px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#16171b;color:#fff;padding:12px 18px;border-radius:14px;font-size:14.5px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<header>
+  <div class="hd">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#16171b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+    <h1>아이패드 정리 도우미</h1>
+    <div class="dev" id="devLine">iPad mini</div>
+  </div>
+  <nav id="tabs">
+    <button data-v="home" class="on">홈</button>
+    <button data-v="photos">사진 정리</button>
+    <button data-v="sec">보안 점검</button>
+    <button data-v="link">링크 검사</button>
+    <button data-v="store">저장공간</button>
+  </nav>
+</header>
+
+<main>
+<!-- 홈 -->
+<style>
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center}
+.ring{width:132px;height:132px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-size:38px;line-height:1;font-weight:800}.ring small{font-size:12px;color:var(--ink3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--shadow);text-align:left;min-height:44px}
+.tile .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:10px}
+.tile b{display:block;font-size:24px;line-height:1.1}.tile span{font-size:13.5px;color:var(--ink3)}
+</style>
+<section class="view on" id="v-home">
+  <div class="card hero">
+    <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="11"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="var(--y)" stroke-width="11" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" style="transition:stroke-dashoffset .8s"/></svg><div><b id="score">–</b><small>보안 점수</small></div></div>
+    <div>
+      <span class="tag gray" id="heroTag">점검 전</span>
+      <h2 id="heroTitle">보안 체크리스트부터 시작해요</h2>
+      <div class="muted" id="heroSub">아이패드는 앱이 서로를 들여다볼 수 없게 막혀 있어서, 설정을 하나씩 확인하는 방식으로 점검해요.</div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-go="sec">보안 점검하기</button><button class="btn ghost" data-go="link">의심 링크 검사</button></div>
+    </div>
+  </div>
+  <div class="tiles">
+    <button class="tile" data-go="sec"><div class="ic" style="background:var(--badSoft)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M12 8v4M12 15.5h.01"/></svg></div><b id="tSec">–</b><span>확인할 보안 항목</span></button>
+    <button class="tile" data-go="sec"><div class="ic" style="background:var(--blueSoft)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 20h14"/></svg></div><b id="tOs">–</b><span>iPadOS</span></button>
+    <button class="tile" data-go="photos"><div class="ic" style="background:var(--ySoft)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b7860b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg></div><b id="tPh">–</b><span>사진 정리 가능</span></button>
+    <button class="tile" data-go="store"><div class="ic" style="background:var(--okSoft)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div><b id="tSt">–</b><span>저장공간 여유</span></button>
+  </div>
+  <div class="note">아이패드는 애플 정책상 다른 앱의 파일·사용 기록을 볼 수 없어요. 그래서 ‘안 쓰는 앱’과 ‘앱 캐시’ 대신 <b>사진 정리 · 보안 체크리스트 · 링크 검사</b>로 구성했어요. 앱 정리는 ‘저장공간’ 탭의 안내를 따라 설정에서 하시면 돼요.</div>
+</section>
+
+<!-- 사진 정리 -->
+<style>
+.drop{border:2px dashed var(--line);border-radius:18px;padding:28px 20px;text-align:center;background:var(--bg)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:10px}
+.th{position:relative;border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:1}
+.th img,.th video{width:100%;height:100%;object-fit:cover;display:block}
+.th .cap{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:11.5px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .keep{position:absolute;top:6px;left:6px;font-size:11px;font-weight:800;background:var(--ok);color:#fff;padding:2px 7px;border-radius:99px}
+.th .del{position:absolute;top:6px;left:6px;font-size:11px;font-weight:800;background:var(--bad);color:#fff;padding:2px 7px;border-radius:99px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--y);border-radius:99px;transition:width .2s}
+</style>
+<section class="view" id="v-photos">
+  <div class="card">
+    <h2>사진·동영상 정리</h2>
+    <div class="muted">사진 보관함에서 사진을 고르면 <b>똑같은 사진, 큰 동영상, 스크린샷</b>을 찾아 드려요. 사진은 이 기기 안에서만 확인하고 어디로도 보내지 않아요.</div>
+    <div class="drop" style="margin-top:16px">
+      <input type="file" id="pick" accept="image/*,video/*" multiple hidden>
+      <button class="btn pri" id="pickBtn">사진·동영상 고르기</button>
+      <div class="muted" style="margin-top:10px">사진 보관함에서 ‘선택’ → 여러 장을 손가락으로 쓸어 고르면 빨라요. 한 번에 300장 정도가 적당해요.</div>
+    </div>
+    <div id="phProg" style="display:none;margin-top:16px"><div class="bar"><i id="phBar" style="width:0"></div></div><div class="muted" id="phTxt" style="margin-top:6px"></div></div>
+  </div>
+  <div id="phOut"></div>
+  <div class="note">웹앱은 사진을 직접 지울 수 없어요. 결과에서 <b>지울 사진</b>을 확인한 뒤 사진 앱에서 지워 주세요. 지운 사진은 ‘최근 삭제된 항목’에 30일 동안 남아 있어서 되살릴 수 있어요.</div>
+</section>
+
+<!-- 보안 점검 -->
+<style>
+.chk{border-top:1px solid var(--line);padding:14px 0}
+.chk:first-child{border-top:0}
+.chk .top{display:flex;gap:10px;align-items:flex-start}
+.chk .top div{flex:1}
+.chk .path{display:inline-block;margin-top:6px;font-size:13px;background:var(--bg);padding:4px 10px;border-radius:8px;color:var(--ink2)}
+.seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.seg button{min-height:38px;padding:0 14px;border-radius:10px;background:var(--bg);font-weight:700;font-size:14px;color:var(--ink2)}
+.seg button.on.y{background:var(--okSoft);color:var(--ok)}.seg button.on.n{background:var(--badSoft);color:var(--bad)}.seg button.on.u{background:var(--warnSoft);color:var(--warn)}
+</style>
+<section class="view" id="v-sec">
+  <div class="grid" style="margin-bottom:16px">
+    <div class="card">
+      <h3>iPadOS 최신 버전 확인</h3>
+      <div class="muted">설정 &gt; 일반 &gt; 정보 &gt; ‘iPadOS 버전’을 보고 적어 주세요.</div>
+      <label class="f" for="model">기기</label>
+      <select id="model">
+        <option value="iPad14,2">iPad mini (6세대, 셀룰러)</option>
+        <option value="iPad14,1">iPad mini (6세대, Wi-Fi)</option>
+        <option value="iPad16,2">iPad mini (A17 Pro, 셀룰러)</option>
+        <option value="iPad16,1">iPad mini (A17 Pro, Wi-Fi)</option>
+        <option value="iPad11,2">iPad mini (5세대, 셀룰러)</option>
+        <option value="iPad11,1">iPad mini (5세대, Wi-Fi)</option>
+      </select>
+      <label class="f" for="osv">지금 iPadOS 버전</label>
+      <input type="text" id="osv" inputmode="decimal" placeholder="예: 26.2">
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn dark" id="osBtn">최신 버전과 비교</button><span class="muted" id="osSrc"></span></div>
+      <div id="osOut" style="margin-top:12px"></div>
+    </div>
+    <div class="card" id="secSum"></div>
+  </div>
+  <div class="card" style="padding:8px 20px" id="chkList"></div>
+  <div class="note">이 웹앱은 설정을 직접 바꾸지 않아요. 표시된 경로를 따라 설정 앱에서 확인하고 ‘예/아니오’를 눌러 주세요. 답은 이 기기에만 저장돼요.</div>
+</section>
+
+<!-- 링크 검사 -->
+<section class="view" id="v-link">
+  <div class="grid">
+    <div class="card">
+      <h2>의심 문자·링크 검사</h2>
+      <div class="muted">받은 문자나 카카오톡 내용을 통째로 붙여 넣으세요. 링크를 찾아서 <b>악성 URL 목록(URLhaus)</b>과 대조하고, 스미싱에서 흔한 수법도 함께 봐요. 링크는 열지 않아요.</div>
+      <label class="f" for="msg">문자·링크</label>
+      <textarea id="msg" placeholder="예: [택배] 주소지 불일치로 반송 예정입니다. 확인 http://..."></textarea>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="lnBtn">검사하기</button><button class="btn ghost" id="lnClr">지우기</button></div>
+      <div class="muted" id="lnSrc" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="lnOut"><div class="muted">검사 결과가 여기에 나와요.</div></div>
+  </div>
+  <div class="note" style="margin-top:16px">수상한 문자는 링크를 누르지 말고 지우세요. 스미싱이 의심되면 <b>118</b>(한국인터넷진흥원 상담센터, 국번 없이)에 신고할 수 있어요. 돈이 빠져나갔다면 바로 은행과 <b>112</b>에 연락하세요.</div>
+</section>
+
+<!-- 저장공간 -->
+<style>
+.trend{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:12px}
+.trend div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--ink3)}
+.trend i{display:block;width:100%;max-width:40px;background:var(--y);border-radius:8px 8px 3px 3px}
+.tip{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.tip:first-child{border-top:0}
+.tip .n{width:28px;height:28px;border-radius:9px;background:var(--ySoft);color:#9a6f05;font-weight:800;display:grid;place-items:center;flex:none;font-size:14px}
+</style>
+<section class="view" id="v-store">
+  <div class="grid">
+    <div class="card">
+      <h2>저장공간 기록</h2>
+      <div class="muted">설정 &gt; 일반 &gt; iPad 저장 공간 화면의 숫자를 적어 두면 변화를 보여 드려요.</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px">
+        <div><label class="f" for="stTot">전체 용량(GB)</label><select id="stTot"><option>64</option><option selected>256</option><option>128</option><option>512</option></select></div>
+        <div><label class="f" for="stUsed">사용 중(GB)</label><input type="number" id="stUsed" inputmode="decimal" step="0.1" min="0"></div>
+        <div><label class="f" for="stPh">사진(GB)</label><input type="number" id="stPh" inputmode="decimal" step="0.1" min="0"></div>
+        <div><label class="f" for="stApp">앱(GB)</label><input type="number" id="stApp" inputmode="decimal" step="0.1" min="0"></div>
+        <div><label class="f" for="stMsg">메시지(GB)</label><input type="number" id="stMsg" inputmode="decimal" step="0.1" min="0"></div>
+        <div><label class="f" for="stSys">시스템 데이터(GB)</label><input type="number" id="stSys" inputmode="decimal" step="0.1" min="0"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn dark" id="stSave">오늘 기록 저장</button></div>
+      <div id="stTrend"></div>
+    </div>
+    <div class="card">
+      <h3>정리하는 방법</h3>
+      <div class="muted" style="margin-bottom:6px">효과가 큰 순서예요. 경로를 따라 설정 앱에서 직접 하시면 돼요.</div>
+      <div id="tips"></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('ic_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('ic_'+k,JSON.stringify(v))}catch(e){}}};
+const fmt=b=>{if(!b)return '0 B';const u=['B','KB','MB','GB'];let i=0;while(b>=1024&&i<3){b/=1024;i++}return (i>=2?b.toFixed(1):Math.round(b))+' '+u[i]};
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)};
+
+/* ===== 탭 ===== */
+const VIEWS=['home','photos','sec','link','store'];
+function go(v){if(!VIEWS.includes(v))v='home';document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);scrollTo(0,0);store.set('tab',v)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v],[data-go]');if(b)go(b.dataset.v||b.dataset.go)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+
+/* ===== 메인서버(Supabase phoneclean 파티션) 읽기 — Supabase 커넥터 ===== */
+const PROJECT='mzhratkvmopaeoimprcv';
+let mcpP=null;
+function mcp(){if(!mcpP)mcpP=(window.claude?.use?window.claude.use('mcp'):Promise.resolve(null)).catch(()=>null);return mcpP}
+function lit(s){ // SQL 문자열 안전하게 감싸기 (달러 인용 + 무작위 태그)
+  let tag;do{tag='q'+Math.random().toString(36).slice(2,10)}while(s.includes(tag));return '$'+tag+'$'+s+'$'+tag+'$'}
+async function sql(q){
+  const m=await mcp(); if(!m) throw new Error('nomcp');
+  const r=await m.callTool('Supabase','execute_sql',{project_id:PROJECT,query:q});
+  let p=r&&r.payload; if(p&&typeof p==='object'&&'result' in p)p=p.result;
+  const txt=typeof p==='string'?p:(r.content||[]).map(c=>c.text||'').join('');
+  const m2=txt.match(/<untrusted-data-[^>]+>\s*([\s\S]*?)\s*<\/untrusted-data/);
+  const body=(m2?m2[1]:txt).trim(); const i=body.indexOf('[');
+  return JSON.parse(i>=0?body.slice(i,body.lastIndexOf(']')+1):'[]');
+}
+const srvErr=e=>e&&e.message==='nomcp'?'메인서버 연결 전 (Supabase 커넥터 허락 필요)':'메인서버 연결 실패: '+(e&&e.message||e);
+
+/* ===== 보안 점검 ===== */
+const CHECKS=[
+ {id:'update',t:'iPadOS 최신 버전',why:'보안 구멍은 업데이트로 막혀요. 해킹의 대부분은 오래된 버전을 노려요.',path:'설정 > 일반 > 소프트웨어 업데이트',q:'최신 버전인가요?',auto:1},
+ {id:'auto',t:'자동 업데이트',why:'밤사이 충전 중에 보안 업데이트가 자동으로 설치돼요.',path:'설정 > 일반 > 소프트웨어 업데이트 > 자동 업데이트',q:'‘보안 대응 및 시스템 파일’과 ‘iPadOS 업데이트’가 켜져 있나요?'},
+ {id:'profile',t:'모르는 구성 프로파일',why:'구성 프로파일은 아이패드 해킹의 대표 통로예요. 회사·학교에서 준 것이 아니면 지우는 게 안전해요.',path:'설정 > 일반 > VPN 및 기기 관리',q:'모르는 ‘구성 프로파일’이 없나요?'},
+ {id:'pass',t:'암호와 Touch ID',why:'잠금이 없으면 잃어버렸을 때 모든 정보가 열려요. 6자리 이상 숫자나 영문 암호를 권해요.',path:'설정 > Touch ID 및 암호',q:'암호가 켜져 있나요?'},
+ {id:'2fa',t:'Apple 계정 이중 인증',why:'비밀번호가 새어 나가도 내 기기 확인 없이는 로그인할 수 없어요.',path:'설정 > [내 이름] > 로그인 및 보안',q:'‘이중 인증’이 켜져 있나요?'},
+ {id:'devices',t:'모르는 기기',why:'내 Apple 계정에 모르는 기기가 붙어 있으면 메시지·사진이 그쪽으로 갈 수 있어요.',path:'설정 > [내 이름] > 아래쪽 기기 목록',q:'목록에 모르는 기기가 없나요?'},
+ {id:'find',t:'나의 iPad 찾기',why:'잃어버렸을 때 위치 확인·원격 잠금·삭제를 할 수 있어요.',path:'설정 > [내 이름] > 나의 찾기 > 나의 iPad 찾기',q:'켜져 있나요?'},
+ {id:'safety',t:'안전 확인',why:'누가 내 위치·사진·연락처를 공유받고 있는지 한 화면에서 점검해요.',path:'설정 > 개인정보 보호 및 보안 > 안전 확인 > 공유 및 접근 관리',q:'한 번 점검했고, 모르는 공유가 없나요?'},
+ {id:'safari',t:'Safari 사기성 웹사이트 경고',why:'알려진 피싱 사이트에 들어가려 하면 경고해 줘요.',path:'설정 > 앱 > Safari > 사기성 웹 사이트 경고',q:'켜져 있나요?'},
+ {id:'track',t:'앱 추적 요청',why:'앱이 다른 앱·웹사이트에서의 활동을 따라다니지 못하게 해요.',path:'설정 > 개인정보 보호 및 보안 > 추적',q:'‘앱이 추적을 요청하도록 허용’이 꺼져 있나요?'},
+];
+const ans=store.get('ans',{});
+function osState(){const o=store.get('os',null);if(!o||!o.latest||!o.cur)return null;return cmpV(o.cur,o.latest)>=0?'y':'n'}
+function val(c){return c.auto?(osState()||ans[c.id]):ans[c.id]}
+function cmpV(a,b){a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d}return 0}
+function renderChecks(){
+  $('chkList').innerHTML=CHECKS.map(c=>{const v=val(c);const tg=v==='y'?['ok','안전']:v==='n'?['bad','확인 필요']:v==='u'?['warn','모름']:['gray','미확인'];
+    return `<div class="chk"><div class="top"><div><h3>${c.t} <span class="tag ${tg[0]}">${tg[1]}</span></h3><div class="muted">${c.why}</div><span class="path">${c.path}</span><div style="margin-top:8px;font-weight:700;font-size:14.5px">${c.q}</div>
+      ${c.auto&&osState()?`<div class="muted" style="margin-top:4px">위 ‘최신 버전과 비교’ 결과로 자동 표시했어요.</div>`:`<div class="seg">${[['y','예'],['n','아니오'],['u','모르겠어요']].map(([k,l])=>`<button class="${k} ${v===k?'on':''}" data-ans="${c.id}" data-k="${k}">${l}</button>`).join('')}</div>`}</div></div></div>`}).join('');
+  renderSecSum();renderHome();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ans]');if(!b)return;ans[b.dataset.ans]=ans[b.dataset.ans]===b.dataset.k?undefined:b.dataset.k;store.set('ans',ans);renderChecks()});
+function secScore(){const vs=CHECKS.map(val);const done=vs.filter(Boolean).length;if(!done)return null;let s=100;vs.forEach((v,i)=>{s-=v==='n'?(CHECKS[i].id==='update'||CHECKS[i].id==='profile'?20:10):v==='u'?4:!v?3:0});return Math.max(0,s)}
+function renderSecSum(){
+  const vs=CHECKS.map(val),bad=vs.filter(v=>v==='n').length,unk=vs.filter(v=>v==='u'||!v).length,ok=vs.filter(v=>v==='y').length;
+  const lv=bad?['bad','고칠 항목이 있어요']:unk?['warn','확인할 항목이 남았어요']:['ok','안전해요'];
+  $('secSum').innerHTML=`<h3>보안 점검 결과 <span class="tag ${lv[0]}">${lv[1]}</span></h3>
+   <div style="display:flex;gap:18px;margin:12px 0 6px">${[['bad',bad,'확인 필요'],['warn',unk,'미확인·모름'],['ok',ok,'안전']].map(([c,n,l])=>`<div><b style="font-size:30px;color:var(--${c})">${n}</b><div class="muted">${l}</div></div>`).join('')}</div>
+   <div class="muted">아이패드에서 실제로 해킹·사기에 쓰이는 길은 <b>오래된 버전, 수상한 구성 프로파일, 털린 Apple 계정, 피싱 링크</b>예요. 앱끼리는 서로 볼 수 없어서 ‘바이러스 앱’ 검사는 애플이 막아 두었어요.</div>`;
+}
+// 버전
+(function(){const o=store.get('os',{});if(o.model)$('model').value=o.model;if(o.cur)$('osv').value=o.cur;
+  else{const m=navigator.userAgent.match(/(?:OS|Version\/)\s?(\d+[._]\d+(?:[._]\d+)?)/);if(m)$('osv').placeholder='예: '+m[1].replace(/_/g,'.')}renderOs()})();
+function renderOs(){const o=store.get('os',null);
+  if(!o||!o.latest){$('osOut').innerHTML='';$('tOs').textContent=o&&o.cur?o.cur:'–';return}
+  const ok=cmpV(o.cur,o.latest)>=0;
+  $('osOut').innerHTML=`<div class="row" style="padding:0"><div class="t"><b>${ok?'최신 버전이에요':'업데이트가 필요해요'} <span class="tag ${ok?'ok':'bad'}">${ok?'안전':'확인 필요'}</span></b><span>지금 ${esc(o.cur)} · 최신 ${esc(o.latest)}${o.date?' ('+esc(o.date)+' 공개)':''}</span></div></div>`;
+  $('tOs').textContent=ok?'최신':'업데이트';
+}
+$('osBtn').onclick=async()=>{
+  const cur=$('osv').value.trim();if(!/^\d+(\.\d+){0,3}$/.test(cur)){toast('버전을 숫자로 적어 주세요 (예: 26.2)');return}
+  const model=$('model').value;const b=$('osBtn');b.disabled=true;b.innerHTML='<span class="spin"></span> 확인 중';
+  try{const r=await sql(`select * from phoneclean.latest_os(${lit(model)})`);
+    if(!r.length)throw new Error('이 기기의 버전 정보가 아직 없어요');
+    store.set('os',{model,cur,latest:r[0].version,date:r[0].posting_date,at:Date.now()});$('osSrc').textContent='메인서버 기준 · 애플 공개 목록';
+  }catch(e){store.set('os',{model,cur});$('osSrc').textContent=srvErr(e);toast('최신 버전을 가져오지 못했어요')}
+  b.disabled=false;b.textContent='최신 버전과 비교';renderOs();renderChecks();
+};
+
+/* ===== 링크 검사 ===== */
+const SHORT=['bit.ly','t.ly','tinyurl.com','han.gl','me2.do','vo.la','url.kr','buly.kr','c11.kr','is.gd','t.co','goo.gl','shorturl.at','cutt.ly','rb.gy','ow.ly','zrr.kr','abit.ly','muz.so','link24.kr'];
+const BADTLD=['top','xyz','icu','shop','click','vip','live','cyou','sbs','buzz','rest','monster','lol','quest','cfd','bond','work','info','online','site','store','fun','asia','cn','ru','tk','ml','ga','cf','gq'];
+const BRANDS={naver:'naver.com',kakao:'kakao.com',coupang:'coupang.com',cjlogistics:'cjlogistics.com',epost:'epost.go.kr',hanjin:'hanjin.com',lotte:'lotteglogis.com',kbstar:'kbstar.com',shinhan:'shinhan.com',wooribank:'wooribank.com',hanabank:'hanabank.com',nonghyup:'nonghyup.com',toss:'toss.im',apple:'apple.com',icloud:'icloud.com',gov:'go.kr',hometax:'hometax.go.kr',nhis:'nhis.or.kr',police:'police.go.kr',efine:'efine.go.kr',ktmobile:'kt.com',tworld:'tworld.co.kr'};
+const LURES=[[/택배|배송|반송|주소지|운송장|통관/,'택배·배송 사칭'],[/과태료|범칙금|벌점|교통위반|고지서/,'과태료 사칭'],[/청첩장|모바일\s*초대장|돌잔치|부고|부의/,'청첩장·부고 사칭'],[/건강검진|국민건강|보험공단|검진결과/,'건강검진 사칭'],[/환급|지원금|재난|보상금|소상공인/,'환급·지원금 사칭'],[/해외결제|결제\s*승인|승인\s*완료|이상\s*결제|결제\s*취소/,'결제 알림 사칭'],[/대출|저금리|한도\s*조회/,'대출 미끼'],[/엄마|아빠|폰\s*고장|액정|인증\s*좀|문화상품권/,'가족 사칭(메신저 피싱)'],[/계정.*(정지|잠금)|비밀번호.*(변경|만료)|로그인.*확인/,'계정 정지 사칭']];
+function extract(t){const re=/\b((?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s"'<>]*)?)/gi;const set=new Set();let m;while(m=re.exec(t)){let u=m[1].replace(/[),.!?]+$/,'');if(/^\d+(\.\d+)+$/.test(u))continue;if(!/^https?:/i.test(u))u='http://'+u;set.add(u)}
+  (t.match(/https?:\/\/\d{1,3}(?:\.\d{1,3}){3}[^\s]*/g)||[]).forEach(u=>set.add(u));return [...set].slice(0,15)}
+function hostOf(u){try{return new URL(u).hostname.toLowerCase()}catch(e){return ''}}
+function regDom(h){const p=h.split('.');const two=/\.(co|go|or|ne|ac|re|pe|com|net|org)\.(kr|jp|uk|cn)$/.test(h);return p.slice(two?-3:-2).join('.')}
+function heur(u){const h=hostOf(u),r=[];let lv=0;
+  if(!h)return {lv:1,r:['주소 형식이 이상해요']};
+  if(/^\d+(\.\d+){3}$/.test(h)){r.push('도메인 대신 숫자(IP) 주소');lv=Math.max(lv,2)}
+  if(h.split('.').some(x=>x.startsWith('xn--'))){r.push('비슷하게 생긴 글자로 꾸민 주소(퓨니코드)');lv=Math.max(lv,2)}
+  if(SHORT.some(s=>h===s||h.endsWith('.'+s))){r.push('단축 주소 — 진짜 목적지를 숨겨요');lv=Math.max(lv,1)}
+  const tld=h.split('.').pop();if(BADTLD.includes(tld)){r.push(`.${tld} — 스미싱에 자주 쓰이는 주소 끝`);lv=Math.max(lv,1)}
+  for(const [k,d] of Object.entries(BRANDS)){if(h.includes(k)&&!(h===d||h.endsWith('.'+d)||regDom(h)===d)){r.push(`‘${k}’를 넣은 가짜 주소일 수 있어요 (진짜는 ${d})`);lv=Math.max(lv,2);break}}
+  if(/@/.test(u.replace(/^https?:\/\//,'').split('/')[0])){r.push('주소 안에 @가 있어요');lv=Math.max(lv,2)}
+  if(/^http:\/\//i.test(u)&&lv)r.push('암호화되지 않은 http 주소');
+  if(/\.apk(\?|$)/i.test(u)){r.push('설치 파일(APK) 링크');lv=Math.max(lv,2)}
+  return {lv,r}}
+async function checkLinks(){
+  const t=$('msg').value.trim();if(!t){toast('문자나 링크를 붙여 넣어 주세요');return}
+  const urls=extract(t),lures=LURES.filter(([re])=>re.test(t)).map(x=>x[1]);
+  const b=$('lnBtn');b.disabled=true;b.innerHTML='<span class="spin"></span> 검사 중';
+  const res=urls.map(u=>({u,h:hostOf(u),...heur(u),db:[]}));let srv='';
+  if(res.length){try{const q=res.map(x=>`select ${lit(x.u)} as q, * from phoneclean.check_url(${lit(x.u)})`).join(' union all ');
+      const rows=await sql(q);rows.forEach(r=>{const x=res.find(y=>y.u===r.q);if(x)x.db.push(r)});
+      const cnt=await sql('select count(*)::int as n, max(updated_at) as at from phoneclean.bad_urls');srv=`악성 URL ${Number(cnt[0]?.n||0).toLocaleString()}개와 대조 · 메인서버 ${cnt[0]?.at?new Date(cnt[0].at).toLocaleDateString('ko-KR')+' 업데이트':''}`;
+    }catch(e){srv=srvErr(e)+' — 수법 점검만 했어요'}}
+  $('lnSrc').textContent=srv;b.disabled=false;b.textContent='검사하기';
+  res.forEach(x=>{if(x.db.length)x.lv=3});
+  const top=Math.max(lures.length&&res.length?1:0,...res.map(x=>x.lv),lures.length?1:0);
+  const known=res.some(x=>x.db.length), lvl=known?3:Math.min(2,top+(lures.length&&res.some(x=>x.lv)?1:0));
+  const L=[['ok','위험 신호를 찾지 못했어요'],['warn','주의가 필요해요'],['bad','스미싱일 가능성이 높아요'],['bad','알려진 악성 링크예요']][lvl];
+  $('lnOut').innerHTML=`<h3>${L[1]} <span class="tag ${L[0]}">${L[0]==='ok'?'안전 추정':L[0]==='warn'?'주의':'위험'}</span></h3>
+    ${lures.length?`<div class="muted" style="margin:6px 0 4px">문자 내용: <b style="color:var(--warn)">${lures.join(', ')}</b> — 스미싱에서 흔한 미끼예요.</div>`:''}
+    ${res.length?res.map(x=>`<div class="row" style="align-items:flex-start"><div class="t"><b style="word-break:break-all">${esc(x.h||x.u)}</b><span style="word-break:break-all">${esc(x.u.length>90?x.u.slice(0,90)+'…':x.u)}</span>
+      ${x.db.length?`<div style="margin-top:6px;color:var(--bad);font-weight:700;font-size:14px">악성 URL 목록에 있어요${x.db[0].threat?' ('+esc(x.db[0].threat)+')':''} · ${x.db[0].match==='url'?'주소 일치':'같은 사이트'}</div>`:''}
+      ${x.r.map(r=>`<div style="font-size:13.5px;color:var(--ink2);margin-top:3px">· ${esc(r)}</div>`).join('')}</div>
+      <span class="tag ${x.lv>=2?'bad':x.lv?'warn':'ok'}">${x.lv>=3?'악성':x.lv>=2?'위험':x.lv?'주의':'이상 없음'}</span></div>`).join(''):'<div class="muted" style="margin-top:8px">링크를 찾지 못했어요. 내용만 점검했어요.</div>'}
+    <div class="muted" style="margin-top:10px">‘이상 없음’도 안전하다는 보장은 아니에요. 새로 만든 스미싱 주소는 목록에 아직 없을 수 있어요. 모르는 번호가 보낸 링크는 누르지 않는 게 가장 안전해요.</div>`;
+}
+$('lnBtn').onclick=checkLinks;$('lnClr').onclick=()=>{$('msg').value='';$('lnOut').innerHTML='<div class="muted">검사 결과가 여기에 나와요.</div>';$('lnSrc').textContent=''};
+
+/* ===== 사진 정리 ===== */
+let PH=null;const urls=[];
+$('pickBtn').onclick=()=>$('pick').click();
+$('pick').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(files.length)await scanPhotos(files)};
+async function fp(f){ // 지문: 크기 + 앞·뒤 256KB SHA-256 (8MB 이하는 전체)
+  const C=262144;let buf;
+  if(f.size<=8*1048576)buf=await f.arrayBuffer();
+  else{const a=new Uint8Array(await f.slice(0,C).arrayBuffer()),m=new Uint8Array(await f.slice(Math.floor(f.size/2),Math.floor(f.size/2)+C).arrayBuffer()),z=new Uint8Array(await f.slice(f.size-C).arrayBuffer());buf=new Uint8Array(a.length+m.length+z.length);buf.set(a);buf.set(m,a.length);buf.set(z,a.length+m.length)}
+  const h=await crypto.subtle.digest('SHA-256',buf);return f.size+':'+[...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function scanPhotos(files){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls.length=0;
+  $('phProg').style.display='block';const out=[];
+  for(let i=0;i<files.length;i++){const f=files[i];
+    $('phBar').style.width=Math.round(i/files.length*100)+'%';$('phTxt').textContent=`확인 중 ${i+1} / ${files.length}`;
+    let k='';try{k=await fp(f)}catch(e){k='err'+i}
+    out.push({f,k,video:f.type.startsWith('video')||/\.(mov|mp4|m4v)$/i.test(f.name),shot:/\.png$/i.test(f.name)||/screenshot|스크린샷/i.test(f.name)})}
+  $('phBar').style.width='100%';$('phTxt').textContent=`${files.length}개 확인 완료`;
+  const g={};out.forEach(x=>(g[x.k]=g[x.k]||[]).push(x));
+  const dups=Object.values(g).filter(a=>a.length>1);
+  const big=out.filter(x=>x.video&&x.f.size>=100*1048576).sort((a,b)=>b.f.size-a.f.size);
+  const shots=out.filter(x=>x.shot);
+  PH={n:files.length,total:out.reduce((s,x)=>s+x.f.size,0),dups,big,shots,save:dups.reduce((s,a)=>s+a.slice(1).reduce((t,x)=>t+x.f.size,0),0)};
+  store.set('ph',{n:PH.n,save:PH.save,big:big.reduce((s,x)=>s+x.f.size,0),at:Date.now()});
+  renderPhotos();renderHome();
+}
+function thumb(x,badge){const u=URL.createObjectURL(x.f);urls.push(u);
+  return `<div class="th">${x.video?`<video src="${u}#t=0.5" muted playsinline preload="metadata"></video>`:`<img src="${u}" alt="" loading="lazy">`}${badge}<div class="cap">${esc(x.f.name)} · ${fmt(x.f.size)}</div></div>`}
+function renderPhotos(){
+  if(!PH)return;const {dups,big,shots}=PH;
+  const sec=(t,sub,body)=>`<div class="card"><h3>${t}</h3><div class="muted">${sub}</div>${body}</div>`;
+  $('phOut').innerHTML=`<div class="tiles">${[['중복 사진·동영상',dups.reduce((s,a)=>s+a.length-1,0)+'개',fmt(PH.save)+' 확보 가능'],['큰 동영상(100MB+)',big.length+'개',fmt(big.reduce((s,x)=>s+x.f.size,0))],['스크린샷',shots.length+'개',fmt(shots.reduce((s,x)=>s+x.f.size,0))],['확인한 파일',PH.n+'개',fmt(PH.total)]].map(([a,b,c])=>`<div class="tile"><b>${b}</b><span>${a}<br>${c}</span></div>`).join('')}</div>`
+   +(dups.length?sec('똑같은 사진·동영상','묶음마다 첫 번째만 남기고 나머지(빨간 표시)를 사진 앱에서 지우세요.',dups.slice(0,40).map(a=>`<div class="thumbs">${a.map((x,i)=>thumb(x,i?'<span class="del">지울 것</span>':'<span class="keep">남김</span>')).join('')}</div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">')):sec('똑같은 사진·동영상','고른 사진 중에는 완전히 같은 사진이 없었어요.',''))
+   +(big.length?sec('큰 동영상','용량이 큰 순서예요. 필요 없으면 지우거나, 컴퓨터·클라우드로 옮기세요.',`<div class="thumbs">${big.slice(0,40).map(x=>thumb(x,'')).join('')}</div>`):'')
+   +(shots.length?sec('스크린샷','한 번 보고 끝난 화면 캡처가 많아요. 사진 앱 > 보관함 > 미디어 유형 > 스크린샷에서 한꺼번에 고를 수 있어요.',`<div class="thumbs">${shots.slice(0,60).map(x=>thumb(x,'')).join('')}</div>`):'');
+}
+
+/* ===== 저장공간 ===== */
+const TIPS=[
+ ['앱 정리하기(오프로드)','안 쓰는 앱을 지우되 문서·데이터는 남겨요. 다시 설치하면 그대로 이어서 써요.','설정 > 일반 > iPad 저장 공간 > ‘사용하지 않는 앱 정리하기’ 켜기'],
+ ['큰 앱 직접 확인','앱 목록이 용량 큰 순서로 나오고, 앱마다 ‘마지막 사용일’도 보여요. 오래 안 쓴 앱을 지우세요.','설정 > 일반 > iPad 저장 공간 > 앱 이름 누르기'],
+ ['오래된 메시지 첨부','큰 동영상·사진 첨부를 골라 지울 수 있어요.','설정 > 일반 > iPad 저장 공간 > 메시지 > 큰 첨부 파일 검토'],
+ ['메시지 보관 기간','오래된 대화를 자동으로 지워요.','설정 > 앱 > 메시지 > 메시지 기록 > 메시지 보관: 1년'],
+ ['최근 삭제된 사진 비우기','지운 사진은 30일 동안 용량을 차지해요.','사진 앱 > 보관함 > 최근 삭제된 항목 > 모두 삭제'],
+ ['iCloud 사진 최적화','원본은 iCloud에 두고 기기에는 작은 사본만 둬요.','설정 > [내 이름] > iCloud > 사진 > ‘iPad 저장 공간 최적화’'],
+ ['Safari 방문 기록·데이터','오래 쌓인 웹사이트 데이터를 지워요. 로그인이 풀릴 수 있어요.','설정 > 앱 > Safari > 방문 기록 및 웹사이트 데이터 지우기'],
+];
+$('tips').innerHTML=TIPS.map((t,i)=>`<div class="tip"><div class="n">${i+1}</div><div><b>${t[0]}</b><div class="muted">${t[1]}</div><span class="path" style="display:inline-block;margin-top:6px;font-size:13px;background:var(--bg);padding:4px 10px;border-radius:8px;color:var(--ink2)">${t[2]}</span></div></div>`).join('');
+const ST=store.get('st',[]);
+(function(){const l=ST[ST.length-1];if(l){$('stTot').value=String(l.tot);[['stUsed','used'],['stPh','ph'],['stApp','app'],['stMsg','msg'],['stSys','sys']].forEach(([i,k])=>{if(l[k]!=null)$(i).value=l[k]})}renderSt()})();
+$('stSave').onclick=()=>{const n=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};const used=n('stUsed');if(used==null){toast('사용 중인 용량을 적어 주세요');return}
+  const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const rec={day,tot:+$('stTot').value,used,ph:n('stPh'),app:n('stApp'),msg:n('stMsg'),sys:n('stSys')};
+  const i=ST.findIndex(x=>x.day===day);if(i>=0)ST[i]=rec;else ST.push(rec);while(ST.length>24)ST.shift();store.set('st',ST);renderSt();renderHome();toast('오늘 기록을 저장했어요')};
+function renderSt(){
+  if(!ST.length){$('stTrend').innerHTML='';return}
+  const l=ST[ST.length-1],free=Math.max(0,l.tot-l.used),pct=Math.round(l.used/l.tot*100);
+  const parts=[['사진',l.ph,'#ffc52e'],['앱',l.app,'#2563eb'],['메시지',l.msg,'#1f9d55'],['시스템 데이터',l.sys,'#8b8f99']].filter(p=>p[1]);
+  const mx=Math.max(...ST.map(x=>x.used));
+  $('stTrend').innerHTML=`<div style="margin-top:18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:30px">${l.used} GB</b><span class="muted">/ ${l.tot} GB 사용 · 여유 ${free.toFixed(1)} GB (${100-pct}%)</span></div>
+   <div class="bar" style="height:14px;margin-top:8px;display:flex">${parts.map(p=>`<i style="width:${p[1]/l.tot*100}%;background:${p[2]};border-radius:0"></i>`).join('')}<i style="width:${Math.max(0,(l.used-parts.reduce((s,p)=>s+p[1],0))/l.tot*100)}%;background:var(--ink3);opacity:.4;border-radius:0"></i></div>
+   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--ink2)">${parts.map(p=>`<span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${p[2]};margin-right:5px"></span>${p[0]} ${p[1]} GB</span>`).join('')}</div>
+   ${ST.length>1?`<div class="muted" style="margin-top:16px">사용량 변화 (최근 ${ST.length}번 기록)</div><div class="trend">${ST.map(x=>`<div><span>${x.used}</span><i style="height:${Math.max(6,x.used/mx*90)}px"></i><span>${x.day.slice(5).replace('-','.')}</span></div>`).join('')}</div>`:''}
+   ${free/l.tot<.1?`<div class="note" style="background:var(--warnSoft);margin:14px 0 0">여유 공간이 10%보다 적어요. 업데이트가 설치되지 않을 수 있어요. 오른쪽 방법으로 정리해 주세요.</div>`:''}`;
+}
+
+/* ===== 홈 ===== */
+function renderHome(){
+  const s=secScore();$('score').textContent=s==null?'–':s;$('ringArc').setAttribute('stroke-dashoffset',s==null?327:327*(1-s/100));
+  $('ringArc').setAttribute('stroke',s==null?'var(--y)':s>=80?'var(--ok)':s>=60?'var(--y)':'var(--bad)');
+  const vs=CHECKS.map(val),bad=vs.filter(v=>v==='n').length,left=vs.filter(v=>!v).length;
+  $('tSec').textContent=s==null?'–':bad+'건';
+  if(s!=null){$('heroTag').className='tag '+(bad?'bad':left?'warn':'ok');$('heroTag').textContent=bad?'확인 필요':left?'점검 중':'안전';
+    $('heroTitle').textContent=bad?`고칠 보안 항목이 ${bad}개 있어요`:left?`${CHECKS.length-left}/${CHECKS.length}개 점검했어요`:'보안 설정이 잘 되어 있어요';
+    $('heroSub').textContent=bad?'보안 점검 탭에서 빨간 항목의 경로를 따라 설정을 바꿔 주세요.':left?'남은 항목도 확인해 주세요.':'한 달에 한 번 다시 확인하고, 의심 문자는 링크 검사로 확인하세요.'}
+  const ph=store.get('ph',null);$('tPh').textContent=ph?fmt(ph.save+ph.big):'–';
+  const l=ST[ST.length-1];$('tSt').textContent=l?Math.max(0,l.tot-l.used).toFixed(1)+' GB':'–';
+}
+
+renderChecks();
+go(location.hash.slice(1)||store.get('tab','home'));
+}
+</script>
+</body>
+</html>

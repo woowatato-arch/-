@@ -31,6 +31,16 @@ jobs:
           echo "$RES"
           [ "$(echo "$RES" | tail -1)" = "200" ]
           curl -sf "$SB/storage/v1/object/public/phoneclean/signatures.json.sha256" | diff - signatures.json.sha256 && echo "메인서버 파일 지문 일치" || echo "주의: 메인서버 파일 지문을 아직 확인 못 함(캐시 5분)"
+      - name: iPad feeds (악성 URL·애플 최신 버전) → 메인서버
+        continue-on-error: true
+        env:
+          MB_AUTH_KEY: ${{ secrets.MB_AUTH_KEY }}
+        run: |
+          python3 phoneclean/sigs/feeds.py --out feeds.json
+          TOKEN=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=phoneclean-sigs" | python3 -c "import json,sys;print(json.load(sys.stdin)['value'])")
+          RES=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @feeds.json "$SB/functions/v1/phoneclean-feeds")
+          echo "$RES"
+          [ "$(echo "$RES" | tail -1)" = "200" ]
       - name: Publish backup to GitHub release
         run: |
           gh release view phoneclean-sigs -R ${{ github.repository }} >/dev/null 2>&1 || \
