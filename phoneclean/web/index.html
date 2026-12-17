@@ -203,7 +203,7 @@ nav svg{width:24px;height:24px;stroke:var(--ink3);fill:none;stroke-width:1.9;str
   <!-- 보안 -->
   <section class="view" id="v-sec">
     <div id="malBody"></div>
-    <div id="secBody"><div class="card empty">점검 후 보안 상태가 나와요.</div></div>
+    <div id="secBody"><div class="card empty"><span class="spin" style="border-color:var(--line);border-top-color:var(--ink3)"></span> 보안 설정을 확인하고 있어요…</div></div>
   </section>
 </div>
 
@@ -233,7 +233,7 @@ function fmt(b){if(!b||b<0)return '0 B';const u=['B','KB','MB','GB','TB'];let i=
 function ago(t){if(!t)return '사용 기록 없음';const d=Math.floor((Date.now()-t)/DAY);return d<=0?'오늘 사용':d+'일 전 사용'}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
-function go(v){document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('sticky').style.display=(v==='clean'&&S.files)?'block':'none';window.scrollTo(0,0)}
+function go(v){if(v==='sec'&&!S.sec&&!S.secBusy)loadSec();document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('sticky').style.display=(v==='clean'&&S.files)?'block':'none';window.scrollTo(0,0)}
 function openSet(name,pkg){if(N){N.open(name,pkg||'')}else toast('안드로이드 앱에서 설정 화면이 열려요')}
 
 /* ===== 네이티브 연결 ===== */
@@ -312,7 +312,7 @@ function showProg(d){
 }
 async function loadFiles(){S.files=await ask('files','scanFiles');S.sel=new Set(defaultSel());renderClean();}
 async function loadApps(){S.apps=(await ask('apps','scanApps')).apps||[];renderApps();renderHome()}
-async function loadSec(){S.sec=await ask('security','security');renderSec();renderHome()}
+async function loadSec(){S.secBusy=1;try{S.sec=await ask('security','security')}finally{S.secBusy=0}renderSec();renderHome()}
 
 /* ===== 점수 ===== */
 function junkGroups(){
@@ -507,7 +507,8 @@ function secItems(){
   out.push({k:'저장소 암호화',lv:s.encrypted?'ok':'warn',d:s.encrypted?'기기 데이터가 암호화돼 있어요':'암호화 상태를 확인하세요',set:'lock'});
   return out;
 }
-function renderSec(){
+function renderSec(){try{renderSec0()}catch(e){$('secBody').innerHTML=`<div class="card empty">보안 점검 화면을 그리지 못했어요<br><span class="muted" style="font-size:12px">${esc(String(e))}</span></div>`}}
+function renderSec0(){
   if(!S.sec) return;
   const it=secItems(), bad=it.filter(x=>x.lv==='bad').length, warn=it.filter(x=>x.lv==='warn').length;
   const lv=bad?['bad','위험 항목이 있어요']:warn?['warn','확인할 항목이 있어요']:['ok','안전해요'];
@@ -528,7 +529,7 @@ function renderSec(){
 
 /* ===== 악성앱·해킹 검사 ===== */
 async function loadMal(){S.malBusy=1;renderMal();const d=await ask('malware','malwareScan');S.malBusy=0;S.mal=d;if(d.sig)S.sig=d.sig;renderMal();renderHome()}
-async function runMal(){if(S.malBusy)return;await loadMal();const n=malThreats();toast(S.mal&&S.mal.error?'검사 오류: '+S.mal.error:n?`위험·주의 앱 ${n}개를 찾았어요`:'악성앱을 찾지 못했어요')}
+async function runMal(){if(S.malBusy)return;await Promise.all([loadMal(),S.sec||S.secBusy?null:loadSec()]);const n=malThreats();toast(S.mal&&S.mal.error?'검사 오류: '+S.mal.error:n?`위험·주의 앱 ${n}개를 찾았어요`:'악성앱을 찾지 못했어요')}
 async function updSig(){if(S.sigBusy)return;S.sigBusy=1;renderMal();const d=await ask('sigupdate','sigUpdate',true);S.sigBusy=0;S.sig=d;renderMal();
   toast(d.status==='updated'?'검사 데이터를 새로 받았어요':d.status==='same'?'이미 최신 검사 데이터예요':'업데이트 실패: '+(d.error||'인터넷 연결을 확인하세요'))}
 function showMalProg(d){
@@ -594,6 +595,7 @@ function closeSheet(){$('dim').classList.remove('on');updateSticky()}
 if(!N) $('demoBox').innerHTML='<div class="demo"><b>미리보기 화면</b>이에요. 표시되는 숫자는 예시이며, 실제 점검·정리는 삼성폰에 설치한 앱에서 동작해요.</div>';
 S.scannedAt=0;
 refreshInfo().then(()=>{renderApps()});
+loadSec();   // 보안 설정 점검은 읽기만 하고 빨라서 앱을 열 때 바로 한다
 renderMal(); ask('sigupdate','sigUpdate',false).then(d=>{S.sig=d;renderMal()});
 </script>
 </body>
