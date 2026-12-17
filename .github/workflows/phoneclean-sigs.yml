@@ -6,21 +6,32 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write      # 메인서버(Supabase)에 저장할 때 GitHub 신원 증명(OIDC) 사용 — 비밀키 불필요
 jobs:
   update:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      SB: https://mzhratkvmopaeoimprcv.supabase.co
     steps:
       - uses: actions/checkout@v4
       - run: pip install pyyaml
-      - name: Get previous data
-        run: gh release download phoneclean-sigs -p signatures.json -O prev.json -R ${{ github.repository }} || echo "이전 데이터 없음"
+      - name: Get previous data (메인서버 → 없으면 GitHub 릴리즈)
+        run: |
+          curl -sfL -o prev.json "$SB/storage/v1/object/public/phoneclean/signatures.json" && echo "메인서버에서 읽음" || \
+          gh release download phoneclean-sigs -p signatures.json -O prev.json -R ${{ github.repository }} || echo "이전 데이터 없음"
       - name: Build signatures
         env:
           MB_AUTH_KEY: ${{ secrets.MB_AUTH_KEY }}
         run: python3 phoneclean/sigs/build.py --out signatures.json --prev prev.json
-      - name: Publish
+      - name: Save to main server (phoneclean 파티션)
+        run: |
+          TOKEN=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=phoneclean-sigs" | python3 -c "import json,sys;print(json.load(sys.stdin)['value'])")
+          RES=$(curl -s -w '\n%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @signatures.json "$SB/functions/v1/phoneclean-sigs")
+          echo "$RES"
+          [ "$(echo "$RES" | tail -1)" = "200" ]
+          curl -sf "$SB/storage/v1/object/public/phoneclean/signatures.json.sha256" | diff - signatures.json.sha256 && echo "메인서버 파일 지문 일치" || echo "주의: 메인서버 파일 지문을 아직 확인 못 함(캐시 5분)"
+      - name: Publish backup to GitHub release
         run: |
           gh release view phoneclean-sigs -R ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create phoneclean-sigs -R ${{ github.repository }} --title "폰 정리 도우미 검사 데이터" --notes "매일 자동 업데이트되는 악성앱 검사 데이터" --latest=false

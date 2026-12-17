@@ -274,7 +274,7 @@ const DEMO = {
   ]}),
   security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기'}],access:[{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
   siginfo:()=>DEMO.sigupdate(),
-  sigupdate:()=>({ok:true,status:'same',version:'2026.12.17.0223',date:new Date(Date.now()-5*3600e3).toISOString(),counts:{packages:643,certs:486,hashes:4228,malwarebazaar:1000}}),
+  sigupdate:()=>({ok:true,status:'same',from:'메인서버',version:'2026.12.17.0223',date:new Date(Date.now()-5*3600e3).toISOString(),counts:{packages:643,certs:486,hashes:4228,malwarebazaar:1000}}),
   malware:()=>({sig:DEMO.sigupdate(),apps:231,apkFiles:3,hashed:9,at:Date.now(),protect:{enabled:true,harmful:[{pkg:'com.systemservice',cat:3}]},
     threats:[{pkg:'com.systemservice',label:'System Service',level:'danger',name:'TheTruthSpy',source:'unknown',reasons:['스파이앱 목록의 앱 이름과 일치','구글 Play 프로텍트가 위험 앱으로 표시','아이콘을 숨긴 채 민감한 권한을 가짐']},
       {pkg:'com.remote.helper',label:'원격 도우미',level:'warn',name:'',source:'unknown',reasons:['출처 불명 앱이 접근성 권한을 가짐']}],
@@ -531,7 +531,7 @@ function sigLine(g){
   const c=g.counts||{}, dt=g.date?new Date(g.date):null;
   const ago=dt?Math.floor((Date.now()-dt)/DAY):null;
   const when=ago==null?'':ago<=0?'오늘':ago===1?'어제':ago+'일 전';
-  return `검사 데이터 ${esc(g.version||'')} (${when} 업데이트)<br>앱 이름 ${(c.packages||0).toLocaleString()} · 인증서 ${(c.certs||0).toLocaleString()} · 파일 지문 ${(c.hashes||0).toLocaleString()}개`
+  return `검사 데이터 ${esc(g.version||'')} (${when} 업데이트${g.from?' · '+esc(g.from):''})<br>앱 이름 ${(c.packages||0).toLocaleString()} · 인증서 ${(c.certs||0).toLocaleString()} · 파일 지문 ${(c.hashes||0).toLocaleString()}개`
     +(c.malwarebazaar?` <span style="white-space:nowrap">(MalwareBazaar ${c.malwarebazaar.toLocaleString()})</span>`:'');
 }
 function renderMal(){
@@ -562,7 +562,7 @@ function renderMal(){
   ${m&&!m.error&&(pr||th.length||fl.length)?`<div class="card" style="padding:6px 18px">${protLine}</div>`:''}
   ${th.length||fl.length?`<div class="card" style="padding:8px 18px">${th.sort((a,b)=>(a.level==='danger'?0:1)-(b.level==='danger'?0:1)).map(row).join('')}${fl.map(frow).join('')}</div>
     <div class="notice" style="background:var(--warnSoft)"><div class="muted" style="color:var(--ink2)">‘주의’는 위험할 수 있는 <strong>권한 조합</strong>이라는 뜻이고, 꼭 악성앱이라는 뜻은 아니에요. 직접 설치한 앱이 맞는지 확인하고, 모르는 앱이면 삭제하세요.</div></div>`:''}
-  <div class="muted" style="font-size:12px;margin:2px 4px 14px;line-height:1.5">검사 데이터는 매일 자동으로 새로 받아요. 출처: stalkerware-indicators(CC-BY 4.0), MalwareBazaar(abuse.ch), 구글 Play 프로텍트. 앱 목록·파일은 폰 밖으로 보내지 않아요.</div>`;
+  <div class="muted" style="font-size:12px;margin:2px 4px 14px;line-height:1.5">검사 데이터는 매일 자동으로 새로 받아요. 검사 데이터는 메인서버(phoneclean 파티션)에 저장돼요. 출처: stalkerware-indicators(CC-BY 4.0), MalwareBazaar(abuse.ch), 구글 Play 프로텍트. 앱 목록·파일은 폰 밖으로 보내지 않아요.</div>`;
 }
 function askDelMal(enc){
   const path=decodeURIComponent(enc);
