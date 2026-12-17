@@ -274,7 +274,7 @@ const DEMO = {
     {pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기',appB:9*MB,dataB:2*MB,cacheB:4*MB,lastUsed:Date.now()-3*DAY,source:'unknown'},
     {pkg:'com.tour.guide',label:'여행 가이드',appB:96*MB,dataB:30*MB,cacheB:60*MB,lastUsed:0,source:'galaxy'}
   ]}),
-  security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기'}],access:[{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
+  security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.onnuri.app',label:'온누리 사용처 찾기'},{pkg:'com.siwhan.voicediary',label:'음성일기장'},{pkg:'com.csair.mbp',label:'南方航空'}],access:[{pkg:'com.ahnlab.v3mobileplus',label:'AhnLab V3 Mobile Plus'},{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
   siginfo:()=>DEMO.sigupdate(),
   sigupdate:()=>({ok:true,status:'same',from:'메인서버',version:'2026.12.17.0223',date:new Date(Date.now()-5*3600e3).toISOString(),counts:{packages:643,certs:486,hashes:4228,malwarebazaar:1000}}),
   malware:()=>({sig:DEMO.sigupdate(),apps:231,apkFiles:3,hashed:9,at:Date.now(),protect:{enabled:true,harmful:[{pkg:'com.systemservice',cat:3}]},
@@ -461,7 +461,7 @@ const FILTERS=[['unused','안 쓰는 앱'],['size','용량 큰 순'],['cache','�
 function setFilter(f){S.filter=f;renderApps()}
 function appRow(mode,a){
   const tot=(a.appB||0)+(a.dataB||0)+(a.cacheB||0);
-  const sub= mode==='cache'?'캐시 '+fmt(a.cacheB): mode==='size'?'앱 '+fmt(a.appB)+' · 데이터 '+fmt(a.dataB): mode==='unknown'?'Play/Galaxy 스토어 밖에서 설치':ago(a.lastUsed);
+  const sub= mode==='cache'?'캐시 '+fmt(a.cacheB): mode==='size'?'앱 '+fmt(a.appB)+' · 데이터 '+fmt(a.dataB): mode==='unknown'?(mine(a.pkg)?'내가 만든 앱':'Play/Galaxy 스토어 밖에서 설치'):ago(a.lastUsed);
   const icon=a.icon?`<img class="appicon" src="data:image/png;base64,${a.icon}" alt="">`:`<div class="appicon">${esc((a.label||'?')[0])}</div>`;
   const right= mode==='cache'?`<button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">캐시 삭제</button>`:`<div class="acts"><button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">앱 정보</button><button class="btn ghost sm" style="color:var(--bad)" onclick="askUninstall('${a.pkg}')">삭제</button></div>`;
   return `<div class="item">${icon}<div class="t"><b>${esc(a.label)}</b><span>${mode==='cache'?'':fmt(tot)+' · '}${sub}</span></div>${right}</div>`;
@@ -473,7 +473,7 @@ function renderApps(){
   if(mode==='unused') l=unusedApps().sort((a,b)=>(a.lastUsed||0)-(b.lastUsed||0));
   if(mode==='size') l.sort((a,b)=>(b.appB+b.dataB+b.cacheB)-(a.appB+a.dataB+a.cacheB));
   if(mode==='cache') l=l.filter(a=>a.cacheB>0).sort((a,b)=>b.cacheB-a.cacheB);
-  if(mode==='unknown') l=l.filter(a=>a.source==='unknown');
+  if(mode==='unknown') l=l.filter(a=>a.source==='unknown').sort((a,b)=>mine(a.pkg)-mine(b.pkg));
   $('appList').innerHTML= l.length? `<div class="muted" style="padding-bottom:4px">${mode==='unused'?'30일 넘게 열지 않은 앱 ':''}${l.length}개</div>`+l.slice(0,80).map(appRow.bind(null,mode)).join('') : '<div class="empty">해당하는 앱이 없어요 👍</div>';
 }
 function askUninstall(pkg,label){
@@ -483,6 +483,10 @@ function askUninstall(pkg,label){
 }
 
 /* ===== 보안 ===== */
+/* 김시환 님이 직접 만든 앱 — 스토어 밖 설치라도 '주의'에서 빼고 따로 표시 */
+const MY_PKGS=['com.worktime.app','com.parentcare.app','com.onnuri.app','com.pennote.app','com.shuoba.app'];
+function mine(pkg){return /^com\.siwhan\./.test(pkg||'')||MY_PKGS.includes(pkg)}
+function split(l){l=l||[];return {o:l.filter(x=>!mine(x.pkg)),m:l.filter(x=>mine(x.pkg))}}
 function secItems(){
   const s=S.sec; if(!s) return [];
   const out=[];
@@ -493,10 +497,12 @@ function secItems(){
   out.push({k:'USB 디버깅',lv:s.adb?'bad':'ok',d:s.adb?'켜져 있으면 PC 연결로 폰을 조작할 수 있어요':'꺼져 있어요',set:'dev'});
   const w=s.wifi||{}; const open=w.security&&/open|none|없음|wep/i.test(w.security);
   out.push({k:'Wi-Fi 보안',lv:!w.connected?'ok':open?'bad':w.security&&w.security!=='unknown'?'ok':'warn',d:!w.connected?'Wi-Fi에 연결돼 있지 않아요':open?`비밀번호 없는/약한 Wi-Fi(${w.security})에 연결됨`:w.security&&w.security!=='unknown'?`${w.security} 암호화 연결`:'보안 방식을 확인할 수 없어요',set:'wifi'});
-  out.push({k:'출처 불명 앱',lv:(s.unknownApps||[]).length?'warn':'ok',d:(s.unknownApps||[]).length?`${s.unknownApps.length}개 — 스토어 밖에서 설치한 앱`:'모두 공식 스토어에서 설치됨',list:s.unknownApps,set:'unknown'});
-  out.push({k:'접근성 권한 앱',lv:(s.access||[]).length?'warn':'ok',d:(s.access||[]).length?'화면을 읽고 대신 누를 수 있는 앱이에요. 아는 앱인지 확인하세요':'접근성 권한을 가진 앱이 없어요',list:s.access,set:'accessibility'});
+  const U=split(s.unknownApps), A=split(s.access);
+  out.push({k:'출처 불명 앱',lv:U.o.length?'warn':'ok',d:U.o.length?`${U.o.length}개 — 스토어 밖에서 설치한 앱`:U.m.length?'스토어 밖 앱은 내가 만든 앱뿐이에요':'모두 공식 스토어에서 설치됨',list:U.o,mine:U.m,set:'unknown'});
+  out.push({k:'접근성 권한 앱',lv:A.o.length?'warn':'ok',d:A.o.length?'화면을 읽고 대신 누를 수 있는 앱이에요. 아는 앱인지 확인하세요':A.m.length?'내가 만든 앱만 접근성 권한을 가지고 있어요':'접근성 권한을 가진 앱이 없어요',list:A.o,mine:A.m,set:'accessibility'});
   out.push({k:'기기 관리자 앱',lv:(s.admins||[]).length?'warn':'ok',d:(s.admins||[]).length?'삭제를 막을 수 있는 권한을 가진 앱':'없어요',list:s.admins,set:'admin'});
-  out.push({k:'민감 권한 앱',lv:(s.risky||[]).length?'warn':'ok',d:(s.risky||[]).length?'문자·통화기록 권한을 받은 앱이에요':'문자·통화기록 권한을 가진 앱이 없어요',list:(s.risky||[]).map(x=>({...x,label:x.label+' ('+(x.perms||[]).map(p=>({SMS:'문자',CALL_LOG:'통화기록',MIC:'마이크',CONTACTS:'연락처'}[p]||p)).join('·')+')'})),set:'perms'});
+  const R=split((s.risky||[]).map(x=>({...x,label:x.label+' ('+(x.perms||[]).map(p=>({SMS:'문자',CALL_LOG:'통화기록',MIC:'마이크',CONTACTS:'연락처'}[p]||p)).join('·')+')'})));
+  out.push({k:'민감 권한 앱',lv:R.o.length?'warn':'ok',d:R.o.length?'문자·통화기록 권한을 받은 앱이에요':R.m.length?'내가 만든 앱만 문자·통화기록 권한을 가지고 있어요':'문자·통화기록 권한을 가진 앱이 없어요',list:R.o,mine:R.m,set:'perms'});
   out.push({k:'루팅 여부',lv:s.rooted?'bad':'ok',d:s.rooted?'루팅 흔적이 있어요. 금융앱·보안에 위험해요':'루팅 흔적이 없어요',set:''});
   out.push({k:'저장소 암호화',lv:s.encrypted?'ok':'warn',d:s.encrypted?'기기 데이터가 암호화돼 있어요':'암호화 상태를 확인하세요',set:'lock'});
   return out;
@@ -513,7 +519,8 @@ function renderSec(){
     </div>
     <div class="card" style="padding:6px 18px">${it.sort((a,b)=>({bad:0,warn:1,ok:2}[a.lv])-({bad:0,warn:1,ok:2}[b.lv])).map(x=>`
       <div class="item" style="align-items:flex-start"><div class="t"><b style="white-space:normal">${x.k} <span class="tag ${x.lv}" style="margin-left:4px">${lab[x.lv]}</span></b><span style="white-space:normal;line-height:1.45">${esc(x.d)}</span>
-      ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,6).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1">${esc(a.label)}</span>${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}</div>`:''}</div>
+      ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,8).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1">${esc(a.label)}</span>${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}${x.list.length>8?`<div class="muted" style="font-size:12.5px">외 ${x.list.length-8}개</div>`:''}</div>`:''}
+      ${(x.mine||[]).length?`<div style="margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--bg);font-size:12.5px;line-height:1.5;color:var(--ink3);white-space:normal;word-break:keep-all"><span class="tag info" style="margin-right:4px">내가 만든 앱 ${x.mine.length}개</span>${x.mine.map(a=>esc(a.label.replace(/ \(.*\)$/,''))).join(', ')}</div>`:''}</div>
       ${x.set&&x.lv!=='ok'?`<button class="btn ghost sm" onclick="openSet('${x.set}')">설정 열기</button>`:''}</div>`).join('')}</div>
     <div class="notice" style="background:var(--blueSoft)"><div class="muted" style="color:var(--ink2)">이 앱은 보안 설정을 <strong>직접 바꾸지 않아요.</strong> ‘설정 열기’를 누르면 해당 설정 화면으로 이동하고, 바꿀지는 직접 정하시면 돼요.</div></div>
     <div style="margin-top:12px" class="acts"><button class="btn card sm" onclick="openSet('update')">소프트웨어 업데이트</button><button class="btn card sm" onclick="openSet('security')">보안 및 개인정보</button></div>`;
