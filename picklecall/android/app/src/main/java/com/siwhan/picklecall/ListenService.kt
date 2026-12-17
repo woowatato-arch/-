@@ -40,6 +40,8 @@ class ListenService : Service() {
         @Volatile var calibrating = false
         /** 테스트 결과: (알아들음, 목소리 일치, 가까움 dB) */
         val calibSamples = mutableListOf<Triple<Boolean, Float?, Double>>()
+        /** 휴대폰이 이 앱 마이크를 막고 있음 (진단) */
+        @Volatile var micBlocked = false
         /** 지금 주변 소음 (dBFS) */
         @Volatile var noiseDb = -70.0
         /** 이 앱 마이크의 세션 번호 (다른 앱이 녹음 중인지 가릴 때) */
@@ -270,6 +272,7 @@ class ListenService : Service() {
         var strong = p.noiseStrong
         var comm = false                            // 통화 중이라 통화용 마이크(에코 제거)로 듣는 중
         var callZero = 0; var callWarned = false
+        var lastSilCheck = 0L; var silencedSince = 0L; var silWarned = false
 
         while (!quit && my == gen) {
             val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
@@ -303,6 +306,26 @@ class ListenService : Service() {
             if (n <= 0) continue
             highPass(buf, n)
             val level = rms(buf, n)
+            // 진단: 휴대폰이 이 앱 마이크를 막았는지 (다른 앱이 마이크를 독점할 때)
+            val tNow = System.currentTimeMillis()
+            if (tNow - lastSilCheck > 3000) {
+                lastSilCheck = tNow
+                val sil = mySilenced()
+                if (sil) {
+                    if (silencedSince == 0L) silencedSince = tNow
+                    if (!silWarned && tNow - silencedSince > 5000) {
+                        silWarned = true; micBlocked = true
+                        p.log("cmd", "⚠ 다른 앱이 마이크를 쓰는 중이라 이 앱에는 소리가 안 들어와요 (${modeName(am.mode)}) · 그동안은 ‘짱구야’를 못 들어요", null, false)
+                        emit(JSONObject().put("type", "log")); emit(JSONObject().put("type", "status"))
+                    }
+                } else if (silencedSince != 0L) {
+                    if (silWarned) {
+                        p.log("cmd", "✓ 마이크가 다시 들어와요", null, true)
+                        emit(JSONObject().put("type", "log")); emit(JSONObject().put("type", "status"))
+                    }
+                    silencedSince = 0L; silWarned = false; micBlocked = false
+                }
+            }
             // 통화 중 마이크가 계속 0이면: 휴대폰이 마이크를 피클에만 주고 있다
             if (callOn && !callWarned) {
                 callZero = if (level < 1.0) callZero + 1 else 0
@@ -412,7 +435,7 @@ class ListenService : Service() {
 
         val now = System.currentTimeMillis()
         val cmdMode = now < commandUntil
-        val text = Engine.recognize(seg, if (cmdMode) Engine.hotwords(p.name, p.callWord, true) else hot)
+        val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
         if (text.isEmpty()) {
             if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
             return
@@ -486,6 +509,19 @@ class ListenService : Service() {
             p.voiceVecs = list
         }
         return true
+    }
+
+    /** 이 앱 마이크가 휴대폰에 의해 막혔는지 (안드로이드 10+) */
+    private fun mySilenced(): Boolean = try {
+        if (android.os.Build.VERSION.SDK_INT < 29) false
+        else getSystemService(AudioManager::class.java).activeRecordingConfigurations
+            .any { it.clientAudioSessionId == mySession && it.isClientSilenced }
+    } catch (_: Exception) { false }
+
+    private fun modeName(m: Int) = when (m) {
+        AudioManager.MODE_IN_CALL -> "전화 통화 중"
+        AudioManager.MODE_IN_COMMUNICATION -> "앱이 통화 모드를 쓰는 중"
+        else -> "일반 상태"
     }
 
     /** 이 앱 말고 다른 앱(피클)이 지금 마이크로 녹음 중인지. 알 수 없으면 null */

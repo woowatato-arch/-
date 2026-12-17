@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                 .put("tapLearned", p.tapLearned).put("tapDesc", p.tapDesc)
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
-                .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn)
+                .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("spkLearned", p.btn("spk").learned).put("spkDesc", p.btn("spk").desc)
                 .put("place", p.place).put("places", p.places()).put("calibrating", ListenService.calibrating)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))

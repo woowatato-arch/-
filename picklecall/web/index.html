@@ -351,7 +351,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:true,inCall:false,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:true,inCall:false,micBlocked:false,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -422,7 +422,7 @@ function render(){
   $('chip').classList.toggle('on', on);
   $('hero').classList.toggle('on', on && S.ready);
   $('heroT').textContent = `‘${S.name}’ 하고 불러 보세요`;
-  $('heroS').textContent = on ? (S.ready?'듣는 중 · 화면이 꺼져도 내 목소리에만 반응해요':'음성 모델 준비 중… 10초쯤 걸려요')
+  $('heroS').textContent = on ? (S.micBlocked ? '⚠ 다른 앱이 마이크를 쓰는 중이라 지금은 못 들어요' : S.ready?'듣는 중 · 화면이 꺼져도 내 목소리에만 반응해요':'음성 모델 준비 중… 10초쯤 걸려요')
                               : '듣기를 켜면 화면이 꺼져 있어도 내 목소리에만 반응해요';
   $('mainBtn').textContent = on ? '듣기 멈추기' : '듣기 시작';
   $('mainBtn').className = 'big' + (on?' stop':'');

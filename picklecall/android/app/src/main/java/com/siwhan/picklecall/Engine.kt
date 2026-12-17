@@ -123,7 +123,8 @@ object Engine {
     }
 
     /** 지정이름·명령을 핫워드로: 이 말들은 비슷하게만 들려도 그 글자로 알아듣는다 */
-    fun hotwords(name: String, callWord: String, cmdMode: Boolean = false): String {
+    /** inCall: 통화 중일 때만 '끊어'·'스피커' 말을 더 잘 듣게 한다 (평소엔 이름 뒤에 없는 말이 붙어 들리는 것을 막음) */
+    fun hotwords(name: String, callWord: String, cmdMode: Boolean = false, inCall: Boolean = false): String {
         val lines = mutableListOf<String>()
         val c = if (cmdMode) 3.5 else 2.0
         phrase(name)?.let { lines += "$it :3.0" }
@@ -132,9 +133,10 @@ object Engine {
         phrase("녹음 켜")?.let { lines += "$it :$c" }
         phrase("녹음 꺼")?.let { lines += "$it :$c" }
         phrase("녹음")?.let { lines += "$it :$c" }
-        phrase("끊어")?.let { lines += "$it :$c" }
-        listOf("스피커 온", "스피커 오프", "스피커 켜", "스피커 꺼").forEach { w -> phrase(w)?.let { lines += "$it :$c" } }
-        phrase("$name 끊어")?.let { lines += "$it :3.0" }
+        if (inCall) {
+            phrase("끊어")?.let { lines += "$it :1.5" }
+            listOf("스피커 온", "스피커 오프", "스피커 켜", "스피커 꺼").forEach { w -> phrase(w)?.let { lines += "$it :1.5" } }
+        }
         return lines.joinToString("/")
     }
 
