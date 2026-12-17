@@ -289,6 +289,12 @@ class CleanBridge(private val act: MainActivity) {
     private val mal by lazy { Malware(ctx, this) }
 
     // ---------- 악성앱 검사 ----------
+    /** 사용자가 정한 '내가 만든 앱' 목록 저장 ({"add":[...],"remove":[...]}) */
+    @JavascriptInterface
+    fun setMine(json: String) {
+        try { JSONObject(json); ctx.getSharedPreferences("sig", 0).edit().putString("myApps", json).apply() } catch (e: Throwable) { }
+    }
+
     @JavascriptInterface
     fun sigInfo() { bg("siginfo") { mal.info() } }
 

@@ -96,6 +96,12 @@ section.view.on{display:block;animation:fade .25s ease}
 .tag{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
 .tag.ok{background:var(--okSoft);color:var(--ok)} .tag.warn{background:var(--warnSoft);color:var(--warn)} .tag.bad{background:var(--badSoft);color:var(--bad)} .tag.info{background:var(--blueSoft);color:var(--blue)}
 .appicon{width:40px;height:40px;border-radius:11px;flex:none;background:var(--bg);object-fit:cover;display:grid;place-items:center;font-weight:800;color:var(--ink3)}
+.item.two{flex-wrap:wrap}
+.item.two .t span{white-space:normal}
+.acts.row2{width:100%;justify-content:flex-end;padding-left:52px;margin-top:-2px}
+.idle{text-align:right;flex:none;margin-right:2px;line-height:1.15}
+.idle b{display:block;font-size:15px;font-weight:800;color:var(--warn)}
+.idle span{font-size:11px;color:var(--ink3)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
 .chip{flex:none;padding:8px 14px;border-radius:99px;background:var(--card);font-size:14px;font-weight:600;color:var(--ink2);box-shadow:var(--shadow)}
 .chip.on{background:var(--ink);color:var(--card)}
@@ -272,9 +278,12 @@ const DEMO = {
     {pkg:'com.kakao.talk',label:'카카오톡',appB:420*MB,dataB:6.8*GB,cacheB:1.1*GB,lastUsed:Date.now(),source:'play'},
     {pkg:'com.youtube',label:'YouTube',appB:300*MB,dataB:200*MB,cacheB:950*MB,lastUsed:Date.now()-DAY,source:'play'},
     {pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기',appB:9*MB,dataB:2*MB,cacheB:4*MB,lastUsed:Date.now()-3*DAY,source:'unknown'},
-    {pkg:'com.tour.guide',label:'여행 가이드',appB:96*MB,dataB:30*MB,cacheB:60*MB,lastUsed:0,source:'galaxy'}
+    {pkg:'com.tour.guide',label:'여행 가이드',appB:96*MB,dataB:30*MB,cacheB:60*MB,lastUsed:0,installed:Date.now()-400*DAY,source:'galaxy'},
+    {pkg:'com.clear.sober',label:'맑음 금주일기',appB:8*MB,dataB:1*MB,cacheB:1*MB,lastUsed:Date.now()-2*DAY,installed:Date.now()-60*DAY,source:'unknown'},
+    {pkg:'com.siwhan.voicediary',label:'음성일기장',appB:9*MB,dataB:3*MB,cacheB:1*MB,lastUsed:Date.now()-200*DAY,installed:Date.now()-300*DAY,source:'unknown'},
+    {pkg:'com.old.memo',label:'옛날 메모',appB:30*MB,dataB:12*MB,cacheB:2*MB,lastUsed:Date.now()-210*DAY,installed:Date.now()-700*DAY,source:'play'}
   ]}),
-  security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.onnuri.app',label:'온누리 사용처 찾기'},{pkg:'com.siwhan.voicediary',label:'음성일기장'},{pkg:'com.csair.mbp',label:'南方航空'}],access:[{pkg:'com.ahnlab.v3mobileplus',label:'AhnLab V3 Mobile Plus'},{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
+  security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.clear.sober',label:'맑음 금주일기'},{pkg:'com.onnuri.app',label:'온누리 사용처 찾기'},{pkg:'com.siwhan.voicediary',label:'음성일기장'},{pkg:'com.csair.mbp',label:'南方航空'}],access:[{pkg:'com.ahnlab.v3mobileplus',label:'AhnLab V3 Mobile Plus'},{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
   siginfo:()=>DEMO.sigupdate(),
   sigupdate:()=>({ok:true,status:'same',from:'메인서버',version:'2026.12.17.0223',date:new Date(Date.now()-5*3600e3).toISOString(),counts:{packages:643,certs:486,hashes:4228,malwarebazaar:1000}}),
   malware:()=>({sig:DEMO.sigupdate(),apps:231,apkFiles:3,hashed:9,at:Date.now(),protect:{enabled:true,harmful:[{pkg:'com.systemservice',cat:3}]},
@@ -337,7 +346,14 @@ function reviewGroups(){
 function allFileItems(){return [...junkGroups(),...reviewGroups()].flatMap(g=>g.items)}
 function defaultSel(){return junkGroups().flatMap(g=>g.items.filter(g.pre||(()=>false)).map(x=>x.path))}
 function junkTotal(){return junkGroups().reduce((a,g)=>a+g.items.reduce((s,x)=>s+(x.size||0),0),0)}
-function unusedApps(){return (S.apps||[]).filter(a=>(!a.lastUsed||Date.now()-a.lastUsed>30*DAY)&&!(a.installed&&Date.now()-a.installed<30*DAY))}
+function idleDays(a){const t=a.lastUsed||a.installed||0;return t?Math.floor((Date.now()-t)/DAY):9999}
+function unusedApps(min){min=min||30;return (S.apps||[]).filter(a=>!mine(a.pkg)&&idleDays(a)>=min&&!(a.installed&&Date.now()-a.installed<30*DAY))}
+const PERIODS=[[30,'30일+'],[90,'3개월+'],[180,'6개월+'],[365,'1년+']];
+function idleText(a){
+  const d=idleDays(a), dt=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'numeric',day:'numeric'});
+  if(a.lastUsed) return {big:d>=365?Math.floor(d/365)+'년+':d>=60?Math.floor(d/30)+'개월':d+'일',small:'마지막 사용 '+dt(a.lastUsed)};
+  return {big:a.installed?(d>=365?'1년+':d+'일'):'기록 없음',small:a.installed?'설치 후 사용 기록 없음 · 설치 '+dt(a.installed):'사용 기록 없음'};
+}
 function malThreats(){return ((S.mal&&S.mal.threats)||[]).length+((S.mal&&S.mal.files)||[]).length}
 function secIssues(){return secItems().filter(x=>x.lv!=='ok').concat(Array(malThreats()).fill({lv:'bad'}))}
 function score(){
@@ -379,7 +395,7 @@ function renderHome(){
     $('lastScan').textContent='마지막 점검 '+new Date(S.scannedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   }
   $('tJunk').textContent=S.files?fmt(junkTotal()):'–';
-  $('tApps').textContent=S.apps?unusedApps().length+'개':'–';
+  $('tApps').textContent=S.apps?unusedApps(S.idle).length+'개':'–';
   $('tSec').textContent=S.sec?secIssues().length+'건':'–';
   renderHist();
 }
@@ -458,23 +474,42 @@ async function doClean(){
 
 /* ===== 앱 관리 ===== */
 const FILTERS=[['unused','안 쓰는 앱'],['size','용량 큰 순'],['cache','캐시 큰 순'],['unknown','출처 불명']];
+S.idle=store.get('idle',30);
 function setFilter(f){S.filter=f;renderApps()}
+function setIdle(d){S.idle=d;store.set('idle',d);renderApps();renderHome()}
 function appRow(mode,a){
   const tot=(a.appB||0)+(a.dataB||0)+(a.cacheB||0);
   const sub= mode==='cache'?'캐시 '+fmt(a.cacheB): mode==='size'?'앱 '+fmt(a.appB)+' · 데이터 '+fmt(a.dataB): mode==='unknown'?(mine(a.pkg)?'내가 만든 앱':'Play/Galaxy 스토어 밖에서 설치'):ago(a.lastUsed);
   const icon=a.icon?`<img class="appicon" src="data:image/png;base64,${a.icon}" alt="">`:`<div class="appicon">${esc((a.label||'?')[0])}</div>`;
   const right= mode==='cache'?`<button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">캐시 삭제</button>`:`<div class="acts"><button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">앱 정보</button><button class="btn ghost sm" style="color:var(--bad)" onclick="askUninstall('${a.pkg}')">삭제</button></div>`;
+  const btns=`<button class="btn ghost sm" onclick="openSet('app','${a.pkg}')">앱 정보</button><button class="btn ghost sm" style="color:var(--bad)" onclick="askUninstall('${a.pkg}')">삭제</button>`;
+  if(mode==='unused'){const it=idleText(a);
+    return `<div class="item two">${icon}<div class="t"><b>${esc(a.label)}</b><span>${it.small} · ${fmt(tot)}</span></div><div class="idle"><b>${it.big}</b><span>안 씀</span></div><div class="acts row2">${btns}</div></div>`}
+  if(mode==='unknown'){const m=mine(a.pkg);
+    return `<div class="item two">${icon}<div class="t"><b>${esc(a.label)}</b><span>${m?'<span class="tag info" style="margin-right:4px">내 앱</span>':''}${fmt(tot)} · ${m?'직접 만든 앱':'스토어 밖에서 설치'}</span></div><div class="acts row2"><button class="btn ghost sm" style="color:var(--blue)" onclick="setMine('${a.pkg}',${!m})">${m?'내 앱에서 빼기':'내 앱으로'}</button>${btns}</div></div>`}
   return `<div class="item">${icon}<div class="t"><b>${esc(a.label)}</b><span>${mode==='cache'?'':fmt(tot)+' · '}${sub}</span></div>${right}</div>`;
 }
 function renderApps(){
   $('chips').innerHTML=FILTERS.map(f=>`<button class="chip ${S.filter===f[0]?'on':''}" onclick="setFilter('${f[0]}')">${f[1]}</button>`).join('');
   if(!S.apps){ if(S.info&&N&&!(S.info.perms||{}).usage) $('appList').innerHTML=permCard('앱 사용 기록 권한이 필요해요','<b>사용 정보 접근</b>을 허용하면 앱별 용량과 마지막 사용일을 보여 드려요.','usage','권한 설정 열기'); return }
   let l=[...S.apps], mode=S.filter;
-  if(mode==='unused') l=unusedApps().sort((a,b)=>(a.lastUsed||0)-(b.lastUsed||0));
+  if(mode==='unused') l=unusedApps(S.idle).sort((a,b)=>idleDays(b)-idleDays(a));
   if(mode==='size') l.sort((a,b)=>(b.appB+b.dataB+b.cacheB)-(a.appB+a.dataB+a.cacheB));
   if(mode==='cache') l=l.filter(a=>a.cacheB>0).sort((a,b)=>b.cacheB-a.cacheB);
   if(mode==='unknown') l=l.filter(a=>a.source==='unknown').sort((a,b)=>mine(a.pkg)-mine(b.pkg));
-  $('appList').innerHTML= l.length? `<div class="muted" style="padding-bottom:4px">${mode==='unused'?'30일 넘게 열지 않은 앱 ':''}${l.length}개</div>`+l.slice(0,80).map(appRow.bind(null,mode)).join('') : '<div class="empty">해당하는 앱이 없어요 👍</div>';
+  let head='';
+  if(mode==='unused'){
+    const cnt=d=>unusedApps(d).length;
+    head=`<div class="chips" style="padding:0 0 8px">${PERIODS.map(p=>`<button class="chip ${S.idle===p[0]?'on':''}" style="box-shadow:none;background:${S.idle===p[0]?'':'var(--bg)'}" onclick="setIdle(${p[0]})">${p[1]} <span style="opacity:.6">${cnt(p[0])}</span></button>`).join('')}</div>
+      <div class="muted" style="padding-bottom:4px">${PERIODS.find(p=>p[0]===S.idle)[1].replace('+','')} 넘게 열지 않은 앱 ${l.length}개 · 오래 안 쓴 순 · 내가 만든 앱은 빼고 보여요</div>`;
+  } else if(mode==='unknown'){
+    head=`<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px"><div class="muted" style="flex:1">스토어 밖에서 설치한 앱 ${l.length}개 · 내가 만든 앱 ${l.filter(a=>mine(a.pkg)).length}개</div><button class="btn ghost sm" onclick="myAppsSheet()">내 앱 설정</button></div>`;
+    const o=l.filter(a=>!mine(a.pkg)), m=l.filter(a=>mine(a.pkg));
+    $('appList').innerHTML=head+(o.length?o.map(appRow.bind(null,mode)).join(''):'<div class="empty" style="padding:14px">모르는 출처의 앱이 없어요 👍</div>')
+      +(m.length?`<div class="h2" style="margin:16px 0 4px">내가 만든 앱 ${m.length}개</div>`+m.map(appRow.bind(null,mode)).join(''):'');
+    return;
+  } else head=`<div class="muted" style="padding-bottom:4px">${l.length}개</div>`;
+  $('appList').innerHTML= l.length? head+l.slice(0,80).map(appRow.bind(null,mode)).join('') : head+'<div class="empty">해당하는 앱이 없어요 👍</div>';
 }
 function askUninstall(pkg,label){
   const a=(S.apps||[]).find(x=>x.pkg===pkg);
@@ -485,7 +520,27 @@ function askUninstall(pkg,label){
 /* ===== 보안 ===== */
 /* 김시환 님이 직접 만든 앱 — 스토어 밖 설치라도 '주의'에서 빼고 따로 표시 */
 const MY_PKGS=['com.worktime.app','com.parentcare.app','com.onnuri.app','com.pennote.app','com.shuoba.app'];
-function mine(pkg){return /^com\.siwhan\./.test(pkg||'')||MY_PKGS.includes(pkg)}
+const MY=store.get('myApps',{add:[],remove:[]});   // 사용자가 직접 넣거나 뺀 앱
+function mineDefault(pkg){return /^com\.siwhan\./.test(pkg||'')||MY_PKGS.includes(pkg)}
+function mine(pkg){return !MY.remove.includes(pkg)&&(mineDefault(pkg)||MY.add.includes(pkg))}
+function syncMine(){store.set('myApps',MY);if(N&&N.setMine)try{N.setMine(JSON.stringify(MY))}catch(e){}}
+function setMine(pkg,on){
+  MY.add=MY.add.filter(x=>x!==pkg);MY.remove=MY.remove.filter(x=>x!==pkg);
+  if(on&&!mineDefault(pkg))MY.add.push(pkg); if(!on&&mineDefault(pkg))MY.remove.push(pkg);
+  syncMine();renderSec();renderApps();renderHome();if(S.mal)renderMal();
+}
+function sideApps(){ // 스토어 밖에서 설치한 앱 (보안 점검 + 앱 목록 합치기)
+  const m=new Map();((S.sec&&S.sec.unknownApps)||[]).forEach(a=>m.set(a.pkg,{pkg:a.pkg,label:a.label}));
+  (S.apps||[]).filter(a=>a.source==='unknown'||a.source==='other').forEach(a=>m.set(a.pkg,{pkg:a.pkg,label:a.label,icon:a.icon}));
+  return [...m.values()].sort((a,b)=>(mine(b.pkg)-mine(a.pkg))||a.label.localeCompare(b.label,'ko'));
+}
+function myAppsSheet(){
+  const l=sideApps();
+  sheet(`<h3>내가 만든 앱 설정</h3><div class="muted" style="margin-bottom:8px">체크한 앱은 보안 ‘주의’에서 빠지고 ‘내가 만든 앱’으로 따로 표시돼요. 악성앱 목록과 대조하는 검사는 그대로 해요.</div>
+  <div style="max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px">${l.length?l.map(a=>`<div class="item" onclick="setMine('${a.pkg}',${!mine(a.pkg)});myAppsSheet()" style="cursor:pointer">
+    <button class="chk ${mine(a.pkg)?'on':''}" aria-label="내 앱"></button><div class="t"><b>${esc(a.label)}</b><span>${esc(a.pkg)}${mineDefault(a.pkg)?' · 기본 등록':''}</span></div></div>`).join(''):'<div class="empty">스토어 밖에서 설치한 앱이 없어요</div>'}</div>
+  <div class="btns"><button class="btn dark" onclick="closeSheet()">완료</button></div>`);
+}
 function split(l){l=l||[];return {o:l.filter(x=>!mine(x.pkg)),m:l.filter(x=>mine(x.pkg))}}
 function secItems(){
   const s=S.sec; if(!s) return [];
@@ -498,7 +553,8 @@ function secItems(){
   const w=s.wifi||{}; const open=w.security&&/open|none|없음|wep/i.test(w.security);
   out.push({k:'Wi-Fi 보안',lv:!w.connected?'ok':open?'bad':w.security&&w.security!=='unknown'?'ok':'warn',d:!w.connected?'Wi-Fi에 연결돼 있지 않아요':open?`비밀번호 없는/약한 Wi-Fi(${w.security})에 연결됨`:w.security&&w.security!=='unknown'?`${w.security} 암호화 연결`:'보안 방식을 확인할 수 없어요',set:'wifi'});
   const U=split(s.unknownApps), A=split(s.access);
-  out.push({k:'출처 불명 앱',lv:U.o.length?'warn':'ok',d:U.o.length?`${U.o.length}개 — 스토어 밖에서 설치한 앱`:U.m.length?'스토어 밖 앱은 내가 만든 앱뿐이에요':'모두 공식 스토어에서 설치됨',list:U.o,mine:U.m,set:'unknown'});
+  out.push({k:'출처 불명 앱',lv:U.o.length?'warn':'ok',d:U.o.length?`${U.o.length}개 — 스토어 밖에서 설치한 앱. 내가 만든 앱이면 ‘내 앱’을 눌러 주세요`:'모르는 출처의 앱이 없어요',list:U.o,markable:1,set:'unknown'});
+  out.push({k:'내가 만든 앱',lv:'info',d:U.m.length?`${U.m.length}개 — 스토어 밖 설치지만 직접 만든 앱이라 ‘주의’에서 뺐어요`:'아직 등록된 앱이 없어요',list:U.m,unmark:1,manage:1});
   out.push({k:'접근성 권한 앱',lv:A.o.length?'warn':'ok',d:A.o.length?'화면을 읽고 대신 누를 수 있는 앱이에요. 아는 앱인지 확인하세요':A.m.length?'내가 만든 앱만 접근성 권한을 가지고 있어요':'접근성 권한을 가진 앱이 없어요',list:A.o,mine:A.m,set:'accessibility'});
   out.push({k:'기기 관리자 앱',lv:(s.admins||[]).length?'warn':'ok',d:(s.admins||[]).length?'삭제를 막을 수 있는 권한을 가진 앱':'없어요',list:s.admins,set:'admin'});
   const R=split((s.risky||[]).map(x=>({...x,label:x.label+' ('+(x.perms||[]).map(p=>({SMS:'문자',CALL_LOG:'통화기록',MIC:'마이크',CONTACTS:'연락처'}[p]||p)).join('·')+')'})));
@@ -510,19 +566,19 @@ function secItems(){
 function renderSec(){try{renderSec0()}catch(e){$('secBody').innerHTML=`<div class="card empty">보안 점검 화면을 그리지 못했어요<br><span class="muted" style="font-size:12px">${esc(String(e))}</span></div>`}}
 function renderSec0(){
   if(!S.sec) return;
-  const it=secItems(), bad=it.filter(x=>x.lv==='bad').length, warn=it.filter(x=>x.lv==='warn').length;
+  const all=secItems(), it=all.filter(x=>x.lv!=='info'), bad=it.filter(x=>x.lv==='bad').length, warn=it.filter(x=>x.lv==='warn').length;
   const lv=bad?['bad','위험 항목이 있어요']:warn?['warn','확인할 항목이 있어요']:['ok','안전해요'];
-  const lab={ok:'안전',warn:'주의',bad:'위험'};
+  const lab={ok:'안전',warn:'주의',bad:'위험',info:'내 앱'};
   $('secBody').innerHTML=`
     <div class="card" style="display:flex;gap:14px;align-items:center">
       <div class="ico" style="width:52px;height:52px;border-radius:16px;background:var(--${lv[0]}Soft)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--${lv[0]})" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>${lv[0]==='ok'?'<path d="M8.5 12l2.5 2.5 4.5-5"/>':'<path d="M12 8v4M12 15.5h.01"/>'}</svg></div>
       <div><div style="font-size:19px;font-weight:800">${lv[1]}</div><div class="muted">위험 ${bad} · 주의 ${warn} · 안전 ${it.length-bad-warn}</div></div>
     </div>
-    <div class="card" style="padding:6px 18px">${it.sort((a,b)=>({bad:0,warn:1,ok:2}[a.lv])-({bad:0,warn:1,ok:2}[b.lv])).map(x=>`
+    <div class="card" style="padding:6px 18px">${all.sort((a,b)=>({bad:0,warn:1,info:2,ok:3}[a.lv])-({bad:0,warn:1,info:2,ok:3}[b.lv])).map(x=>`
       <div class="item" style="align-items:flex-start"><div class="t"><b style="white-space:normal">${x.k} <span class="tag ${x.lv}" style="margin-left:4px">${lab[x.lv]}</span></b><span style="white-space:normal;line-height:1.45">${esc(x.d)}</span>
-      ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,8).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1">${esc(a.label)}</span>${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}${x.list.length>8?`<div class="muted" style="font-size:12.5px">외 ${x.list.length-8}개</div>`:''}</div>`:''}
+      ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,x.unmark?40:8).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1;min-width:0;word-break:keep-all">${esc(a.label)}</span>${a.pkg&&x.markable?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px;color:var(--blue)" onclick="setMine('${a.pkg}',true)">내 앱</button>`:''}${a.pkg&&x.unmark?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="setMine('${a.pkg}',false)">빼기</button>`:''}${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}${x.list.length>(x.unmark?40:8)?`<div class="muted" style="font-size:12.5px">외 ${x.list.length-8}개</div>`:''}</div>`:''}
       ${(x.mine||[]).length?`<div style="margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--bg);font-size:12.5px;line-height:1.5;color:var(--ink3);white-space:normal;word-break:keep-all"><span class="tag info" style="margin-right:4px">내가 만든 앱 ${x.mine.length}개</span>${x.mine.map(a=>esc(a.label.replace(/ \(.*\)$/,''))).join(', ')}</div>`:''}</div>
-      ${x.set&&x.lv!=='ok'?`<button class="btn ghost sm" onclick="openSet('${x.set}')">설정 열기</button>`:''}</div>`).join('')}</div>
+      ${x.manage?`<button class="btn ghost sm" onclick="myAppsSheet()">설정</button>`:x.set&&x.lv!=='ok'?`<button class="btn ghost sm" onclick="openSet('${x.set}')">설정 열기</button>`:''}</div>`).join('')}</div>
     <div class="notice" style="background:var(--blueSoft)"><div class="muted" style="color:var(--ink2)">이 앱은 보안 설정을 <strong>직접 바꾸지 않아요.</strong> ‘설정 열기’를 누르면 해당 설정 화면으로 이동하고, 바꿀지는 직접 정하시면 돼요.</div></div>
     <div style="margin-top:12px" class="acts"><button class="btn card sm" onclick="openSet('update')">소프트웨어 업데이트</button><button class="btn card sm" onclick="openSet('security')">보안 및 개인정보</button></div>`;
 }
@@ -595,6 +651,7 @@ function closeSheet(){$('dim').classList.remove('on');updateSticky()}
 if(!N) $('demoBox').innerHTML='<div class="demo"><b>미리보기 화면</b>이에요. 표시되는 숫자는 예시이며, 실제 점검·정리는 삼성폰에 설치한 앱에서 동작해요.</div>';
 S.scannedAt=0;
 refreshInfo().then(()=>{renderApps()});
+syncMine();  // 내가 만든 앱 설정을 안드로이드 쪽(악성앱 검사)에도 알림
 loadSec();   // 보안 설정 점검은 읽기만 하고 빨라서 앱을 열 때 바로 한다
 renderMal(); ask('sigupdate','sigUpdate',false).then(d=>{S.sig=d;renderMal()});
 </script>
