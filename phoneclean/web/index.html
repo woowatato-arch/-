@@ -87,6 +87,12 @@ section.view.on{display:block;animation:fade .25s ease}
 .open + .sub-list{display:block}
 .sub-list .item{padding:10px 0}
 .sub-list .item .t b{font-size:13.5px;font-weight:500}
+.mal-h{display:flex;gap:12px;align-items:center}
+.mal-h .ico{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center}
+.mal-ver{font-size:12.5px;color:var(--ink3);line-height:1.5;margin-top:2px;word-break:keep-all}
+.threat{padding:12px 0;border-top:1px solid var(--line)}
+.threat:first-child{border-top:0}
+.threat ul{margin:6px 0 8px;padding-left:18px;font-size:13px;color:var(--ink2);line-height:1.5}
 .tag{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
 .tag.ok{background:var(--okSoft);color:var(--ok)} .tag.warn{background:var(--warnSoft);color:var(--warn)} .tag.bad{background:var(--badSoft);color:var(--bad)} .tag.info{background:var(--blueSoft);color:var(--blue)}
 .appicon{width:40px;height:40px;border-radius:11px;flex:none;background:var(--bg);object-fit:cover;display:grid;place-items:center;font-weight:800;color:var(--ink3)}
@@ -194,6 +200,7 @@ nav svg{width:24px;height:24px;stroke:var(--ink3);fill:none;stroke-width:1.9;str
 
   <!-- 보안 -->
   <section class="view" id="v-sec">
+    <div id="malBody"></div>
     <div id="secBody"><div class="card empty">점검 후 보안 상태가 나와요.</div></div>
   </section>
 </div>
@@ -231,7 +238,7 @@ function openSet(name,pkg){if(N){N.open(name,pkg||'')}else toast('안드로이�
 const waiters = {};
 window.onNative = function(kind, json){
   let d; try{d=JSON.parse(json)}catch(e){d={}}
-  if(kind==='progress'){showProg(d);return}
+  if(kind==='progress'){showProg(d);showMalProg(d);return}
   if(kind==='resume'){if(S.busy)return;refreshInfo(); if(S.apps) loadApps(); if(S.sec) loadSec(); return}
   const w = waiters[kind]; delete waiters[kind]; if(w) w(d);
 };
@@ -266,6 +273,12 @@ const DEMO = {
     {pkg:'com.tour.guide',label:'여행 가이드',appB:96*MB,dataB:30*MB,cacheB:60*MB,lastUsed:0,source:'galaxy'}
   ]}),
   security:()=>({secure:true,patch:'2025-08-01',release:'14',sdk:34,dev:true,adb:false,wifi:{connected:true,security:'WPA2'},unknownApps:[{pkg:'com.siwhan.onnuri',label:'온누리 사용처 찾기'}],access:[{pkg:'com.siwhan.picklecall',label:'피클 호출'}],admins:[],risky:[{pkg:'com.siwhan.picklecall',label:'피클 호출',perms:['SMS','CALL_LOG','MIC']}],rooted:false,encrypted:true}),
+  siginfo:()=>DEMO.sigupdate(),
+  sigupdate:()=>({ok:true,status:'same',version:'2026.12.17.0223',date:new Date(Date.now()-5*3600e3).toISOString(),counts:{packages:643,certs:486,hashes:4228,malwarebazaar:1000}}),
+  malware:()=>({sig:DEMO.sigupdate(),apps:231,apkFiles:3,hashed:9,at:Date.now(),protect:{enabled:true,harmful:[{pkg:'com.systemservice',cat:3}]},
+    threats:[{pkg:'com.systemservice',label:'System Service',level:'danger',name:'TheTruthSpy',source:'unknown',reasons:['스파이앱 목록의 앱 이름과 일치','구글 Play 프로텍트가 위험 앱으로 표시','아이콘을 숨긴 채 민감한 권한을 가짐']},
+      {pkg:'com.remote.helper',label:'원격 도우미',level:'warn',name:'',source:'unknown',reasons:['출처 불명 앱이 접근성 권한을 가짐']}],
+    files:[{path:'/storage/emulated/0/Download/택배조회.apk',size:4.2*MB,name:'Android 악성코드',reasons:['악성코드 목록의 파일 지문(해시)과 일치']}]}),
   deleted:(json)=>{const p=JSON.parse(json);let f=0;p.forEach(x=>{f+=sizeOf(x)});return {count:p.length,freed:f,failed:0,trashed:0}}
 };
 function sizeOf(path){const all=allFileItems();const it=all.find(x=>x.path===path);return it?it.size:0}
@@ -279,6 +292,7 @@ async function fullScan(){
   const p=S.info.perms||{};
   const jobs=[loadSec()];
   if(p.usage) jobs.push(loadApps());
+  jobs.push(loadMal());
   if(p.allFiles){ b.innerHTML='<span class="spin"></span> 파일 찾는 중…'; jobs.push(loadFiles()); }
   await Promise.all(jobs);
   S.scannedAt=Date.now(); store.set('scannedAt',S.scannedAt);
@@ -290,7 +304,7 @@ async function fullScan(){
   else toast('점검을 마쳤어요');
 }
 function showProg(d){
-  const b=$('scanBtn'); if(!S.busy||!b) return;
+  const b=$('scanBtn'); if(!S.busy||!b||(d.stage!=='files'&&d.stage!=='dups')) return;
   const t=d.stage==='dups'?'중복 파일 비교 '+d.n+'/'+d.total:'파일 찾는 중 '+(d.n||0).toLocaleString()+'개';
   b.innerHTML='<span class="spin"></span> '+t;
 }
@@ -322,7 +336,8 @@ function allFileItems(){return [...junkGroups(),...reviewGroups()].flatMap(g=>g.
 function defaultSel(){return junkGroups().flatMap(g=>g.items.filter(g.pre||(()=>false)).map(x=>x.path))}
 function junkTotal(){return junkGroups().reduce((a,g)=>a+g.items.reduce((s,x)=>s+(x.size||0),0),0)}
 function unusedApps(){return (S.apps||[]).filter(a=>(!a.lastUsed||Date.now()-a.lastUsed>30*DAY)&&!(a.installed&&Date.now()-a.installed<30*DAY))}
-function secIssues(){return secItems().filter(x=>x.lv!=='ok')}
+function malThreats(){return ((S.mal&&S.mal.threats)||[]).length+((S.mal&&S.mal.files)||[]).length}
+function secIssues(){return secItems().filter(x=>x.lv!=='ok').concat(Array(malThreats()).fill({lv:'bad'}))}
 function score(){
   if(!S.info) return null;
   let s=100;
@@ -330,6 +345,7 @@ function score(){
   if(S.files) s-=Math.min(15,Math.round(junkTotal()/GB*4));
   if(S.apps) s-=Math.min(10,unusedApps().length*2);
   if(S.sec) secItems().forEach(x=>{s-= x.lv==='bad'?10:x.lv==='warn'?4:0});
+  if(S.mal) ((S.mal.threats||[]).concat(S.mal.files||[])).forEach(x=>{s-= x.level==='warn'?5:15});
   return Math.max(5,Math.min(100,s));
 }
 function short(p){p=String(p).replace(/^\/storage\/emulated\/0/,'');return p.length>38?'…'+p.slice(-36):p}
@@ -457,9 +473,9 @@ function renderApps(){
   if(mode==='unknown') l=l.filter(a=>a.source==='unknown');
   $('appList').innerHTML= l.length? `<div class="muted" style="padding-bottom:4px">${mode==='unused'?'30일 넘게 열지 않은 앱 ':''}${l.length}개</div>`+l.slice(0,80).map(appRow.bind(null,mode)).join('') : '<div class="empty">해당하는 앱이 없어요 👍</div>';
 }
-function askUninstall(pkg){
+function askUninstall(pkg,label){
   const a=(S.apps||[]).find(x=>x.pkg===pkg);
-  sheet(`<h3>‘${esc(a?a.label:pkg)}’ 앱을 삭제할까요?</h3><div class="muted">휴대폰의 삭제 확인창이 한 번 더 뜨고, 거기서 확인해야 삭제돼요. 앱 안의 데이터도 함께 지워져요.</div>
+  sheet(`<h3>‘${esc(label||(a?a.label:pkg))}’ 앱을 삭제할까요?</h3><div class="muted">휴대폰의 삭제 확인창이 한 번 더 뜨고, 거기서 확인해야 삭제돼요. 앱 안의 데이터도 함께 지워져요.</div>
   <div class="btns"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn dark" style="background:var(--bad);color:#fff" onclick="closeSheet();N?N.uninstall('${pkg}'):toast('안드로이드 앱에서 삭제창이 열려요')">삭제 진행</button></div>`);
 }
 
@@ -496,8 +512,68 @@ function renderSec(){
       <div class="item" style="align-items:flex-start"><div class="t"><b style="white-space:normal">${x.k} <span class="tag ${x.lv}" style="margin-left:4px">${lab[x.lv]}</span></b><span style="white-space:normal;line-height:1.45">${esc(x.d)}</span>
       ${(x.list||[]).length?`<div style="margin-top:8px">${x.list.slice(0,6).map(a=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="flex:1">${esc(a.label)}</span>${a.pkg?`<button class="btn ghost sm" style="padding:6px 10px;font-size:12.5px" onclick="openSet('app','${a.pkg}')">앱 정보</button>`:''}</div>`).join('')}</div>`:''}</div>
       ${x.set&&x.lv!=='ok'?`<button class="btn ghost sm" onclick="openSet('${x.set}')">설정 열기</button>`:''}</div>`).join('')}</div>
-    <div class="notice" style="background:var(--blueSoft)"><div class="muted" style="color:var(--ink2)">이 앱은 보안 설정을 <b>직접 바꾸지 않아요.</b> ‘설정 열기’를 누르면 해당 설정 화면으로 이동하고, 바꿀지는 직접 정하시면 돼요.</div></div>
+    <div class="notice" style="background:var(--blueSoft)"><div class="muted" style="color:var(--ink2)">이 앱은 보안 설정을 <strong>직접 바꾸지 않아요.</strong> ‘설정 열기’를 누르면 해당 설정 화면으로 이동하고, 바꿀지는 직접 정하시면 돼요.</div></div>
     <div style="margin-top:12px" class="acts"><button class="btn card sm" onclick="openSet('update')">소프트웨어 업데이트</button><button class="btn card sm" onclick="openSet('security')">보안 및 개인정보</button></div>`;
+}
+
+/* ===== 악성앱·해킹 검사 ===== */
+async function loadMal(){S.malBusy=1;renderMal();const d=await ask('malware','malwareScan');S.malBusy=0;S.mal=d;if(d.sig)S.sig=d.sig;renderMal();renderHome()}
+async function runMal(){if(S.malBusy)return;await loadMal();const n=malThreats();toast(S.mal&&S.mal.error?'검사 오류: '+S.mal.error:n?`위험·주의 앱 ${n}개를 찾았어요`:'악성앱을 찾지 못했어요')}
+async function updSig(){if(S.sigBusy)return;S.sigBusy=1;renderMal();const d=await ask('sigupdate','sigUpdate',true);S.sigBusy=0;S.sig=d;renderMal();
+  toast(d.status==='updated'?'검사 데이터를 새로 받았어요':d.status==='same'?'이미 최신 검사 데이터예요':'업데이트 실패: '+(d.error||'인터넷 연결을 확인하세요'))}
+function showMalProg(d){
+  const b=$('malBtn'); if(!S.malBusy||!b) return;
+  const t=d.stage==='protect'?'Play 프로텍트 확인 중':d.stage==='apps'?`앱 검사 ${d.n}/${d.total}`:d.stage==='apkfiles'?`APK 파일 검사 ${d.n}/${d.total}`:null;
+  if(t) b.innerHTML='<span class="spin"></span> '+t;
+}
+function sigLine(g){
+  if(!g||!g.ok) return '검사 데이터를 아직 받지 못했어요';
+  const c=g.counts||{}, dt=g.date?new Date(g.date):null;
+  const ago=dt?Math.floor((Date.now()-dt)/DAY):null;
+  const when=ago==null?'':ago<=0?'오늘':ago===1?'어제':ago+'일 전';
+  return `검사 데이터 ${esc(g.version||'')} (${when} 업데이트)<br>앱 이름 ${(c.packages||0).toLocaleString()} · 인증서 ${(c.certs||0).toLocaleString()} · 파일 지문 ${(c.hashes||0).toLocaleString()}개`
+    +(c.malwarebazaar?` <span style="white-space:nowrap">(MalwareBazaar ${c.malwarebazaar.toLocaleString()})</span>`:'');
+}
+function renderMal(){
+  const m=S.mal, g=S.sig||(m&&m.sig);
+  const th=(m&&m.threats)||[], fl=(m&&m.files)||[];
+  const dn=th.filter(x=>x.level==='danger').length+fl.length, wn=th.filter(x=>x.level!=='danger').length;
+  const lv=!m?['blue','검사 전']:m.error?['warn','검사 오류']:dn?['bad',`위험 ${dn}개 발견`]:wn?['warn',`주의 ${wn}개`]:['ok','악성앱 없음'];
+  const col=lv[0]==='blue'?'var(--blue)':`var(--${lv[0]})`;
+  const pr=m&&m.protect;
+  const protLine=!pr?'':pr.error?`<div class="item"><div class="t"><b>구글 Play 프로텍트</b><span style="white-space:normal">${esc(pr.error)}</span></div></div>`
+    :`<div class="item"><div class="t"><b>구글 Play 프로텍트 <span class="tag ${pr.enabled?'ok':'bad'}">${pr.enabled?'켜짐':'꺼짐'}</span></b><span style="white-space:normal">${pr.enabled?'구글이 찾은 위험 앱 '+((pr.harmful||[]).length)+'개':'꺼져 있으면 구글의 악성앱 검사를 받을 수 없어요'}</span></div>${pr.enabled?'':`<button class="btn ghost sm" onclick="openSet('protect')">켜러 가기</button>`}</div>`;
+  const row=x=>`<div class="threat"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;word-break:keep-all">${esc(x.label)}</b><span class="tag ${x.level==='danger'?'bad':'warn'}">${x.level==='danger'?'위험':'주의'}</span></div>
+    <div class="muted" style="font-size:12px">${esc(x.pkg)}${x.name?' · 알려진 이름: '+esc(x.name):''}</div>
+    <ul>${(x.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+    <div class="acts"><button class="btn ghost sm" onclick="openSet('app','${esc(x.pkg)}')">앱 정보</button><button class="btn ghost sm" style="color:var(--bad)" onclick="askUninstall('${esc(x.pkg)}','${esc(String(x.label).replace(/['"\\]/g,''))}')">삭제</button></div></div>`;
+  const frow=x=>`<div class="threat"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;word-break:break-all">${esc(short(x.path))}</b><span class="tag bad">위험</span></div>
+    <div class="muted" style="font-size:12px">설치 파일(APK) · ${fmt(x.size)}${x.name?' · 알려진 이름: '+esc(x.name):''}</div>
+    <ul>${(x.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+    <div class="acts"><button class="btn ghost sm" style="color:var(--bad)" onclick="askDelMal('${encodeURIComponent(x.path)}')">파일 삭제</button></div></div>`;
+  $('malBody').innerHTML=`<div class="card">
+    <div class="mal-h"><div class="ico" style="background:var(--${lv[0]}Soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><circle cx="11.5" cy="11.5" r="3"/><path d="M13.7 13.7l2.3 2.3"/></svg></div>
+      <div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:800;word-break:keep-all">악성앱·해킹 검사 <span class="tag ${lv[0]==='blue'?'info':lv[0]}" style="vertical-align:2px">${lv[1]}</span></div>
+      <div class="mal-ver">${sigLine(g)}</div></div></div>
+    ${m&&!m.error?`<div class="muted" style="margin-top:10px">앱 ${m.apps||0}개 · 설치 파일 ${m.apkFiles||0}개 검사 · ${new Date(m.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div>`:''}
+    <div style="margin-top:14px"><button class="btn pri" id="malBtn" onclick="runMal()" ${S.malBusy?'disabled':''}>${S.malBusy?'<span class="spin"></span> 검사 중…':m?'다시 검사하기':'악성앱 검사 시작'}</button></div>
+    <div style="margin-top:8px"><button class="btn ghost sm" style="width:100%" onclick="updSig()" ${S.sigBusy?'disabled':''}>${S.sigBusy?'<span class="spin"></span> 받는 중…':'검사 데이터 지금 업데이트'}</button></div>
+  </div>
+  ${m&&!m.error&&(pr||th.length||fl.length)?`<div class="card" style="padding:6px 18px">${protLine}</div>`:''}
+  ${th.length||fl.length?`<div class="card" style="padding:8px 18px">${th.sort((a,b)=>(a.level==='danger'?0:1)-(b.level==='danger'?0:1)).map(row).join('')}${fl.map(frow).join('')}</div>
+    <div class="notice" style="background:var(--warnSoft)"><div class="muted" style="color:var(--ink2)">‘주의’는 위험할 수 있는 <strong>권한 조합</strong>이라는 뜻이고, 꼭 악성앱이라는 뜻은 아니에요. 직접 설치한 앱이 맞는지 확인하고, 모르는 앱이면 삭제하세요.</div></div>`:''}
+  <div class="muted" style="font-size:12px;margin:2px 4px 14px;line-height:1.5">검사 데이터는 매일 자동으로 새로 받아요. 출처: stalkerware-indicators(CC-BY 4.0), MalwareBazaar(abuse.ch), 구글 Play 프로텍트. 앱 목록·파일은 폰 밖으로 보내지 않아요.</div>`;
+}
+function askDelMal(enc){
+  const path=decodeURIComponent(enc);
+  sheet(`<h3>이 설치 파일을 삭제할까요?</h3><div class="muted" style="word-break:break-all">${esc(path)}</div>
+  <div class="btns"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn dark" style="background:var(--bad);color:#fff" onclick="closeSheet();delMal('${enc}')">삭제</button></div>`);
+}
+async function delMal(enc){
+  const path=decodeURIComponent(enc);
+  const r=await ask('deleted','deleteFiles',JSON.stringify([path]));
+  if(r.error||!r.count){toast('삭제하지 못했어요');return}
+  S.mal.files=(S.mal.files||[]).filter(x=>x.path!==path); renderMal(); renderHome(); toast('삭제했어요');
 }
 
 /* ===== 시트 ===== */
@@ -508,6 +584,7 @@ function closeSheet(){$('dim').classList.remove('on');updateSticky()}
 if(!N) $('demoBox').innerHTML='<div class="demo"><b>미리보기 화면</b>이에요. 표시되는 숫자는 예시이며, 실제 점검·정리는 삼성폰에 설치한 앱에서 동작해요.</div>';
 S.scannedAt=0;
 refreshInfo().then(()=>{renderApps()});
+renderMal(); ask('sigupdate','sigUpdate',false).then(d=>{S.sig=d;renderMal()});
 </script>
 </body>
 </html>

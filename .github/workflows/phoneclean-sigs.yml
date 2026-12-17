@@ -1,0 +1,27 @@
+name: phoneclean-sigs
+# 폰 정리 도우미 검사 데이터(악성앱 목록) 매일 업데이트 — 릴리즈 자산으로만 올려서 APK 재빌드는 일어나지 않음
+on:
+  schedule:
+    - cron: '23 17 * * *'   # 매일 한국시간 새벽 2시 23분
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyyaml
+      - name: Get previous data
+        run: gh release download phoneclean-sigs -p signatures.json -O prev.json -R ${{ github.repository }} || echo "이전 데이터 없음"
+      - name: Build signatures
+        env:
+          MB_AUTH_KEY: ${{ secrets.MB_AUTH_KEY }}
+        run: python3 phoneclean/sigs/build.py --out signatures.json --prev prev.json
+      - name: Publish
+        run: |
+          gh release view phoneclean-sigs -R ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create phoneclean-sigs -R ${{ github.repository }} --title "폰 정리 도우미 검사 데이터" --notes "매일 자동 업데이트되는 악성앱 검사 데이터" --latest=false
+          gh release upload phoneclean-sigs signatures.json signatures.json.sha256 --clobber -R ${{ github.repository }}

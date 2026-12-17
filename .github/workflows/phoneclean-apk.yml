@@ -17,6 +17,14 @@ jobs:
         with: { gradle-version: '8.9' }
       - name: Copy web app into assets
         run: mkdir -p phoneclean/android/app/src/main/assets && cp phoneclean/web/index.html phoneclean/android/app/src/main/assets/index.html
+      - name: Bundle latest scan data (offline fallback)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          A=phoneclean/android/app/src/main/assets
+          gh release download phoneclean-sigs -p signatures.json -O $A/signatures.json -R ${{ github.repository }} || \
+            (pip install pyyaml && python3 phoneclean/sigs/build.py --out $A/signatures.json && rm -f $A/signatures.json.sha256)
+          ls -la $A
       - name: Build APK
         working-directory: phoneclean/android
         run: gradle assembleDebug --no-daemon

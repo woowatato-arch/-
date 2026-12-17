@@ -15,3 +15,11 @@
 - 숨은 캐시는 접근성 자동 조작 대신 각 앱의 앱 정보 화면으로 이동.
 - 삭제는 앱 안 확인창 후 진행, 사진·동영상은 시스템 휴지통(갤러리 30일 복원).
 - 권한(모든 파일 접근, 사용 정보 접근)은 사용자가 설정 화면에서 직접 허용.
+
+## 악성앱·해킹 검사 (v1.1)
+- 검사 데이터: `phoneclean/sigs/build.py` → `signatures.json` (패키지명·서명 인증서 SHA-1·APK SHA-256)
+  - stalkerware-indicators (AssoEchap, CC-BY 4.0)
+  - MalwareBazaar 최근 안드로이드 APK 해시 — 저장소 비밀값 `MB_AUTH_KEY` 가 있을 때만, 매일 누적(최대 6만 개)
+- 업데이트: `.github/workflows/phoneclean-sigs.yml` 이 매일 새벽 2:23(KST) 실행 → 릴리즈 `phoneclean-sigs` 자산 교체 (APK 재빌드 없음)
+- 앱: 하루 한 번 자동으로 새 데이터를 받고, SHA-256 지문이 맞을 때만 교체. 인터넷이 안 되면 APK에 들어 있는 데이터로 검사.
+- 검사: 데이터 대조 + 구글 Play 프로텍트(SafetyNet Verify Apps) + 출처 불명 앱의 위험 권한 조합. 앱 목록은 밖으로 보내지 않음.

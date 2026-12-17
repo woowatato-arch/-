@@ -282,6 +282,22 @@ class CleanBridge(private val act: MainActivity) {
         if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(pkg).installingPackageName else pm.getInstallerPackageName(pkg)
     } catch (e: Throwable) { null }
 
+    fun sourceOf(ai: ApplicationInfo) = source(ai)
+    private val mal by lazy { Malware(ctx, this) }
+
+    // ---------- 악성앱 검사 ----------
+    @JavascriptInterface
+    fun sigInfo() { bg("siginfo") { mal.info() } }
+
+    @JavascriptInterface
+    fun sigUpdate(force: Boolean) { bg("sigupdate") { mal.update(force) } }
+
+    @JavascriptInterface
+    fun malwareScan() { bg("malware") {
+        mal.update(false)   // 하루 넘었으면 먼저 새 데이터 받기
+        mal.scan { stage, n, t -> progress(stage, n, t) }
+    } }
+
     private fun source(ai: ApplicationInfo): String {
         if ((ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0) return "system"
         return when (installer(ai.packageName)) {
@@ -410,6 +426,8 @@ class CleanBridge(private val act: MainActivity) {
             "update" -> listOf(Intent("android.settings.SYSTEM_UPDATE_SETTINGS"), Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
             "dev" -> listOf(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
             "wifi" -> listOf(Intent(Settings.ACTION_WIFI_SETTINGS))
+            "protect" -> listOf(Intent().setComponent(ComponentName("com.google.android.gms", "com.google.android.gms.security.settings.VerifyAppsSettingsActivity")),
+                Intent(Settings.ACTION_SECURITY_SETTINGS))
             "unknown" -> listOf(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES))
             "accessibility" -> listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             "admin" -> listOf(Intent().setComponent(ComponentName("com.android.settings", "com.android.settings.Settings\$DeviceAdminSettingsActivity")), Intent(Settings.ACTION_SECURITY_SETTINGS))
