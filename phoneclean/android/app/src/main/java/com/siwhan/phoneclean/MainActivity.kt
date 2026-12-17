@@ -108,8 +108,11 @@ class CleanBridge(private val act: MainActivity) {
             val ssm = ctx.getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager
             val ext = ssm.queryExternalStatsForUser(StorageManager.UUID_DEFAULT, Process.myUserHandle())
             val us = ssm.queryStatsForUser(StorageManager.UUID_DEFAULT, Process.myUserHandle())
-            cats.put("images", ext.imageBytes).put("videos", ext.videoBytes).put("audio", ext.audioBytes)
-                .put("apps", us.appBytes + us.dataBytes)
+            // 사용자 dataBytes 에는 공용 저장소(사진·동영상 등)가 이미 들어 있어서 앱 몫만 남긴다
+            val sharedMedia = (ext.totalBytes - ext.appBytes).coerceAtLeast(0)
+            val docs = (ext.totalBytes - ext.appBytes - ext.imageBytes - ext.videoBytes - ext.audioBytes).coerceAtLeast(0)
+            cats.put("images", ext.imageBytes).put("videos", ext.videoBytes).put("audio", ext.audioBytes + docs)
+                .put("apps", (us.appBytes + us.dataBytes - sharedMedia).coerceAtLeast(0))
         } catch (e: Throwable) { }
         o.put("cats", cats)
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
