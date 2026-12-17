@@ -2,4 +2,4 @@
 -- 스키마 phoneclean: indicators(kind,value PK · name · category · level · source · first_seen · updated_at), sig_versions(version PK · counts · sources · sha256 · size_bytes · run_url)
 -- RLS: anon/authenticated 읽기만, 쓰기는 service_role(Edge Function phoneclean-sigs)만
 -- pgrst.db_schemas 에 phoneclean 추가, 공개 저장 버킷 phoneclean(signatures.json, .sha256), hub.partitions 등록
--- 대기: phoneclean.touch_hub() 트리거 (sig_versions 갱신 시 hub.partitions.updated_at 갱신) — 사용자 확인 후 적용
+-- phoneclean.touch_hub() 트리거 sig_versions_touch (sig_versions 갱신 시 hub.partitions.updated_at 갱신) — 2026-12-17 적용 완료
