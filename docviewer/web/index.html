@@ -178,14 +178,19 @@ svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .vtools{display:flex;justify-content:space-around;padding:4px 6px}
 .vtools button{flex:1;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--ink2);border-radius:12px}
 .vtools button:active{background:var(--soft)}
+.editing [data-dvp]{cursor:pointer;outline:1.5px dashed rgba(59,91,219,.45);outline-offset:2px;border-radius:3px;min-height:1em}
+.editing [data-dvp]:hover,.editing [data-dvp]:active{background:rgba(59,91,219,.12)}
+.editing .sl [data-dvp]{outline-color:rgba(59,91,219,.7)}
+table.xl td.ed{background:#FFF8DB}
+:root[data-theme=dark] table.xl td.ed{background:#3A3420}
 .selbar{position:absolute;z-index:6;display:flex;gap:2px;background:#1F2937;color:#fff;border-radius:12px;padding:4px;box-shadow:0 6px 16px rgba(0,0,0,.3)}
 .selbar button{height:38px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:700}
 .selbar button:active{background:rgba(255,255,255,.15)}
 
 /* 시트 */
 .xl-wrap{padding:0}
-.xl-fx{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);font-size:14px;position:sticky;top:0;left:0;z-index:4}
-.xl-fx b{font-family:ui-monospace,Menlo,monospace;color:var(--pri);min-width:48px}
+.xl-fx{max-width:100vw;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);font-size:14px;position:sticky;top:0;left:0;z-index:4}
+.xl-fx b{font-family:ui-monospace,Menlo,monospace;color:var(--pri);min-width:48px;flex:none}
 .xl-fx span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink2)}
 table.xl{border-collapse:separate;border-spacing:0;font-size:13.5px;background:var(--paper);color:var(--ink)}
 table.xl td,table.xl th{border-right:1px solid #E2E5EC;border-bottom:1px solid #E2E5EC;padding:4px 8px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;height:28px}
@@ -529,14 +534,14 @@ async function openDoc(name,blob,src){
  $('viewer').classList.remove('hide');history.pushState({v:1},'');
  addRecent(name,blob,src);
  const my=V;
- try{await RENDER[f.eng](blob);if(V!==my)return}
+ try{await RENDER[f.eng](blob);if(V!==my)return;if(!vf.innerHTML.trim()&&EDITABLE.includes(f.eng)&&f.eng!=='pdf')setFoot()}
  catch(err){console.error(err);if(V!==my)return;vb.innerHTML=`<div class="empty" style="padding-top:80px">${ic('info')}<div><b>문서를 열지 못했어요</b><br><span style="font-size:14px">${esc(err.message||err)}</span></div><button class="btn line" style="margin-top:18px" id="dlInstead">${ic('dl')}내 기기에 저장</button></div>`;$('dlInstead').onclick=()=>saveToDevice(name,blob)}
 }
 function closeViewer(silent){if(!V)return;(V.cleanup||[]).forEach(f=>{try{f()}catch(e){}});V=null;vb.innerHTML='';vf.innerHTML='';$('viewer').classList.add('hide');document.querySelector('.present')?.remove()}
-function tryClose(){if(V&&V.pdf&&isDirty())return confirmSheet('저장하지 않고 닫을까요?','편집한 내용이 사라져요.','닫기',()=>{closeViewer();});closeViewer()}
+function tryClose(){if(V&&anyDirty())return confirmSheet('저장하지 않고 닫을까요?','편집한 내용이 사라져요.','닫기',()=>{closeViewer();});closeViewer()}
 $('vBack').onclick=()=>history.state&&history.state.v?history.back():tryClose();
 addEventListener('popstate',()=>{if(!$('sheet').classList.contains('hide')){closeSheet();if(V)history.pushState({v:1},'');return}if(document.querySelector('.present')){document.querySelector('.present').remove();if(V)history.pushState({v:1},'');return}
- if(V){if(V.pdf&&isDirty()){history.pushState({v:1},'');tryClose()}else closeViewer()}});
+ if(V){if(anyDirty()){history.pushState({v:1},'');tryClose()}else closeViewer()}});
 $('vMore').onclick=()=>{if(!V)return;const items=[];
  if(V.moreItems)items.push(...V.moreItems());
  items.push({ic:'moon',t:document.body.classList.contains('night')?'야간 모드 끄기':'야간 모드',fn:()=>{document.body.classList.toggle('night')}});
@@ -609,7 +614,7 @@ function pdfFoot(){const P=V.pdf;
  $('tColor').onclick=colorSheet;$('tUndo').onclick=()=>{const s=P.undo.pop();if(s){P.annots=JSON.parse(s);selAnnot(null);P.pages.forEach((_,i)=>drawAnnots(i));pdfFoot();updSave()}};$('tDone').onclick=()=>setEdit(false)}
 function setEdit(on,tool){const P=V.pdf;P.edit=on;P.tool=on?(tool||'pen'):'view';vb.classList.toggle('edit-on',on);selAnnot(null);pdfFoot();if(on&&!ls.get('dv_edit_tip',0)){toast('편집 중에는 한 손가락으로 그려요. 화면 이동은 [선택·이동]을 누르세요',4200);ls.set('dv_edit_tip',1)}}
 function isDirty(){const P=V&&V.pdf;return !!P&&(P.dirty||Object.values(P.annots).some(a=>a&&a.length))}
-function updSave(){$('vSave').classList.toggle('hide',!isDirty())}
+function updSave(){$('vSave').classList.toggle('hide',!anyDirty())}
 function pushUndo(){const P=V.pdf;P.undo.push(JSON.stringify(P.annots));if(P.undo.length>60)P.undo.shift()}
 
 /* ── PDF: 주석 그리기 ── 좌표는 쪽 크기에 대한 비율(0~1) */
@@ -738,7 +743,7 @@ function pageManager(){const P=V.pdf;let order=P.pages.map((_,i)=>({src:'m',i,ro
  b.querySelector('#pmAdd').onclick=()=>pickFiles(async fs=>{for(const f of fs){if(extOf(f.name)!=='pdf'){toast('PDF 파일만 합칠 수 있어요');continue}const by=new Uint8Array(await f.arrayBuffer());const d=await pdfOpen(by);const k=extras.length;extras.push(by);for(let i=1;i<=d.numPages;i++)order.push({src:'e'+k,i:i-1,rot:0,pg:await d.getPage(i)})}draw();toast('페이지를 뒤에 붙였어요')},'.pdf');
  b.querySelector('#pmOk').onclick=async()=>{const x=b.querySelector('#pmOk');x.disabled=true;x.textContent='적용하는 중…';
   try{const nb=await pageOpsApply(order,extras);P.annots={};P.undo=[];P.dirty=true;selAnnot(null);closeSheet();V.zoom=0;await pdfLoad(nb,false);toast('페이지를 바꿨어요. [저장]을 눌러 보관하세요')}catch(e){console.error(e);x.disabled=false;x.textContent='적용';toast('바꾸지 못했어요: '+e.message)}}}
-$('vSave').onclick=async()=>{if(!V||!V.pdf)return;const P=V.pdf;const inVault=V.src&&V.src.docId;const nm=baseOf(V.name).replace(/_수정$/,'')+'_수정.pdf';
+$('vSave').onclick=async()=>{if(!V)return;if(!V.pdf){if(V.edit&&V.edit.dirty)genericSave();return}const P=V.pdf;const inVault=V.src&&V.src.docId;const nm=baseOf(V.name).replace(/_수정$/,'')+'_수정.pdf';
  const items=[];if(inVault)items.push({ic:'cloud',t:'보관함 원본에 덮어쓰기',d:'같은 문서가 수정본으로 바뀌어요',fn:()=>doSave('over')});
  items.push({ic:'cloud',t:inVault?'보관함에 새 문서로 저장':'보관함에 저장',d:nm,fn:()=>doSave('vault',nm)});
  items.push({ic:'dl',t:'내 기기에 저장',d:nm,fn:()=>doSave('device',nm)});actionSheet('편집한 PDF 저장',items)};
@@ -773,27 +778,28 @@ function hwpParaText(d){let s='';const n=d.length>>1;const dv=new DataView(d.buf
 const u16=(d,o)=>d.length>=o+2?d[o]|(d[o+1]<<8):0,u32=(d,o)=>d.length>=o+4?(d[o]|(d[o+1]<<8)|(d[o+2]<<16))+d[o+3]*16777216:0;
 const ctrlId=d=>d.length<4?'':String.fromCharCode(d[3],d[2],d[1],d[0]);
 function hwpLists(kids){const out=[];let cur=null;for(const r of kids){if(r.tag===72){cur={hd:r.d,paras:[]};out.push(cur)}else if(r.tag===66&&cur)cur.paras.push(r)}return out}
-function hwpToHtml(root){let txt=0;
- const para=ph=>{const t=ph.k.find(r=>r.tag===67);const s=t?hwpParaText(t.d):'';txt+=s.replace(/\s/g,'').length;let inner='';
+function hwpToHtml(root,reg){let txt=0;
+ const para=ph=>{const t=ph.k.find(r=>r.tag===67);const s=t?hwpParaText(t.d):'';txt+=s.replace(/\s/g,'').length;let inner='';const di=reg&&t?' data-dvp="'+(reg.push(ph)-1)+'"':'';
   for(const c of ph.k){if(c.tag!==71)continue;if(ctrlId(c.d)==='tbl ')inner+=table(c);else{const ls_=[];const walk=n=>{hwpLists(n.k).forEach(l=>ls_.push(l));n.k.forEach(x=>{if(x.tag!==72&&x.tag!==66)walk(x)})};walk(c);for(const l of ls_){const b=l.paras.map(para).join('');if(b.replace(/<[^>]+>/g,'').trim())inner+='<div class="hb">'+b+'</div>'}}}
-  return(s.trim()?'<p>'+esc(s).replace(/\t/g,'&emsp;').replace(/\n/g,'<br>')+'</p>':(inner?'':'<p class="e"></p>'))+inner};
+  return(s.trim()||di?'<p'+di+'>'+esc(s).replace(/\t/g,'&emsp;').replace(/\n/g,'<br>')+'</p>':(inner?'':'<p class="e"></p>'))+inner};
  const table=c=>{const tb=c.k.find(r=>r.tag===77);const rows=tb?u16(tb.d,4):0,cols=tb?u16(tb.d,6):0;const cells=hwpLists(c.k);
   const off=cells.length&&u16(cells[0].hd,6)+u16(cells[0].hd,8)===0&&u16(cells[0].hd,10)>=1&&u16(cells[0].hd,10)<=cols?6:8;
   const grid={};let mr=0;for(const l of cells){const ci=u16(l.hd,off),ri=u16(l.hd,off+2),cs=u16(l.hd,off+4)||1,rs=u16(l.hd,off+6)||1,w=u32(l.hd,off+8)/75;(grid[ri]=grid[ri]||[]).push({ci,cs,rs,w,h:l.paras.map(para).join('')});mr=Math.max(mr,ri)}
   let h='<table>';for(let r=0;r<=mr;r++){h+='<tr>';(grid[r]||[]).sort((a,b)=>a.ci-b.ci).forEach(x=>h+=`<td${x.cs>1?' colspan='+x.cs:''}${x.rs>1?' rowspan='+x.rs:''}${x.w>4&&x.w<1200?` style="width:${Math.round(x.w)}px"`:''}>${x.h}</td>`);h+='</tr>'}return h+'</table>'};
  return{html:root.k.filter(r=>r.tag===66).map(para).join(''),txt}}
-async function hwpRaw(u8){await loadScript('xlsx');const cfb=XLSX.CFB.read(u8,{type:'array'});const get=n=>{const k=cfb.FullPaths.findIndex(p=>p.endsWith('/'+n));return k<0?null:cfb.FileIndex[k]};
+async function hwpRaw(u8,edit){await loadScript('xlsx');const cfb=XLSX.CFB.read(u8,{type:'array'});const get=n=>{const k=cfb.FullPaths.findIndex(p=>p.endsWith('/'+n));return k<0?null:cfb.FileIndex[k]};
  const fh=get('FileHeader');if(!fh)throw new Error('한글 문서가 아니에요');const flags=fh.content[36];if(flags&2)throw new Error('암호가 걸린 한글 문서라 열 수 없어요');if(flags&4)throw new Error('배포용(보기 전용) 한글 문서라 이 앱에서는 열 수 없어요. 한컴오피스 Viewer로 열어 주세요');
- let html='',txt=0;for(let i=0;;i++){const e=get('BodyText/Section'+i);if(!e)break;let data=new Uint8Array(e.content);if(flags&1)data=await inflateRaw(data);const r=hwpToHtml(hwpTree(hwpRecords(data)));html+=r.html;txt+=r.txt}return{html,txt}}
-async function hwpxRaw(u8){await loadScript('jszip');const z=await JSZip.loadAsync(u8);let html='',txt=0;
+ let html='',txt=0;const reg=edit?[]:null,secs=[];for(let i=0;;i++){const e=get('BodyText/Section'+i);if(!e)break;let data=new Uint8Array(e.content);if(flags&1)data=await inflateRaw(data);const recs=hwpRecords(data.slice());secs.push({e,recs});const r=hwpToHtml(hwpTree(recs),reg);html+=r.html;txt+=r.txt}return{html,txt,cfb,secs,flags,paras:reg}}
+async function hwpxRaw(u8,edit){await loadScript('jszip');const z=await JSZip.loadAsync(u8);let html='',txt=0;const reg=edit?[]:null,docs=[];
  const kids=(e,n)=>[...e.children].filter(c=>c.localName===n);
- const P=p=>{let s='',inner='';for(const r of kids(p,'run')){for(const c of r.children){if(c.localName==='t')s+=c.textContent;else if(c.localName==='tab')s+='\t';else if(c.localName==='lineBreak')s+='\n';else inner+=obj(c)}}txt+=s.replace(/\s/g,'').length;
+ const P=p=>{let s='',inner='';for(const r of kids(p,'run')){for(const c of r.children){if(c.localName==='t')s+=c.textContent;else if(c.localName==='tab')s+='\t';else if(c.localName==='lineBreak')s+='\n';else inner+=obj(c)}}txt+=s.replace(/\s/g,'').length;const di=reg?' data-dvp="'+(reg.push(p)-1)+'"':'';
+  if(di)return '<p'+di+(s.trim()?'':' class="e"')+'>'+esc(s).replace(/\t/g,'&emsp;').replace(/\n/g,'<br>')+'</p>'+inner;
   return(s.trim()?'<p>'+esc(s).replace(/\t/g,'&emsp;').replace(/\n/g,'<br>')+'</p>':(inner?'':'<p class="e"></p>'))+inner};
  const sub=e=>{let h='';for(const p of e.getElementsByTagNameNS('*','p')){if(p.parentElement===e)h+=P(p)}return h};
  const obj=c=>{if(c.localName==='tbl'){let h='<table>';for(const tr of kids(c,'tr')){h+='<tr>';for(const tc of kids(tr,'tc')){const sp=kids(tc,'cellSpan')[0];const cs=sp?+sp.getAttribute('colSpan'):1,rs=sp?+sp.getAttribute('rowSpan'):1;const sl=kids(tc,'subList')[0];h+=`<td${cs>1?' colspan='+cs:''}${rs>1?' rowspan='+rs:''}>${sl?sub(sl):''}</td>`}h+='</tr>'}return h+'</table>'}
   let h='';for(const sl of c.getElementsByTagNameNS('*','subList')){let a=sl.parentElement,nested=false;while(a&&a!==c){if(a.localName==='subList'){nested=true;break}a=a.parentElement}if(!nested){const b=sub(sl);if(b.replace(/<[^>]+>/g,'').trim())h+='<div class="hb">'+b+'</div>'}}return h};
- for(const n of Object.keys(z.files).filter(n=>/^Contents\/section\d+\.xml$/i.test(n)).sort((a,b)=>parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,'')))){const d=new DOMParser().parseFromString(await z.file(n).async('text'),'application/xml');html+=sub(d.documentElement)}
- return{html,txt}}
+ for(const n of Object.keys(z.files).filter(n=>/^Contents\/section\d+\.xml$/i.test(n)).sort((a,b)=>parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,'')))){const d=new DOMParser().parseFromString(await z.file(n).async('text'),'application/xml');docs.push({n,d});html+=sub(d.documentElement)}
+ return{html,txt,zip:z,docs,paras:reg}}
 RENDER.hwp=async blob=>{const u8=new Uint8Array(await blob.arrayBuffer());const isZip=u8[0]===0x50&&u8[1]===0x4B;let html='',note='',raw=null;
  if(!isZip){try{raw=await hwpRaw(u8)}catch(e){if(/암호|배포용|아니에요/.test(e.message))throw e}}
  try{const H=await needHwpx();let x=u8;if(!isZip)x=await H.hwpToHwpx(u8,{title:baseOf(V.name)});const r=new H.HwpxReader();await r.loadFromArrayBuffer(x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength));html=await r.extractHtml({embedImages:true,renderStyles:true,renderTables:true,renderImages:true});
@@ -812,27 +818,45 @@ function strings(u8){// UTF-16LE 한글·영문 덩어리 + 8비트 영문 덩�
 /* ── 엑셀 ── */
 RENDER.sheet=async blob=>{await loadScript('xlsx');const wb=XLSX.read(await blob.arrayBuffer(),{type:'array',cellDates:true,cellNF:true});sheetView(wb)};
 RENDER.csv=async blob=>{await loadScript('xlsx');const txt=await decodeText(blob);const wb=XLSX.read(txt,{type:'string',FS:V.ext==='tsv'?'\t':undefined,raw:false});sheetView(wb)};
-function sheetView(wb){let cur=0;const names=wb.SheetNames;$('vSub').textContent='엑셀 · 시트 '+names.length+'개 · '+fmtSize(V.blob.size);
- const draw=()=>{const ws=wb.Sheets[names[cur]];vb.innerHTML='';const wrap=document.createElement('div');wrap.className='xl-wrap';
-  if(!ws||!ws['!ref']){wrap.innerHTML='<div class="empty">빈 시트예요</div>';vb.appendChild(wrap);return}
-  const rg=XLSX.utils.decode_range(ws['!ref']);const maxR=Math.min(rg.e.r,rg.s.r+2999),maxC=Math.min(rg.e.c,rg.s.c+199);const skip=new Set(),span={};
+function sheetView(wb){let cur=0;const names=wb.SheetNames;V.wb=wb;V.sheetEdits=V.sheetEdits||new Map();$('vSub').textContent='엑셀 · 시트 '+names.length+'개 · '+fmtSize(V.blob.size);
+ let sel=null;
+ const shown=cell=>cell?(cell.w!=null?cell.w:cell.v instanceof Date?cell.v.toLocaleDateString('ko-KR'):String(cell.v??'')):'';
+ const raw=cell=>cell?(cell.f?'='+cell.f:shown(cell)):'';
+ const draw=keep=>{const ws=wb.Sheets[names[cur]];const st=vb.scrollTop,sl=vb.scrollLeft;vb.innerHTML='';const wrap=document.createElement('div');wrap.className='xl-wrap';
+  const editing=V.edit&&V.edit.on;
+  if(!ws||(!ws['!ref']&&!editing)){wrap.innerHTML='<div class="empty">빈 시트예요</div>';vb.appendChild(wrap);return}
+  if(!ws['!ref'])ws['!ref']='A1:A1';
+  const rg=XLSX.utils.decode_range(ws['!ref']);if(editing){rg.e.r=Math.max(rg.e.r,rg.s.r+29);rg.e.c=Math.max(rg.e.c,rg.s.c+7)}
+  const maxR=Math.min(rg.e.r,rg.s.r+2999),maxC=Math.min(rg.e.c,rg.s.c+199);const skip=new Set(),span={};
   (ws['!merges']||[]).forEach(m=>{span[m.s.r+','+m.s.c]=[m.e.r-m.s.r+1,m.e.c-m.s.c+1];for(let r=m.s.r;r<=m.e.r;r++)for(let c=m.s.c;c<=m.e.c;c++)if(r!==m.s.r||c!==m.s.c)skip.add(r+','+c)});
-  const cw=(ws['!cols']||[]);let h=`<div class="xl-fx"><b id="xlA">A1</b><span id="xlV"></span></div><table class="xl"><thead><tr><th class="c0"></th>`;
+  const cw=(ws['!cols']||[]);let h=editing?`<div class="xl-fx"><b id="xlA">${sel||'A1'}</b><input id="xlIn" placeholder="칸을 누르고 값이나 =수식을 쓰세요" enterkeyhint="done" style="flex:1;height:38px;border:1.5px solid var(--pri);border-radius:9px;padding:0 10px;background:var(--bg);font-size:16px"><button id="xlOk" class="btn pri" style="height:38px;padding:0 14px;font-size:14px">확인</button></div>`:`<div class="xl-fx"><b id="xlA">A1</b><span id="xlV"></span></div>`;
+  h+=`<table class="xl"><thead><tr><th class="c0"></th>`;
   for(let c=rg.s.c;c<=maxC;c++)h+=`<th style="${cw[c]&&cw[c].wpx?'min-width:'+Math.round(cw[c].wpx)+'px':''}">${XLSX.utils.encode_col(c)}</th>`;h+='</tr></thead><tbody>';
   for(let r=rg.s.r;r<=maxR;r++){h+=`<tr><th class="rh">${r+1}</th>`;for(let c=rg.s.c;c<=maxC;c++){const k=r+','+c;if(skip.has(k))continue;const a=XLSX.utils.encode_cell({r,c});const cell=ws[a];const sp=span[k];
-    const v=cell?(cell.w!=null?cell.w:cell.v instanceof Date?cell.v.toLocaleDateString('ko-KR'):String(cell.v??'')):'';h+=`<td data-a="${a}"${sp?` rowspan="${sp[0]}" colspan="${sp[1]}" style="text-align:center"`:''} class="${cell&&cell.t==='n'?'n':''}">${esc(v)}</td>`}h+='</tr>'}
+    h+=`<td data-a="${a}"${sp?` rowspan="${sp[0]}" colspan="${sp[1]}" style="text-align:center"`:''} class="${cell&&cell.t==='n'?'n':''}${a===sel?' sel':''}${V.sheetEdits.has(names[cur]+'!'+a)?' ed':''}">${esc(shown(cell))}</td>`}h+='</tr>'}
   h+='</tbody></table>';if(rg.e.r>maxR||rg.e.c>maxC)h+=`<div class="notice">아주 큰 시트라 앞부분(${maxR-rg.s.r+1}행 × ${maxC-rg.s.c+1}열)만 보여 드려요.</div>`;
+  if(editing)h+=`<div style="padding:10px 12px 90px;display:flex;gap:8px"><button class="btn line" id="xlRow" style="height:42px;font-size:14px">${ic('plus')}아래에 행 늘리기</button><button class="btn line" id="xlCol" style="height:42px;font-size:14px">${ic('plus')}오른쪽에 열 늘리기</button></div>`;
   wrap.innerHTML=h;vb.appendChild(wrap);const tbl=wrap.querySelector('table');
-  tbl.onclick=e=>{const td=e.target.closest('td');if(!td)return;tbl.querySelector('td.sel')?.classList.remove('sel');td.classList.add('sel');const cell=ws[td.dataset.a];$('xlA').textContent=td.dataset.a;$('xlV').textContent=cell?(cell.f?'='+cell.f:(cell.w??String(cell.v??''))):''};
-  V.setZoom=z=>{V.zoom=z;tbl.style.zoom=z};V.zoomEl=()=>tbl;V.zoom=1;zoomControls();textFind(tbl)};
- vf.innerHTML=names.length?`<div class="xl-tabs">${names.map((n,i)=>`<button data-i="${i}" class="${i?'':'on'}">${esc(n)}</button>`).join('')}</div>`:'';
- vf.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;cur=+b.dataset.i;vf.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw()};draw()}
+  const pick=td=>{tbl.querySelector('td.sel')?.classList.remove('sel');td.classList.add('sel');sel=td.dataset.a;const cell=ws[sel];$('xlA').textContent=sel;if(editing){const i=$('xlIn');i.value=raw(cell);i.focus()}else $('xlV').textContent=raw(cell)};
+  tbl.onclick=e=>{const td=e.target.closest('td');if(td)pick(td)};
+  if(editing){const i=$('xlIn');if(sel){const cell=ws[sel];i.value=raw(cell)}
+   const commit=(move)=>{if(!sel)return;const v=i.value;const old=raw(ws[sel]);if(v!==old){setCellJS(ws,sel,v);V.sheetEdits.set(names[cur]+'!'+sel,v);markDirty()}
+    if(move){const c=XLSX.utils.decode_cell(sel);sel=XLSX.utils.encode_cell({r:c.r+1,c:c.c})}draw(true);const ni=$('xlIn');if(ni&&move){ni.focus()}};
+   i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit(true)}};$('xlOk').onclick=()=>commit(true);
+   $('xlRow').onclick=()=>{const r=XLSX.utils.decode_range(ws['!ref']);r.e.r=Math.max(r.e.r,rg.e.r)+10;ws['!ref']=XLSX.utils.encode_range(r);draw(true)};
+   $('xlCol').onclick=()=>{const r=XLSX.utils.decode_range(ws['!ref']);r.e.c=Math.max(r.e.c,rg.e.c)+3;ws['!ref']=XLSX.utils.encode_range(r);draw(true)}}
+  V.setZoom=z=>{V.zoom=z;tbl.style.zoom=z};V.zoomEl=()=>tbl;V.zoom=1;if(!editing)zoomControls();textFind(tbl);if(keep){vb.scrollTop=st;vb.scrollLeft=sl}};
+ V.sheetDraw=draw;
+ const foot=()=>{vf.innerHTML=`<div class="xl-tabs">${editBtnHtml()}${names.map((n,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${esc(n)}</button>`).join('')}</div>`;bindEditBtn()};V.footRefresh=foot;
+ vf.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;cur=+b.dataset.i;sel=null;vf.querySelectorAll('[data-i]').forEach(x=>x.classList.toggle('on',x===b));draw()};foot();draw()}
+function setCellJS(ws,a,v){if(v===''){delete ws[a];return}const c=XLSX.utils.decode_cell(a);const r=XLSX.utils.decode_range(ws['!ref']||a+':'+a);r.e.r=Math.max(r.e.r,c.r);r.e.c=Math.max(r.e.c,c.c);ws['!ref']=XLSX.utils.encode_range(r);
+ const num=v.replace(/,/g,'');if(v.startsWith('='))ws[a]={t:'s',v:'',w:v,f:v.slice(1)};else if(/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(num))ws[a]={t:'n',v:+num,w:v};else ws[a]={t:'s',v,w:v}}
 /* ── 파워포인트(pptx) ── */
 RENDER.slide=async blob=>{await loadScript('jszip');const pp=await pptxParse(blob);const W=pp.w,H=pp.h;$('vSub').textContent='파워포인트 · 슬라이드 '+pp.slides.length+'장';
  vb.innerHTML='';const list=document.createElement('div');list.className='sl-list';vb.appendChild(list);
  pp.slides.forEach((s,i)=>{const box=document.createElement('div');box.className='sl-box';box.appendChild(s);list.appendChild(box);const no=document.createElement('div');no.className='sl-no';no.textContent=(i+1)+' / '+pp.slides.length;list.appendChild(no)});
  const fit=()=>Math.min(2,(vb.clientWidth-20)/W);V.setZoom=z=>{V.zoom=z;list.querySelectorAll('.sl-box').forEach(b=>{b.style.width=W*z+'px';b.style.height=H*z+'px';b.firstChild.style.transform=`scale(${z})`})};V.zoomEl=()=>list;V.setZoom(fit());zoomControls();
- vf.innerHTML=`<div class="vtools"><button id="slPlay">${ic('play')}발표하기</button></div>`;$('slPlay').onclick=()=>present(pp,0);
+ setFoot(`<button id="slPlay">${ic('play')}발표하기</button>`,()=>{$('slPlay').onclick=()=>present(pp,0)});
  list.addEventListener('dblclick',e=>{const b=e.target.closest('.sl-box');if(b)present(pp,[...list.querySelectorAll('.sl-box')].indexOf(b))});textFind(list)};
 function present(pp,start){let i=start;const el=document.createElement('div');el.className='present';el.innerHTML=`<div class="sl-box"></div><div class="cnt"></div><button class="x" aria-label="닫기">${ic('x')}</button>`;document.body.appendChild(el);history.pushState({v:1,p:1},'');
  const show=()=>{const z=Math.min(innerWidth/pp.w,innerHeight/pp.h);const b=el.querySelector('.sl-box');b.innerHTML='';const s=pp.slides[i].cloneNode(true);s.style.transform=`scale(${z})`;s.style.boxShadow='none';b.style.width=pp.w*z+'px';b.style.height=pp.h*z+'px';b.appendChild(s);el.querySelector('.cnt').textContent=(i+1)+' / '+pp.slides.length};
@@ -841,7 +865,7 @@ function present(pp,start){let i=start;const el=document.createElement('div');el
  const key=e=>{if(!document.body.contains(el)){removeEventListener('keydown',key);return}if(['ArrowRight',' ','PageDown'].includes(e.key))i=Math.min(pp.slides.length-1,i+1);else if(['ArrowLeft','PageUp'].includes(e.key))i=Math.max(0,i-1);else if(e.key==='Escape'){history.back();return}show()};addEventListener('keydown',key);
  try{el.requestFullscreen&&el.requestFullscreen().catch(()=>{})}catch(e){}}
 async function pptxParse(blob){
- const zip=await JSZip.loadAsync(blob);const X=new Map();const urls=[];V.cleanup.push(()=>urls.forEach(u=>URL.revokeObjectURL(u)));
+ const zip=await JSZip.loadAsync(blob);const X=new Map();const ED=V.pptxEd={zip,docs:new Map(),paras:[]};const urls=[];V.cleanup.push(()=>urls.forEach(u=>URL.revokeObjectURL(u)));
  const xml=async p=>{if(X.has(p))return X.get(p);const f=zip.file(p);const d=f?new DOMParser().parseFromString(await f.async('text'),'application/xml'):null;X.set(p,d);return d};
  const kid=(el,n)=>el?[...el.children].find(c=>c.localName===n):null;const kids=(el,n)=>el?[...el.children].filter(c=>c.localName===n):[];
  const find=(el,n)=>el?el.getElementsByTagNameNS('*',n)[0]:null;const path=(el,...ns)=>{let e=el;for(const n of ns){e=kid(e,n);if(!e)return null}return e};
@@ -883,7 +907,7 @@ async function pptxParse(blob){
    if(n==='graphicFrame'){const tbl=find(sp,'tbl');if(!tbl){return `<div class="sh" style="${st}display:grid;place-items:center;background:#F1F3F5;color:#868E96;font-size:20px;border:1px dashed #ADB5BD">차트·개체</div>`}
     const cols=[...tbl.getElementsByTagNameNS('*','gridCol')].map(g=>+g.getAttribute('w')/E);let h=`<div class="sh" style="${st}"><table><colgroup>${cols.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>`;let ri=0;
     for(const tr of kids(tbl,'tr')){h+=`<tr style="height:${+tr.getAttribute('h')/E}px">`;for(const tc of kids(tr,'tc')){if(tc.getAttribute('hMerge')==='1'||tc.getAttribute('vMerge')==='1')continue;const tcPr=kid(tc,'tcPr');let bg=tcPr?await fillOf(tcPr,rel):null;if(!bg)bg=ri===0?'#'+(scheme.accent1||'4472C4'):(ri%2?'#E9EDF4':'#D0D8E8');
-      h+=`<td${tc.getAttribute('gridSpan')?' colspan='+tc.getAttribute('gridSpan'):''}${tc.getAttribute('rowSpan')?' rowspan='+tc.getAttribute('rowSpan'):''} style="background:${bg};color:${ri===0?'#fff':'#000'}">${await textHtml(kid(tc,'txBody'),null,sp,ri===0)}</td>`}h+='</tr>';ri++}return h+'</table></div>'}
+      h+=`<td${tc.getAttribute('gridSpan')?' colspan='+tc.getAttribute('gridSpan'):''}${tc.getAttribute('rowSpan')?' rowspan='+tc.getAttribute('rowSpan'):''} style="background:${bg};color:${ri===0?'#fff':'#000'}">${await textHtml(kid(tc,'txBody'),null,sp,ri===0,1,null,null,ctx)}</td>`}h+='</tr>';ri++}return h+'</table></div>'}
    const spPr=kid(sp,'spPr');let bg=await fillOf(spPr,rel);if(!bg&&inh)bg=await fillOf(kid(inh,'spPr'),lr);
    if(!bg){const sty=kid(sp,'style');const fr=sty&&kid(sty,'fillRef');if(fr&&+fr.getAttribute('idx')>0)bg=color(fr)}
    const ln=spPr&&kid(spPr,'ln');let bd='';if(ln&&!kid(ln,'noFill')){const c=color(kid(ln,'solidFill'));if(c)bd=`border:${Math.max(1,+(ln.getAttribute('w')||12700)/E)}px solid ${c};`}else if(!ln){const sty=kid(sp,'style');const lr_=sty&&kid(sty,'lnRef');if(lr_&&+lr_.getAttribute('idx')>0&&bg&&bg!=='none'){const c=color(lr_);if(c)bd=`border:1px solid ${c};`}}
@@ -892,11 +916,11 @@ async function pptxParse(blob){
    const body=kid(sp,'txBody')||null;const bp=body&&kid(body,'bodyPr');const inhBp=inh&&path(inh,'txBody','bodyPr');const anchor=(bp&&bp.getAttribute('anchor'))||(inhBp&&inhBp.getAttribute('anchor'))||(ph&&(ph.type==='title'||ph.type==='ctrTitle')?'ctr':'t');
    const ins=k=>{const v=(bp&&bp.getAttribute(k))??(inhBp&&inhBp.getAttribute(k));return v!=null?+v/E:(k==='lIns'||k==='rIns'?9.6:4.8)};
    const fs=bp&&find(bp,'normAutofit');const scale=fs&&fs.getAttribute('fontScale')?+fs.getAttribute('fontScale')/100000:1;
-   const tx=body?await textHtml(body,ph,sp,false,scale,inh,fontColor):'';
+   const tx=body?await textHtml(body,ph,sp,false,scale,inh,fontColor,ctx):'';
    if(!tx&&(!bg||bg==='none')&&!bd)return'';
    return `<div class="sh" style="${st}${bg&&bg!=='none'?'background:'+bg+';':''}${bd}${rad}padding:${ins('tIns')}px ${ins('rIns')}px ${ins('bIns')}px ${ins('lIns')}px;justify-content:${anchor==='ctr'?'center':anchor==='b'?'flex-end':'flex-start'}">${tx}</div>`}
-  async function textHtml(body,ph,sp,head,scale=1,inh,fontColor){if(!body)return'';let h='';let num=0;
-   for(const p of kids(body,'p')){const pPr=kid(p,'pPr');const lvl=pPr&&pPr.getAttribute('lvl')?+pPr.getAttribute('lvl'):0;
+  async function textHtml(body,ph,sp,head,scale=1,inh,fontColor,ctx){if(!body)return'';let h='';let num=0;
+   for(const p of kids(body,'p')){const di=ctx?' data-dvp="'+(ED.paras.push({p,path:ctx.path})-1)+'"':'';const pPr=kid(p,'pPr');const lvl=pPr&&pPr.getAttribute('lvl')?+pPr.getAttribute('lvl'):0;
     const algn=(pPr&&pPr.getAttribute('algn'))||(inh&&lstAttr(inh,lvl,'algn'))||lstAttr(sp,lvl,'algn')||(ph&&(ph.type==='ctrTitle'||ph.type==='subTitle')?'ctr':'l');
     let size=(inh&&lstSz(inh,lvl))||lstSz(sp,lvl)||defSz(ph?ph.type:null,lvl);
     const runs=[...p.children].filter(c=>['r','br','fld'].includes(c.localName));
@@ -906,7 +930,7 @@ async function pptxParse(blob){
      const latin=rPr&&kid(rPr,'latin'),ea=rPr&&kid(rPr,'ea');const ff=(ea&&ea.getAttribute('typeface'))||(latin&&latin.getAttribute('typeface'));
      line+=`<span style="font-size:${sz*scale*96/72}px;${rPr&&rPr.getAttribute('b')==='1'?'font-weight:700;':''}${rPr&&rPr.getAttribute('i')==='1'?'font-style:italic;':''}${rPr&&rPr.getAttribute('u')&&rPr.getAttribute('u')!=='none'?'text-decoration:underline;':''}${col?'color:'+col+';':''}${ff&&!/^\+/.test(ff)?`font-family:'${esc(ff)}',inherit;`:''}">${esc(t.textContent)}</span>`}
     const fsz=(first||size)*scale*96/72;const sp_=pPr&&find(pPr,'spcPct');const lh=sp_?+sp_.getAttribute('val')/100000*1.2:1.2;
-    h+=`<p style="text-align:${{ctr:'center',r:'right',just:'justify',dist:'justify'}[algn]||'left'};font-size:${fsz}px;line-height:${lh};${lvl||bullet?`padding-left:${lvl*28+(bullet?fsz*1.1:0)}px;text-indent:${bullet?-fsz*1.1:0}px;`:''}margin-bottom:${fsz*.18}px">${bullet&&line?`<span style="display:inline-block;width:${fsz*1.1}px;text-indent:0">${esc(bullet)}</span>`:''}${line||'&#8203;'}</p>`}
+    h+=`<p${di} style="text-align:${{ctr:'center',r:'right',just:'justify',dist:'justify'}[algn]||'left'};font-size:${fsz}px;line-height:${lh};${lvl||bullet?`padding-left:${lvl*28+(bullet?fsz*1.1:0)}px;text-indent:${bullet?-fsz*1.1:0}px;`:''}margin-bottom:${fsz*.18}px">${bullet&&line?`<span style="display:inline-block;width:${fsz*1.1}px;text-indent:0">${esc(bullet)}</span>`:''}${line||'&#8203;'}</p>`}
    return h}
   // 배경
   const bgOf=async(doc,rel)=>{const bg=doc&&find(doc,'bg');if(!bg)return null;const pr=kid(bg,'bgPr');if(pr)return await fillOf(pr,rel);const ref=kid(bg,'bgRef');if(ref)return color(ref);return null};
@@ -916,7 +940,7 @@ async function pptxParse(blob){
   const nonPh=async(doc,rel)=>{let h='';const t=tree(doc);if(!t)return'';for(const c of t.children){if(phOf(c))continue;h+=await shape(c,rel,ID)}return h};
   const showM=sd.documentElement.getAttribute('showMasterSp')!=='0';
   if(showM){if(ld&&ld.documentElement.getAttribute('showMasterSp')!=='0')inner+=await nonPh(md,mr);inner+=await nonPh(ld,lr)}
-  const t=tree(sd);if(t)for(const c of t.children)inner+=await shape(c,sr,ID);
+  ED.docs.set(sp,sd);const t=tree(sd);if(t)for(const c of t.children)inner+=await shape(c,sr,ID,{path:sp});
   const el=document.createElement('div');el.className='sl';el.style.cssText=`width:${cx/E}px;height:${cy/E}px;background:${bg}`;el.innerHTML=inner;out.push(el)}
  return{w:cx/E,h:cy/E,slides:out}}
 function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0;const l=(mx+mn)/2;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]}
@@ -949,6 +973,166 @@ function textFind(root){$('vFind').classList.remove('hide');let marks=[],k=-1;
 $('vq').addEventListener('keydown',e=>{if(e.key==='Enter'&&V&&!V.pdf&&V.find){e.preventDefault();V.find.run($('vq').value)}});
 $('vqNext').addEventListener('click',()=>{if(V&&!V.pdf&&V.find)V.find.go(1)});$('vqPrev').addEventListener('click',()=>{if(V&&!V.pdf&&V.find)V.find.go(-1)});
 $('vFind').addEventListener('click',()=>{if(V&&!V.pdf&&V.find&&$('vsearch').classList.contains('hide'))V.find.clear()});
+
+/* ════════════════ 편집 · 저장 (모든 형식) ════════════════ */
+const XMLNS='http://www.w3.org/XML/1998/namespace',NSW='http://schemas.openxmlformats.org/wordprocessingml/2006/main',NSA='http://schemas.openxmlformats.org/drawingml/2006/main',NSR='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const XS=d=>{const s=new XMLSerializer().serializeToString(d);return s.startsWith('<?xml')?s:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'+s};
+const ancOf=(el,ln)=>{let a=el.parentNode;while(a&&a.nodeType===1){if(a.localName===ln)return a;a=a.parentNode}return null};
+const kidsOf=(e,n)=>[...e.children].filter(c=>c.localName===n);
+const EDITABLE=['pdf','word','legacy','sheet','csv','slide','hwp','text','code','md','html','image'];
+function anyDirty(){return isDirty()||!!(V&&V.edit&&V.edit.dirty)}
+function markDirty(){if(!V.edit)V.edit={};V.edit.dirty=true;updSave()}
+function editBtnHtml(){if(!V||!EDITABLE.includes(V.eng)||V.eng==='pdf')return'';const on=V.edit&&V.edit.on;return `<button id="eTog" style="${on?'color:var(--pri);background:var(--pri-soft)':''}">${ic(on?'check':'edit')}${on?'편집 완료':'편집'}</button>`}
+function bindEditBtn(){const b=$('eTog');if(b)b.onclick=()=>V.edit&&V.edit.on?editStop():editStart()}
+// 아래 도구 줄: [편집] + 형식별 단추
+function setFoot(extra='',bind){V.footRefresh=()=>{const on=V.edit&&V.edit.on;vf.innerHTML=`${on&&V.edit.tip?`<div style="font-size:12.5px;color:var(--mute);text-align:center;padding:6px 10px 0">${esc(V.edit.tip)}</div>`:''}<div class="vtools">${editBtnHtml()}${on?(V.edit.tools||''):extra}</div>`;bindEditBtn();if(on){V.edit.bindTools&&V.edit.bindTools()}else bind&&bind()};V.footRefresh()}
+async function editStart(){if(!V)return;const eng=V.eng;V.edit=V.edit||{};try{
+ if(eng==='legacy')return legacyConvert();
+ toast('편집 준비 중…',8000);await EDIT[eng]();V.edit.on=true;vb.classList.add('editing');$('toast').classList.add('hide');
+ if(V.footRefresh)V.footRefresh();if(eng==='sheet'||eng==='csv')V.sheetDraw();
+ if(!ls.get('dv_tip_'+eng,0)&&V.edit.tip){toast(V.edit.tip,4000);ls.set('dv_tip_'+eng,1)}}catch(e){console.error(e);toast('편집을 시작하지 못했어요: '+e.message)}}
+async function editStop(){const E=V.edit;E.on=false;vb.classList.remove('editing');
+ if(E.dirty&&E.reviewRender){try{const st=vb.scrollTop;await E.reviewRender(await E.build());vb.scrollTop=st}catch(e){console.error(e)}}
+ else if(V.eng==='sheet'||V.eng==='csv')V.sheetDraw(true);
+ if(V.footRefresh)V.footRefresh();if(E.dirty)toast('다 고쳤으면 위의 [저장]을 누르세요')}
+// 다시 그리기(편집 상태 유지)
+async function rerenderEdit(){const E=V.edit;const st=vb.scrollTop,sl=vb.scrollLeft,z=V.zoom,rf=V.paper&&V.paper.reflow;const blob=await E.build();await E.render(blob);
+ if(V.paper&&rf)setReflow(true);else if(V.setZoom&&z)V.setZoom(z);vb.scrollTop=st;vb.scrollLeft=sl;vb.classList.add('editing');if(V.footRefresh)V.footRefresh()}
+// 글자 고치기: 바뀐 앞뒤는 그대로 두고 가운데만 바꿔서 글꼴·굵기 같은 꾸밈을 지킨다
+function patchRuns(ts,nt,mk,touch){const olds=ts.map(t=>t.textContent);const old=olds.join('');if(old===nt)return false;
+ if(!ts.length){if(nt&&mk)mk(nt);return !!nt}
+ let p=0;while(p<old.length&&p<nt.length&&old[p]===nt[p])p++;let q=0;while(q<old.length-p&&q<nt.length-p&&old[old.length-1-q]===nt[nt.length-1-q])q++;
+ const de=old.length-q,ins=nt.slice(p,nt.length-q);let k=0;if(p>0){let a=0;for(let i=0;i<ts.length;i++){if(p-1<a+olds[i].length){k=i;break}a+=olds[i].length}}
+ let a=0;ts.forEach((t,i)=>{const s=olds[i];let x=Math.min(Math.max(p-a,0),s.length),y=Math.min(Math.max(de-a,0),s.length);if(y<x)y=x;const n=s.slice(0,x)+(i===k?ins:'')+s.slice(y);if(n!==s){t.textContent=n;touch&&touch(t)}a+=s.length});return true}
+function paraSheet(text,opt,apply){const b=openSheet(`<h3>${esc(opt.title||'문단 고치기')}</h3><p class="desc">${esc(opt.desc||'고친 뒤 [적용]을 누르세요. 줄을 바꾸면 새 문단이 돼요.')}</p><div class="field"><textarea id="pt" style="height:170px;font-size:16px;line-height:1.6">${esc(text)}</textarea></div>
+ ${opt.canAdd||opt.canDel?`<div class="row2" style="margin-bottom:10px">${opt.canDel?`<button class="btn danger" id="pDel">${ic('trash')}문단 지우기</button>`:''}${opt.canAdd?`<button class="btn line" id="pAdd">${ic('plus')}아래에 새 문단</button>`:''}</div>`:''}<button class="btn pri full" id="pOk">적용</button>`);
+ const ta=b.querySelector('#pt');setTimeout(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)},260);
+ b.querySelector('#pOk').onclick=()=>{const v=ta.value;closeSheet();apply({text:v})};const d=b.querySelector('#pDel');if(d)d.onclick=()=>{closeSheet();apply({del:true})};const ad=b.querySelector('#pAdd');if(ad)ad.onclick=()=>{const v=ta.value;closeSheet();apply({text:v,add:true})}}
+async function paraEdit(i){const A=V.edit.A;const el=A.paras[i];if(!el)return;paraSheet(A.text(i),{canAdd:!!A.add,canDel:!!(A.canDel&&A.canDel(i)),title:A.title,desc:A.desc},async r=>{try{let ch=false,openEl=null;
+  if(r.del){A.del(i);ch=true}else{const parts=A.oneLine?[r.text.replace(/\s*\n\s*/g,' ')]:r.text.split('\n');ch=A.set(i,parts[0])||ch;let cur=el;for(const t of parts.slice(1)){cur=A.add(cur,t);ch=true}if(r.add){openEl=A.add(cur,'');ch=true}}
+  if(ch){markDirty();await rerenderEdit()}if(openEl){const j=V.edit.A.paras.indexOf(openEl);if(j>=0)setTimeout(()=>paraEdit(j),320)}}catch(e){console.error(e);toast('고치지 못했어요: '+e.message)}})}
+vb.addEventListener('click',e=>{if(!V||!V.edit||!V.edit.on||!V.edit.A)return;const t=e.target.closest('[data-dvp]');if(!t||!vb.contains(t))return;e.preventDefault();e.stopPropagation();paraEdit(+t.dataset.dvp)},true);
+const genOpt={type:'blob',compression:'DEFLATE',compressionOptions:{level:6}};
+const EDIT={};
+/* 워드(docx) */
+EDIT.word=async()=>{await loadScript('jszip');const zip=await JSZip.loadAsync(V.blob);const doc=new DOMParser().parseFromString(await zip.file('word/document.xml').async('text'),'application/xml');const body=doc.getElementsByTagNameNS(NSW,'body')[0];
+ const A={title:'문단 고치기',get paras(){return [...body.getElementsByTagNameNS(NSW,'p')]},
+  ts(p){return [...p.getElementsByTagNameNS(NSW,'t')].filter(t=>ancOf(t,'p')===p)},text(i){return this.ts(this.paras[i]).map(t=>t.textContent).join('')},
+  set(i,s){const p=this.paras[i];const pre=t=>t.setAttributeNS(XMLNS,'xml:space','preserve');return patchRuns(this.ts(p),s,txt=>{const r=doc.createElementNS(NSW,'w:r'),t=doc.createElementNS(NSW,'w:t');pre(t);t.textContent=txt;r.appendChild(t);p.appendChild(r)},pre)},
+  add(p,s){const n=doc.createElementNS(NSW,'w:p');const pPr=kidsOf(p,'pPr')[0];if(pPr){const c=pPr.cloneNode(true);[...c.getElementsByTagNameNS(NSW,'sectPr')].forEach(x=>x.remove());n.appendChild(c)}const r0=[...p.getElementsByTagNameNS(NSW,'r')].find(r=>ancOf(r,'p')===p);const r=doc.createElementNS(NSW,'w:r');const rPr=r0&&kidsOf(r0,'rPr')[0];if(rPr)r.appendChild(rPr.cloneNode(true));const t=doc.createElementNS(NSW,'w:t');t.setAttributeNS(XMLNS,'xml:space','preserve');t.textContent=s;r.appendChild(t);n.appendChild(r);p.after(n);return n},
+  canDel(i){const p=this.paras[i];return !p.getElementsByTagNameNS(NSW,'sectPr').length&&kidsOf(p.parentNode,'p').length>1},del(i){this.paras[i].remove()},
+  map(){const host=vb.querySelector('.docx-host');if(!host)return;const xs=this.paras.map((p,i)=>this.text(i).replace(/\s+/g,''));let ptr=0;
+   for(const el of host.querySelectorAll('section.docx article p')){const t=el.textContent.replace(/\s+/g,'');if(!t){if(ptr<xs.length&&!xs[ptr]){el.dataset.dvp=ptr;ptr++}continue}for(let j=ptr;j<Math.min(xs.length,ptr+60);j++){if(xs[j]===t){el.dataset.dvp=j;ptr=j+1;break}}}}};
+ if(V.paper&&!V.paper.reflow)setReflow(true);
+ Object.assign(V.edit,{A,tip:'고칠 문단을 누르세요 (읽기 모드로 크게 보여 드려요)',build:async()=>{zip.file('word/document.xml',XS(doc));return zip.generateAsync({...genOpt,mimeType:MIME.docx})},render:async b=>{await RENDER.word(b);A.map()}});A.map()};
+/* 파워포인트(pptx) */
+EDIT.slide=async()=>{const E=V.pptxEd;const ed=new Set();
+ const A={title:'슬라이드 글자 고치기',get paras(){return V.pptxEd.paras.map(x=>x.p)},ts(p){return [...p.getElementsByTagNameNS(NSA,'t')]},text(i){return this.ts(this.paras[i]).map(t=>t.textContent).join('')},
+  path(p){return V.pptxEd.paras.find(x=>x.p===p).path},
+  set(i,s){const p=this.paras[i];const ch=patchRuns(this.ts(p),s,txt=>{const d=p.ownerDocument;const r=d.createElementNS(NSA,'a:r'),t=d.createElementNS(NSA,'a:t');t.textContent=txt;r.appendChild(t);const end=kidsOf(p,'endParaRPr')[0];if(end){const rp=d.createElementNS(NSA,'a:rPr');[...end.attributes].forEach(x=>rp.setAttribute(x.name,x.value));r.insertBefore(rp,t)}p.insertBefore(r,end||null)});if(ch)ed.add(this.path(p));return ch},
+  add(p,s){const d=p.ownerDocument;const n=d.createElementNS(NSA,'a:p');const pPr=kidsOf(p,'pPr')[0];if(pPr)n.appendChild(pPr.cloneNode(true));const r0=kidsOf(p,'r')[0];const r=d.createElementNS(NSA,'a:r');const rPr=r0&&kidsOf(r0,'rPr')[0];if(rPr)r.appendChild(rPr.cloneNode(true));const t=d.createElementNS(NSA,'a:t');t.textContent=s;r.appendChild(t);n.appendChild(r);p.after(n);ed.add(this.path(p));V.pptxEd.paras.push({p:n,path:this.path(p)});return n},
+  canDel(i){return kidsOf(this.paras[i].parentNode,'p').length>1},del(i){const p=this.paras[i];ed.add(this.path(p));p.remove()}};
+ Object.assign(V.edit,{A,tip:'고칠 글자를 누르세요',build:async()=>{const Z=V.pptxEd.zip;for(const [path,d] of V.pptxEd.docs)if(ed.has(path))Z.file(path,XS(d));return Z.generateAsync({...genOpt,mimeType:MIME.pptx})},render:async b=>{ed.clear();await RENDER.slide(b)}})};
+/* 한글(hwp·hwpx) */
+async function deflateRaw(u8){const rd=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw')).getReader();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length}const o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+function hwpSer(rs){let n=0;for(const r of rs)n+=4+(r.d.length>=0xFFF?4:0)+r.d.length;const o=new Uint8Array(n),dv=new DataView(o.buffer);let p=0;for(const r of rs){const big=r.d.length>=0xFFF;dv.setUint32(p,((r.tag&0x3FF)|((r.lvl&0x3FF)<<10)|((big?0xFFF:r.d.length)<<20))>>>0,true);p+=4;if(big){dv.setUint32(p,r.d.length,true);p+=4}o.set(r.d,p);p+=r.d.length}return o}
+const HW8=new Set([1,2,3,4,5,6,7,8,9,11,12,14,15,16,17,18,19,20,21,22,23]);
+function hwpVis(d){const n=d.length>>1;const dv=new DataView(d.buffer,d.byteOffset,d.byteLength);let s='';const map=[];for(let i=0;i<n;i++){const c=dv.getUint16(i*2,true);if(c<32){if(c===10){s+='\n';map.push(i)}else if(c===9){s+='\t';map.push(i);i+=7}else if(HW8.has(c))i+=7;continue}s+=String.fromCharCode(c);map.push(i)}return{s,map,n}}
+function hwpEditPara(ph,nt){const tr=ph.k.find(r=>r.tag===67);if(!tr)return false;const d=tr.d;const{s:old,map,n}=hwpVis(d);nt=nt.replace(/\r?\n/g,' ');if(old===nt)return false;
+ let p=0;while(p<old.length&&p<nt.length&&old[p]===nt[p])p++;let q=0;while(q<old.length-p&&q<nt.length-p&&old[old.length-1-q]===nt[nt.length-1-q])q++;
+ const de=old.length-q,ins=nt.slice(p,nt.length-q);const dv=new DataView(d.buffer,d.byteOffset,d.byteLength);const u=[];for(let i=0;i<n;i++)u.push(dv.getUint16(i*2,true));
+ const del=new Set();for(let i=p;i<de;i++){const w=map[i];const len=u[w]===9?8:1;for(let k=0;k<len;k++)del.add(w+k)}
+ let at;if(p<old.length)at=map[p];else if(old.length){const w=map[old.length-1];at=w+(u[w]===9?8:1)}else{at=n;for(let i=0;i<n;){const c=u[i];if(c===13){at=i;break}i+=(c<32&&HW8.has(c))?8:1}}
+ const insW=[];for(const ch of ins){if(ch==='\t')insW.push(9,0,0,0,0,0,0,9);else insW.push(ch.charCodeAt(0))}
+ const out=[];for(let i=0;i<=n;i++){if(i===at)out.push(...insW);if(i<n&&!del.has(i))out.push(u[i])}
+ const delta=out.length-n;const nd=new Uint8Array(out.length*2);const ndv=new DataView(nd.buffer);out.forEach((c,i)=>ndv.setUint16(i*2,c,true));tr.d=nd;
+ const mv=x=>x<=at?x:(x<at+del.size?at+insW.length:x+delta);
+ const hd=ph.d=ph.d.slice();const hv=new DataView(hd.buffer);const nc=hv.getUint32(0,true);hv.setUint32(0,((nc&0x80000000)|((nc&0x7fffffff)+delta))>>>0,true);
+ const cs=ph.k.find(r=>r.tag===68);if(cs){const v=new DataView(cs.d.buffer,cs.d.byteOffset,cs.d.byteLength);const it=[];for(let o=0;o+8<=cs.d.length;o+=8)it.push([mv(v.getUint32(o,true)),v.getUint32(o+4,true)]);const dd=[];for(const x of it){if(dd.length&&dd[dd.length-1][0]===x[0])dd[dd.length-1]=x;else dd.push(x)}if(dd.length)dd[0][0]=0;const b=new Uint8Array(dd.length*8);const bv=new DataView(b.buffer);dd.forEach(([a,c],i)=>{bv.setUint32(i*8,a,true);bv.setUint32(i*8+4,c,true)});cs.d=b;hv.setUint16(12,dd.length,true)}
+ const rt=ph.k.find(r=>r.tag===70);if(rt){rt.d=rt.d.slice();const v=new DataView(rt.d.buffer);for(let o=0;o+12<=rt.d.length;o+=12){v.setUint32(o,mv(v.getUint32(o,true)),true);v.setUint32(o+4,mv(v.getUint32(o+4,true)),true)}}
+ const lsr=ph.k.find(r=>r.tag===69);if(lsr){lsr.dead=true;hv.setUint16(16,0,true)}return true}
+function cfbDropSeed(u8){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);const ss=1<<dv.getUint16(30,true);const sec=n=>512+n*ss;const difat=[];for(let i=0;i<109;i++){const v=dv.getUint32(76+i*4,true);if(v<0xFFFFFFFA)difat.push(v)}
+ const fat=k=>{const per=ss/4;return dv.getUint32(sec(difat[Math.floor(k/per)])+(k%per)*4,true)};const ents=[];let s=dv.getUint32(48,true),g=0;while(s<0xFFFFFFFA&&g++<1e5){for(let o=0;o<ss;o+=128)ents.push(sec(s)+o);s=fat(s)}
+ const name=o=>{const L=dv.getUint16(o+64,true);let t='';for(let i=0;i<L/2-1;i++)t+=String.fromCharCode(dv.getUint16(o+i*2,true));return t};
+ const x=ents.findIndex(o=>dv.getUint8(o+66)!==0&&name(o)==='\u0001Sh33tJ5');if(x<0)return u8;const xr=dv.getUint32(ents[x]+72,true),xl=dv.getUint32(ents[x]+68,true);
+ for(const o of ents){if(dv.getUint8(o+66)===0)continue;for(const f of [68,72,76])if(dv.getUint32(o+f,true)===x)dv.setUint32(o+f,f===68?(xl!==0xFFFFFFFF?xl:xr):xr,true)}
+ u8.fill(0,ents[x],ents[x]+128);for(const f of [68,72,76])dv.setUint32(ents[x]+f,0xFFFFFFFF,true);return u8}
+async function hwpEditView(blob,isZip){const u8=new Uint8Array(await blob.arrayBuffer());const r=isZip?await hwpxRaw(u8,true):await hwpRaw(u8,true);
+ vb.innerHTML=`<div class="notice">편집 화면은 글자와 표 중심으로 보여요. 그림·도형·서식은 그대로 저장돼요.</div><div class="sheet-paper hwp-doc"></div>`;const host=vb.querySelector('.sheet-paper');host.innerHTML=r.html;paperZoom(host,794+16,true);textFind(host);return r}
+EDIT.hwp=async()=>{const isZip=V.ext==='hwpx'||(await V.blob.slice(0,2).text())==='PK';const E=V.edit;
+ if(isZip){let R;const A={title:'문단 고치기',get paras(){return R.paras},ts(p){return kidsOf(p,'run').flatMap(r=>kidsOf(r,'t'))},text(i){return this.ts(this.paras[i]).map(t=>t.textContent).join('')},
+   drop(p){kidsOf(p,'linesegarray').forEach(x=>x.remove())},
+   set(i,s){const p=this.paras[i];const ch=patchRuns(this.ts(p),s,txt=>{const d=p.ownerDocument,ns=p.namespaceURI,px=p.prefix?p.prefix+':':'';let r=kidsOf(p,'run')[0];if(!r){r=d.createElementNS(ns,px+'run');r.setAttribute('charPrIDRef','0');p.insertBefore(r,kidsOf(p,'linesegarray')[0]||null)}const t=d.createElementNS(ns,px+'t');t.textContent=txt;r.appendChild(t)});if(ch)this.drop(p);return ch},
+   add(p,s){const d=p.ownerDocument,ns=p.namespaceURI,px=p.prefix?p.prefix+':':'';const n=d.createElementNS(ns,px+'p');[...p.attributes].forEach(a=>n.setAttribute(a.name,a.value));const r0=kidsOf(p,'run')[0];const r=d.createElementNS(ns,px+'run');if(r0)[...r0.attributes].forEach(a=>r.setAttribute(a.name,a.value));else r.setAttribute('charPrIDRef','0');const t=d.createElementNS(ns,px+'t');t.textContent=s;r.appendChild(t);n.appendChild(r);p.after(n);return n},
+   canDel(i){return kidsOf(this.paras[i].parentNode,'p').length>1},del(i){this.paras[i].remove()}};
+  Object.assign(E,{A,tip:'고칠 문단을 누르세요',build:async()=>{for(const{n,d}of R.docs)R.zip.file(n,XS(d));const mt=R.zip.file('mimetype');if(mt)R.zip.file('mimetype',await mt.async('uint8array'),{compression:'STORE'});return R.zip.generateAsync({...genOpt,mimeType:'application/hwp+zip'})},
+   render:async b=>{R=await hwpEditView(b,true)},reviewRender:b=>RENDER.hwp(b)});R=await hwpEditView(V.blob,true)}
+ else{let R;const A={title:'문단 고치기',desc:'한글(.hwp) 문서는 문단 안의 글자를 고칠 수 있어요. (새 문단 추가·삭제는 .hwpx에서 돼요)',oneLine:true,get paras(){return R.paras},text(i){const t=this.paras[i].k.find(r=>r.tag===67);return t?hwpVis(t.d).s:''},set(i,s){return hwpEditPara(this.paras[i],s)}};
+  Object.assign(E,{A,tip:'고칠 문단을 누르세요',build:async()=>{for(const sc of R.secs){let o=hwpSer(sc.recs.filter(r=>!r.dead));if(R.flags&1)o=await deflateRaw(o);sc.e.content=o;sc.e.size=o.length}
+    const out=cfbDropSeed(new Uint8Array(XLSX.CFB.write(R.cfb,{type:'array',fileType:'cfb'})));return new Blob([out],{type:'application/x-hwp'})},
+   render:async b=>{R=await hwpEditView(b,false)},reviewRender:b=>RENDER.hwp(b)});R=await hwpEditView(V.blob,false)}};
+/* 엑셀 */
+EDIT.sheet=async()=>{Object.assign(V.edit,{tip:'칸을 누르고 위 입력줄에 값을 쓰세요 (=로 시작하면 수식)',build:sheetBuild,outExt:()=>['xlsx','xlsm','ods','csv','tsv'].includes(V.ext)?V.ext:'xlsx'})};EDIT.csv=EDIT.sheet;
+async function sheetBuild(){const ext=V.ext;const wb=V.wb;
+ if(ext==='csv'||ext==='tsv'){const ws=wb.Sheets[wb.SheetNames[0]];return new Blob(['\ufeff'+XLSX.utils.sheet_to_csv(ws,{FS:ext==='tsv'?'\t':','})],{type:'text/csv'})}
+ if(ext==='xlsx'||ext==='xlsm'){try{return await xlsxPatch(V.blob,V.sheetEdits)}catch(e){console.warn('xml 고치기 실패, 다시 쓰기',e)}}
+ const out=XLSX.write(wb,{bookType:ext==='ods'?'ods':'xlsx',type:'array',cellDates:true});return new Blob([out],{type:ext==='ods'?'application/vnd.oasis.opendocument.spreadsheet':MIME.xlsx})}
+async function xlsxPatch(blob,edits){await loadScript('jszip');const zip=await JSZip.loadAsync(blob);const P=async n=>new DOMParser().parseFromString(await zip.file(n).async('text'),'application/xml');
+ const wbx=await P('xl/workbook.xml'),rels=await P('xl/_rels/workbook.xml.rels');const relOf=id=>[...rels.getElementsByTagNameNS('*','Relationship')].find(r=>r.getAttribute('Id')===id);const paths={};
+ for(const sh of wbx.getElementsByTagNameNS('*','sheet')){const r=relOf(sh.getAttributeNS(NSR,'id')||sh.getAttribute('r:id'));if(r){const t=r.getAttribute('Target');paths[sh.getAttribute('name')]=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}}
+ const by={};for(const[k,v]of edits){const i=k.lastIndexOf('!');(by[k.slice(0,i)]=by[k.slice(0,i)]||[]).push([k.slice(i+1),v])}
+ for(const[name,list]of Object.entries(by)){const path=paths[name];if(!path||!zip.file(path))throw new Error('시트 파일 없음');const d=await P(path);const sd=d.getElementsByTagNameNS('*','sheetData')[0];const ns=sd.namespaceURI;
+  for(const[a,v]of list){const{r,c}=XLSX.utils.decode_cell(a);const rn=r+1;let row=kidsOf(sd,'row').find(x=>+x.getAttribute('r')===rn);if(!row){row=d.createElementNS(ns,'row');row.setAttribute('r',rn);sd.insertBefore(row,kidsOf(sd,'row').find(x=>+x.getAttribute('r')>rn)||null)}
+   let cell=kidsOf(row,'c').find(x=>x.getAttribute('r')===a);if(!cell){cell=d.createElementNS(ns,'c');cell.setAttribute('r',a);row.insertBefore(cell,kidsOf(row,'c').find(x=>x.getAttribute('r')&&XLSX.utils.decode_cell(x.getAttribute('r')).c>c)||null);row.removeAttribute('spans')}
+   [...cell.children].forEach(x=>x.remove());cell.removeAttribute('t');if(v==='')continue;const num=v.replace(/,/g,'');
+   if(v.startsWith('=')){const f=d.createElementNS(ns,'f');f.textContent=v.slice(1);cell.appendChild(f)}else if(/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(num)){const x=d.createElementNS(ns,'v');x.textContent=String(+num);cell.appendChild(x)}else{cell.setAttribute('t','inlineStr');const is=d.createElementNS(ns,'is'),t=d.createElementNS(ns,'t');t.setAttributeNS(XMLNS,'xml:space','preserve');t.textContent=v;is.appendChild(t);cell.appendChild(is)}}
+  const dim=d.getElementsByTagNameNS('*','dimension')[0];if(dim){try{const rg=XLSX.utils.decode_range(dim.getAttribute('ref'));for(const[a]of list){const c=XLSX.utils.decode_cell(a);rg.e.r=Math.max(rg.e.r,c.r);rg.e.c=Math.max(rg.e.c,c.c)}dim.setAttribute('ref',XLSX.utils.encode_range(rg))}catch(e){}}
+  zip.file(path,XS(d))}
+ // 열 때 수식을 다시 계산하게
+ let cp=wbx.getElementsByTagNameNS('*','calcPr')[0];if(!cp){cp=wbx.createElementNS(wbx.documentElement.namespaceURI,'calcPr');const after=['oleSize','customWorkbookViews','pivotCaches','smartTagPr','smartTagTypes','webPublishing','fileRecoveryPr','webPublishObjects','extLst'].map(n=>wbx.getElementsByTagNameNS('*',n)[0]).find(Boolean);wbx.documentElement.insertBefore(cp,after||null)}cp.setAttribute('fullCalcOnLoad','1');zip.file('xl/workbook.xml',XS(wbx));
+ if(zip.file('xl/calcChain.xml')){zip.remove('xl/calcChain.xml');[...rels.getElementsByTagNameNS('*','Relationship')].filter(r=>/calcChain/.test(r.getAttribute('Type'))).forEach(r=>r.remove());zip.file('xl/_rels/workbook.xml.rels',XS(rels));const ct=await P('[Content_Types].xml');[...ct.getElementsByTagNameNS('*','Override')].filter(o=>/calcChain/.test(o.getAttribute('PartName'))).forEach(o=>o.remove());zip.file('[Content_Types].xml',XS(ct))}
+ return zip.generateAsync({...genOpt,mimeType:V.ext==='xlsm'?'application/vnd.ms-excel.sheet.macroEnabled.12':MIME.xlsx})}
+/* 텍스트·코드·마크다운·웹 */
+EDIT.text=async()=>{const t=V.edit.textVal!=null?V.edit.textVal:await decodeText(V.blob);vb.innerHTML=`<textarea id="txE" spellcheck="false" style="display:block;width:100%;height:100%;border:0;outline:0;resize:none;padding:20px 18px 80px;background:var(--paper);color:var(--ink);font:${V.eng==='code'||V.eng==='html'?'14px/1.6 ui-monospace,Menlo,Consolas,monospace':'16px/1.75 inherit'};white-space:pre-wrap"></textarea>`;const ta=$('txE');ta.value=t;
+ ta.oninput=()=>{V.edit.textVal=ta.value;markDirty()};V.setZoom=null;V.zoomEl=null;
+ Object.assign(V.edit,{tip:'',build:async()=>new Blob([V.edit.textVal!=null?V.edit.textVal:t],{type:mimeOf(V.name).startsWith('application/octet')?'text/plain':mimeOf(V.name)}),reviewRender:b=>RENDER[V.eng](b)})};
+EDIT.code=EDIT.md=EDIT.html=EDIT.text;
+/* 옛 형식(doc·ppt) → 새 형식으로 바꿔서 편집 */
+function legacyConvert(){const isPpt=V.ext==='ppt';confirmSheet(isPpt?'텍스트 파일로 바꿔서 편집할까요?':'새 워드 문서(.docx)로 바꿔서 편집할까요?',isPpt?'옛 파워포인트(.ppt)는 글자만 꺼내 텍스트(.txt)로 고칠 수 있어요. 원본은 그대로 남아요.':'옛 워드(.doc)에서 글자를 꺼내 새 .docx 문서로 만들어요. 표·그림·서식은 옮겨지지 않아요. 원본은 그대로 남아요.','바꿔서 편집',async()=>{
+ const txt=vb.querySelector('.sheet-paper')?.textContent||'';const base=baseOf(V.name);let blob,name;
+ if(isPpt){blob=new Blob([txt],{type:'text/plain'});name=base+'.txt'}else{blob=await makeDocx(txt.split(/\n{1,}/).map(s=>s.trim()).filter(Boolean));name=base+'.docx'}
+ const src=V.src;await openDoc(name,blob,null);V.edit={dirty:true};updSave();setTimeout(()=>editStart(),400);void src},false)}
+async function makeDocx(paras){await loadScript('jszip');const z=new JSZip();const x=s=>esc(s);
+ z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+ z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+ z.file('word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="'+NSW+'"><w:body>'+(paras.length?paras:['']).map(p=>'<w:p><w:r><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:eastAsia="Malgun Gothic" w:hAnsi="Malgun Gothic"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">'+x(p)+'</w:t></w:r></w:p>').join('')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1440" w:bottom="1440" w:left="1440" w:header="851" w:footer="992" w:gutter="0"/></w:sectPr></w:body></w:document>');
+ return z.generateAsync({...genOpt,mimeType:MIME.docx})}
+/* 이미지: 펜·글자·돌리기·뒤집기 */
+EDIT.image=async()=>{const im=vb.querySelector('img');if(!im)throw new Error('그림이 없어요');let c=document.createElement('canvas');let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,3200/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+ const IE={tool:'pen',undo:[]};const show=()=>{vb.innerHTML='<div class="img-view"></div>';c.style.cssText='max-width:100%;max-height:calc(100vh - 220px);touch-action:none;box-shadow:0 2px 10px rgba(0,0,0,.2);background:#fff;display:block';vb.firstChild.appendChild(c);bind()};
+ const snap=()=>{const s=document.createElement('canvas');s.width=c.width;s.height=c.height;s.getContext('2d').drawImage(c,0,0);IE.undo.push(s);if(IE.undo.length>6)IE.undo.shift()};
+ const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+ const bind=()=>{let down=false;const g=c.getContext('2d');c.onpointerdown=e=>{const[x,y]=pos(e);if(IE.tool==='text'){imgText(x,y);return}snap();down=true;c.setPointerCapture(e.pointerId);g.lineCap=g.lineJoin='round';g.strokeStyle=S.prefs.penColor;g.lineWidth=Math.max(2,c.width/260)*S.prefs.penW/2;g.beginPath();g.moveTo(x,y);g.lineTo(x+.1,y);g.stroke()};
+  c.onpointermove=e=>{if(!down)return;const[x,y]=pos(e);g.lineTo(x,y);g.stroke()};c.onpointerup=c.onpointercancel=()=>{if(down){down=false;markDirty()}}};
+ const imgText=(x,y)=>{const b=openSheet(`<h3>글자 넣기</h3><div class="field" style="margin-top:12px"><input id="itx" placeholder="넣을 글자"></div><div class="colors">${PALETTE.slice(0,7).map(cl=>`<button data-c="${cl}" class="${cl===S.prefs.textColor?'on':''}" style="background:${cl}"></button>`).join('')}</div><button class="btn pri full" id="itOk">넣기</button>`);let col=S.prefs.textColor;
+  b.querySelectorAll('[data-c]').forEach(z=>z.onclick=()=>{b.querySelectorAll('[data-c]').forEach(q=>q.classList.remove('on'));z.classList.add('on');col=z.dataset.c});setTimeout(()=>b.querySelector('#itx').focus(),250);
+  b.querySelector('#itOk').onclick=()=>{const t=b.querySelector('#itx').value.trim();closeSheet();if(!t)return;snap();const g=c.getContext('2d');const fs=Math.max(14,c.width/16);g.font=`700 ${fs}px "Pretendard Variable",Pretendard,sans-serif`;g.textBaseline='top';g.lineWidth=fs/8;g.strokeStyle=col==='#FFFFFF'?'#000':'#fff';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y);S.prefs.textColor=col;savePrefs();markDirty()}};
+ const turn=(deg,flip)=>{snap();const n=document.createElement('canvas');if(flip){n.width=c.width;n.height=c.height;const g=n.getContext('2d');g.translate(c.width,0);g.scale(-1,1);g.drawImage(c,0,0)}else{n.width=c.height;n.height=c.width;const g=n.getContext('2d');g.translate(n.width/2,n.height/2);g.rotate(deg*Math.PI/180);g.drawImage(c,-c.width/2,-c.height/2)}c=n;show();markDirty()};
+ Object.assign(V.edit,{tip:k<1?'큰 사진이라 3200픽셀 크기로 줄여서 편집해요':'',tools:`<button data-it="pen" class="on">${ic('pen')}펜</button><button data-it="text">${ic('text')}글자</button><button data-it="rot">${ic('rot')}돌리기</button><button data-it="flip">${ic('layout')}뒤집기</button><button data-it="color"><span class="dot" style="width:20px;height:20px;border-radius:50%;background:${S.prefs.penColor};display:block;border:2px solid var(--card);box-shadow:0 0 0 1.5px var(--line)"></span>색</button><button data-it="undo">${ic('undo')}되돌리기</button>`,
+  bindTools:()=>{vf.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{const t=b.dataset.it;if(t==='pen'||t==='text'){IE.tool=t;vf.querySelectorAll('[data-it=pen],[data-it=text]').forEach(x=>x.classList.toggle('on',x===b));b.style.color='var(--pri)'}
+   else if(t==='rot')turn(90);else if(t==='flip')turn(0,true);else if(t==='undo'){const s=IE.undo.pop();if(s){c=s;show()}}else if(t==='color'){const bb=openSheet(`<h3>펜 색·굵기</h3><div class="colors">${PALETTE.map(cl=>`<button data-c="${cl}" class="${cl===S.prefs.penColor?'on':''}" style="background:${cl}"></button>`).join('')}</div><div class="field"><label>굵기</label><input type="range" min="1" max="12" value="${S.prefs.penW}" id="ipw" style="height:auto;border:0;padding:0;background:none"></div><button class="btn pri full" id="icOk">확인</button>`);bb.querySelectorAll('[data-c]').forEach(z=>z.onclick=()=>{bb.querySelectorAll('[data-c]').forEach(q=>q.classList.remove('on'));z.classList.add('on');S.prefs.penColor=z.dataset.c});bb.querySelector('#icOk').onclick=()=>{S.prefs.penW=+bb.querySelector('#ipw').value;savePrefs();closeSheet();V.footRefresh()}}})},
+  build:()=>new Promise(ok=>{const e=V.ext;const t=e==='jpg'||e==='jpeg'?'image/jpeg':e==='webp'?'image/webp':'image/png';c.toBlob(b=>ok(b),t,.92)}),outExt:()=>['jpg','jpeg','png','webp'].includes(V.ext)?V.ext:'png',reviewRender:b=>RENDER.image(b)});show()};
+/* 저장 */
+async function genericSave(){const E=V.edit;const oe=(E.outExt&&E.outExt())||V.ext;const same=oe===V.ext;const inVault=V.src&&V.src.docId;const nn=baseOf(V.name).replace(/_수정$/,'')+'_수정.'+oe;const items=[];
+ if(inVault&&same)items.push({ic:'cloud',t:'보관함 원본에 덮어쓰기',d:'같은 문서가 수정본으로 바뀌어요',fn:()=>saveEdited('over',V.name)});
+ items.push({ic:'cloud',t:inVault?'보관함에 새 문서로 저장':'보관함에 저장',d:nn,fn:()=>saveEdited('vault',nn)});items.push({ic:'dl',t:'내 기기에 저장',d:nn,fn:()=>saveEdited('device',nn)});
+ if(!same)items.push({ic:'info',t:`.${V.ext} 형식은 .${oe}로 저장돼요`,d:'원본 형식으로는 다시 쓸 수 없는 형식이라 새 형식으로 저장해요',fn:()=>{}});
+ actionSheet('고친 문서 저장',items)}
+async function saveEdited(where,nm){const my=V;toast('저장하는 중…',10000);try{const blob=await V.edit.build();
+ if(where==='device')await saveToDevice(nm,blob);
+ else if(where==='over'){if(!await ensureLogin())return;await overwriteDoc(V.src.docId,blob);toast('보관함 원본을 바꿨어요')}
+ else{if(!await ensureLogin())return;const d=await uploadBlob(nm,blob,true);if(d&&V===my){V.src={docId:d.id};V.name=nm;V.ext=extOf(nm);$('vName').textContent=nm}}
+ if(V!==my)return;V.edit.dirty=false;if(where!=='device'){V.blob=blob}addRecent(where==='device'?nm:V.name,blob,where==='device'?null:V.src);updSave()}catch(e){console.error(e);if(V===my)toast('저장하지 못했어요: '+e.message)}}
 
 /* ════════════════ 계정 (메인서버 docviewer 파티션) ════════════════ */
 async function authReq(path,body){const r=await fetch(SB+'/auth/v1/'+path,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('오류 '+r.status));e.code=j.error_code||j.error;e.status=r.status;throw e}return j}
