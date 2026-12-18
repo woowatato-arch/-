@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F766E">
+<title>자재투입관리</title>
+<meta name="claude:search" content="생산품목별로 사용 자재의 공급처, 수량, 투입위치 사진, 투입간격을 등록하고 품목 한 장의 시트로 보는 휴대폰용 앱입니다. 자재마다 카운트다운 타이머가 있어 투입 시간이 되면 알람이 울리고, 투입 완료를 누르면 기록이 남습니다. 청록색 시트와 주황색 알람 화면으로 된 생산 현장용 자재 투입 타이머입니다.">
+<style>
+:root{
+  --bg:#F2F4F6; --card:#FFFFFF; --line:#E5E8EB; --text:#191F28; --sub:#6B7684; --faint:#8B95A1;
+  --main:#0F766E; --main2:#14B8A6; --mainBg:#E6F4F1;
+  --warn:#F97316; --warnBg:#FFF1E6; --danger:#E5484D; --dangerBg:#FDECEC;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.45}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text)}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:110px}
+/* 상단 */
+.top{position:sticky;top:0;z-index:20;background:rgba(242,244,246,.94);backdrop-filter:blur(8px);
+  display:flex;align-items:center;gap:6px;padding:14px 16px 10px}
+.top h1{font-size:21px;margin:0;flex:1;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;color:var(--text)}
+.iconbtn:active{background:#E5E8EB}
+.wrap{padding:0 16px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.muted{color:var(--sub);font-size:14px}
+.tiny{color:var(--faint);font-size:12.5px}
+.empty{text-align:center;padding:42px 18px;color:var(--sub)}
+.empty .big{font-size:44px;margin-bottom:8px}
+/* 버튼 */
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:54px;border-radius:14px;font-weight:700;font-size:17px;width:100%}
+.btn.pri{background:var(--main);color:#fff}
+.btn.pri:active{background:#0B5D57}
+.btn.sec{background:#E8EBED;color:var(--text)}
+.btn.warn{background:var(--warn);color:#fff}
+.btn.danger{background:var(--dangerBg);color:var(--danger)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:calc(100% - 32px);max-width:528px;z-index:30;box-shadow:0 6px 18px rgba(15,118,110,.3)}
+/* 홈 품목 카드 */
+.pcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
+.pthumb{width:56px;height:56px;border-radius:14px;background:var(--mainBg);color:var(--main);display:grid;place-items:center;font-weight:800;font-size:22px;flex:none;overflow:hidden}
+.pthumb img{width:100%;height:100%;object-fit:cover}
+.pname{font-weight:800;font-size:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12.5px;padding:3px 8px;border-radius:999px;background:#F2F4F6;color:var(--sub);font-weight:600}
+.chip.on{background:var(--mainBg);color:var(--main)}
+.chip.al{background:var(--warnBg);color:var(--warn)}
+.chev{color:#B0B8C1;font-size:22px}
+/* 시트 */
+.sheethead{background:var(--main);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:12px}
+.sheethead .t{font-size:22px;font-weight:800}
+.sheethead .s{opacity:.85;font-size:14px;margin-top:2px}
+.sheethead .stats{display:flex;gap:8px;margin-top:12px}
+.sheethead .stat{flex:1;background:rgba(255,255,255,.14);border-radius:12px;padding:8px 10px}
+.sheethead .stat b{display:block;font-size:20px}
+.sheethead .stat span{font-size:12px;opacity:.85}
+.tools{display:flex;gap:8px;margin-bottom:12px}
+.tools .btn{height:46px;font-size:15px}
+.mrow{background:var(--card);border-radius:var(--r);margin-bottom:10px;overflow:hidden;border:2px solid transparent}
+.mrow.due{border-color:var(--warn);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(249,115,22,.18)}}
+.mtop{display:flex;gap:12px;padding:14px 14px 10px}
+.mno{width:26px;height:26px;border-radius:8px;background:#F2F4F6;color:var(--sub);font-size:13px;font-weight:800;display:grid;place-items:center;flex:none;margin-top:2px}
+.mphoto{width:76px;height:76px;border-radius:12px;background:#F2F4F6;flex:none;overflow:hidden;display:grid;place-items:center;color:#B0B8C1;font-size:12px;text-align:center}
+.mphoto img{width:100%;height:100%;object-fit:cover}
+.minfo{flex:1;min-width:0}
+.mname{font-weight:800;font-size:17px}
+.kv{display:grid;grid-template-columns:52px 1fr;gap:2px 6px;font-size:14px;margin-top:4px}
+.kv dt{color:var(--faint)}
+.kv dd{margin:0;font-weight:600;word-break:keep-all}
+.mtimer{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#F9FAFB;border-top:1px solid var(--line)}
+.clock{flex:1;min-width:0}
+.clock .left{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.clock .left.al{color:var(--warn)}
+.clock .left.off{color:#B0B8C1}
+.clock .next{font-size:12.5px;color:var(--sub)}
+.bar{height:5px;background:#E5E8EB;border-radius:9px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--main2);border-radius:9px}
+.tbtn{height:44px;min-width:44px;padding:0 12px;border-radius:12px;font-weight:700;font-size:15px;background:#E8EBED}
+.tbtn.go{background:var(--main);color:#fff}
+.tbtn.done{background:var(--warn);color:#fff}
+.tbtn.ok{background:var(--mainBg);color:var(--main)}
+/* 폼 */
+label.f{display:block;margin-bottom:14px}
+label.f>span{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.in{width:100%;height:52px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:#fff;font-size:17px;outline:none}
+textarea.in{height:84px;padding:12px 14px;resize:vertical}
+.in:focus{border-color:var(--main)}
+.pick{border:2px dashed #C9D0D6;border-radius:14px;min-height:150px;display:grid;place-items:center;color:var(--sub);overflow:hidden;position:relative;background:#FAFBFC}
+.pick img{width:100%;max-height:260px;object-fit:cover;display:block}
+.seg{display:flex;background:#E8EBED;border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;height:42px;border-radius:9px;font-weight:700;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--main);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hm{display:flex;gap:8px;align-items:center}
+.hm .in{text-align:center}
+.hm b{color:var(--sub);font-weight:600}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.quick button{padding:7px 11px;border-radius:999px;background:#F2F4F6;font-size:14px;font-weight:600;color:var(--sub)}
+/* 목록 편집 */
+.li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .nm{font-weight:700}
+.sm{width:36px;height:36px;border-radius:10px;background:#F2F4F6;font-size:16px;display:grid;place-items:center}
+/* 기록 */
+.logday{font-weight:800;margin:14px 0 6px;color:var(--sub);font-size:14px}
+.logi{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.logi b{font-variant-numeric:tabular-nums}
+/* 모달 */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet h3{margin:0 0 4px;font-size:20px}
+.viewer{position:fixed;inset:0;background:#000;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:82vh}
+.viewer .cap{color:#fff;margin-top:12px;font-weight:700;padding:0 16px;text-align:center}
+/* 알람 */
+.alarm{position:fixed;inset:0;z-index:80;background:linear-gradient(180deg,#F97316,#EA580C);color:#fff;display:flex;flex-direction:column;padding:calc(30px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom))}
+.alarm .ring{font-size:62px;text-align:center;animation:shake .5s infinite}
+@keyframes shake{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.alarm h2{text-align:center;margin:6px 0 2px;font-size:28px}
+.alarm .who{text-align:center;opacity:.9;margin-bottom:14px}
+.alarm .list{flex:1;overflow:auto}
+.alarm .it{background:rgba(255,255,255,.16);border-radius:16px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.alarm .it .mphoto{width:64px;height:64px;background:rgba(255,255,255,.25)}
+.alarm .it b{font-size:19px;display:block}
+.alarm .btn.w{background:#fff;color:#EA580C}
+.alarm .btn.g{background:rgba(255,255,255,.2);color:#fff}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#191F28;color:#fff;padding:11px 18px;border-radius:999px;font-size:15px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:.94}
+.banner{background:var(--warnBg);color:#C2410C;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.banner button{margin-left:auto;font-weight:800;color:#C2410C;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileAlb" accept="image/*" hidden>
+
+<script>
+'use strict';
+/* ================= 저장 (휴대폰 안 IndexedDB, 실패 시 localStorage) ================= */
+const DBN='matinput', ST='kv';
+let idb=null;
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST);r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
+function dbGet(k){return new Promise(res=>{if(!idb){try{res(JSON.parse(localStorage.getItem(DBN+':'+k)))}catch(e){res(null)}return}
+  try{const q=idb.transaction(ST).objectStore(ST).get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null)}catch(e){res(null)}})}
+function dbPut(k,v){return new Promise(res=>{if(!idb){try{localStorage.setItem(DBN+':'+k,JSON.stringify(v))}catch(e){toast('저장 공간이 부족합니다')}res();return}
+  try{const t=idb.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=()=>res();t.onerror=()=>{toast('저장 실패');res()}}catch(e){res()}})}
+function dbDel(k){return new Promise(res=>{if(!idb){try{localStorage.removeItem(DBN+':'+k)}catch(e){}res();return}
+  try{const t=idb.transaction(ST,'readwrite');t.objectStore(ST).delete(k);t.oncomplete=()=>res();t.onerror=()=>res()}catch(e){res()}})}
+
+let S={products:[],logs:[]};      // 사진은 'ph:<id>' 키로 따로 저장
+const photoCache={};
+async function load(){await openDB();const d=await dbGet('state');if(d&&d.products)S=d;if(!S.logs)S.logs=[]}
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{dbPut('state',S);syncNative()},150)}
+async function getPhoto(id){if(!id)return null;if(photoCache[id])return photoCache[id];const v=await dbGet('ph:'+id);if(v)photoCache[id]=v;return v}
+async function putPhoto(data){const id=uid();photoCache[id]=data;await dbPut('ph:'+id,data);return id}
+function delPhoto(id){if(!id)return;delete photoCache[id];dbDel('ph:'+id)}
+
+/* ================= 도우미 ================= */
+const $=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+function hhmm(t){const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function fmtLeft(ms){const neg=ms<0;ms=Math.abs(ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (neg?'+':'')+(h?h+':'+pad(m):m)+':'+pad(x)}
+function fmtIv(min){min=+min||0;const h=Math.floor(min/60),m=min%60;return h&&m?`${h}시간 ${m}분`:h?`${h}시간`:`${m}분`}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+const P=id=>S.products.find(p=>p.id===id);
+const M=(p,id)=>p&&p.materials.find(m=>m.id===id);
+function isDue(m){return m.nextAt&&!m.paused&&Date.now()>=m.nextAt}
+function dayKey(t){const d=new Date(t);return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())}
+function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
+  const k=Math.min(1,1100/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.75))};img.onerror=rej;img.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+
+/* ================= 화면 이동 ================= */
+let stack=[{v:'home'}];
+const cur=()=>stack[stack.length-1];
+function go(v,a={}){if(v==='material')draftPhoto=undefined;stack.push({v,...a});render();scrollTo(0,0)}
+function back(){if(closeOverlay())return 1;if(stack.length>1){stack.pop();render();return 1}return 0}
+window.goBack=()=>back();
+history.pushState(null,'');addEventListener('popstate',()=>{back();history.pushState(null,'')});
+
+function renderLive(){if(['home','sheet','logs'].includes(cur().v))render()}
+function render(){
+  const c=cur();const f={home,sheet,product,material,logs,settings}[c.v]||home;
+  $('#app').innerHTML=f(c);hydratePhotos();
+}
+function topbar(title,{backBtn=true,right=''}={}){
+  return `<div class="top">${backBtn?'<button class="iconbtn" onclick="back()" aria-label="뒤로">‹</button>':''}<h1>${esc(title)}</h1>${right}</div>`}
+function photoBox(id,cls='mphoto',alt='사진 없음'){return id?`<div class="${cls}" data-ph="${id}"></div>`:`<div class="${cls}">${alt}</div>`}
+async function hydratePhotos(){document.querySelectorAll('[data-ph]').forEach(async el=>{const d=await getPhoto(el.dataset.ph);if(d&&!el.querySelector('img')){el.innerHTML=`<img src="${d}" alt="">`}})}
+
+/* ---------- 홈: 생산품목 선택 ---------- */
+function home(){
+  const ps=S.products;
+  let h=topbar('자재투입관리',{backBtn:false,right:`<button class="iconbtn" onclick="go('settings')" aria-label="설정">⚙︎</button>`})+'<div class="wrap">';
+  h+=permBanner();
+  if(!ps.length){
+    h+=`<div class="card empty"><div class="big">📦</div><b>등록된 생산품목이 없습니다</b><div class="muted" style="margin-top:6px">아래 버튼으로 첫 제품을 등록하고<br>그 제품에 쓰는 자재를 추가하세요.</div></div>`;
+  }else{
+    h+=`<div class="muted" style="margin:2px 2px 10px">생산품목을 선택하면 자재 시트가 열립니다</div>`;
+    ps.forEach(p=>{
+      const run=p.materials.filter(m=>m.nextAt&&!m.paused).length, due=p.materials.filter(isDue).length;
+      const ph=(p.materials.find(m=>m.photo)||{}).photo;
+      h+=`<div class="card"><button class="pcard" onclick="go('sheet',{pid:'${p.id}'})">
+        ${ph?`<div class="pthumb" data-ph="${ph}"></div>`:`<div class="pthumb">${esc((p.name||'?').slice(0,1))}</div>`}
+        <div style="flex:1;min-width:0"><div class="pname">${esc(p.name)}</div>
+        ${p.code?`<div class="tiny">${esc(p.code)}</div>`:''}
+        <div class="chips"><span class="chip">자재 ${p.materials.length}종</span>${run?`<span class="chip on">타이머 ${run}개 작동</span>`:''}${due?`<span class="chip al">투입 시간 ${due}건</span>`:''}</div></div>
+        <span class="chev">›</span></button></div>`;
+    });
+  }
+  h+=`</div><button class="btn pri fab" onclick="go('product',{pid:null})">＋ 제품 등록</button>`;
+  return h;
+}
+
+/* ---------- 품목 시트 ---------- */
+function sheet({pid}){
+  const p=P(pid);if(!p){stack=[{v:'home'}];return home()}
+  const run=p.materials.filter(m=>m.nextAt&&!m.paused).length;
+  const today=S.logs.filter(l=>l.pid===p.id&&dayKey(l.at)===dayKey(Date.now())).length;
+  let h=topbar(p.name,{right:`<button class="iconbtn" onclick="go('product',{pid:'${p.id}'})" aria-label="품목 수정">✎</button>`})+'<div class="wrap">';
+  h+=`<div class="sheethead"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.code||'')}${p.code&&p.memo?' · ':''}${esc(p.memo||'')}${!p.code&&!p.memo?'자재 투입 시트':''}</div>
+    <div class="stats"><div class="stat"><b>${p.materials.length}</b><span>사용 자재</span></div><div class="stat"><b>${run}</b><span>타이머 작동</span></div><div class="stat"><b>${today}</b><span>오늘 투입</span></div></div></div>`;
+  if(p.materials.length){
+    h+=`<div class="tools"><button class="btn sec" onclick="startAll('${p.id}')">▶ 전체 시작</button><button class="btn sec" onclick="stopAll('${p.id}')">■ 전체 정지</button><button class="btn sec" onclick="go('logs',{pid:'${p.id}'})">투입 기록</button></div>`;
+  }
+  if(!p.materials.length){
+    h+=`<div class="card empty"><div class="big">🧱</div><b>아직 등록된 자재가 없습니다</b><div class="muted" style="margin-top:6px">자재명·공급처·수량·투입위치 사진·투입간격을 등록하세요.</div></div>`;
+  }
+  p.materials.forEach((m,i)=>{h+=`<div class="mrow" id="r_${m.id}">${mrowInner(p,m,i)}</div>`});
+  h+=`</div><button class="btn pri fab" onclick="go('material',{pid:'${p.id}',mid:null})">＋ 자재 추가</button>`;
+  return h;
+}
+function mrowInner(p,m,i){
+  return `<div class="mtop"><div class="mno">${i+1}</div>
+    <button onclick="viewPhoto('${m.photo||''}','${esc(m.name)} · ${esc(m.location||'투입위치')}')" style="padding:0">${photoBox(m.photo,'mphoto','투입위치<br>사진 없음')}</button>
+    <div class="minfo"><div class="mname">${esc(m.name)}</div>
+      <dl class="kv"><dt>공급처</dt><dd>${esc(m.supplier||'-')}</dd><dt>수량</dt><dd>${esc(m.qty||'-')} ${esc(m.unit||'')}</dd>
+      <dt>투입위치</dt><dd>${esc(m.location||'사진 참고')}</dd><dt>간격</dt><dd>${m.interval?fmtIv(m.interval):'-'}</dd></dl></div>
+    <button class="iconbtn" style="width:34px;height:34px;font-size:17px;color:var(--faint)" onclick="go('material',{pid:'${p.id}',mid:'${m.id}'})" aria-label="자재 수정">✎</button></div>
+  <div class="mtimer">${timerHtml(p,m)}</div>`;
+}
+function timerHtml(p,m){
+  const ids=`'${p.id}','${m.id}'`;
+  if(!m.interval)return `<div class="clock"><div class="left off">--:--</div><div class="next">투입간격을 입력하면 타이머를 쓸 수 있습니다</div></div>`;
+  if(m.paused){return `<div class="clock"><div class="left off">${fmtLeft(m.pausedLeft||0)}</div><div class="next">일시정지됨</div></div>
+    <button class="tbtn go" onclick="resume(${ids})">▶ 계속</button><button class="tbtn" onclick="stopT(${ids})">끄기</button>`}
+  if(!m.nextAt){return `<div class="clock"><div class="left off">${fmtLeft(m.interval*60000)}</div><div class="next">${fmtIv(m.interval)}마다 알람</div></div>
+    <button class="tbtn go" onclick="startT(${ids})">▶ 시작</button><button class="tbtn" onclick="editNext(${ids})">시각</button>`}
+  const left=m.nextAt-Date.now(), due=left<=0, tot=m.interval*60000, pct=Math.max(0,Math.min(100,100-left/tot*100));
+  return `<div class="clock"><div class="left ${due?'al':''}" data-left="${m.id}">${due?'투입! '+fmtLeft(left):fmtLeft(left)}</div>
+    <div class="next">다음 투입 ${hhmm(m.nextAt)} <a onclick="editNext(${ids})" style="color:var(--main);font-weight:700;margin-left:4px">수정</a></div>
+    <div class="bar"><i data-bar="${m.id}" style="width:${pct}%"></i></div></div>
+    <button class="tbtn ${due?'done':'ok'}" onclick="doneT(${ids})">✔ 투입</button><button class="tbtn" onclick="pauseT(${ids})">멈춤</button>`;
+}
+
+/* ---------- 타이머 동작 ---------- */
+function upd(pid,mid,fn){const p=P(pid),m=M(p,mid);if(!m)return;fn(m,p);save();refreshRow(p,m)}
+function refreshRow(p,m){const el=document.getElementById('r_'+m.id);if(el){el.innerHTML=mrowInner(p,m,p.materials.indexOf(m));el.classList.toggle('due',isDue(m));hydratePhotos()}else if(cur().v==='home')render();checkAlarm()}
+function startT(pid,mid){unlockAudio();askNotify();upd(pid,mid,m=>{m.nextAt=Date.now()+m.interval*60000;m.paused=false;m.snoozed=0});toast('타이머 시작')}
+function stopT(pid,mid){upd(pid,mid,m=>{m.nextAt=null;m.paused=false})}
+function pauseT(pid,mid){upd(pid,mid,m=>{m.pausedLeft=Math.max(0,m.nextAt-Date.now());m.paused=true})}
+function resume(pid,mid){upd(pid,mid,m=>{m.nextAt=Date.now()+(m.pausedLeft||0);m.paused=false})}
+function doneT(pid,mid,silent){
+  upd(pid,mid,(m,p)=>{S.logs.unshift({id:uid(),pid:p.id,mid:m.id,name:m.name,qty:m.qty,unit:m.unit,at:Date.now(),late:m.nextAt?Math.round((Date.now()-m.nextAt)/60000):null});
+    if(S.logs.length>3000)S.logs.length=3000;
+    m.nextAt=Date.now()+m.interval*60000;m.paused=false;m.snoozed=0});
+  if(cur().v==='sheet')render();
+  if(!silent)toast('투입 기록 완료 · 다음 '+hhmm(M(P(pid),mid).nextAt));
+}
+function startAll(pid){unlockAudio();askNotify();const p=P(pid);p.materials.forEach(m=>{if(m.interval&&!m.nextAt){m.nextAt=Date.now()+m.interval*60000;m.paused=false}else if(m.paused){m.nextAt=Date.now()+(m.pausedLeft||0);m.paused=false}});save();render();toast('전체 타이머 시작')}
+function stopAll(pid){const p=P(pid);if(!p.materials.some(m=>m.nextAt))return;ask('이 품목의 타이머를 모두 정지할까요?','전체 정지',()=>{p.materials.forEach(m=>{m.nextAt=null;m.paused=false});save();render()})}
+function editNext(pid,mid){
+  const p=P(pid),m=M(p,mid);const base=m.nextAt&&!m.paused?m.nextAt:Date.now()+m.interval*60000;
+  openModal(`<h3>${esc(m.name)} 투입 시각</h3><div class="muted" style="margin-bottom:14px">다음 투입 시각을 직접 정하거나, 간격을 바꿀 수 있습니다.</div>
+   <label class="f"><span>다음 투입 시각</span><input class="in" type="time" id="nt" value="${hhmm(base)}"></label>
+   <label class="f"><span>투입간격</span>${ivInput(m.interval)}</label>
+   <div class="row"><button class="btn sec" onclick="closeOverlay()">취소</button><button class="btn pri" onclick="saveNext('${pid}','${mid}')">저장</button></div>`);
+}
+function saveNext(pid,mid){
+  const v=$('#nt').value,iv=readIv();if(!iv){toast('투입간격을 입력하세요');return}
+  upd(pid,mid,m=>{m.interval=iv;if(v){const [h,mm]=v.split(':').map(Number);const d=new Date();d.setHours(h,mm,0,0);if(d.getTime()<Date.now()-60000)d.setDate(d.getDate()+1);m.nextAt=d.getTime();m.paused=false;m.snoozed=0}});
+  closeOverlay();toast('투입 시각을 바꿨습니다');
+}
+function ivInput(min){min=+min||0;return `<div class="hm"><input class="in" id="ivh" type="number" inputmode="numeric" min="0" value="${Math.floor(min/60)||''}" placeholder="0"><b>시간</b><input class="in" id="ivm" type="number" inputmode="numeric" min="0" max="59" value="${min%60||''}" placeholder="0"><b>분</b></div>
+  <div class="quick">${[5,10,15,20,30,45,60,90,120].map(x=>`<button type="button" onclick="setIv(${x})">${fmtIv(x)}</button>`).join('')}</div>`}
+function setIv(x){$('#ivh').value=Math.floor(x/60)||'';$('#ivm').value=x%60||''}
+function readIv(){return (parseInt($('#ivh').value)||0)*60+(parseInt($('#ivm').value)||0)}
+
+/* ---------- 1초마다 갱신 ---------- */
+setInterval(()=>{
+  const now=Date.now();
+  S.products.forEach(p=>p.materials.forEach(m=>{
+    const el=document.querySelector(`[data-left="${m.id}"]`);
+    if(el&&m.nextAt&&!m.paused){const l=m.nextAt-now;const due=l<=0;
+      if(due!==el.classList.contains('al')){refreshRow(p,m);return}
+      el.textContent=due?'투입! '+fmtLeft(l):fmtLeft(l);
+      const b=document.querySelector(`[data-bar="${m.id}"]`);if(b)b.style.width=Math.max(0,Math.min(100,100-l/(m.interval*60000)*100))+'%'}
+  }));
+  checkAlarm();
+},1000);
+
+/* ================= 알람 ================= */
+let actx=null,ringT=null,alarmOn=false,lastNotified={};
+function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{once:false,passive:true});
+function beep(){if(!actx)return;const t=actx.currentTime;[0,.22,.44].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=d===.44?1320:988;
+  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.25,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.18);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.2)})}
+function dueList(){const a=[];S.products.forEach(p=>p.materials.forEach(m=>{if(isDue(m))a.push({p,m})}));return a}
+function checkAlarm(){
+  const d=dueList();
+  // 화면의 시트 줄 테두리
+  d.forEach(({m})=>{const el=document.getElementById('r_'+m.id);if(el&&!el.classList.contains('due'))el.classList.add('due')});
+  if(d.length&&!alarmOn){showAlarm()}
+  else if(alarmOn){if(!d.length)hideAlarm();else drawAlarm()}
+  d.forEach(({p,m})=>{if(lastNotified[m.id]!==m.nextAt){lastNotified[m.id]=m.nextAt;webNotify(p,m)}});
+}
+function showAlarm(){alarmOn=true;let el=document.createElement('div');el.className='alarm';el.id='alarm';document.body.appendChild(el);drawAlarm();
+  unlockAudio();beep();try{navigator.vibrate&&navigator.vibrate([500,300,500,300,500])}catch(e){}
+  clearInterval(ringT);ringT=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}},1600)}
+function hideAlarm(){alarmOn=false;clearInterval(ringT);const el=$('#alarm');if(el)el.remove();try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
+function drawAlarm(){const el=$('#alarm');if(!el)return;const d=dueList();
+  const key=d.map(x=>x.m.id+x.m.nextAt).join();if(el._k===key)return;el._k=key;
+  el.innerHTML=`<div class="ring">🔔</div><h2>자재 투입 시간입니다</h2><div class="who">${d.length}건 · ${hhmm(Date.now())}</div><div class="list">`+
+  d.map(({p,m})=>`<div class="it">${photoBox(m.photo,'mphoto','사진<br>없음')}<div style="flex:1;min-width:0"><b>${esc(m.name)}</b>
+    <div style="font-size:14px;opacity:.92">${esc(p.name)} · ${esc(m.qty||'')} ${esc(m.unit||'')}${m.location?' · '+esc(m.location):''}</div></div>
+    <button class="tbtn" style="background:#fff;color:#EA580C" onclick="doneT('${p.id}','${m.id}',1)">✔ 투입</button></div>`).join('')+
+  `</div><div class="row" style="margin-top:10px"><button class="btn g" onclick="snoozeAll()">5분 뒤 다시</button><button class="btn w" onclick="doneAll()">모두 투입 완료</button></div>`;
+  hydratePhotos()}
+function doneAll(){dueList().forEach(({p,m})=>doneT(p.id,m.id,1));toast('투입 기록 완료')}
+function snoozeAll(){dueList().forEach(({p,m})=>{m.nextAt=Date.now()+5*60000;m.snoozed=(m.snoozed||0)+1});save();hideAlarm();renderLive();toast('5분 뒤 다시 알립니다')}
+function askNotify(){
+  if(window.MatAndroid){try{MatAndroid.askPermission()}catch(e){}return}
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>renderLive())}catch(e){}}
+function webNotify(p,m){if(window.MatAndroid)return;try{if('Notification' in window&&Notification.permission==='granted'&&document.hidden){new Notification('자재 투입: '+m.name,{body:`${p.name} · ${m.qty||''} ${m.unit||''}`,tag:m.id,requireInteraction:true})}}catch(e){}}
+function permBanner(){
+  if(window.MatAndroid)return '';
+  try{if('Notification' in window&&Notification.permission==='default')return `<div class="banner">🔔 알림을 허용하면 다른 화면을 보고 있을 때도 투입 시간을 알려 줍니다.<button onclick="askNotify()">허용</button></div>`}catch(e){}
+  return ''}
+// 안드로이드 앱: 화면이 꺼져도 울리도록 예약을 휴대폰에 넘긴다
+function syncNative(){if(!window.MatAndroid)return;const list=[];
+  S.products.forEach(p=>p.materials.forEach(m=>{if(m.nextAt&&!m.paused)list.push({key:m.id,at:m.nextAt,title:'자재 투입: '+m.name,body:`${p.name} · ${m.qty||''} ${m.unit||''}${m.location?' · '+m.location:''}`})}));
+  try{MatAndroid.setAlarms(JSON.stringify(list))}catch(e){}}
+
+/* ---------- 제품 등록·수정 ---------- */
+function product({pid}){
+  const p=pid?P(pid):null;
+  let h=topbar(p?'제품 수정':'제품 등록')+'<div class="wrap"><div class="card">';
+  h+=`<label class="f"><span>제품명 *</span><input class="in" id="pn" value="${esc(p?.name)}" placeholder="예: 전통 매듭 키링 A형"></label>
+   <label class="f"><span>제품 코드 (선택)</span><input class="in" id="pc" value="${esc(p?.code)}" placeholder="예: KR-0012"></label>
+   <label class="f" style="margin-bottom:0"><span>메모 (선택)</span><textarea class="in" id="pm" placeholder="생산 라인, 주의사항 등">${esc(p?.memo)}</textarea></label></div>`;
+  if(p&&p.materials.length){
+    h+=`<div class="card"><b>자재 순서</b><div class="tiny" style="margin-bottom:4px">시트에 보이는 순서를 바꿀 수 있습니다</div>`+
+    p.materials.map((m,i)=>`<div class="li"><div class="grow"><div class="nm">${i+1}. ${esc(m.name)}</div><div class="tiny">${esc(m.supplier||'')}</div></div>
+      <button class="sm" onclick="mv('${p.id}',${i},-1)" ${i?'':'disabled style="opacity:.3"'}>↑</button><button class="sm" onclick="mv('${p.id}',${i},1)" ${i<p.materials.length-1?'':'disabled style="opacity:.3"'}>↓</button></div>`).join('')+`</div>`;
+  }
+  h+=`<button class="btn pri" onclick="saveProduct('${pid||''}')">${p?'저장':'저장하고 자재 등록하기'}</button>`;
+  if(p)h+=`<div style="height:10px"></div><button class="btn danger" onclick="delProduct('${p.id}')">제품 삭제</button>`;
+  return h+'<div style="height:20px"></div></div>';
+}
+function mv(pid,i,d){const a=P(pid).materials;[a[i],a[i+d]]=[a[i+d],a[i]];save();render()}
+function saveProduct(pid){
+  const name=$('#pn').value.trim();if(!name){toast('제품명을 입력하세요');$('#pn').focus();return}
+  if(pid){const p=P(pid);p.name=name;p.code=$('#pc').value.trim();p.memo=$('#pm').value.trim();save();back();toast('저장했습니다');return}
+  const p={id:uid(),name,code:$('#pc').value.trim(),memo:$('#pm').value.trim(),materials:[],created:Date.now()};
+  S.products.push(p);save();
+  stack=[{v:'home'},{v:'sheet',pid:p.id},{v:'material',pid:p.id,mid:null}];render();toast('제품을 등록했습니다. 자재를 추가하세요');
+}
+function delProduct(pid){const p=P(pid);ask(`'${p.name}'과(와) 자재 ${p.materials.length}개, 투입 기록을 모두 삭제할까요?\n되돌릴 수 없습니다.`,'삭제',()=>{
+  p.materials.forEach(m=>delPhoto(m.photo));S.products=S.products.filter(x=>x.id!==pid);S.logs=S.logs.filter(l=>l.pid!==pid);save();stack=[{v:'home'}];render();toast('삭제했습니다')})}
+
+/* ---------- 자재 등록·수정 ---------- */
+var draftPhoto=undefined; // undefined=변경없음, null=삭제, 'data:'=새 사진
+function material({pid,mid}){
+  const p=P(pid),m=mid?M(p,mid):null;
+  let h=topbar(m?'자재 수정':'자재 등록')+'<div class="wrap">';
+  h+=`<div class="muted" style="margin:0 2px 10px">제품: <b style="color:var(--text)">${esc(p.name)}</b></div><div class="card">
+   <label class="f"><span>자재명 *</span><input class="in" id="mn" value="${esc(m?.name)}" placeholder="예: 매듭끈 (적색)"></label>
+   <label class="f"><span>공급처</span><input class="in" id="ms" value="${esc(m?.supplier)}" placeholder="예: ○○섬유" list="suppliers"></label>
+   <datalist id="suppliers">${[...new Set(S.products.flatMap(x=>x.materials.map(y=>y.supplier)).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
+   <div class="row" style="margin-bottom:14px"><label class="f" style="margin:0;flex:1.4"><span>투입 수량</span><input class="in" id="mq" inputmode="decimal" value="${esc(m?.qty)}" placeholder="예: 2.5"></label>
+     <label class="f" style="margin:0"><span>단위</span><input class="in" id="mu" value="${esc(m?.unit??'')}" placeholder="kg" list="units"></label></div>
+   <datalist id="units">${['kg','g','L','mL','개','EA','m','장','포','봉','박스'].map(u=>`<option value="${u}">`).join('')}</datalist>
+  </div><div class="card">
+   <label class="f"><span>투입위치 사진</span></label>
+   <div class="pick" id="pick">${m?.photo?`<div data-ph="${m.photo}" style="width:100%"></div>`:'<div>📷<br>사진을 넣어 주세요</div>'}</div>
+   <div class="row" style="margin-top:10px"><button class="btn sec" style="height:46px" onclick="$('#fileCam').click()">📷 촬영</button><button class="btn sec" style="height:46px" onclick="$('#fileAlb').click()">🖼 앨범</button><button class="btn sec" style="height:46px;flex:.6" onclick="clearPhoto()">삭제</button></div>
+   <label class="f" style="margin:14px 0 0"><span>투입위치 설명 (선택)</span><input class="in" id="ml" value="${esc(m?.location)}" placeholder="예: 2번 호퍼 좌측 투입구"></label>
+  </div><div class="card">
+   <label class="f" style="margin-bottom:4px"><span>투입간격</span></label>${ivInput(m?.interval??30)}
+   <div class="tiny" style="margin-top:8px">타이머를 시작하면 이 간격마다 알람이 울립니다. 시트에서 언제든 고칠 수 있습니다.</div>
+  </div>
+  <button class="btn pri" onclick="saveMaterial('${pid}','${mid||''}')">저장</button>`;
+  if(!m)h+=`<div style="height:10px"></div><button class="btn sec" onclick="saveMaterial('${pid}','',1)">저장하고 하나 더 추가</button>`;
+  if(m)h+=`<div style="height:10px"></div><button class="btn danger" onclick="delMaterial('${pid}','${m.id}')">자재 삭제</button>`;
+  return h+'<div style="height:20px"></div></div>';
+}
+async function onFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{draftPhoto=await shrink(f);$('#pick').innerHTML=`<img src="${draftPhoto}" alt="">`}catch(x){toast('사진을 읽지 못했습니다')}}
+$('#fileCam').addEventListener('change',onFile);$('#fileAlb').addEventListener('change',onFile);
+function clearPhoto(){draftPhoto=null;$('#pick').innerHTML='<div>📷<br>사진을 넣어 주세요</div>'}
+async function saveMaterial(pid,mid,more){
+  const name=$('#mn').value.trim();if(!name){toast('자재명을 입력하세요');$('#mn').focus();return}
+  const p=P(pid);let m=mid?M(p,mid):null;const isNew=!m;
+  if(isNew){m={id:uid(),nextAt:null,paused:false};p.materials.push(m)}
+  Object.assign(m,{name,supplier:$('#ms').value.trim(),qty:$('#mq').value.trim(),unit:$('#mu').value.trim(),location:$('#ml').value.trim()});
+  const iv=readIv();const ivChanged=m.interval!==iv;m.interval=iv;
+  if(!iv){m.nextAt=null;m.paused=false}else if(ivChanged&&m.nextAt&&!m.paused){/* 진행 중이면 그대로 두고 다음 주기부터 적용 */}
+  if(draftPhoto!==undefined){if(m.photo)delPhoto(m.photo);m.photo=draftPhoto?await putPhoto(draftPhoto):null}
+  draftPhoto=undefined;save();
+  if(more){stack.pop();stack.push({v:'material',pid,mid:null});render();scrollTo(0,0);toast(`'${name}' 저장 · 다음 자재를 입력하세요`);return}
+  back();toast(isNew?'자재를 추가했습니다':'저장했습니다');
+}
+function delMaterial(pid,mid){const p=P(pid),m=M(p,mid);ask(`'${m.name}' 자재를 삭제할까요?`,'삭제',()=>{delPhoto(m.photo);p.materials=p.materials.filter(x=>x.id!==mid);save();back();toast('삭제했습니다')})}
+
+/* ---------- 투입 기록 ---------- */
+function logs({pid}){
+  const p=P(pid);const L=S.logs.filter(l=>l.pid===pid);
+  let h=topbar('투입 기록')+`<div class="wrap"><div class="muted" style="margin:0 2px 8px">${esc(p.name)} · 최근 ${L.length}건</div><div class="card">`;
+  if(!L.length)h+=`<div class="empty" style="padding:24px">아직 기록이 없습니다.<br>시트에서 ✔ 투입을 누르면 기록됩니다.</div>`;
+  let d='';L.slice(0,500).forEach(l=>{const k=dayKey(l.at);if(k!==d){d=k;h+=`<div class="logday">${k}</div>`}
+    const late=l.late>0?`<span class="tiny" style="color:var(--warn)"> ${l.late}분 늦음</span>`:'';
+    h+=`<div class="logi"><span><b>${hhmm(l.at)}</b>&nbsp; ${esc(l.name)}${late}</span><span class="muted">${esc(l.qty||'')} ${esc(l.unit||'')}</span></div>`});
+  h+=`</div>`;if(L.length)h+=`<button class="btn danger" onclick="clearLogs('${pid}')">이 품목 기록 지우기</button>`;
+  return h+'<div style="height:20px"></div></div>';
+}
+function clearLogs(pid){ask('이 품목의 투입 기록을 모두 지울까요?','지우기',()=>{S.logs=S.logs.filter(l=>l.pid!==pid);save();render()})}
+
+/* ---------- 설정 ---------- */
+function settings(){
+  const n=S.products.reduce((a,p)=>a+p.materials.length,0);
+  let h=topbar('설정')+'<div class="wrap">';
+  h+=`<div class="card"><b>저장 위치</b><div class="muted" style="margin-top:4px">모든 제품·자재·사진·기록은 이 휴대폰 안에만 저장됩니다. 앱을 지우거나 휴대폰을 바꾸면 데이터가 사라집니다.</div>
+    <div class="chips" style="margin-top:10px"><span class="chip">제품 ${S.products.length}개</span><span class="chip">자재 ${n}개</span><span class="chip">기록 ${S.logs.length}건</span></div></div>`;
+  h+=`<div class="card"><b>알람</b><div class="muted" style="margin-top:4px">${window.MatAndroid?'안드로이드 앱은 화면이 꺼져 있어도 휴대폰 알림으로 울립니다. 알림이 오지 않으면 휴대폰 설정에서 이 앱의 알림을 켜 주세요.':'웹앱은 이 화면이 열려 있을 때 확실하게 울립니다. 화면을 끄고 쓰려면 안드로이드 앱(APK)을 쓰세요.'}</div>
+    <div style="height:10px"></div><button class="btn sec" style="height:46px" onclick="unlockAudio();beep();toast('알람 소리 시험')">🔊 알람 소리 시험</button></div>`;
+  h+=`<div class="card"><b>버전</b><div class="muted">자재투입관리 1.0</div></div>`;
+  return h+'</div>';
+}
+
+/* ---------- 모달·사진 보기 ---------- */
+function openModal(html){closeOverlay();const el=document.createElement('div');el.className='modal';el.id='ov';el.innerHTML=`<div class="sheet">${html}</div>`;
+  el.addEventListener('click',e=>{if(e.target===el)closeOverlay()});document.body.appendChild(el)}
+async function viewPhoto(id,cap){if(!id){toast('투입위치 사진이 없습니다');return}const d=await getPhoto(id);if(!d)return;closeOverlay();
+  const el=document.createElement('div');el.className='viewer';el.id='ov';el.innerHTML=`<img src="${d}" alt=""><div class="cap">${esc(cap)}</div><div class="tiny" style="color:#aaa;margin-top:8px">화면을 누르면 닫힙니다</div>`;
+  el.onclick=closeOverlay;document.body.appendChild(el)}
+function ask(msg,ok,fn){openModal(`<h3>확인</h3><div class="muted" style="margin:6px 0 18px;white-space:pre-line;font-size:16px;color:var(--text)">${esc(msg)}</div>
+  <div class="row"><button class="btn sec" onclick="closeOverlay()">취소</button><button class="btn ${ok.includes('삭제')||ok.includes('지우')?'warn':'pri'}" id="askOk">${esc(ok)}</button></div>`);$('#askOk').onclick=()=>{closeOverlay();fn()}}
+function closeOverlay(){const el=$('#ov');if(el){el.remove();return true}return false}
+
+/* ---------- 시작 ---------- */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderLive();checkAlarm()}});
+load().then(()=>{render();syncNative();checkAlarm()});
+</script>
+</body>
+</html>
