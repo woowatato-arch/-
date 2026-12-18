@@ -118,12 +118,13 @@ class MainActivity : ComponentActivity() {
     // ───── 다른 앱에서 받은 파일 ─────
     private fun takeIncoming(i: Intent?) {
         if (i == null) return
-        val uri: Uri? = when (i.action) {
+        val got: Uri? = when (i.action) {
             Intent.ACTION_VIEW -> i.data
             Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                                   else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
             else -> null
-        } ?: return
+        }
+        val uri: Uri = got ?: return
         incomingUri = uri
         incomingSeq++
         val name = displayName(uri)
