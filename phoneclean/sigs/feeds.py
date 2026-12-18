@@ -6,12 +6,14 @@
 
 사용: python3 feeds.py --out feeds.json
 """
-import argparse, csv, io, json, os, ssl, sys, tempfile, urllib.parse, urllib.request, zipfile
+import argparse, csv, io, json, os, ssl, sys, urllib.error, urllib.parse, urllib.request, zipfile
 
 UA = {"User-Agent": "phoneclean-feeds/1.0"}
-URLHAUS = "https://urlhaus.abuse.ch/downloads/csv_recent/"
+URLHAUS = "https://urlhaus-api.abuse.ch/v2/files/exports/{key}/recent.csv"  # 인증키는 주소 안에
 GDMF = "https://gdmf.apple.com/v2/pmv"
-APPLE_ROOT = "https://www.apple.com/certificateauthority/AppleRootCA.cer"
+APPLE_ROOTS = ["https://www.apple.com/appleca/AppleIncRootCertificate.cer",
+               "https://www.apple.com/certificateauthority/AppleRootCA-G2.cer",
+               "https://www.apple.com/certificateauthority/AppleRootCA-G3.cer"]
 MAX_URLS = 60000
 
 
@@ -23,11 +25,18 @@ def get(url, headers=None, ctx=None, timeout=90):
 
 def urlhaus():
     key = os.environ.get("MB_AUTH_KEY", "").strip()
-    raw = get(URLHAUS, headers={"Auth-Key": key} if key else None)
+    if not key:
+        raise RuntimeError("abuse.ch 인증키(MB_AUTH_KEY)가 없음")
+    try:
+        raw = get(URLHAUS.format(key=urllib.parse.quote(key, safe="")))
+    except urllib.error.HTTPError as e:  # 오류 메시지에 키가 든 주소가 찍히지 않게
+        raise RuntimeError(f"URLhaus 응답 {e.code}") from None
     if raw[:2] == b"PK":  # zip 로 올 때
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             raw = z.read(z.namelist()[0])
     lines = [l for l in raw.decode("utf-8", "replace").splitlines() if l and not l.startswith("#")]
+    if lines and lines[0].lower().startswith(("id,", '"id"')):  # 머리줄
+        lines = lines[1:]
     out = []
     for r in csv.reader(lines):
         if len(r) < 7:
@@ -49,10 +58,15 @@ def urlhaus():
 
 def apple_ctx():
     # gdmf.apple.com 은 애플 자체 인증서를 써서, 애플 루트 인증서를 신뢰 목록에 더한다 (검증은 끄지 않음)
-    der = get(APPLE_ROOT)
-    pem = ssl.DER_cert_to_PEM_cert(der)
     ctx = ssl.create_default_context()
-    ctx.load_verify_locations(cadata=pem)
+    n = 0
+    for u in APPLE_ROOTS:
+        try:
+            ctx.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(get(u))); n += 1
+        except Exception as e:
+            print("애플 루트 인증서 받기 실패:", u.rsplit("/", 1)[-1], e, file=sys.stderr)
+    if not n:
+        raise RuntimeError("애플 루트 인증서를 하나도 받지 못함")
     return ctx
 
 
