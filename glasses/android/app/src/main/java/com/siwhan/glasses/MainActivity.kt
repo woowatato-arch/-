@@ -1,0 +1,418 @@
+package com.siwhan.glasses
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.*
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.*
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
+
+/**
+ * 안경 진단기 v0.1
+ *  - 안경 검색·연결, MTU 517, 서비스/특성 목록(핸들 포함) 표시
+ *  - 알림(NOTIFY) 구독 후 받은 신호를 시각과 HEX로 기록
+ *  - 확인된 명령은 '배터리 확인(17)' 하나만 보낸다
+ *  - 음성·사진 데이터는 개수만 요약하고, 사진이 오면 이어 붙여 보여 준다
+ */
+@SuppressLint("MissingPermission")
+class MainActivity : Activity() {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val tf = SimpleDateFormat("HH:mm:ss.SSS", Locale.KOREA)
+
+    private lateinit var status: TextView
+    private lateinit var button: TextView
+    private lateinit var logView: TextView
+    private lateinit var scroll: ScrollView
+    private lateinit var photo: ImageView
+
+    private val fullLog = StringBuilder()
+    private val shown = kotlin.collections.ArrayDeque<String>()
+
+    private var adapter: BluetoothAdapter? = null
+    private var gatt: BluetoothGatt? = null
+    private var scanning = false
+    private var writeChar: BluetoothGattCharacteristic? = null
+    private var rearCount = 0
+
+    // GATT 작업은 한 번에 하나씩
+    private val queue = kotlin.collections.ArrayDeque<() -> Unit>()
+    private var busy = false
+
+    // 음성 묶음 요약
+    private var audioCount = 0
+    private var audioStart = 0L
+    private val audioEnd = Runnable { finishAudio() }
+
+    // 사진 조립
+    private var photoSize = 0
+    private var photoBuf = ByteArrayOutputStream()
+    private var photoChunks = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.statusBarColor = Color.parseColor("#3B2A8C")
+        buildUi()
+        adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        log("안경 진단기 v0.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
+    }
+
+    // ---------------- 화면 ----------------
+    private fun buildUi() {
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F4F2FB"))
+            setPadding(px(12), px(12), px(12), px(8))
+        }
+        root.addView(TextView(this).apply {
+            text = "안경 진단기"; textSize = 22f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#2A1F7A"))
+        })
+        status = TextView(this).apply {
+            text = "상태: 연결 안 됨"; textSize = 15f; setTextColor(Color.parseColor("#333333"))
+            setPadding(0, px(4), 0, px(4))
+        }
+        root.addView(status)
+        button = TextView(this).apply {
+            text = "뒤쪽 버튼: 아직 감지 안 됨"; textSize = 17f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
+            setBackgroundColor(Color.parseColor("#E3E0F5")); setTextColor(Color.parseColor("#2A1F7A"))
+        }
+        root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        fun row(vararg items: Pair<String, () -> Unit>): LinearLayout {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
+            items.forEach { (label, action) ->
+                r.addView(Button(this).apply {
+                    text = label; textSize = 14f; isAllCaps = false
+                    setOnClickListener { action() }
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = px(4) })
+            }
+            return r
+        }
+        root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
+        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "화면 지우기" to { clearShown() }))
+
+        photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
+        root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(160)))
+
+        logView = TextView(this).apply {
+            textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#111111"))
+            setTextIsSelectable(true)
+        }
+        scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.WHITE); setPadding(px(6), px(6), px(6), px(6)); addView(logView)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(8) })
+        setContentView(root)
+    }
+
+    private fun log(msg: String) {
+        val line = "${tf.format(Date())} $msg"
+        main.post {
+            fullLog.append(line).append('\n')
+            shown.addLast(line); while (shown.size > 400) shown.removeFirst()
+            logView.text = shown.joinToString("\n")
+            scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        }
+    }
+
+    private fun setStatus(s: String) = main.post { status.text = "상태: $s" }
+
+    private fun clearShown() { shown.clear(); logView.text = "" }
+
+    private fun copyLog() {
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+            .setPrimaryClip(ClipData.newPlainText("glasses-log", fullLog.toString()))
+        Toast.makeText(this, "로그 전체를 복사했어요", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareLog() {
+        try {
+            val f = File(cacheDir, "glasses-log.txt"); f.writeText(fullLog.toString())
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, fullLog.toString())
+                putExtra(Intent.EXTRA_SUBJECT, "안경 진단기 로그")
+            }, "로그 공유"))
+        } catch (e: Exception) { log("공유 실패: ${e.message}") }
+    }
+
+    // ---------------- 권한 ----------------
+    private fun needed(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    private fun hasPerms() = needed().all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (hasPerms()) { log("권한 허용됨"); startScan() } else log("권한이 거부됐어요. '근처 기기' 권한을 허용해 주세요.")
+    }
+
+    // ---------------- 검색·연결 ----------------
+    private fun startScan() {
+        if (!hasPerms()) { requestPermissions(needed(), 1); return }
+        val a = adapter ?: run { log("이 폰에서 블루투스를 찾을 수 없어요"); return }
+        if (!a.isEnabled) { log("블루투스가 꺼져 있어요. 켠 뒤 다시 눌러 주세요."); return }
+        if (gatt != null) { log("이미 연결(시도) 중이에요"); return }
+        val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
+        if (scanning) return
+        scanning = true
+        setStatus("안경 찾는 중… (최대 15초)")
+        log("BLE 검색 시작: 이름에 'M89'가 들어간 기기")
+        val seen = HashSet<String>()
+        val cb = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, r: ScanResult) {
+                val name = r.scanRecord?.deviceName ?: r.device.name ?: return
+                if (!name.contains("M89", true)) return
+                if (seen.add(r.device.address)) log("발견: $name  신호세기 ${r.rssi}dBm")
+                if (scanning) {
+                    scanning = false
+                    try { scanner.stopScan(this) } catch (_: Exception) {}
+                    connect(r.device, name)
+                }
+            }
+            override fun onScanFailed(errorCode: Int) { scanning = false; log("검색 실패 코드 $errorCode"); setStatus("검색 실패") }
+        }
+        scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+        main.postDelayed({
+            if (scanning) {
+                scanning = false
+                try { scanner.stopScan(cb) } catch (_: Exception) {}
+                log("15초 동안 안경을 못 찾았어요. 안경 전원과 Genimiro 강제 중지를 확인해 주세요.")
+                setStatus("안경을 찾지 못함")
+            }
+        }, 15000)
+    }
+
+    private fun connect(dev: BluetoothDevice, name: String) {
+        setStatus("$name 연결 중…")
+        log("연결 시도: $name")
+        gatt = dev.connectGatt(this, false, gattCb, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    private fun disconnect() {
+        gatt?.let { it.disconnect(); it.close() }
+        gatt = null; writeChar = null; queue.clear(); busy = false
+        setStatus("연결 해제함"); log("연결 해제")
+    }
+
+    override fun onDestroy() { disconnect(); super.onDestroy() }
+
+    // ---------------- 작업 줄 세우기 ----------------
+    private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
+    private fun next() {
+        val op = queue.removeFirstOrNull()
+        if (op == null) { busy = false; return }
+        busy = true; op()
+    }
+    private fun done() = main.post { next() }
+
+    // ---------------- GATT ----------------
+    private val gattCb = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(g: BluetoothGatt, st: Int, newState: Int) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                log("✅ BLE 연결됨 (status=$st)")
+                setStatus("연결됨 · MTU 요청 중")
+                main.postDelayed({ g.requestMtu(517) }, 300)
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                log("❌ 연결 끊김 (status=$st)")
+                setStatus("연결 끊김")
+                g.close(); if (gatt == g) gatt = null
+                writeChar = null; main.post { queue.clear(); busy = false }
+            }
+        }
+
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, st: Int) {
+            log("MTU 결과: $mtu (status=$st)")
+            setStatus("연결됨 · 서비스 검색 중")
+            g.discoverServices()
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, st: Int) {
+            log("서비스 검색 완료 (status=$st)")
+            val notifyTargets = mutableListOf<BluetoothGattCharacteristic>()
+            for (s in g.services) {
+                log("■ 서비스 ${s.uuid}")
+                for (c in s.characteristics) {
+                    val p = c.properties
+                    val props = buildList {
+                        if (p and BluetoothGattCharacteristic.PROPERTY_READ != 0) add("READ")
+                        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) add("WRITE")
+                        if (p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) add("WRITE_NR")
+                        if (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) add("NOTIFY")
+                        if (p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) add("INDICATE")
+                    }.joinToString("/")
+                    log("   └ 핸들 0x%04X  %s  [%s]".format(c.instanceId, c.uuid, props))
+                    val custom = !isStandard(s.uuid)
+                    if (custom && (p and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0)
+                        notifyTargets += c
+                }
+            }
+            // 기록에서 Genimiro가 명령을 쓴 곳: 핸들 0x000C
+            val all = g.services.flatMap { it.characteristics }
+            writeChar = all.firstOrNull { it.instanceId == 0x000C && it.isWritable() }
+                ?: all.firstOrNull { !isStandard(it.service.uuid) && it.isWritable() }
+            log("명령 보낼 곳: " + (writeChar?.let { "핸들 0x%04X %s".format(it.instanceId, it.uuid) } ?: "못 찾음"))
+            for (c in notifyTargets) enqueue { subscribe(g, c) }
+            enqueue {
+                log("✅ 준비 완료. 이제 안경 뒤쪽 버튼을 눌러 보세요.")
+                setStatus("준비 완료 · 버튼을 눌러 보세요")
+                done()
+            }
+        }
+
+        @Deprecated("Android 12 이하")
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+            // Android 13 이상은 아래 새 함수도 함께 불리므로 한 번만 처리한다
+            if (Build.VERSION.SDK_INT < 33) { @Suppress("DEPRECATION") onData(c, c.value ?: ByteArray(0)) }
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+            onData(c, value)
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, st: Int) {
+            log("알림 구독 핸들 0x%04X → status=%d".format(d.characteristic.instanceId, st)); done()
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, st: Int) {
+            log("보냄 완료 (status=$st)"); done()
+        }
+    }
+
+    private fun BluetoothGattCharacteristic.isWritable() =
+        properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+
+    private fun isStandard(u: UUID): Boolean {
+        val s = u.toString().lowercase()
+        return s.endsWith("-0000-1000-8000-00805f9b34fb") && (s.startsWith("00001800") || s.startsWith("00001801") || s.startsWith("0000180a") || s.startsWith("0000180f"))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun subscribe(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+        g.setCharacteristicNotification(c, true)
+        val d = c.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+        if (d == null) { log("CCCD 없음: 0x%04X".format(c.instanceId)); done(); return }
+        val v = if (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0)
+            BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (g.writeDescriptor(d, v) != BluetoothStatusCodes.SUCCESS) { log("구독 요청 실패 0x%04X".format(c.instanceId)); done() }
+        } else {
+            d.value = v
+            if (!g.writeDescriptor(d)) { log("구독 요청 실패 0x%04X".format(c.instanceId)); done() }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun send(bytes: ByteArray, label: String) {
+        val g = gatt; val c = writeChar
+        if (g == null || c == null) { log("연결 후에 눌러 주세요"); return }
+        enqueue {
+            log("→ 보냄 [$label] ${Protocol.hex(bytes)}")
+            val type = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            val ok = if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, bytes, type) == BluetoothStatusCodes.SUCCESS
+            else { c.writeType = type; c.value = bytes; g.writeCharacteristic(c) }
+            if (!ok) { log("보내기 실패"); done() }
+            else if (type == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) done()
+        }
+    }
+
+    private fun sendBattery() = send(Protocol.BATTERY, "배터리 확인 17")
+
+    // ---------------- 받은 데이터 ----------------
+    private fun onData(c: BluetoothGattCharacteristic, v: ByteArray) {
+        val h = c.instanceId
+        // 사진 (52 58 … 58 52)
+        if (v.size >= 6 && v[0] == 0x52.toByte() && v[1] == 0x58.toByte()) { onPhoto(v); return }
+
+        val f = Protocol.parseAc55(v)
+        if (f == null) { log("← 0x%04X (%d바이트) %s".format(h, v.size, Protocol.hex(v))); return }
+
+        if (f.cmd == 0x46) {          // 음성은 개수만 센다
+            main.post {
+                if (audioCount == 0) { audioStart = System.currentTimeMillis(); log("🎤 음성 데이터 시작 (Opus)") }
+                audioCount++
+                main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 800)
+            }
+            return
+        }
+        main.post { if (audioCount > 0) finishAudio() }
+
+        val ck = if (f.checksumOk) "" else " ⚠합계 불일치"
+        var extra = ""
+        when (f.cmd) {
+            0x17 -> extra = " → 배터리 ${Protocol.ascii(f.data.copyOfRange(0, minOf(2, f.data.size)))}%"
+            0x64 -> extra = " → \"${Protocol.ascii(f.data)}\""
+            0xF8 -> main.post {
+                rearCount++
+                button.text = "🔵 뒤쪽 버튼 눌림! (${rearCount}회)"
+                button.setBackgroundColor(Color.parseColor("#C9F2D9"))
+                main.postDelayed({ button.setBackgroundColor(Color.parseColor("#E3E0F5")) }, 1500)
+            }
+        }
+        log("← %02X %s  데이터[%s]%s%s".format(f.cmd, Protocol.name(f.cmd), Protocol.hex(f.data, 24), extra, ck))
+    }
+
+    private fun finishAudio() {
+        if (audioCount == 0) return
+        val ms = System.currentTimeMillis() - audioStart
+        log("🎤 음성 데이터 끝: ${audioCount}개 조각 (소리 길이 약 ${"%.1f".format(audioCount * 0.02)}초, 받은 시간 ${"%.1f".format(ms / 1000.0)}초)")
+        audioCount = 0
+    }
+
+    private fun onPhoto(v: ByteArray) {
+        val len = ((v[2].toInt() and 0xFF) shl 8) or (v[3].toInt() and 0xFF)
+        if (4 + len > v.size || len < 2) { log("← 사진 조각 형식 이상 ${Protocol.hex(v, 16)}"); return }
+        val body = v.copyOfRange(4, 4 + len)
+        when (body[0].toInt() and 0xFF) {
+            0x97 -> {
+                photoSize = ((body[1].toInt() and 0xFF) shl 24) or ((body[2].toInt() and 0xFF) shl 16) or
+                        ((body[3].toInt() and 0xFF) shl 8) or (body[4].toInt() and 0xFF)
+                photoBuf = ByteArrayOutputStream(); photoChunks = 0
+                log("📷 사진 전송 시작: ${photoSize}바이트")
+            }
+            0x98 -> { photoBuf.write(body, 5, body.size - 6); photoChunks++ }
+            0x99 -> {
+                val all = photoBuf.toByteArray()
+                val jpg = if (photoSize in 1..all.size) all.copyOf(photoSize) else all
+                log("📷 사진 전송 끝: 조각 ${photoChunks}개, ${jpg.size}바이트, 시작표시 ${Protocol.hex(jpg.copyOf(minOf(3, jpg.size)))}")
+                try {
+                    val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
+                    log("📷 저장: ${f.name}")
+                } catch (_: Exception) {}
+                val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
+                main.post {
+                    if (bmp != null) { photo.setImageBitmap(bmp); photo.visibility = android.view.View.VISIBLE; log("📷 사진 표시 (${bmp.width}×${bmp.height})") }
+                    else log("📷 사진을 열 수 없어요")
+                }
+            }
+            else -> log("← 사진 채널 새 명령 ${Protocol.hex(body, 16)}")
+        }
+    }
+}
