@@ -22,6 +22,15 @@ jobs:
       # 개발 브랜치: 릴리즈 없이 빌드 결과만 보관
       - uses: actions/upload-artifact@v4
         with: { name: glasses-apk, path: glasses.apk }
+      # 개발 빌드 APK를 glasses-apk 브랜치에 보관 (릴리즈 아님, 폰에서 바로 받기용)
+      - name: Save APK to glasses-apk branch
+        run: |
+          mkdir -p /tmp/out && cp glasses.apk /tmp/out/
+          cd /tmp/out && git init -q -b glasses-apk
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add glasses.apk && git commit -q -m "glasses APK ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" glasses-apk
       # main 에 올렸을 때만 릴리즈
       - if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
