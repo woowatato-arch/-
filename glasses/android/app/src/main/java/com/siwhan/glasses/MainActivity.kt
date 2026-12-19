@@ -64,7 +64,8 @@ class MainActivity : Activity() {
     private var lastPhoto: File? = null
     private var lastPhotoAt = 0L
     private var waitingPhotoFor: File? = null
-    private var describeNextPhoto = false          // 다음에 오는 사진을 AI가 설명
+    private var describeNextPhoto = false
+    private var photoReq = 0          // 다음에 오는 사진을 AI가 설명
     private var frontPending = false               // 앞쪽 버튼 사진 저장이 끝나면 AI 사진 요청
     private lateinit var frontDescribe: CheckBox
     private lateinit var volBar: SeekBar
@@ -104,7 +105,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.11 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.12 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -122,12 +123,10 @@ class MainActivity : Activity() {
             text = "안경 진단기"; textSize = 22f; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#2A1F7A"))
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(Button(this).apply {
-            text = "📖 기능 설명서"; textSize = 14f; isAllCaps = false
+        titleRow.addView(styled(Button(this), "📖 설명서", false).apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
         })
-        titleRow.addView(Button(this).apply {
-            text = "☁️ 서버"; textSize = 14f; isAllCaps = false
+        titleRow.addView(styled(Button(this), "☁️ 서버", false).apply {
             setOnClickListener { startActivity(Intent(this@MainActivity, UploadActivity::class.java)) }
         })
         root.addView(titleRow)
@@ -152,10 +151,8 @@ class MainActivity : Activity() {
         fun row(vararg items: Pair<String, () -> Unit>): LinearLayout {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
             items.forEach { (label, action) ->
-                r.addView(Button(this).apply {
-                    text = label; textSize = 14f; isAllCaps = false
-                    setOnClickListener { action() }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = px(4) })
+                r.addView(styled(Button(this), label, true).apply { setOnClickListener { action() } },
+                    LinearLayout.LayoutParams(0, px(48), 1f).apply { marginEnd = px(5) })
             }
             return r
         }
@@ -164,39 +161,56 @@ class MainActivity : Activity() {
         root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "② 초기화" to { sendInit() }))
 
         // ---- Gemini 설정 ----
-        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
+        val dark = Color.parseColor("#1F2430"); val accent = Color.parseColor("#5B4BD6")
+        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(8), 0, 0) }
         keyEdit = EditText(this).apply {
-            hint = "Gemini API 키 붙여넣기"; textSize = 13f; isSingleLine = true
+            hint = "Gemini API 키 붙여넣기"; textSize = 14f; isSingleLine = true; setTextColor(dark); setHintTextColor(Color.GRAY)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(prefs.getString("api_key", "") ?: "")
         }
         modelEdit = EditText(this).apply {
-            textSize = 12f; isSingleLine = true; setText(prefs.getString("model", Gemini.DEFAULT_MODEL))
+            textSize = 13f; isSingleLine = true; setTextColor(dark); setText(prefs.getString("model", Gemini.DEFAULT_MODEL))
         }
         keyRow.addView(keyEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
         keyRow.addView(modelEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(keyRow)
         root.addView(row("키·모델 저장" to { saveKey() }, "Gemini 연결 테스트" to { testGemini() }, "🤖 음성으로 질문" to { askLast() }))
-        val opt = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        autoAsk = CheckBox(this).apply { text = "말 끝나면 자동 질문"; textSize = 13f; isChecked = prefs.getBoolean("auto", true)
-            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("auto", b).apply() } }
-        withPhoto = CheckBox(this).apply { text = "항상 사진 (끄면 AI가 판단)"; textSize = 13f; isChecked = prefs.getBoolean("photo", false)
-            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("photo", b).apply() } }
-        opt.addView(autoAsk); opt.addView(withPhoto)
-        root.addView(opt)
-        val opt2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        frontDescribe = CheckBox(this).apply { text = "앞쪽 버튼 = 사진 설명"; textSize = 13f; isChecked = prefs.getBoolean("front", true)
-            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("front", b).apply() } }
-        opt2.addView(frontDescribe)
-        opt2.addView(TextView(this).apply { text = "  답변 음량"; textSize = 13f })
+
+        // 설정 카드: 체크 3개(한 줄에 하나씩) + 답변 음량
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(px(10), px(6), px(10), px(8))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = px(12).toFloat(); setStroke(px(1), Color.parseColor("#DDD8F5")) }
+        }
+        fun check(label: String, key: String, def: Boolean) = CheckBox(this).apply {
+            text = label; textSize = 15f; setTextColor(dark); isChecked = prefs.getBoolean(key, def)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+        }
+        autoAsk = check("말 끝나면 자동 질문", "auto", true)
+        withPhoto = check("항상 사진 붙이기 (끄면 AI가 판단)", "photo", false)
+        frontDescribe = check("앞쪽 버튼 누르면 사진 설명", "front", true)
+        card.addView(autoAsk); card.addView(withPhoto); card.addView(frontDescribe)
+
+        val volLabel = TextView(this).apply { textSize = 15f; setTextColor(dark); setTypeface(null, Typeface.BOLD); setPadding(0, px(8), 0, 0) }
+        fun showVol() { volLabel.text = "🔊 답변 음량  ${volBar.progress}%" }
+        val volRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         volBar = SeekBar(this).apply { max = 100; progress = prefs.getInt("vol", 100)
+            progressTintList = android.content.res.ColorStateList.valueOf(accent); thumbTintList = android.content.res.ColorStateList.valueOf(accent)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt("vol", v).apply() }
+                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { prefs.edit().putInt("vol", v).apply(); showVol() }
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) { applyVolume(); speak("음량 확인입니다") }
             }) }
-        opt2.addView(volBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(opt2)
+        fun stepBtn(t: String, d: Int) = styled(Button(this), t, false).apply {
+            textSize = 20f; setOnClickListener { volBar.progress = (volBar.progress + d).coerceIn(0, 100); applyVolume(); speak("음량 ${volBar.progress}") }
+        }
+        volRow.addView(stepBtn("−", -10), LinearLayout.LayoutParams(px(48), px(44)))
+        volRow.addView(volBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        volRow.addView(stepBtn("+", 10), LinearLayout.LayoutParams(px(48), px(44)))
+        card.addView(volLabel); card.addView(volRow)
+        card.addView(TextView(this).apply { text = "그래도 작으면 안경 앞쪽 버튼 2번(볼륨+). 이때는 '앞쪽 버튼 누르면 사진 설명'을 잠깐 꺼 두세요."; textSize = 12f; setTextColor(Color.GRAY) })
+        showVol()
+        root.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) })
         answerView = TextView(this).apply {
             text = "AI 답변이 여기에 표시돼요"; textSize = 15f; setTextColor(Color.parseColor("#1D4D2B"))
             setBackgroundColor(Color.parseColor("#E6F4EA")); setPadding(px(8), px(8), px(8), px(8))
@@ -216,6 +230,19 @@ class MainActivity : Activity() {
         }
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(8) })
         setContentView(root)
+    }
+
+    /** 버튼 모양: primary = 보라 바탕 흰 글씨, 아니면 연보라 바탕 진한 글씨 */
+    private fun styled(b: Button, label: String, primary: Boolean): Button = b.apply {
+        val dp = resources.displayMetrics.density
+        text = label; isAllCaps = false; textSize = 14f; stateListAnimator = null
+        setTextColor(if (primary) Color.WHITE else Color.parseColor("#2A1F7A"))
+        setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), 0)
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF")),
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor(if (primary) "#5B4BD6" else "#E3E0F5")); cornerRadius = 12 * dp
+            }, null)
     }
 
     private fun log(msg: String) {
@@ -604,9 +631,10 @@ class MainActivity : Activity() {
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
         log("📷 [$from] AI용 사진 요청 → 받으면 설명")
         describeNextPhoto = true
+        val id = ++photoReq
         main.post { answerView.text = "📷 찍는 중…" }
         send(Protocol.AI_PHOTO, "AI 사진 22 31")
-        main.postDelayed({ if (describeNextPhoto) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; answerView.text = "사진을 받지 못했어요" } }, 6000)
+        main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; answerView.text = "사진을 받지 못했어요" } }, 6000)
     }
 
     private fun runAsk(wav: File?, jpg: File?) {
