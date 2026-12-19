@@ -15,7 +15,14 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.media.ThumbnailUtils
+import android.util.Size
+import android.webkit.MimeTypeMap
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 import android.media.MediaScannerConnection
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -457,6 +464,41 @@ class CleanBridge(private val act: MainActivity) {
     } }
 }
 
+/**
+ * 웹앱에서 사진·스크린샷을 보여 주기 위한 읽기 전용 통로.
+ * /thumb/<경로> → 작은 미리보기(JPEG), /media/<경로> → 원본. 공용 저장소 안의 파일만 열고, 쓰기·삭제는 하지 않는다.
+ */
+class LocalFileHandler(private val thumb: Boolean) : WebViewAssetLoader.PathHandler {
+    private val root = Environment.getExternalStorageDirectory().absolutePath
+    private val vid = Regex("\\.(mp4|mov|3gp|mkv|webm)$", RegexOption.IGNORE_CASE)
+
+    override fun handle(path: String): WebResourceResponse? {
+        val f = File("/" + path.trimStart('/'))
+        val p = f.absolutePath
+        if (p.contains("/../") || !p.startsWith("$root/") || !f.isFile) return null
+        return try {
+            if (!thumb) {
+                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream"
+                WebResourceResponse(mime, null, FileInputStream(f))
+            } else {
+                val bmp: Bitmap = if (Build.VERSION.SDK_INT >= 29) {
+                    if (vid.containsMatchIn(f.name)) ThumbnailUtils.createVideoThumbnail(f, Size(360, 360), null)
+                    else ThumbnailUtils.createImageThumbnail(f, Size(360, 360), null)
+                } else {
+                    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(p, o)
+                    var s = 1; while (o.outWidth / (s * 2) >= 360 && o.outHeight / (s * 2) >= 360) s *= 2
+                    BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+                }
+                val out = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                WebResourceResponse("image/jpeg", null, ByteArrayInputStream(out.toByteArray())).apply {
+                    responseHeaders = mapOf("Cache-Control" to "max-age=86400")
+                }
+            }
+        } catch (e: Throwable) { null }
+    }
+}
+
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var loaded = false
@@ -468,6 +510,8 @@ class MainActivity : Activity() {
         window.statusBarColor = 0xFF14161B.toInt()
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/thumb/", LocalFileHandler(true))
+            .addPathHandler("/media/", LocalFileHandler(false))
             .build()
         web = WebView(this)
         web.settings.javaScriptEnabled = true

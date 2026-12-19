@@ -87,6 +87,32 @@ section.view.on{display:block;animation:fade .25s ease}
 .open + .sub-list{display:block}
 .sub-list .item{padding:10px 0}
 .sub-list .item .t b{font-size:13.5px;font-weight:500}
+.group .t b{white-space:normal;line-height:1.3}
+.sub-list.gw{padding:0 0 12px}
+.gbar{display:flex;gap:8px;align-items:center;padding:4px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gt{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer}
+.gt img,.gt .ph{width:100%;height:100%;object-fit:cover;display:block}
+.gt .ph{display:grid}
+.ph{background:linear-gradient(160deg,#dfe3ea,#b9c0cc);display:grid;place-items:center;color:#6b7280;font-size:12px}
+.gt.on{outline:3px solid var(--brand);outline-offset:-3px}
+.gt.on img,.gt.on .ph{opacity:.72}
+.gchk{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.28);display:grid;place-items:center}
+.gt.on .gchk{background:var(--brand);border-color:var(--brand)}
+.gt.on .gchk::after{content:"";width:6px;height:11px;border:solid #14161B;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.gd{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px}
+.mthumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--bg)}
+#vw{position:fixed;inset:0;z-index:40;background:#0b0c0e;color:#fff;display:none;flex-direction:column;touch-action:pan-y}
+#vw.on{display:flex}
+.vtop{display:flex;align-items:center;gap:12px;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top))}
+.vtop .ic{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);display:grid;place-items:center}
+.vimg{flex:1;min-height:0;display:grid;place-items:center;padding:0 10px}
+.vimg img,.vimg .ph{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.vimg .ph{width:70%;aspect-ratio:9/19}
+.vbot{display:flex;gap:10px;align-items:center;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+.vnav{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none}
+.vnav[disabled]{opacity:.3}
+.btn.vsel{background:#2a2d34;color:#fff}
 .mal-h{display:flex;gap:12px;align-items:center}
 .mal-h .ico{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center}
 .mal-ver{font-size:12.5px;color:var(--ink3);line-height:1.5;margin-top:2px;word-break:keep-all}
@@ -224,6 +250,7 @@ nav svg{width:24px;height:24px;stroke:var(--ink3);fill:none;stroke-width:1.9;str
 
 <div class="dim" id="dim" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
+<div id="vw"></div>
 
 <script>
 /* ===== 기본 ===== */
@@ -270,7 +297,7 @@ const DEMO = {
     large:[{path:'/DCIM/Camera/20251003_가족여행.mp4',size:3.4*GB,mod:Date.now()-200*DAY},{path:'/Movies/녹화_0412.mp4',size:1.9*GB,mod:Date.now()-240*DAY},{path:'/Download/manual_scan.pdf',size:420*MB,mod:Date.now()-400*DAY}],
     dups:[[{path:'/DCIM/Camera/IMG_2031.jpg',size:6.2*MB,mod:Date.now()-50*DAY},{path:'/Pictures/KakaoTalk/IMG_2031.jpg',size:6.2*MB,mod:Date.now()-49*DAY}],[{path:'/Download/견적서.pdf',size:2.1*MB,mod:Date.now()-90*DAY},{path:'/Download/견적서(1).pdf',size:2.1*MB,mod:Date.now()-90*DAY},{path:'/Documents/견적서.pdf',size:2.1*MB,mod:Date.now()-80*DAY}]],
     oldDl:[{path:'/Download/2024_연말정산.zip',size:180*MB,mod:Date.now()-330*DAY},{path:'/Download/설치파일.exe',size:95*MB,mod:Date.now()-210*DAY}],
-    shots:[{path:'/DCIM/Screenshots/Screenshot_20250102.jpg',size:1.1*MB,mod:Date.now()-340*DAY},{path:'/DCIM/Screenshots/Screenshot_20250311.jpg',size:0.9*MB,mod:Date.now()-280*DAY}]
+    shots:Array.from({length:14},(_,i)=>({path:`/storage/emulated/0/DCIM/Screenshots/Screenshot_2026${String(1+i%6).padStart(2,'0')}${String(3+i).padStart(2,'0')}_1841${i}.jpg`,size:(0.4+i%5*0.1)*MB,mod:Date.now()-(70+i*9)*DAY}))
   }),
   apps:()=>({apps:[
     {pkg:'com.game.puzzle',label:'퍼즐 월드',appB:1.2*GB,dataB:800*MB,cacheB:420*MB,lastUsed:Date.now()-92*DAY,source:'play'},
@@ -340,7 +367,7 @@ function reviewGroups(){
     {key:'large', name:'큰 파일 (100MB 이상)', desc:'동영상·압축파일 등 공간을 많이 쓰는 파일', items:f.large||[]},
     {key:'dups', name:'중복 파일', desc:'내용이 똑같은 사본 (가장 오래된 원본은 남김)', items:dups},
     {key:'oldDl', name:'오래된 다운로드 (90일+)', desc:'다운로드 폴더에 오래 남은 파일', items:f.oldDl||[]},
-    {key:'shots', name:'오래된 스크린샷 (60일+)', desc:'캡처 화면은 휴지통으로 옮겨져요', items:f.shots||[]},
+    {key:'shots', name:'오래된 스크린샷 (60일+)', desc:'눌러서 보고 고르기 · 휴지통으로 이동', items:f.shots||[], grid:true},
   ];
 }
 function allFileItems(){return [...junkGroups(),...reviewGroups()].flatMap(g=>g.items)}
@@ -417,11 +444,11 @@ function renderClean(){
     const tot=g.items.reduce((a,x)=>a+(x.size||0),0);
     const selN=g.items.filter(x=>S.sel.has(x.path)).length;
     const all=g.items.length&&selN===g.items.length;
-    return `<div class="item group ${openG.has(g.key)?'open':''}" onclick="toggleOpen('${g.key}')">
+    return `<div class="item group ${openG.has(g.key)?'open':''}" id="gh-${g.key}" onclick="toggleOpen('${g.key}')">
       <button class="chk ${all?'on':''}" onclick="event.stopPropagation();selGroup('${g.key}',${!all})" ${g.items.length?'':'disabled'} aria-label="전체 선택"></button>
       <div class="t"><b>${g.name}</b><span>${g.items.length?g.items.length+'개 · '+(selN?selN+'개 선택':g.desc):'찾은 항목 없음'}</span></div>
       <div class="v">${fmt(tot)}</div><svg class="caret" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></div>
-      <div class="sub-list">${g.items.map(x=>`<div class="item" onclick="selOne('${encodeURIComponent(x.path)}')"><span class="chk ${S.sel.has(x.path)?'on':''}"></span><div class="t"><b>${esc(x.path.split('/').pop()||x.path)}</b><span>${esc(x.note?x.note+' · ':'')}${esc(short(x.path))}</span></div><div class="v" style="font-weight:500">${x.size?fmt(x.size):''}</div></div>`).join('')}</div>`;
+      ${g.grid?`<div class="sub-list gw">${openG.has(g.key)?gridHTML(g):''}</div>`:`<div class="sub-list">${g.items.map((x,i)=>`<div class="item" data-p="${encodeURIComponent(x.path)}" onclick="selOne('${encodeURIComponent(x.path)}')"><span class="chk ${S.sel.has(x.path)?'on':''}"></span>${isMedia(x.path)?thumbImg(x.path,'mthumb',`event.stopPropagation();viewer('${g.key}',${i})`):''}<div class="t"><b>${esc(x.path.split('/').pop()||x.path)}</b><span>${esc(x.note?x.note+' · ':'')}${esc(short(x.path))}</span></div><div class="v" style="font-weight:500">${x.size?fmt(x.size):''}</div></div>`).join('')}</div>`}`;
   };
   const cacheApps=(S.apps||[]).filter(a=>a.cacheB>0).sort((a,b)=>b.cacheB-a.cacheB).slice(0,5);
   const cacheTot=(S.apps||[]).reduce((a,x)=>a+(x.cacheB||0),0);
@@ -438,12 +465,51 @@ function renderClean(){
   updateSticky();
 }
 function toggleOpen(k){openG.has(k)?openG.delete(k):openG.add(k);renderClean()}
-function selGroup(k,on){const g=[...junkGroups(),...reviewGroups()].find(x=>x.key===k);g.items.forEach(x=>on?S.sel.add(x.path):S.sel.delete(x.path));renderClean()}
-function selOne(p){p=decodeURIComponent(p);S.sel.has(p)?S.sel.delete(p):S.sel.add(p);renderClean()}
+function selGroup(k,on){const g=[...junkGroups(),...reviewGroups()].find(x=>x.key===k);g.items.forEach(x=>on?S.sel.add(x.path):S.sel.delete(x.path));refreshSel()}
+function selOne(p){p=decodeURIComponent(p);S.sel.has(p)?S.sel.delete(p):S.sel.add(p);refreshSel()}
+/* 화면 전체를 다시 그리지 않고 선택 표시만 바꿈 (썸네일 깜빡임 방지) */
+function refreshSel(){
+  document.querySelectorAll('[data-p]').forEach(e=>{const on=S.sel.has(decodeURIComponent(e.dataset.p));e.classList.toggle('on',on);const c=e.querySelector(':scope>.chk');if(c)c.classList.toggle('on',on)});
+  [...junkGroups(),...reviewGroups()].forEach(g=>{const h=$('gh-'+g.key);if(!h)return;const n=g.items.filter(x=>S.sel.has(x.path)).length,all=g.items.length&&n===g.items.length;
+    const c=h.querySelector('.chk');if(c)c.classList.toggle('on',!!all);c&&(c.setAttribute('onclick',`event.stopPropagation();selGroup('${g.key}',${!all})`));
+    const sp=h.querySelector('.t span');if(sp&&g.items.length)sp.textContent=g.items.length+'개 · '+(n?n+'개 선택':g.desc)});
+  updateSticky();
+}
+
+/* ===== 사진·스크린샷 미리보기 ===== */
+const IMG=/\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i, VID=/\.(mp4|mov|3gp|mkv|webm)$/i;
+function isMedia(p){return IMG.test(p)||VID.test(p)}
+function fileURL(kind,p){return 'https://appassets.androidplatform.net/'+kind+String(p).split('/').map(encodeURIComponent).join('/')}
+function thumbImg(p,cls,click){const c=click?` onclick="${click}"`:'';return N?`<img class="${cls||''}" loading="lazy" decoding="async" src="${fileURL('thumb',p)}" alt=""${c}>`:`<div class="${cls||''} ph"${c}>${VID.test(p)?'동영상':'예시'}</div>`}
+function dstr(t,full){if(!t)return '';const d=new Date(t),y=d.getFullYear(),now=new Date().getFullYear();return full?d.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'}):(y!==now?String(y).slice(2)+'.':'')+(d.getMonth()+1)+'.'+d.getDate()}
+const gridShow={};
+function gridHTML(g){
+  const n=gridShow[g.key]||60, items=g.items.slice(0,n);
+  return `<div class="gbar"><button class="btn ghost sm" onclick="selGroup('${g.key}',true)">전체 선택</button><button class="btn ghost sm" onclick="selGroup('${g.key}',false)">선택 해제</button><span class="muted" style="margin-left:auto">사진을 누르면 크게 보여요</span></div>
+  <div class="grid">${items.map((x,i)=>{const e=encodeURIComponent(x.path);return `<div class="gt ${S.sel.has(x.path)?'on':''}" data-p="${e}" onclick="viewer('${g.key}',${i})">${thumbImg(x.path)}<button class="gchk" onclick="event.stopPropagation();selOne('${e}')" aria-label="삭제 대상 선택"></button><span class="gd">${dstr(x.mod)}</span></div>`}).join('')}</div>
+  ${g.items.length>n?`<button class="btn ghost" style="margin-top:10px" onclick="gridShow['${g.key}']=${n+60};renderClean()">더 보기 (${g.items.length-n}장 남음)</button>`:''}`;
+}
+let V=null;
+function vItems(){const g=[...junkGroups(),...reviewGroups()].find(x=>x.key===V.k);return g?g.items:[]}
+function viewer(k,i){V={k,i};drawV();$('vw').classList.add('on');try{history.pushState({v:1},'')}catch(e){}}
+function closeV(){if(!V)return;V=null;$('vw').classList.remove('on');$('vw').innerHTML=''}
+window.addEventListener('popstate',()=>closeV());
+function stepV(d){const l=vItems();V.i=Math.max(0,Math.min(l.length-1,V.i+d));drawV()}
+function drawV(){
+  const l=vItems(),x=l[V.i]; if(!x){history.back();return}
+  const on=S.sel.has(x.path), e=encodeURIComponent(x.path);
+  $('vw').innerHTML=`<div class="vtop"><button class="ic" onclick="history.back()" aria-label="닫기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div style="flex:1;min-width:0"><b>${V.i+1} / ${l.length}</b><div style="font-size:12.5px;color:#9DA3B0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${dstr(x.mod,1)} · ${fmt(x.size)} · ${esc(x.path.split('/').pop())}</div></div></div>
+    <div class="vimg" id="vimg">${N?(VID.test(x.path)?`<video src="${fileURL('media',x.path)}" controls playsinline style="max-width:100%;max-height:100%"></video>`:`<img src="${fileURL('media',x.path)}" alt="">`):`<div class="ph">미리보기 예시</div>`}</div>
+    <div class="vbot"><button class="vnav" onclick="stepV(-1)" ${V.i?'':'disabled'} aria-label="이전"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="btn ${on?'pri':'vsel'}" style="flex:1" onclick="selOne('${e}');drawV()">${on?'삭제 대상으로 선택됨 ✓':'삭제 대상으로 선택'}</button>
+    <button class="vnav" onclick="stepV(1)" ${V.i<l.length-1?'':'disabled'} aria-label="다음"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
+}
+(function(){let x0=null;const vw=()=>$('vw');document.addEventListener('touchstart',e=>{if(V&&e.target.closest('#vimg'))x0=e.touches[0].clientX},{passive:true});document.addEventListener('touchend',e=>{if(V&&x0!=null){const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50)stepV(dx<0?1:-1)}x0=null},{passive:true})})();
 function selected(){const m=new Map();allFileItems().forEach(x=>{if(S.sel.has(x.path))m.set(x.path,x)});return [...m.values()]}
 function updateSticky(){
   const s=selected(), t=s.reduce((a,x)=>a+(x.size||0),0);
-  const b=$('cleanBtn'); b.textContent=s.length?`${s.length}개 · ${fmt(t)} 정리하기`:'정리할 항목을 선택하세요'; b.disabled=!s.length;
+  const b=$('cleanBtn'); b.textContent=s.length?(t?`${s.length}개 · ${fmt(t)} 정리하기`:`${s.length}개 정리하기 (빈 폴더)`):'정리할 항목을 선택하세요'; b.disabled=!s.length;
   $('sticky').style.display=$('v-clean').classList.contains('on')?'block':'none';
 }
 function askClean(){
