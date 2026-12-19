@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.2 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -179,16 +179,29 @@ class MainActivity : Activity() {
         val a = adapter ?: run { log("이 폰에서 블루투스를 찾을 수 없어요"); return }
         if (!a.isEnabled) { log("블루투스가 꺼져 있어요. 켠 뒤 다시 눌러 주세요."); return }
         if (gatt != null) { log("이미 연결(시도) 중이에요"); return }
+        triedAuto = false
+        // 안경은 이미 폰에 '등록된 기기'라서 검색 없이 바로 연결해 본다
+        val bonded = a.bondedDevices.filter { (it.name ?: "").contains("M89", true) }
+        log("등록된 기기 중 안경: " + (bonded.joinToString { "${it.name} (…${it.address.takeLast(5)}, 종류 ${typeName(it.type)})" }.ifEmpty { "없음" }))
+        if (bonded.isNotEmpty()) {
+            val d = bonded.first()
+            log("검색 없이 등록된 안경으로 바로 연결합니다")
+            connect(d, d.name ?: "안경")
+            return
+        }
         val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
         if (scanning) return
         scanning = true
         setStatus("안경 찾는 중… (최대 15초)")
         log("BLE 검색 시작: 이름에 'M89'가 들어간 기기")
-        val seen = HashSet<String>()
+        val seen = HashSet<String>(); val others = HashSet<String>()
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, r: ScanResult) {
                 val name = r.scanRecord?.deviceName ?: r.device.name ?: return
-                if (!name.contains("M89", true)) return
+                if (!name.contains("M89", true)) {
+                    if (others.size < 15 && others.add(name)) log("  (주변 기기: $name)")
+                    return
+                }
                 if (seen.add(r.device.address)) log("발견: $name  신호세기 ${r.rssi}dBm")
                 if (scanning) {
                     scanning = false
@@ -198,6 +211,7 @@ class MainActivity : Activity() {
             }
             override fun onScanFailed(errorCode: Int) { scanning = false; log("검색 실패 코드 $errorCode"); setStatus("검색 실패") }
         }
+        scanCb = cb
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
         main.postDelayed({
             if (scanning) {
@@ -209,6 +223,14 @@ class MainActivity : Activity() {
         }, 15000)
     }
 
+    private fun typeName(t: Int) = when (t) {
+        BluetoothDevice.DEVICE_TYPE_CLASSIC -> "일반"; BluetoothDevice.DEVICE_TYPE_LE -> "BLE"
+        BluetoothDevice.DEVICE_TYPE_DUAL -> "일반+BLE"; else -> "모름"
+    }
+
+    private var scanCb: ScanCallback? = null
+    private var triedAuto = false
+
     private fun connect(dev: BluetoothDevice, name: String) {
         setStatus("$name 연결 중…")
         log("연결 시도: $name")
@@ -216,6 +238,7 @@ class MainActivity : Activity() {
     }
 
     private fun disconnect() {
+        if (scanning) { scanning = false; try { scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) } } catch (_: Exception) {} ; log("검색 중지") }
         gatt?.let { it.disconnect(); it.close() }
         gatt = null; writeChar = null; queue.clear(); busy = false
         setStatus("연결 해제함"); log("연결 해제")
@@ -242,7 +265,14 @@ class MainActivity : Activity() {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 log("❌ 연결 끊김 (status=$st)")
                 setStatus("연결 끊김")
+                val dev = g.device
                 g.close(); if (gatt == g) gatt = null
+                if (writeChar == null && !triedAuto) {
+                    triedAuto = true
+                    log("연결이 바로 안 됐어요. '자동 연결' 방식으로 다시 기다립니다 (안경 전원을 껐다 켜면 빨리 붙어요)")
+                    setStatus("자동 연결 대기 중…")
+                    main.postDelayed({ gatt = dev.connectGatt(this@MainActivity, true, this, BluetoothDevice.TRANSPORT_LE) }, 500)
+                }
                 writeChar = null; main.post { queue.clear(); busy = false }
             }
         }
