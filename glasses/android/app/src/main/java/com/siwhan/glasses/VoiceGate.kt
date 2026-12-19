@@ -8,7 +8,7 @@ import io.github.jaredmdobson.concentus.OpusDecoder
  * 소리 크기 기준은 2026-12-19 기록에서 잰 값(조용할 때 약 500, 말할 때 4,000 이상)을 바탕으로 한다.
  */
 class VoiceGate(
-    private val endSilenceMs: Int = 1200,
+    private val endSilenceMs: Int = 900,
     private val firstSpeechMs: Int = 5000,
     private val maxMs: Int = 30000,
 ) {

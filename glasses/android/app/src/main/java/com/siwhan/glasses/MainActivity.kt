@@ -68,7 +68,23 @@ class MainActivity : Activity() {
     private var describeNextPhoto = false
     private var photoReq = 0          // 다음에 오는 사진을 AI가 설명
     private var frontPending = false               // 앞쪽 버튼 사진 저장이 끝나면 AI 사진 요청
-    private lateinit var frontDescribe: CompoundButton
+    private var interp = false                       // 실시간 통역 모드
+    private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
+    private lateinit var interpBtn: LinearLayout
+    private lateinit var boostBar: SeekBar
+    private lateinit var rateBar: SeekBar
+    private var boostPlayer: android.media.MediaPlayer? = null
+    private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
+    private val interpQueue = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val LANGS = listOf("영어", "중국어", "일본어", "베트남어", "태국어", "스페인어", "프랑스어", "독일어", "러시아어")
+    private fun frontMode() = prefs.getInt("front_mode", 0)          // 0 장면 설명, 1 글자 번역, 2 사진 저장만
+    private fun targetLang() = LANGS.getOrElse(prefs.getInt("lang", 1)) { "중국어" }
+    private fun endMs() = listOf(600, 900, 1200)[prefs.getInt("end_ms", 1).coerceIn(0, 2)]
+    private fun localeOf(lang: String): Locale = when (lang) {
+        "영어" -> Locale.US; "중국어" -> Locale.CHINA; "일본어" -> Locale.JAPAN; "베트남어" -> Locale("vi", "VN")
+        "태국어" -> Locale("th", "TH"); "스페인어" -> Locale("es", "ES"); "프랑스어" -> Locale.FRANCE; "독일어" -> Locale.GERMANY
+        "러시아어" -> Locale("ru", "RU"); else -> Locale.KOREAN
+    }
     private lateinit var volBar: SeekBar
     private val prefs by lazy { getSharedPreferences("glasses", MODE_PRIVATE) }
 
@@ -112,11 +128,14 @@ class MainActivity : Activity() {
             } else log("TTS 시작 실패")
         }
         tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-            override fun onStart(id: String?) { stage("🔊 말하는 중") }
-            override fun onDone(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
+            override fun onStart(id: String?) { if (id != "synth") stage("🔊 말하는 중") }
+            override fun onDone(id: String?) {
+                if (id == "synth") { val f = pendingTts; if (f != null) main.post { playBoosted(f) } }
+                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요")
+            }
             @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
         })
-        log("AI 안경 v0.16 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 안경 v0.17 시작 · Android ${Build.VERSION.RELEASE}")
         log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 안경 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -257,13 +276,18 @@ class MainActivity : Activity() {
         talk.addView(replay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         home.addView(talk, lp(14))
 
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼") }, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginEnd = dp(6) })
-        actions.addView(bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginStart = dp(6) })
-        home.addView(actions, lp(14))
+        fun twoUp(a: View, b: View) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(a, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginEnd = dp(6) })
+            addView(b, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginStart = dp(6) })
+        }
+        interpBtn = bigAction(R.drawable.ic_chat, "통역 모드", false) { toggleInterp() }
+        home.addView(twoUp(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼", 0) },
+            bigAction(R.drawable.ic_translate, "보이는 글 번역", true) { photoAndDescribe("앱 버튼", 1) }), lp(14))
+        home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
         val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
-        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 앞쪽 버튼 → 지금 보이는 장면 설명", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 앞쪽 버튼 → 설정한 동작 (장면 설명 / 글자 번역)\n• 전화가 오면 안경 터치 영역 1번 = 받기, 2번 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
 
         // ===== 대화 기록 =====
@@ -308,7 +332,22 @@ class MainActivity : Activity() {
         volRow.addView(volBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         volRow.addView(stepBtn("+", 10), LinearLayout.LayoutParams(dp(56), dp(48)))
         volCard.addView(volRow)
-        volCard.addView(text("그래도 작으면 안경 앞쪽 버튼을 빠르게 2번 (볼륨+)", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) })
+        fun slider(title: String, max: Int, key: String, def: Int, fmt: (Int) -> String, onStop: () -> Unit): SeekBar {
+            val lab = text("", 16f, C_TEXT, true).apply { setPadding(0, dp(14), 0, 0) }
+            val sb = SeekBar(this).apply { this.max = max; progress = prefs.getInt(key, def)
+                progressTintList = android.content.res.ColorStateList.valueOf(C_PRIMARY); thumbTintList = android.content.res.ColorStateList.valueOf(C_PRIMARY)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(b: SeekBar, v: Int, u: Boolean) { prefs.edit().putInt(key, v).apply(); lab.text = "$title  ${fmt(v)}" }
+                    override fun onStartTrackingTouch(b: SeekBar) {}
+                    override fun onStopTrackingTouch(b: SeekBar) { onStop() }
+                }) }
+            lab.text = "$title  ${fmt(sb.progress)}"
+            volCard.addView(lab); volCard.addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+            return sb
+        }
+        boostBar = slider("소리 키우기", 15, "boost", 10, { if (it == 0) "끔" else "+${it}dB" }) { speak("소리 크기 확인입니다") }
+        rateBar = slider("말하기 속도", 7, "rate", 3, { "%.1f배".format(0.8 + it * 0.1) }) { speak("말하기 속도 확인입니다") }
+        volCard.addView(text("그래도 작으면 안경 앞쪽 버튼을 빠르게 2번 (볼륨+), 폰 블루투스 설정의 '미디어 볼륨 동기화' 켜기", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) })
         showVol()
         set.addView(volCard)
 
@@ -332,9 +371,38 @@ class MainActivity : Activity() {
         }
         autoEnd = sw("말 멈추면 자동으로 끝내기", "1.2초 조용하면 질문 완료", "autoend", true)
         autoAsk = sw("말 끝나면 바로 질문", "끄면 '다시 질문'을 눌러야 보내요", "auto", true)
-        frontDescribe = sw("앞쪽 버튼 = 장면 설명", "끄면 사진 저장만 해요", "front", true)
+
         withPhoto = sw("모든 질문에 사진 붙이기", "끄면 AI가 필요할 때만 찍어요 (추천)", "photo", false)
+        fun choice(card: LinearLayout, title: String, sub: String?, opts: List<String>, key: String, def: Int, perRow: Int = 3) {
+            card.addView(text(title, 16f).apply { setPadding(0, dp(12), 0, 0) })
+            if (sub != null) card.addView(text(sub, 13f, C_SUB))
+            val pills = ArrayList<TextView>()
+            fun paint() { val sel = prefs.getInt(key, def); pills.forEachIndexed { i, t ->
+                t.setTextColor(if (i == sel) Color.WHITE else C_PRIMARY_DARK); t.background = rounded(if (i == sel) C_PRIMARY else C_TINT, 12) } }
+            opts.chunked(perRow).forEachIndexed { r, chunk ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+                chunk.forEachIndexed { c, o ->
+                    val idx = r * perRow + c
+                    val t = TextView(this).apply { text = o; textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); maxLines = 1
+                        isClickable = true; setOnClickListener { prefs.edit().putInt(key, idx).apply(); paint() } }
+                    pills += t
+                    row.addView(t, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (c < perRow - 1) marginEnd = dp(6) })
+                }
+                repeat(perRow - chunk.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(44), 1f)) }
+                card.addView(row)
+            }
+            paint()
+        }
+        choice(optCard, "앞쪽 버튼 동작", "앞쪽 버튼을 누르면 사진을 찍은 뒤", listOf("장면 설명", "글자 번역", "사진 저장만"), "front_mode", if (prefs.getBoolean("front", true)) 0 else 2)
+        choice(optCard, "말 끝 기다림", "짧을수록 빨리 대답해요", listOf("0.6초", "0.9초", "1.2초"), "end_ms", 1)
+        optCard.addView(View(this), LinearLayout.LayoutParams(1, dp(10)))
         set.addView(optCard)
+
+        set.addView(sectionTitle("통역 언어"))
+        val langCard = card()
+        choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
+        langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
+        set.addView(langCard)
 
         set.addView(sectionTitle("AI 연결 (Gemini)"))
         val aiCard = card()
@@ -779,16 +847,16 @@ class MainActivity : Activity() {
             main.post {
                 if (suppressAudio) { ignored++; return@post }
                 if (audioCount == 0) {
-                    audioStart = System.currentTimeMillis(); gate = VoiceGate(); log("🎤 음성 데이터 시작 (Opus)")
-                    stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
+                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 20000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
+                    if (interp) stage("🌐 통역 중 · 듣고 있어요") else { stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null }
                 }
                 audioCount++
                 audioPackets.add(f.data)
                 if (audioCount <= 3) log("   조각#$audioCount (${f.data.size}바이트) ${Protocol.hex(f.data, 16)}")
                 main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 3000)
                 if (autoEnd.isChecked) when (gate?.push(f.data)) {
-                    VoiceGate.Result.END_SPOKE -> { log("🗣 말이 끝남 (1.2초 조용함)"); finishAudio(); stopGlassesMic() }
-                    VoiceGate.Result.END_MAX -> { log("⏱ 30초가 넘어 끝냅니다"); finishAudio(); stopGlassesMic() }
+                    VoiceGate.Result.END_SPOKE -> { log("🗣 말이 끝남 (${endMs()}ms 조용함)"); finishAudio(); if (!interp) stopGlassesMic() }
+                    VoiceGate.Result.END_MAX -> { log("⏱ 최대 길이라 끊습니다"); finishAudio(); if (!interp) stopGlassesMic() }
                     VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic() }
                     else -> {}
                 }
@@ -809,7 +877,7 @@ class MainActivity : Activity() {
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
                 extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
-                if (front) main.post { if (frontDescribe.isChecked && key().isNotEmpty()) { frontPending = true; stage("📷 안경이 사진 저장 중… 이어서 설명할 사진을 찍어요") } }
+                if (front) main.post { if (frontMode() != 2 && key().isNotEmpty() && !interp) { frontPending = true; stage("📷 안경이 사진 저장 중… 이어서 " + (if (frontMode() == 1) "번역할" else "설명할") + " 사진을 찍어요") } }
                 main.post {
                     val v = if (front) frontView else button
                     if (front) { frontCount++; v.text = "🟠 앞쪽 버튼 눌림! (${frontCount}회)" }
@@ -820,7 +888,7 @@ class MainActivity : Activity() {
             }
             0x42 -> {
                 extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
-                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("앞쪽 버튼") }, 300) } }
+                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("앞쪽 버튼", frontMode()) }, 300) } }
             }
             0x53 -> { val b = f.data.lastOrNull()?.toInt()?.and(0xFF); extra = " → 값 $b"; if (b != null && b in 1..100) { batteryPct = b; updateHome() } }
         }
@@ -854,7 +922,7 @@ class MainActivity : Activity() {
                 val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
                 val r = OpusWav.decodeToWav(pk, File(dir, name))
                 lastWav = r.file
-                main.post { if (autoAsk.isChecked && r.seconds >= 0.8) askLast() }
+                main.post { if (interp) { if (r.seconds >= 0.6) translateVoice(r.file) } else if (autoAsk.isChecked && r.seconds >= 0.8) askLast() }
                 log("💾 음성 저장: ${r.file.name} (${"%.1f".format(r.seconds)}초, ${r.sampleRate}Hz, 최대 ${r.peak}, 평균 ${r.rms}, 오류 ${r.errors}) → '▶ 마지막 음성'으로 들어 보세요")
             } catch (e: Exception) { log("음성 변환 실패: ${e.javaClass.simpleName} ${e.message}") }
         }.start()
@@ -954,14 +1022,15 @@ class MainActivity : Activity() {
     }
 
     /** 사진을 찍어서 AI가 설명하게 한다 (앱 버튼 / 안경 앞쪽 버튼) */
-    private fun photoAndDescribe(from: String) {
+    private fun photoAndDescribe(from: String, mode: Int) {
         if (gatt == null || writeChar == null) { log("안경을 먼저 연결해 주세요"); return }
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
         log("📷 [$from] AI용 사진 요청 → 받으면 설명")
         describeNextPhoto = true
         val id = ++photoReq
         askPhoto = null
-        setQuestion("지금 보이는 것 설명해 줘"); main.post { answerView.text = "" }
+        photoMode = mode
+        setQuestion(if (mode == 1) "보이는 글 번역해 줘" else "지금 보이는 것 설명해 줘"); main.post { answerView.text = "" }
         stage("📷 찍는 중…")
         send(Protocol.AI_PHOTO, "AI 사진 22 31")
         main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; stage("사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
@@ -973,7 +1042,7 @@ class MainActivity : Activity() {
         log("🤖 Gemini에 질문 보냄 (${wav?.let { "음성 ${it.name}" } ?: "음성 없음"}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
         Thread {
             try {
-                val q = if (wav == null) "지금 안경으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘." else null
+                val q = if (wav == null) (if (photoMode == 1) Gemini.READ_TEXT else "지금 안경으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘.") else null
                 val a = Gemini.ask(key(), model(), q, wav, jpg)
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
@@ -983,7 +1052,50 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun toggleInterp() {
+        interp = !interp
+        val on = interp
+        (interpBtn.getChildAt(1) as TextView).text = if (on) "통역 중 · 끄기" else "통역 모드"
+        val fg = if (on) Color.WHITE else C_PRIMARY_DARK
+        (interpBtn.getChildAt(1) as TextView).setTextColor(fg)
+        (interpBtn.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(fg)
+        interpBtn.background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
+            rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
+        if (on) {
+            setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · 뒤쪽 버튼을 누르고 말하세요")
+            speak("통역 모드입니다")
+        } else {
+            if (audioCount > 0) finishAudio()
+            if (gatt != null && writeChar != null) stopGlassesMic()
+            stage("안경 뒤쪽 버튼을 누르고 말해 보세요")
+        }
+        log(if (on) "🌐 통역 모드 켬 (${targetLang()})" else "🌐 통역 모드 끔")
+    }
+
+    /** 통역: 한마디씩 순서대로 번역해서 화면에 크게 보여 주고 읽어 준다 */
+    private fun translateVoice(wav: File) {
+        if (!online()) { stage("📵 인터넷 연결이 없어요"); return }
+        val target = targetLang()
+        stage("🌐 번역 중…")
+        interpQueue.execute {
+            try {
+                val r = Gemini.interpret(key(), model(), wav, target)
+                log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
+                if (r.translation.isBlank()) { stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
+                addHistory("🌐 " + r.heard, r.translation, null)
+                main.post {
+                    qView.text = r.heard; qView.visibility = View.VISIBLE
+                    answerView.text = r.translation
+                    answerView.textSize = 24f
+                    speak(r.translation, if (r.toKorean) Locale.KOREAN else localeOf(target))
+                }
+            } catch (e: Exception) { log("❌ 통역 오류: ${e.message}"); stage("⚠ 번역을 받지 못했어요") }
+        }
+    }
+
     private fun showAnswer(text: String, ms: Long) {
+        main.post { answerView.textSize = 17f }
         asking = false
         log("🤖 답변 (${ms}ms): $text")
         addHistory(lastQuestion, text, askPhoto)
@@ -1003,14 +1115,45 @@ class MainActivity : Activity() {
         } catch (e: Exception) { log("음량 설정 실패: ${e.message}") }
     }
 
-    private fun speak(text: String) {
+    /** 답변 읽기. '소리 키우기'가 켜져 있으면 음성을 파일로 만든 뒤 LoudnessEnhancer로 키워서 재생한다 */
+    private fun speak(text: String, locale: Locale = Locale.KOREAN) {
         if (!ttsReady) { log("TTS 준비 안 됨"); return }
         applyVolume()
-        val params = Bundle().apply {
-            putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
-            putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+        val t = tts ?: return
+        val lr = t.setLanguage(locale)
+        if (lr != null && lr < 0) { log("이 언어 목소리가 폰에 없어요 ($locale) → 한국어 목소리로 읽어요"); t.setLanguage(Locale.KOREAN) }
+        t.setSpeechRate((0.8f + (if (::rateBar.isInitialized) rateBar.progress else 3) * 0.1f))
+        val gain = if (::boostBar.isInitialized) boostBar.progress else 0
+        try { boostPlayer?.release() } catch (_: Exception) {}; boostPlayer = null
+        if (gain <= 0) {
+            val params = Bundle().apply {
+                putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+            }
+            t.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "answer")
+            return
         }
-        tts?.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "answer")
+        t.stop()
+        val f = File(cacheDir, "tts_${System.currentTimeMillis()}.wav")
+        pendingTts = f
+        t.synthesizeToFile(Gemini.forSpeech(text), Bundle(), f, "synth")
+    }
+
+    private var pendingTts: File? = null
+    private fun playBoosted(f: File) {
+        if (f != pendingTts) return
+        try {
+            val gain = boostBar.progress
+            val mp = android.media.MediaPlayer()
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            mp.setDataSource(f.absolutePath); mp.prepare()
+            try { enhancer?.release() } catch (_: Exception) {}
+            enhancer = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(gain * 100); enabled = true }
+            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요"); it.release(); f.delete() }
+            stage("🔊 말하는 중")
+            mp.start(); boostPlayer = mp
+        } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}") }
     }
 
     private fun playLast() {

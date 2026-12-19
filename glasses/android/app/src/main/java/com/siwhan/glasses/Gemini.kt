@@ -42,13 +42,13 @@ object Gemini {
         return Answer(askRaw(key, model, question, wav, jpg, json = false), System.currentTimeMillis() - t0)
     }
 
-    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean): String {
+    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM): String {
         val parts = JSONArray()
         if (wav != null) parts.put(inline("audio/wav", wav.readBytes()))
         if (jpg != null) parts.put(inline("image/jpeg", jpg.readBytes()))
         parts.put(JSONObject().put("text", question ?: "음성 질문에 답해 줘."))
         val body = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
         if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
         val res = post("$BASE/models/$model:generateContent", key, body.toString())
@@ -62,6 +62,24 @@ object Gemini {
         if (sb.isEmpty()) throw RuntimeException("답변이 비어 있어요: " + res.take(300))
         return sb.toString().trim()
     }
+
+    /** 실시간 통역: 한국어면 target 언어로, 다른 언어면 한국어로 */
+    class Interp(val heard: String, val translation: String, val toKorean: Boolean, val ms: Long)
+
+    fun interpret(key: String, model: String, wav: File, target: String): Interp {
+        val t0 = System.currentTimeMillis()
+        val prompt = "너는 동시통역사야. 이 음성을 듣고 JSON 하나로만 답해: " +
+            "{\"heard\": 들은 말을 원래 언어 그대로 적은 것, \"is_korean\": 들은 말이 한국어면 true, " +
+            "\"translation\": 한국어면 $target 로, 한국어가 아니면 자연스러운 한국어로 번역한 문장}. " +
+            "말소리가 없거나 알아들을 수 없으면 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
+        val raw = askRaw(key, model, prompt, wav, null, json = true, system = "너는 정확하고 자연스러운 동시통역사야.")
+        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+        return Interp(j.optString("heard"), j.optString("translation"), j.optBoolean("is_korean"), System.currentTimeMillis() - t0)
+    }
+
+    /** 사진 속 글자 읽고 한국어로 번역 */
+    const val READ_TEXT = "지금 안경으로 보고 있는 장면이야. 사진 속 글자(간판·메뉴·안내문 등)를 읽고 한국어로 번역해서 말해 줘. " +
+        "외국어면 '원문 뜻은 ~예요'처럼 한국어로 자연스럽게, 이미 한국어면 그대로 읽어 줘. 글자가 없거나 너무 작아 안 보이면 '글자가 잘 안 보여요, 조금 더 가까이 가 주세요'라고 말해."
 
     /** 이 키로 쓸 수 있는 Flash 계열 모델 이름 목록 */
     fun listModels(key: String): List<String> {
