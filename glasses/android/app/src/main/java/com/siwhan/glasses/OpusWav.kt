@@ -36,9 +36,12 @@ object OpusWav {
                 for (k in 0 until SR / 50) pcm.add(0)   // 20ms 무음으로 채움
             }
         }
+        // 소리 키우기: 가장 큰 소리가 30000이 되도록 (최대 6배)
+        val rawPeak = pcm.maxOfOrNull { kotlin.math.abs(it.toInt()) } ?: 0
+        val gain = if (rawPeak > 0) minOf(6.0, 30000.0 / rawPeak) else 1.0
         val bytes = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         var peak = 0; var sq = 0.0
-        pcm.forEach { bytes.putShort(it); val a = kotlin.math.abs(it.toInt()); if (a > peak) peak = a; sq += a.toDouble() * a }
+        pcm.forEach { val v = (it * gain).toInt().coerceIn(-32767, 32767); bytes.putShort(v.toShort()); val a = kotlin.math.abs(v); if (a > peak) peak = a; sq += a.toDouble() * a }
         writeWav(out, bytes.array(), SR, 1)
         val rms = if (pcm.isEmpty()) 0 else kotlin.math.sqrt(sq / pcm.size).toInt()
         return Result(out, SR, pcm.size.toDouble() / SR, errors, peak, rms)

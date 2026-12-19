@@ -64,6 +64,10 @@ class MainActivity : Activity() {
     private var lastPhoto: File? = null
     private var lastPhotoAt = 0L
     private var waitingPhotoFor: File? = null
+    private var describeNextPhoto = false          // 다음에 오는 사진을 AI가 설명
+    private var frontPending = false               // 앞쪽 버튼 사진 저장이 끝나면 AI 사진 요청
+    private lateinit var frontDescribe: CheckBox
+    private lateinit var volBar: SeekBar
     private val prefs by lazy { getSharedPreferences("glasses", MODE_PRIVATE) }
 
     private var rearCount = 0
@@ -100,7 +104,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.8 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.9 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -146,7 +150,7 @@ class MainActivity : Activity() {
             return r
         }
         root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
-        root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
+        root.addView(row("📷 찍고 설명" to { photoAndDescribe("앱 버튼") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
         root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "② 초기화" to { sendInit() }))
 
         // ---- Gemini 설정 ----
@@ -170,6 +174,19 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("photo", b).apply() } }
         opt.addView(autoAsk); opt.addView(withPhoto)
         root.addView(opt)
+        val opt2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        frontDescribe = CheckBox(this).apply { text = "앞쪽 버튼 = 사진 설명"; textSize = 13f; isChecked = prefs.getBoolean("front", true)
+            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("front", b).apply() } }
+        opt2.addView(frontDescribe)
+        opt2.addView(TextView(this).apply { text = "  답변 음량"; textSize = 13f })
+        volBar = SeekBar(this).apply { max = 100; progress = prefs.getInt("vol", 100)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt("vol", v).apply() }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) { applyVolume(); speak("음량 확인입니다") }
+            }) }
+        opt2.addView(volBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(opt2)
         answerView = TextView(this).apply {
             text = "AI 답변이 여기에 표시돼요"; textSize = 15f; setTextColor(Color.parseColor("#1D4D2B"))
             setBackgroundColor(Color.parseColor("#E6F4EA")); setPadding(px(8), px(8), px(8), px(8))
@@ -472,6 +489,7 @@ class MainActivity : Activity() {
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
                 extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
+                if (front) main.post { if (frontDescribe.isChecked && key().isNotEmpty()) { frontPending = true; answerView.text = "📷 안경이 사진 저장 중… 이어서 AI용 사진을 찍어요" } }
                 main.post {
                     val v = if (front) frontView else button
                     if (front) { frontCount++; v.text = "🟠 앞쪽 버튼 눌림! (${frontCount}회)" }
@@ -480,7 +498,10 @@ class MainActivity : Activity() {
                     main.postDelayed({ v.setBackgroundColor(Color.parseColor("#E3E0F5")) }, 1500)
                 }
             }
-            0x42 -> extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
+            0x42 -> {
+                extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
+                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("앞쪽 버튼") }, 300) } }
+            }
             0x53 -> extra = " → 값 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
         }
         log("← %02X %s  데이터[%s]%s%s".format(f.cmd, Protocol.name(f.cmd), Protocol.hex(f.data, 24), extra, ck))
@@ -567,12 +588,24 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun runAsk(wav: File, jpg: File?) {
+    /** 사진을 찍어서 AI가 설명하게 한다 (앱 버튼 / 안경 앞쪽 버튼) */
+    private fun photoAndDescribe(from: String) {
+        if (gatt == null || writeChar == null) { log("안경을 먼저 연결해 주세요"); return }
+        if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
+        log("📷 [$from] AI용 사진 요청 → 받으면 설명")
+        describeNextPhoto = true
+        main.post { answerView.text = "📷 찍는 중…" }
+        send(Protocol.AI_PHOTO, "AI 사진 22 31")
+        main.postDelayed({ if (describeNextPhoto) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; answerView.text = "사진을 받지 못했어요" } }, 6000)
+    }
+
+    private fun runAsk(wav: File?, jpg: File?) {
         main.post { answerView.text = "🤖 생각하는 중…" }
-        log("🤖 Gemini에 질문 보냄 (음성 ${wav.name}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
+        log("🤖 Gemini에 질문 보냄 (${wav?.let { "음성 ${it.name}" } ?: "음성 없음"}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
         Thread {
             try {
-                val a = Gemini.ask(key(), model(), null, wav, jpg)
+                val q = if (wav == null) "지금 안경으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘." else null
+                val a = Gemini.ask(key(), model(), q, wav, jpg)
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
                 log("❌ Gemini 오류: ${e.message}"); main.post { answerView.text = "오류: ${e.message}" }
@@ -585,14 +618,33 @@ class MainActivity : Activity() {
         main.post { answerView.text = text; speak(text) }
     }
 
+    /** 답변 음량: 미디어 음량을 설정값(기본 최대)으로 올린다 */
+    private fun applyVolume() {
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+            val mx = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            val v = (mx * volBar.progress / 100.0).toInt().coerceIn(1, mx)
+            if (am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) != v) {
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0)
+                log("🔊 미디어 음량 $v/$mx")
+            }
+        } catch (e: Exception) { log("음량 설정 실패: ${e.message}") }
+    }
+
     private fun speak(text: String) {
         if (!ttsReady) { log("TTS 준비 안 됨"); return }
-        tts?.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "answer")
+        applyVolume()
+        val params = Bundle().apply {
+            putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+            putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+        }
+        tts?.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "answer")
     }
 
     private fun playLast() {
         val f = lastWav ?: run { log("아직 저장된 음성이 없어요. 뒤쪽 버튼을 누르고 말한 뒤 다시 뒤쪽 버튼을 눌러 주세요."); return }
         try {
+            applyVolume()
             player?.release()
             player = android.media.MediaPlayer().apply {
                 setDataSource(f.absolutePath); prepare(); start()
@@ -633,7 +685,11 @@ class MainActivity : Activity() {
                     val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
                     log("📷 저장: ${f.name}")
                     lastPhoto = f; lastPhotoAt = System.currentTimeMillis()
-                    main.post { waitingPhotoFor?.let { w -> waitingPhotoFor = null; runAsk(w, f) } }
+                    main.post {
+                        val w = waitingPhotoFor
+                        if (w != null) { waitingPhotoFor = null; runAsk(w, f) }
+                        else if (describeNextPhoto) { describeNextPhoto = false; runAsk(null, f) }
+                    }
                 } catch (_: Exception) {}
                 val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
                 main.post {
