@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.5 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.6 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         }
         root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
         root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
-        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "화면 지우기" to { clearShown() }))
+        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "② 초기화" to { sendInit() }))
 
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
         root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(160)))
@@ -387,6 +387,14 @@ class MainActivity : Activity() {
 
     private fun sendBattery() = send(Protocol.BATTERY, "배터리 확인 17")
 
+    /** Genimiro 연결 직후와 같은 명령을 같은 순서로 보낸다. 음성이 깨지는 원인이 '초기화 안 함'인지 확인용. */
+    private fun sendInit() {
+        if (gatt == null || writeChar == null) { log("연결 후에 눌러 주세요"); return }
+        log("② Genimiro 초기화 순서 그대로 보내기 시작")
+        Protocol.genimiroInit().forEach { (label, b) -> send(b, label) }
+        enqueue { log("② 초기화 보내기 끝. 이제 뒤쪽 버튼으로 음성을 다시 녹음해 보세요."); done() }
+    }
+
     // ---------------- 받은 데이터 ----------------
     private fun onData(c: BluetoothGattCharacteristic, v: ByteArray) {
         val h = c.instanceId
@@ -401,6 +409,7 @@ class MainActivity : Activity() {
                 if (audioCount == 0) { audioStart = System.currentTimeMillis(); log("🎤 음성 데이터 시작 (Opus)") }
                 audioCount++
                 audioPackets.add(f.data)
+                if (audioCount <= 3) log("   조각#$audioCount (${f.data.size}바이트) ${Protocol.hex(f.data, 16)}")
                 main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 800)
             }
             return
@@ -433,6 +442,10 @@ class MainActivity : Activity() {
         if (audioCount == 0) return
         val ms = System.currentTimeMillis() - audioStart
         log("🎤 음성 데이터 끝: ${audioCount}개 조각 (소리 길이 약 ${"%.1f".format(audioCount * 0.02)}초, 받은 시간 ${"%.1f".format(ms / 1000.0)}초)")
+        val toc = audioPackets.groupingBy { "%02X".format(it.firstOrNull()?.toInt()?.and(0xFF) ?: 0) }.eachCount()
+            .entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key}×${it.value}" }
+        val lens = audioPackets.groupingBy { it.size }.eachCount().entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key}B×${it.value}" }
+        log("   첫 바이트 분포: $toc · 길이: $lens")
         val pk = ArrayList(audioPackets)
         audioCount = 0; audioPackets.clear()
         if (pk.size < 25) return   // 0.5초 미만은 저장하지 않음

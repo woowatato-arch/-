@@ -18,6 +18,23 @@ object Protocol {
     }
 
     val BATTERY = cmd(0x17, 0x00)      // 응답: 17 + 배터리(ASCII 두 글자)
+    /** Genimiro가 연결 직후 보낸 순서 그대로 (2026-12-19 07:23:45~47 기록). 시간 동기화는 현재 시각으로 채운다. */
+    fun genimiroInit(): List<Pair<String, ByteArray>> {
+        val c = java.util.Calendar.getInstance()
+        return listOf(
+            "배터리 17" to cmd(0x17, 0x00),
+            "설정 목록 48" to cmd(0x48, 0x00),
+            "기기 정보 64" to cmd(0x64),
+            "95" to cmd(0x95, 0x00),
+            "55" to cmd(0x55, 0x00),
+            "상태 45" to cmd(0x45, 0x00),
+            "기기 정보 64" to cmd(0x64),
+            "배터리 17" to cmd(0x17, 0x00),
+            "시간 동기화 59" to cmd(0x59, c.get(java.util.Calendar.YEAR) - 2000, c.get(java.util.Calendar.MONTH) + 1,
+                c.get(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), c.get(java.util.Calendar.SECOND)),
+        )
+    }
+
     val AI_PHOTO = cmd(0x22, 0x31)     // Genimiro 기록 07:24:40에서 확인: 사진을 블루투스로 보내 줌
 
     data class Frame(val cmd: Int, val data: ByteArray, val checksumOk: Boolean)
