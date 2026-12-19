@@ -19,6 +19,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
@@ -56,8 +57,8 @@ class MainActivity : Activity() {
     // ---- Gemini ----
     private lateinit var keyEdit: EditText
     private lateinit var modelEdit: EditText
-    private lateinit var autoAsk: CheckBox
-    private lateinit var withPhoto: CheckBox
+    private lateinit var autoAsk: CompoundButton
+    private lateinit var withPhoto: CompoundButton
     private lateinit var answerView: TextView
     private var tts: android.speech.tts.TextToSpeech? = null
     private var ttsReady = false
@@ -67,7 +68,7 @@ class MainActivity : Activity() {
     private var describeNextPhoto = false
     private var photoReq = 0          // 다음에 오는 사진을 AI가 설명
     private var frontPending = false               // 앞쪽 버튼 사진 저장이 끝나면 AI 사진 요청
-    private lateinit var frontDescribe: CheckBox
+    private lateinit var frontDescribe: CompoundButton
     private lateinit var volBar: SeekBar
     private val prefs by lazy { getSharedPreferences("glasses", MODE_PRIVATE) }
 
@@ -90,7 +91,8 @@ class MainActivity : Activity() {
     private var suppressAudio = false
     private var ignored = 0
     private var asking = false
-    private lateinit var autoEnd: CheckBox
+    private var askPhoto: String? = null
+    private lateinit var autoEnd: CompoundButton
 
     // 사진 조립
     private var photoSize = 0
@@ -100,7 +102,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
         tts = android.speech.tts.TextToSpeech(this) { st ->
@@ -110,132 +111,360 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.13 시작 · Android ${Build.VERSION.RELEASE}")
-        log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
+        tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(id: String?) { stage("🔊 말하는 중") }
+            override fun onDone(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
+            @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
+        })
+        log("AI 안경 v0.14 시작 · Android ${Build.VERSION.RELEASE}")
+        log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
+        // 앱을 켜면 자동으로 안경 연결
+        if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
     }
 
-    // ---------------- 화면 ----------------
+    // ---------------- 화면 (v0.14: 홈 / 대화 기록 / 보관함 / 설정 + 개발자 화면) ----------------
+    private val C_PRIMARY = Color.parseColor("#534AB7")
+    private val C_PRIMARY_DARK = Color.parseColor("#26215C")
+    private val C_TINT = Color.parseColor("#EEEDFE")
+    private val C_BG = Color.parseColor("#F6F5FB")
+    private val C_LINE = Color.parseColor("#E4E1F4")
+    private val C_TEXT = Color.parseColor("#1F2430")
+    private val C_SUB = Color.parseColor("#6B6880")
+    private val C_OK = Color.parseColor("#1D9E75")
+    private val C_WARN = Color.parseColor("#D85A30")
+
+    private lateinit var pages: List<View>
+    private lateinit var navItems: List<Pair<ImageView, TextView>>
+    private lateinit var homeTitle: TextView
+    private lateinit var homeSub: TextView
+    private lateinit var homeDot: View
+    private lateinit var stageView: TextView
+    private lateinit var qView: TextView
+    private lateinit var historyList: LinearLayout
+    private var connectedNow = false
+    private var batteryPct: Int? = null
+    private var lastQuestion = ""
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun rounded(color: Int, r: Int = 16, stroke: Int? = null) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(r).toFloat(); if (stroke != null) setStroke(dp(1), stroke)
+    }
+    private fun icon(res: Int, tint: Int, size: Int = 24) = ImageView(this).apply {
+        setImageResource(res); imageTintList = android.content.res.ColorStateList.valueOf(tint)
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+    private fun text(t: String, size: Float, color: Int = C_TEXT, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD); setLineSpacing(0f, 1.15f)
+    }
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = rounded(Color.WHITE, 16, C_LINE); setPadding(dp(16), dp(14), dp(16), dp(14))
+    }
+    private fun lp(top: Int = 12) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+    private fun sectionTitle(t: String) = text(t, 13f, C_SUB, true).apply { setPadding(dp(4), dp(18), 0, dp(6)) }
+
+    /** 큰 버튼: 아이콘 + 이름 (세로) */
+    private fun bigAction(res: Int, label: String, primary: Boolean, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(96)
+        val fg = if (primary) Color.WHITE else C_PRIMARY_DARK
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
+            rounded(if (primary) C_PRIMARY else C_TINT, 18), null)
+        addView(icon(res, fg, 28))
+        addView(text(label, 16f, fg, true).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
+        isClickable = true; setOnClickListener { onClick() }
+    }
+
+    /** 설정 화면의 한 줄 (아이콘 + 글 + 오른쪽 화살표) */
+    private fun listRow(res: Int, title: String, sub: String?, onClick: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56)
+        setPadding(dp(4), dp(8), dp(4), dp(8))
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(C_TINT), null, rounded(Color.WHITE, 12))
+        addView(LinearLayout(this@MainActivity).apply {
+            gravity = Gravity.CENTER; background = rounded(C_TINT, 10); addView(icon(res, C_PRIMARY, 20))
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        col.addView(text(title, 16f)); if (sub != null) col.addView(text(sub, 13f, C_SUB))
+        addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(icon(R.drawable.ic_chevron, C_SUB, 20))
+        isClickable = true; setOnClickListener { onClick() }
+    }
+
+    private fun page(): Pair<ScrollView, LinearLayout> {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        return ScrollView(this).apply { isFillViewport = true; addView(col) } to col
+    }
+
     private fun buildUi() {
-        val dp = resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F4F2FB"))
-            setPadding(px(12), px(12), px(12), px(8))
-        }
-        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleRow.addView(TextView(this).apply {
-            text = "안경 진단기"; textSize = 22f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#2A1F7A"))
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(styled(Button(this), "📖 설명서", false).apply {
+        window.statusBarColor = C_BG
+        if (Build.VERSION.SDK_INT >= 23) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(C_BG) }
+
+        // 상단 바
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(14), dp(12), dp(6)) }
+        top.addView(text("AI 안경", 24f, C_PRIMARY_DARK, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(FrameLayout(this).apply {
+            addView(icon(R.drawable.ic_help, C_SUB, 26).apply { layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER) })
+            isClickable = true; contentDescription = "기능 설명서"
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(C_TINT), null, null)
             setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
-        })
-        titleRow.addView(styled(Button(this), "☁️ 서버", false).apply {
-            setOnClickListener { startActivity(Intent(this@MainActivity, UploadActivity::class.java)) }
-        })
-        root.addView(titleRow)
-        status = TextView(this).apply {
-            text = "상태: 연결 안 됨"; textSize = 15f; setTextColor(Color.parseColor("#333333"))
-            setPadding(0, px(4), 0, px(4))
-        }
-        root.addView(status)
-        button = TextView(this).apply {
-            text = "뒤쪽 버튼: 아직 감지 안 됨"; textSize = 17f; setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
-            setBackgroundColor(Color.parseColor("#E3E0F5")); setTextColor(Color.parseColor("#2A1F7A"))
-        }
-        frontView = TextView(this).apply {
-            text = "앞쪽 버튼: 아직 감지 안 됨"; textSize = 17f; setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
-            setBackgroundColor(Color.parseColor("#E3E0F5")); setTextColor(Color.parseColor("#2A1F7A"))
-        }
-        root.addView(frontView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(top)
 
-        fun row(vararg items: Pair<String, () -> Unit>): LinearLayout {
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
-            items.forEach { (label, action) ->
-                r.addView(styled(Button(this), label, true).apply { setOnClickListener { action() } },
-                    LinearLayout.LayoutParams(0, px(48), 1f).apply { marginEnd = px(5) })
-            }
-            return r
-        }
-        root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
-        root.addView(row("📷 찍고 설명" to { photoAndDescribe("앱 버튼") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
-        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "② 초기화" to { sendInit() }))
+        val frame = FrameLayout(this)
+        root.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // ---- Gemini 설정 ----
-        val dark = Color.parseColor("#1F2430"); val accent = Color.parseColor("#5B4BD6")
-        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(8), 0, 0) }
-        keyEdit = EditText(this).apply {
-            hint = "Gemini API 키 붙여넣기"; textSize = 14f; isSingleLine = true; setTextColor(dark); setHintTextColor(Color.GRAY)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.getString("api_key", "") ?: "")
+        // ===== 홈 =====
+        val (homeScroll, home) = page()
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = rounded(C_TINT, 18); setPadding(dp(16), dp(16), dp(16), dp(16))
+            isClickable = true; setOnClickListener { if (!connectedNow) startScan() else showPage(3) }
         }
-        modelEdit = EditText(this).apply {
-            textSize = 13f; isSingleLine = true; setTextColor(dark); setText(prefs.getString("model", Gemini.DEFAULT_MODEL))
-        }
-        keyRow.addView(keyEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
-        keyRow.addView(modelEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(keyRow)
-        root.addView(row("키·모델 저장" to { saveKey() }, "Gemini 연결 테스트" to { testGemini() }, "🤖 음성으로 질문" to { askLast() }))
+        statusCard.addView(FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C_PRIMARY) }
+            addView(icon(R.drawable.ic_glasses, Color.WHITE, 28).apply { layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER) })
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val sc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        homeTitle = text("안경 연결 중…", 18f, C_PRIMARY_DARK, true); homeSub = text("잠시만 기다려 주세요", 14f, C_PRIMARY)
+        sc.addView(homeTitle); sc.addView(homeSub)
+        statusCard.addView(sc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        homeDot = View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C_SUB) } }
+        statusCard.addView(homeDot, LinearLayout.LayoutParams(dp(14), dp(14)))
+        home.addView(statusCard, lp(4))
 
-        // 설정 카드: 체크 3개(한 줄에 하나씩) + 답변 음량
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(10), px(6), px(10), px(8))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = px(12).toFloat(); setStroke(px(1), Color.parseColor("#DDD8F5")) }
+        // 대화 카드
+        val talk = card()
+        stageView = text("안경 뒤쪽 버튼을 누르고 말해 보세요", 14f, C_PRIMARY, true)
+        talk.addView(stageView)
+        qView = text("", 17f, C_TEXT, true).apply { setPadding(0, dp(8), 0, 0); visibility = View.GONE }
+        talk.addView(qView)
+        photo = ImageView(this).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
+            clipToOutline = true; background = rounded(C_BG, 12) }
+        talk.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)).apply { topMargin = dp(10) })
+        answerView = text("", 17f, C_TEXT).apply { setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.3f) }
+        talk.addView(answerView)
+        val replay = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = rounded(Color.parseColor("#E1F5EE"), 20)
+            setPadding(dp(14), dp(8), dp(16), dp(8)); isClickable = true
+            addView(icon(R.drawable.ic_volume, Color.parseColor("#085041"), 18))
+            addView(text("다시 듣기", 14f, Color.parseColor("#085041"), true).apply { setPadding(dp(6), 0, 0, 0) })
+            setOnClickListener { if (answerView.text.isNotBlank()) speak(answerView.text.toString()) }
         }
-        fun check(label: String, key: String, def: Boolean) = CheckBox(this).apply {
-            text = label; textSize = 15f; setTextColor(dark); isChecked = prefs.getBoolean(key, def)
-            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
-        }
-        autoAsk = check("말 끝나면 자동 질문", "auto", true)
-        autoEnd = check("말 멈추면 자동으로 끝내기 (1.2초 조용하면)", "autoend", true)
-        withPhoto = check("항상 사진 붙이기 (끄면 AI가 판단)", "photo", false)
-        frontDescribe = check("앞쪽 버튼 누르면 사진 설명", "front", true)
-        card.addView(autoAsk); card.addView(autoEnd); card.addView(withPhoto); card.addView(frontDescribe)
+        talk.addView(replay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        home.addView(talk, lp(14))
 
-        val volLabel = TextView(this).apply { textSize = 15f; setTextColor(dark); setTypeface(null, Typeface.BOLD); setPadding(0, px(8), 0, 0) }
-        fun showVol() { volLabel.text = "🔊 답변 음량  ${volBar.progress}%" }
-        val volRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼") }, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginEnd = dp(6) })
+        actions.addView(bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginStart = dp(6) })
+        home.addView(actions, lp(14))
+        val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
+        tips.addView(text("이렇게 써요", 14f, C_SUB, true))
+        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 앞쪽 버튼 → 지금 보이는 장면 설명", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        home.addView(tips, lp(14))
+
+        // ===== 대화 기록 =====
+        val (histScroll, hist) = page()
+        hist.addView(text("대화 기록", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        hist.addView(text("항목을 누르면 답변을 다시 들려줘요", 14f, C_SUB).apply { setPadding(dp(4), dp(2), 0, 0) })
+        historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hist.addView(historyList, lp(8))
+
+        // ===== 보관함 =====
+        val (vaultScroll, vault) = page()
+        vault.addView(text("서버 보관함", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        val vc = card()
+        vc.addView(text("고른 것만 올라가요", 17f, C_TEXT, true))
+        vc.addView(text("이 앱이 받은 사진·녹음, 폰 갤러리의 사진·동영상을 골라 메인서버(woowatato-main › glasses)에 올려요. 자동으로 올라가는 건 없어요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        vc.addView(bigAction(R.drawable.ic_cloud, "사진·동영상 올리기", true) { startActivity(Intent(this, UploadActivity::class.java)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
+        vault.addView(vc, lp(12))
+
+        // ===== 설정 =====
+        val (setScroll, set) = page()
+        set.addView(text("설정", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        set.addView(sectionTitle("소리"))
+        val volCard = card()
+        val volLabel = text("", 16f, C_TEXT, true)
+        fun showVol() { volLabel.text = "답변 음량  ${volBar.progress}%" }
+        volCard.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(icon(R.drawable.ic_volume, C_PRIMARY, 22)); addView(volLabel.apply { setPadding(dp(10), 0, 0, 0) }) })
+        val volRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
         volBar = SeekBar(this).apply { max = 100; progress = prefs.getInt("vol", 100)
-            progressTintList = android.content.res.ColorStateList.valueOf(accent); thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            progressTintList = android.content.res.ColorStateList.valueOf(C_PRIMARY); thumbTintList = android.content.res.ColorStateList.valueOf(C_PRIMARY)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { prefs.edit().putInt("vol", v).apply(); showVol() }
                 override fun onStartTrackingTouch(sb: SeekBar) {}
-                override fun onStopTrackingTouch(sb: SeekBar) { applyVolume(); speak("음량 확인입니다") }
+                override fun onStopTrackingTouch(sb: SeekBar) { applyVolume(); speak("음량 ${volBar.progress}") }
             }) }
-        fun stepBtn(t: String, d: Int) = styled(Button(this), t, false).apply {
-            textSize = 20f; setOnClickListener { volBar.progress = (volBar.progress + d).coerceIn(0, 100); applyVolume(); speak("음량 ${volBar.progress}") }
+        fun stepBtn(t: String, d: Int) = TextView(this).apply {
+            text = t; textSize = 22f; gravity = Gravity.CENTER; setTextColor(C_PRIMARY_DARK); setTypeface(null, Typeface.BOLD)
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33534AB7")), rounded(C_TINT, 14), null)
+            isClickable = true; contentDescription = if (d > 0) "음량 올리기" else "음량 내리기"
+            setOnClickListener { volBar.progress = (volBar.progress + d).coerceIn(0, 100); applyVolume(); speak("음량 ${volBar.progress}") }
         }
-        volRow.addView(stepBtn("−", -10), LinearLayout.LayoutParams(px(48), px(44)))
+        volRow.addView(stepBtn("−", -10), LinearLayout.LayoutParams(dp(56), dp(48)))
         volRow.addView(volBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        volRow.addView(stepBtn("+", 10), LinearLayout.LayoutParams(px(48), px(44)))
-        card.addView(volLabel); card.addView(volRow)
-        card.addView(TextView(this).apply { text = "그래도 작으면 안경 앞쪽 버튼 2번(볼륨+). 이때는 '앞쪽 버튼 누르면 사진 설명'을 잠깐 꺼 두세요."; textSize = 12f; setTextColor(Color.GRAY) })
+        volRow.addView(stepBtn("+", 10), LinearLayout.LayoutParams(dp(56), dp(48)))
+        volCard.addView(volRow)
+        volCard.addView(text("그래도 작으면 안경 앞쪽 버튼을 빠르게 2번 (볼륨+)", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) })
         showVol()
-        root.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) })
-        answerView = TextView(this).apply {
-            text = "AI 답변이 여기에 표시돼요"; textSize = 15f; setTextColor(Color.parseColor("#1D4D2B"))
-            setBackgroundColor(Color.parseColor("#E6F4EA")); setPadding(px(8), px(8), px(8), px(8))
-            setOnClickListener { speak(text.toString()) }
-        }
-        root.addView(answerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
+        set.addView(volCard)
 
-        photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
-        root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(110)))
+        set.addView(sectionTitle("질문하는 방식"))
+        val optCard = card()
+        fun sw(title: String, sub: String, key: String, def: Boolean): CompoundButton {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60) }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(text(title, 16f)); col.addView(text(sub, 13f, C_SUB))
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val s = Switch(this).apply {
+                isChecked = prefs.getBoolean(key, def)
+                thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(C_PRIMARY, Color.parseColor("#BDBACB")))
+                trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.parseColor("#AFA9EC"), Color.parseColor("#E1DFEA")))
+                setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+            }
+            row.addView(s)
+            row.setOnClickListener { s.toggle() }
+            optCard.addView(row)
+            return s
+        }
+        autoEnd = sw("말 멈추면 자동으로 끝내기", "1.2초 조용하면 질문 완료", "autoend", true)
+        autoAsk = sw("말 끝나면 바로 질문", "끄면 '다시 질문'을 눌러야 보내요", "auto", true)
+        frontDescribe = sw("앞쪽 버튼 = 장면 설명", "끄면 사진 저장만 해요", "front", true)
+        withPhoto = sw("모든 질문에 사진 붙이기", "끄면 AI가 필요할 때만 찍어요 (추천)", "photo", false)
+        set.addView(optCard)
 
-        logView = TextView(this).apply {
-            textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#111111"))
-            setTextIsSelectable(true)
+        set.addView(sectionTitle("AI 연결 (Gemini)"))
+        val aiCard = card()
+        keyEdit = EditText(this).apply {
+            hint = "API 키 붙여넣기"; textSize = 16f; isSingleLine = true; setTextColor(C_TEXT); setHintTextColor(C_SUB)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("api_key", "") ?: "")
         }
-        scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.WHITE); setPadding(px(6), px(6), px(6), px(6)); addView(logView)
+        modelEdit = EditText(this).apply { textSize = 15f; isSingleLine = true; setTextColor(C_TEXT); setText(prefs.getString("model", Gemini.DEFAULT_MODEL)) }
+        aiCard.addView(text("API 키", 13f, C_SUB)); aiCard.addView(keyEdit)
+        aiCard.addView(text("모델", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) }); aiCard.addView(modelEdit)
+        val aiBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        aiBtns.addView(pill("저장", false) { saveKey(); toast("저장했어요") }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(6) })
+        aiBtns.addView(pill("연결 테스트", true) { testGemini() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(6) })
+        aiCard.addView(aiBtns)
+        set.addView(aiCard)
+
+        set.addView(sectionTitle("더 보기"))
+        val more = card().apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        more.addView(listRow(R.drawable.ic_glasses, "안경 다시 연결", null) { disconnect(); main.postDelayed({ startScan() }, 600) })
+        more.addView(listRow(R.drawable.ic_help, "기능 설명서", "안경 그림과 사용법") { startActivity(Intent(this, ManualActivity::class.java)) })
+        more.addView(listRow(R.drawable.ic_code, "개발자 화면", "로그 · 신호 확인 · 점검 도구") { showPage(4) })
+        set.addView(more)
+
+        // ===== 개발자 화면 =====
+        val dev = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
+        dev.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text("‹ 설정", 16f, C_PRIMARY, true).apply { setPadding(dp(4), dp(8), dp(12), dp(8)); isClickable = true; setOnClickListener { showPage(3) } })
+            addView(text("개발자 화면", 18f, C_PRIMARY_DARK, true))
+        })
+        status = text("상태: 연결 안 됨", 14f, C_SUB)
+        dev.addView(status)
+        val ind = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        frontView = text("앞쪽 버튼 —", 14f, C_PRIMARY_DARK, true).apply { gravity = Gravity.CENTER; background = rounded(C_TINT, 10); setPadding(0, dp(10), 0, dp(10)) }
+        button = text("뒤쪽 버튼 —", 14f, C_PRIMARY_DARK, true).apply { gravity = Gravity.CENTER; background = rounded(C_TINT, 10); setPadding(0, dp(10), 0, dp(10)) }
+        ind.addView(frontView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
+        ind.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+        dev.addView(ind)
+        fun tools(vararg items: Pair<String, () -> Unit>) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0)
+            items.forEach { (t, a) -> addView(pill(t, false, 13f) { a() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }) }
         }
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(8) })
+        dev.addView(tools("연결" to { startScan() }, "해제" to { disconnect() }, "배터리" to { sendBattery() }, "초기화" to { sendInit() }))
+        dev.addView(tools("▶ 녹음" to { playLast() }, "녹음 공유" to { shareWav() }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
+        logView = TextView(this).apply { textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(C_TEXT); setTextIsSelectable(true) }
+        scroll = ScrollView(this).apply { background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(8), dp(8), dp(8), dp(8)); addView(logView) }
+        dev.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
+
+        pages = listOf(homeScroll, histScroll, vaultScroll, setScroll, dev)
+        pages.forEach { frame.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+
+        // 아래 탭
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE); setPadding(0, dp(6), 0, dp(8)); elevation = dp(8).toFloat()
+        }
+        val items = mutableListOf<Pair<ImageView, TextView>>()
+        listOf(R.drawable.ic_home to "홈", R.drawable.ic_chat to "대화 기록", R.drawable.ic_cloud to "보관함", R.drawable.ic_settings to "설정").forEachIndexed { i, (res, label) ->
+            val iv = icon(res, C_SUB, 24); val tv = text(label, 12f, C_SUB).apply { gravity = Gravity.CENTER }
+            nav.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(56)
+                addView(iv); addView(tv); isClickable = true; contentDescription = label
+                background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(C_TINT), null, null)
+                setOnClickListener { showPage(i) }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            items += iv to tv
+        }
+        navItems = items
+        root.addView(nav)
         setContentView(root)
+        showPage(0)
+        loadHistory()
+    }
+
+    private fun pill(label: String, primary: Boolean, size: Float = 16f, onClick: () -> Unit) = TextView(this).apply {
+        text = label; textSize = size; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+        setTextColor(if (primary) Color.WHITE else C_PRIMARY_DARK); maxLines = 1
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
+            rounded(if (primary) C_PRIMARY else C_TINT, 14), null)
+        isClickable = true; setOnClickListener { onClick() }
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun showPage(i: Int) {
+        pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
+        val navSel = if (i == 4) 3 else i
+        navItems.forEachIndexed { k, (iv, tv) ->
+            val c = if (k == navSel) C_PRIMARY else C_SUB
+            iv.imageTintList = android.content.res.ColorStateList.valueOf(c); tv.setTextColor(c)
+            tv.setTypeface(null, if (k == navSel) Typeface.BOLD else Typeface.NORMAL)
+        }
+        if (i == 1) renderHistory()
+    }
+
+    /** 홈 연결 카드 갱신 */
+    private fun updateHome() = main.post {
+        if (!::homeTitle.isInitialized) return@post
+        homeTitle.text = if (connectedNow) "M89S 연결됨" else "안경 연결 안 됨"
+        homeSub.text = if (connectedNow) "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 자동 연결" else "눌러서 다시 연결"
+        (homeDot.background as android.graphics.drawable.GradientDrawable).setColor(if (connectedNow) C_OK else C_WARN)
+    }
+
+    /** 홈 대화 카드의 단계 표시: 듣는 중 → 생각하는 중 → 말하는 중 */
+    private fun stage(s: String) = main.post { if (::stageView.isInitialized) stageView.text = s }
+    private fun setQuestion(q: String) = main.post {
+        lastQuestion = q
+        qView.text = "\"$q\""; qView.visibility = if (q.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    // ---- 대화 기록 (폰에 최근 100개) ----
+    private val history = ArrayList<org.json.JSONObject>()
+    private fun loadHistory() {
+        try { val a = org.json.JSONArray(prefs.getString("history", "[]")); for (i in 0 until a.length()) history += a.getJSONObject(i) } catch (_: Exception) {}
+    }
+    private fun addHistory(q: String, a: String, img: String?) = main.post {
+        history.add(0, org.json.JSONObject().put("t", System.currentTimeMillis()).put("q", q).put("a", a).put("img", img ?: ""))
+        while (history.size > 100) history.removeAt(history.size - 1)
+        prefs.edit().putString("history", org.json.JSONArray(history).toString()).apply()
+    }
+    private fun renderHistory() {
+        historyList.removeAllViews()
+        if (history.isEmpty()) { historyList.addView(text("아직 대화가 없어요", 15f, C_SUB).apply { setPadding(dp(4), dp(16), 0, 0) }); return }
+        val tf2 = SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA)
+        for (h in history) {
+            val c = card()
+            c.addView(text(tf2.format(Date(h.optLong("t"))), 12f, C_SUB))
+            if (h.optString("q").isNotBlank()) c.addView(text("\"${h.optString("q")}\"", 16f, C_PRIMARY_DARK, true).apply { setPadding(0, dp(4), 0, 0) })
+            val img = h.optString("img")
+            if (img.isNotBlank() && File(img).exists()) c.addView(ImageView(this).apply {
+                setImageBitmap(BitmapFactory.decodeFile(img)); scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = rounded(C_BG, 10)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)).apply { topMargin = dp(8) })
+            c.addView(text(h.optString("a"), 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.3f) })
+            c.isClickable = true; c.setOnClickListener { speak(h.optString("a")) }
+            historyList.addView(c, lp(10))
+        }
     }
 
     /** 버튼 모양: primary = 보라 바탕 흰 글씨, 아니면 연보라 바탕 진한 글씨 */
@@ -338,6 +567,7 @@ class MainActivity : Activity() {
                 scanning = false
                 try { scanner.stopScan(cb) } catch (_: Exception) {}
                 log("15초 동안 안경을 못 찾았어요. 안경 전원과 Genimiro 강제 중지를 확인해 주세요.")
+                connectedNow = false; updateHome()
                 setStatus("안경을 찾지 못함")
             }
         }, 15000)
@@ -361,7 +591,7 @@ class MainActivity : Activity() {
         if (scanning) { scanning = false; try { scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) } } catch (_: Exception) {} ; log("검색 중지") }
         gatt?.let { it.disconnect(); it.close() }
         gatt = null; writeChar = null; queue.clear(); busy = false
-        setStatus("연결 해제함"); log("연결 해제")
+        setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; updateHome()
     }
 
     override fun onDestroy() { disconnect(); tts?.shutdown(); super.onDestroy() }
@@ -384,6 +614,7 @@ class MainActivity : Activity() {
                 main.postDelayed({ g.requestMtu(517) }, 300)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 log("❌ 연결 끊김 (status=$st)")
+                connectedNow = false; updateHome()
                 setStatus("연결 끊김")
                 val dev = g.device
                 g.close(); if (gatt == g) gatt = null
@@ -431,6 +662,8 @@ class MainActivity : Activity() {
             for (c in notifyTargets) enqueue { subscribe(g, c) }
             enqueue {
                 log("✅ 준비 완료. 이제 안경 뒤쪽 버튼을 눌러 보세요.")
+                connectedNow = true; updateHome()
+                main.postDelayed({ sendBattery() }, 300)
                 setStatus("준비 완료 · 버튼을 눌러 보세요")
                 done()
             }
@@ -515,7 +748,10 @@ class MainActivity : Activity() {
         if (f.cmd == 0x46) {          // 음성: 마이크 켜짐(97)~꺼짐(51) 또는 말 끝 감지까지 한 덩어리
             main.post {
                 if (suppressAudio) { ignored++; return@post }
-                if (audioCount == 0) { audioStart = System.currentTimeMillis(); gate = VoiceGate(); log("🎤 음성 데이터 시작 (Opus)") }
+                if (audioCount == 0) {
+                    audioStart = System.currentTimeMillis(); gate = VoiceGate(); log("🎤 음성 데이터 시작 (Opus)")
+                    stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
+                }
                 audioCount++
                 audioPackets.add(f.data)
                 if (audioCount <= 3) log("   조각#$audioCount (${f.data.size}바이트) ${Protocol.hex(f.data, 16)}")
@@ -538,25 +774,25 @@ class MainActivity : Activity() {
         val ck = if (f.checksumOk) "" else " ⚠합계 불일치"
         var extra = ""
         when (f.cmd) {
-            0x17 -> extra = " → 배터리 ${Protocol.ascii(f.data.copyOfRange(0, minOf(2, f.data.size)))}%"
+            0x17 -> { val b = Protocol.ascii(f.data.copyOfRange(0, minOf(2, f.data.size))); extra = " → 배터리 $b%"; batteryPct = b.toIntOrNull() ?: batteryPct; updateHome() }
             0x64 -> extra = " → \"${Protocol.ascii(f.data)}\""
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
                 extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
-                if (front) main.post { if (frontDescribe.isChecked && key().isNotEmpty()) { frontPending = true; answerView.text = "📷 안경이 사진 저장 중… 이어서 AI용 사진을 찍어요" } }
+                if (front) main.post { if (frontDescribe.isChecked && key().isNotEmpty()) { frontPending = true; stage("📷 안경이 사진 저장 중… 이어서 설명할 사진을 찍어요") } }
                 main.post {
                     val v = if (front) frontView else button
                     if (front) { frontCount++; v.text = "🟠 앞쪽 버튼 눌림! (${frontCount}회)" }
                     else { rearCount++; v.text = "🔵 뒤쪽 버튼 눌림! (${rearCount}회)" }
-                    v.setBackgroundColor(Color.parseColor("#C9F2D9"))
-                    main.postDelayed({ v.setBackgroundColor(Color.parseColor("#E3E0F5")) }, 1500)
+                    v.background = rounded(Color.parseColor("#C9F2D9"), 10)
+                    main.postDelayed({ v.background = rounded(C_TINT, 10) }, 1500)
                 }
             }
             0x42 -> {
                 extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
                 main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("앞쪽 버튼") }, 300) } }
             }
-            0x53 -> extra = " → 값 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
+            0x53 -> { val b = f.data.lastOrNull()?.toInt()?.and(0xFF); extra = " → 값 $b"; if (b != null && b in 1..100) { batteryPct = b; updateHome() } }
         }
         log("← %02X %s  데이터[%s]%s%s".format(f.cmd, Protocol.name(f.cmd), Protocol.hex(f.data, 24), extra, ck))
     }
@@ -624,7 +860,7 @@ class MainActivity : Activity() {
 
     private fun askLast() {
         if (asking) { log("⏳ 앞 질문을 처리 중이라 이번 음성은 질문하지 않았어요 (▶로 들어 볼 수 있어요)"); return }
-        if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); answerView.text = "📵 인터넷 연결이 없어요"; speak("인터넷 연결이 없어요"); return }
+        if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요"); return }
         asking = true
         main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
         val w = lastWav ?: run { log("먼저 뒤쪽 버튼으로 질문을 녹음해 주세요"); return }
@@ -639,20 +875,21 @@ class MainActivity : Activity() {
 
     /** STEP 14: 음성만 먼저 보내 사진이 필요한지 AI가 판단 → 필요하면 안경으로 찍어서 다시 질문 */
     private fun decideThenAsk(w: File) {
-        main.post { answerView.text = "🤖 듣는 중…" }
+        stage("🤖 질문을 알아듣는 중…")
         log("🤖 1단계: 사진이 필요한 질문인지 판단 요청")
         Thread {
             try {
                 val d = Gemini.decide(key(), model(), w)
                 log("🤖 들은 질문: \"${d.question}\" · 사진 필요: ${if (d.needPhoto) "예" else "아니오"} (${d.ms}ms)")
+                if (d.question.isNotBlank() && !d.question.contains("JSON")) setQuestion(d.question)
                 if (d.question.isBlank() || d.question.contains("JSON") || d.question.contains("need_photo")) {
-                    log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { answerView.text = "잘 못 들었어요. 다시 말해 주세요"; speak("잘 못 들었어요") }
+                    log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
                     asking = false; return@Thread
                 }
                 if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
                 main.post {
                     if (gatt != null && writeChar != null) {
-                        answerView.text = "📷 보고 있는 걸 찍는 중…"
+                        stage("📷 보고 있는 걸 찍는 중…")
                         waitingPhotoFor = w
                         send(Protocol.AI_PHOTO, "AI 사진 22 31")
                         main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
@@ -672,13 +909,16 @@ class MainActivity : Activity() {
         log("📷 [$from] AI용 사진 요청 → 받으면 설명")
         describeNextPhoto = true
         val id = ++photoReq
-        main.post { answerView.text = "📷 찍는 중…" }
+        askPhoto = null
+        setQuestion("지금 보이는 것 설명해 줘"); main.post { answerView.text = "" }
+        stage("📷 찍는 중…")
         send(Protocol.AI_PHOTO, "AI 사진 22 31")
-        main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; answerView.text = "사진을 받지 못했어요" } }, 6000)
+        main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; stage("사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
     }
 
     private fun runAsk(wav: File?, jpg: File?) {
-        main.post { answerView.text = "🤖 생각하는 중…" }
+        stage("🤖 생각하는 중…")
+        askPhoto = jpg?.absolutePath
         log("🤖 Gemini에 질문 보냄 (${wav?.let { "음성 ${it.name}" } ?: "음성 없음"}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
         Thread {
             try {
@@ -687,7 +927,7 @@ class MainActivity : Activity() {
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
                 asking = false
-                log("❌ Gemini 오류: ${e.message}"); main.post { answerView.text = "오류: ${e.message}" }
+                log("❌ Gemini 오류: ${e.message}"); stage("⚠ 대답을 받지 못했어요 (설정 › 개발자 화면에서 원인 확인)")
             }
         }.start()
     }
@@ -695,6 +935,7 @@ class MainActivity : Activity() {
     private fun showAnswer(text: String, ms: Long) {
         asking = false
         log("🤖 답변 (${ms}ms): $text")
+        addHistory(lastQuestion, text, askPhoto)
         main.post { answerView.text = text; speak(text) }
     }
 
