@@ -116,7 +116,7 @@ class MainActivity : Activity() {
             override fun onDone(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
             @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
         })
-        log("AI 안경 v0.14 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 안경 v0.15 시작 · Android ${Build.VERSION.RELEASE}")
         log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 안경 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -144,6 +144,7 @@ class MainActivity : Activity() {
     private var connectedNow = false
     private var batteryPct: Int? = null
     private var lastQuestion = ""
+    private lateinit var aiResultView: TextView
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun rounded(color: Int, r: Int = 16, stroke: Int? = null) = android.graphics.drawable.GradientDrawable().apply {
@@ -341,9 +342,11 @@ class MainActivity : Activity() {
         aiCard.addView(text("API 키", 13f, C_SUB)); aiCard.addView(keyEdit)
         aiCard.addView(text("모델", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) }); aiCard.addView(modelEdit)
         val aiBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
-        aiBtns.addView(pill("저장", false) { saveKey(); toast("저장했어요") }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(6) })
+        aiBtns.addView(pill("저장", false) { saveKey(); aiResult(1, "💾 저장했어요 · 키 끝자리 …" + key().takeLast(4)) }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(6) })
         aiBtns.addView(pill("연결 테스트", true) { testGemini() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(6) })
         aiCard.addView(aiBtns)
+        aiResultView = text("", 15f, C_TEXT, true).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); visibility = View.GONE }
+        aiCard.addView(aiResultView, lp(10))
         set.addView(aiCard)
 
         set.addView(sectionTitle("더 보기"))
@@ -839,16 +842,37 @@ class MainActivity : Activity() {
     private fun key() = keyEdit.text.toString().trim()
     private fun model() = modelEdit.text.toString().trim().ifEmpty { Gemini.DEFAULT_MODEL }
 
+    /** 연결 테스트 결과는 설정 화면의 AI 카드 바로 아래에 크게 보여 준다 */
+    private fun aiResult(state: Int, msg: String) = main.post {
+        // state: 0 확인 중, 1 성공, 2 실패
+        val (bg, fg) = when (state) { 1 -> Color.parseColor("#E1F5EE") to Color.parseColor("#085041"); 2 -> Color.parseColor("#FAECE7") to Color.parseColor("#712B13"); else -> C_TINT to C_PRIMARY_DARK }
+        aiResultView.text = msg; aiResultView.setTextColor(fg); aiResultView.background = rounded(bg, 12); aiResultView.visibility = View.VISIBLE
+    }
+
     private fun testGemini() {
-        if (key().isEmpty()) { log("API 키를 먼저 넣고 '키·모델 저장'을 눌러 주세요"); return }
+        if (key().isEmpty()) { aiResult(2, "❌ API 키를 먼저 붙여넣어 주세요"); return }
+        if (!online()) { aiResult(2, "❌ 인터넷 연결이 없어요. Wi-Fi나 데이터를 확인해 주세요"); return }
         saveKey(); log("Gemini 연결 테스트 중… (모델 ${model()})")
+        aiResult(0, "⏳ 확인 중… (모델 ${model()})")
         Thread {
             try {
                 val a = Gemini.ask(key(), model(), "연결 테스트야. '연결 성공'이라고 짧게 답해 줘.", null, null)
-                showAnswer(a.text, a.ms)
+                log("✅ Gemini 연결 성공 (${a.ms}ms): ${a.text}")
+                aiResult(1, "✅ 연결 성공 · 응답 ${"%.1f".format(a.ms / 1000.0)}초\n모델 ${model()} 사용 가능")
+                main.post { speak("연결 성공") }
             } catch (e: Exception) {
                 log("❌ Gemini 오류: ${e.message}")
-                try { log("이 키로 쓸 수 있는 Flash 모델: " + Gemini.listModels(key()).joinToString()) } catch (e2: Exception) { log("모델 목록도 실패: ${e2.message}") }
+                val m = e.message ?: ""
+                val why = when {
+                    m.contains("Unable to resolve host") -> "인터넷 연결 문제예요"
+                    m.contains("HTTP 400") && m.contains("API key", true) -> "API 키가 올바르지 않아요"
+                    m.contains("HTTP 403") -> "이 키로는 사용 권한이 없어요"
+                    m.contains("HTTP 404") -> "모델 이름을 찾을 수 없어요"
+                    m.contains("HTTP 429") -> "사용 한도를 넘었어요. 잠시 뒤 다시 해 보세요"
+                    else -> m.take(120)
+                }
+                aiResult(2, "❌ 연결 실패 · $why")
+                try { val ms = Gemini.listModels(key()); log("이 키로 쓸 수 있는 Flash 모델: " + ms.joinToString()); if (m.contains("HTTP 404") && ms.isNotEmpty()) aiResult(2, "❌ 모델 이름을 찾을 수 없어요\n쓸 수 있는 예: " + ms.take(3).joinToString()) } catch (_: Exception) {}
             }
         }.start()
     }
