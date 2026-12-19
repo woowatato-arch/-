@@ -53,6 +53,19 @@ class MainActivity : Activity() {
     private var gatt: BluetoothGatt? = null
     private var scanning = false
     private var writeChar: BluetoothGattCharacteristic? = null
+    // ---- Gemini ----
+    private lateinit var keyEdit: EditText
+    private lateinit var modelEdit: EditText
+    private lateinit var autoAsk: CheckBox
+    private lateinit var withPhoto: CheckBox
+    private lateinit var answerView: TextView
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsReady = false
+    private var lastPhoto: File? = null
+    private var lastPhotoAt = 0L
+    private var waitingPhotoFor: File? = null
+    private val prefs by lazy { getSharedPreferences("glasses", MODE_PRIVATE) }
+
     private var rearCount = 0
     private var frontCount = 0
     private lateinit var frontView: TextView
@@ -80,7 +93,14 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.6 시작 · Android ${Build.VERSION.RELEASE}")
+        tts = android.speech.tts.TextToSpeech(this) { st ->
+            if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                val r = tts?.setLanguage(Locale.KOREAN)
+                ttsReady = r != null && r >= 0
+                log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
+            } else log("TTS 시작 실패")
+        }
+        log("안경 진단기 v0.7 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -129,8 +149,36 @@ class MainActivity : Activity() {
         root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
         root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "② 초기화" to { sendInit() }))
 
+        // ---- Gemini 설정 ----
+        val keyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
+        keyEdit = EditText(this).apply {
+            hint = "Gemini API 키 붙여넣기"; textSize = 13f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(prefs.getString("api_key", "") ?: "")
+        }
+        modelEdit = EditText(this).apply {
+            textSize = 12f; isSingleLine = true; setText(prefs.getString("model", Gemini.DEFAULT_MODEL))
+        }
+        keyRow.addView(keyEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
+        keyRow.addView(modelEdit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(keyRow)
+        root.addView(row("키·모델 저장" to { saveKey() }, "Gemini 연결 테스트" to { testGemini() }, "🤖 음성으로 질문" to { askLast() }))
+        val opt = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        autoAsk = CheckBox(this).apply { text = "말 끝나면 자동 질문"; textSize = 13f; isChecked = prefs.getBoolean("auto", true)
+            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("auto", b).apply() } }
+        withPhoto = CheckBox(this).apply { text = "질문할 때 사진도"; textSize = 13f; isChecked = prefs.getBoolean("photo", false)
+            setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("photo", b).apply() } }
+        opt.addView(autoAsk); opt.addView(withPhoto)
+        root.addView(opt)
+        answerView = TextView(this).apply {
+            text = "AI 답변이 여기에 표시돼요"; textSize = 15f; setTextColor(Color.parseColor("#1D4D2B"))
+            setBackgroundColor(Color.parseColor("#E6F4EA")); setPadding(px(8), px(8), px(8), px(8))
+            setOnClickListener { speak(text.toString()) }
+        }
+        root.addView(answerView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
+
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
-        root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(160)))
+        root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(110)))
 
         logView = TextView(this).apply {
             textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.parseColor("#111111"))
@@ -256,7 +304,7 @@ class MainActivity : Activity() {
         setStatus("연결 해제함"); log("연결 해제")
     }
 
-    override fun onDestroy() { disconnect(); super.onDestroy() }
+    override fun onDestroy() { disconnect(); tts?.shutdown(); super.onDestroy() }
 
     // ---------------- 작업 줄 세우기 ----------------
     private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
@@ -455,9 +503,67 @@ class MainActivity : Activity() {
                 val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
                 val r = OpusWav.decodeToWav(pk, File(dir, name))
                 lastWav = r.file
+                main.post { if (autoAsk.isChecked && r.seconds >= 0.8) askLast() }
                 log("💾 음성 저장: ${r.file.name} (${"%.1f".format(r.seconds)}초, ${r.sampleRate}Hz, 최대 ${r.peak}, 평균 ${r.rms}, 오류 ${r.errors}) → '▶ 마지막 음성'으로 들어 보세요")
             } catch (e: Exception) { log("음성 변환 실패: ${e.javaClass.simpleName} ${e.message}") }
         }.start()
+    }
+
+    // ---------------- Gemini ----------------
+    private fun saveKey() {
+        prefs.edit().putString("api_key", keyEdit.text.toString().trim()).putString("model", modelEdit.text.toString().trim()).apply()
+        val k = keyEdit.text.toString().trim()
+        log("키 저장됨 (" + (if (k.length > 4) "…" + k.takeLast(4) else "비어 있음") + "), 모델 ${modelEdit.text}")
+    }
+    private fun key() = keyEdit.text.toString().trim()
+    private fun model() = modelEdit.text.toString().trim().ifEmpty { Gemini.DEFAULT_MODEL }
+
+    private fun testGemini() {
+        if (key().isEmpty()) { log("API 키를 먼저 넣고 '키·모델 저장'을 눌러 주세요"); return }
+        saveKey(); log("Gemini 연결 테스트 중… (모델 ${model()})")
+        Thread {
+            try {
+                val a = Gemini.ask(key(), model(), "연결 테스트야. '연결 성공'이라고 짧게 답해 줘.", null, null)
+                showAnswer(a.text, a.ms)
+            } catch (e: Exception) {
+                log("❌ Gemini 오류: ${e.message}")
+                try { log("이 키로 쓸 수 있는 Flash 모델: " + Gemini.listModels(key()).joinToString()) } catch (e2: Exception) { log("모델 목록도 실패: ${e2.message}") }
+            }
+        }.start()
+    }
+
+    private fun askLast() {
+        val w = lastWav ?: run { log("먼저 뒤쪽 버튼으로 질문을 녹음해 주세요"); return }
+        if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
+        if (withPhoto.isChecked && gatt != null && writeChar != null) {
+            log("📷 질문용 사진 요청")
+            waitingPhotoFor = w
+            send(Protocol.AI_PHOTO, "AI 사진 22 31")
+            main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
+        } else runAsk(w, null)
+    }
+
+    private fun runAsk(wav: File, jpg: File?) {
+        main.post { answerView.text = "🤖 생각하는 중…" }
+        log("🤖 Gemini에 질문 보냄 (음성 ${wav.name}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
+        Thread {
+            try {
+                val a = Gemini.ask(key(), model(), null, wav, jpg)
+                showAnswer(a.text, a.ms)
+            } catch (e: Exception) {
+                log("❌ Gemini 오류: ${e.message}"); main.post { answerView.text = "오류: ${e.message}" }
+            }
+        }.start()
+    }
+
+    private fun showAnswer(text: String, ms: Long) {
+        log("🤖 답변 (${ms}ms): $text")
+        main.post { answerView.text = text; speak(text) }
+    }
+
+    private fun speak(text: String) {
+        if (!ttsReady) { log("TTS 준비 안 됨"); return }
+        tts?.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "answer")
     }
 
     private fun playLast() {
@@ -502,6 +608,8 @@ class MainActivity : Activity() {
                 try {
                     val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
                     log("📷 저장: ${f.name}")
+                    lastPhoto = f; lastPhotoAt = System.currentTimeMillis()
+                    main.post { waitingPhotoFor?.let { w -> waitingPhotoFor = null; runAsk(w, f) } }
                 } catch (_: Exception) {}
                 val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
                 main.post {
