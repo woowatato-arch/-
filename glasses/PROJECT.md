@@ -81,9 +81,16 @@
 - 진단기 v0.7 Gemini 연동 / v0.8 AI 사진 판단·재시도 / v0.9 음량·사진 설명 / v0.10 기능 설명서
 - 진단기 v0.1 연결·서비스 목록 / v0.2 등록 기기 바로 연결 / v0.3 앞·뒤 버튼, AI 사진 / v0.4 음성 WAV / v0.5 Concentus / v0.6 원본 바이트 로그, Genimiro 순서 초기화 버튼
 
+## 10-1. 서버 (2026-12-19)
+- Supabase 메인서버 `woowatato-main`(mzhratkvmopaeoimprcv) 아래 **glasses** 파티션
+- 표 `glasses.media`(kind, name, path, mime, size, source, taken_at, note) · RLS 본인 것만
+- 저장소 버킷 `glasses` (비공개, 파일당 50MB) · 경로 `{uid}/{yyyy-MM-dd}/{파일}`
+- 사용자 요청: **자동 업로드 없음**, 사용자가 골라서 수동으로 올림 (앱 ☁️ 서버 화면)
+
 ## 11. 다음 목표
 1. STEP 12 Gemini 연동 (사용자 API 키 입력, 후보 모델: `gemini-3.5-flash-lite`, 공식 문서에서 재확인)
 2. 음성 소리 키우기(정규화), 발화 끝 자동 감지(VAD)
 3. 답변 TTS → 안경 스피커, 끝나면 `56 00`
 4. AI가 필요할 때 `22 31`로 자동 촬영
 5. Foreground Service로 백그라운드 실행
+6. 동영상: 앱에서 녹화 시작/끝 명령, 안경 영상 가져오기(앨범 동기화 Wi-Fi 추정) — Genimiro 기록 분석 필요

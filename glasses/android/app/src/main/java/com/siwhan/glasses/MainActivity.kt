@@ -104,7 +104,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.10 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.11 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -125,6 +125,10 @@ class MainActivity : Activity() {
         titleRow.addView(Button(this).apply {
             text = "📖 기능 설명서"; textSize = 14f; isAllCaps = false
             setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
+        })
+        titleRow.addView(Button(this).apply {
+            text = "☁️ 서버"; textSize = 14f; isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, UploadActivity::class.java)) }
         })
         root.addView(titleRow)
         status = TextView(this).apply {
