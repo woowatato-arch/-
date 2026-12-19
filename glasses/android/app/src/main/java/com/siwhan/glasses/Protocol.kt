@@ -17,7 +17,8 @@ object Protocol {
         return byteArrayOf(0xAB.toByte(), 0x55, (len shr 8).toByte(), len.toByte()) + body + sum.toByte()
     }
 
-    val BATTERY = cmd(0x17, 0x00)   // 응답: 17 + 배터리(ASCII 두 글자)
+    val BATTERY = cmd(0x17, 0x00)      // 응답: 17 + 배터리(ASCII 두 글자)
+    val AI_PHOTO = cmd(0x22, 0x31)     // Genimiro 기록 07:24:40에서 확인: 사진을 블루투스로 보내 줌
 
     data class Frame(val cmd: Int, val data: ByteArray, val checksumOk: Boolean)
 
@@ -34,10 +35,12 @@ object Protocol {
     fun name(cmd: Int): String = when (cmd) {
         0x17 -> "배터리 [확인]"
         0x59 -> "시간 동기화 [확인]"
-        0xF8 -> "뒤쪽 버튼 [확인]"
-        0x97 -> "마이크 시작 [추정]"
+        0xF8 -> "버튼 (01=뒤쪽, 00=앞쪽) [추정]"
+        0x97 -> "마이크 켜짐 [추정]"
+        0x51 -> "마이크 꺼짐 [추정]"
+        0x53 -> "주기 신호(배터리%?) [추정]"
         0x46 -> "음성(Opus) [확인]"
-        0x22 -> "AI 사진 촬영 [확인]"
+        0x22 -> "사진 촬영 [확인]"
         0x42 -> "촬영 완료 [추정]"
         0x45 -> "상태 [추정]"
         0x56 -> "AI 대화 종료 [추정]"

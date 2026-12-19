@@ -54,6 +54,8 @@ class MainActivity : Activity() {
     private var scanning = false
     private var writeChar: BluetoothGattCharacteristic? = null
     private var rearCount = 0
+    private var frontCount = 0
+    private lateinit var frontView: TextView
 
     // GATT 작업은 한 번에 하나씩
     private val queue = kotlin.collections.ArrayDeque<() -> Unit>()
@@ -75,7 +77,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.2 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.3 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -102,7 +104,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
             setBackgroundColor(Color.parseColor("#E3E0F5")); setTextColor(Color.parseColor("#2A1F7A"))
         }
-        root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        frontView = TextView(this).apply {
+            text = "앞쪽 버튼: 아직 감지 안 됨"; textSize = 17f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
+            setBackgroundColor(Color.parseColor("#E3E0F5")); setTextColor(Color.parseColor("#2A1F7A"))
+        }
+        root.addView(frontView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
 
         fun row(vararg items: Pair<String, () -> Unit>): LinearLayout {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(6), 0, 0) }
@@ -115,7 +123,7 @@ class MainActivity : Activity() {
             return r
         }
         root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
-        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "화면 지우기" to { clearShown() }))
+        root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
 
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
         root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(160)))
@@ -399,12 +407,19 @@ class MainActivity : Activity() {
         when (f.cmd) {
             0x17 -> extra = " → 배터리 ${Protocol.ascii(f.data.copyOfRange(0, minOf(2, f.data.size)))}%"
             0x64 -> extra = " → \"${Protocol.ascii(f.data)}\""
-            0xF8 -> main.post {
-                rearCount++
-                button.text = "🔵 뒤쪽 버튼 눌림! (${rearCount}회)"
-                button.setBackgroundColor(Color.parseColor("#C9F2D9"))
-                main.postDelayed({ button.setBackgroundColor(Color.parseColor("#E3E0F5")) }, 1500)
+            0xF8 -> {
+                val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
+                extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
+                main.post {
+                    val v = if (front) frontView else button
+                    if (front) { frontCount++; v.text = "🟠 앞쪽 버튼 눌림! (${frontCount}회)" }
+                    else { rearCount++; v.text = "🔵 뒤쪽 버튼 눌림! (${rearCount}회)" }
+                    v.setBackgroundColor(Color.parseColor("#C9F2D9"))
+                    main.postDelayed({ v.setBackgroundColor(Color.parseColor("#E3E0F5")) }, 1500)
+                }
             }
+            0x42 -> extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
+            0x53 -> extra = " → 값 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
         }
         log("← %02X %s  데이터[%s]%s%s".format(f.cmd, Protocol.name(f.cmd), Protocol.hex(f.data, 24), extra, ck))
     }
