@@ -85,7 +85,12 @@ class MainActivity : Activity() {
     private var lastWav: File? = null
     private var player: android.media.MediaPlayer? = null
     private var audioStart = 0L
-    private val audioEnd = Runnable { finishAudio() }
+    private val audioEnd = Runnable { log("🎤 3초 동안 음성 조각이 없어 끝으로 봅니다"); finishAudio() }
+    private var gate: VoiceGate? = null
+    private var suppressAudio = false
+    private var ignored = 0
+    private var asking = false
+    private lateinit var autoEnd: CheckBox
 
     // 사진 조립
     private var photoSize = 0
@@ -105,7 +110,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.12 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.13 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -187,9 +192,10 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
         }
         autoAsk = check("말 끝나면 자동 질문", "auto", true)
+        autoEnd = check("말 멈추면 자동으로 끝내기 (1.2초 조용하면)", "autoend", true)
         withPhoto = check("항상 사진 붙이기 (끄면 AI가 판단)", "photo", false)
         frontDescribe = check("앞쪽 버튼 누르면 사진 설명", "front", true)
-        card.addView(autoAsk); card.addView(withPhoto); card.addView(frontDescribe)
+        card.addView(autoAsk); card.addView(autoEnd); card.addView(withPhoto); card.addView(frontDescribe)
 
         val volLabel = TextView(this).apply { textSize = 15f; setTextColor(dark); setTypeface(null, Typeface.BOLD); setPadding(0, px(8), 0, 0) }
         fun showVol() { volLabel.text = "🔊 답변 음량  ${volBar.progress}%" }
@@ -506,17 +512,28 @@ class MainActivity : Activity() {
         val f = Protocol.parseAc55(v)
         if (f == null) { log("← 0x%04X (%d바이트) %s".format(h, v.size, Protocol.hex(v))); return }
 
-        if (f.cmd == 0x46) {          // 음성은 개수만 센다
+        if (f.cmd == 0x46) {          // 음성: 마이크 켜짐(97)~꺼짐(51) 또는 말 끝 감지까지 한 덩어리
             main.post {
-                if (audioCount == 0) { audioStart = System.currentTimeMillis(); log("🎤 음성 데이터 시작 (Opus)") }
+                if (suppressAudio) { ignored++; return@post }
+                if (audioCount == 0) { audioStart = System.currentTimeMillis(); gate = VoiceGate(); log("🎤 음성 데이터 시작 (Opus)") }
                 audioCount++
                 audioPackets.add(f.data)
                 if (audioCount <= 3) log("   조각#$audioCount (${f.data.size}바이트) ${Protocol.hex(f.data, 16)}")
-                main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 800)
+                main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 3000)
+                if (autoEnd.isChecked) when (gate?.push(f.data)) {
+                    VoiceGate.Result.END_SPOKE -> { log("🗣 말이 끝남 (1.2초 조용함)"); finishAudio(); stopGlassesMic() }
+                    VoiceGate.Result.END_MAX -> { log("⏱ 30초가 넘어 끝냅니다"); finishAudio(); stopGlassesMic() }
+                    VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic() }
+                    else -> {}
+                }
             }
             return
         }
-        main.post { if (audioCount > 0) finishAudio() }
+        // 마이크 켜짐/꺼짐으로 한 덩어리를 구분 (사진 찍을 때 잠깐 끊기는 건 무시)
+        if (f.cmd == 0x97 || f.cmd == 0x51 || (f.cmd == 0xF8 && f.data.firstOrNull()?.toInt() == 1)) main.post {
+            if (suppressAudio) { log("   (56 보낸 뒤 무시한 음성 조각 ${ignored}개)"); suppressAudio = false; ignored = 0 }
+            else if (f.cmd == 0x51 && audioCount > 0) finishAudio()
+        }
 
         val ck = if (f.checksumOk) "" else " ⚠합계 불일치"
         var extra = ""
@@ -544,7 +561,17 @@ class MainActivity : Activity() {
         log("← %02X %s  데이터[%s]%s%s".format(f.cmd, Protocol.name(f.cmd), Protocol.hex(f.data, 24), extra, ck))
     }
 
+    private fun discardAudio() { main.removeCallbacks(audioEnd); audioCount = 0; audioPackets.clear(); gate = null }
+
+    /** 말이 끝나면 안경 AI 대화(마이크)를 끈다: Genimiro가 답변 뒤 보낸 56 00 [추정] */
+    private fun stopGlassesMic() {
+        suppressAudio = true; ignored = 0
+        send(Protocol.cmd(0x56, 0x00), "AI 대화 종료 56 00")
+        main.postDelayed({ if (suppressAudio) { log("   56 보낸 뒤 3초간 들어온 음성 조각 ${ignored}개 (0이면 마이크가 꺼진 것)"); suppressAudio = false; ignored = 0 } }, 3000)
+    }
+
     private fun finishAudio() {
+        main.removeCallbacks(audioEnd); gate = null
         if (audioCount == 0) return
         val ms = System.currentTimeMillis() - audioStart
         log("🎤 음성 데이터 끝: ${audioCount}개 조각 (소리 길이 약 ${"%.1f".format(audioCount * 0.02)}초, 받은 시간 ${"%.1f".format(ms / 1000.0)}초)")
@@ -590,7 +617,16 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun online(): Boolean = try {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (_: Exception) { true }
+
     private fun askLast() {
+        if (asking) { log("⏳ 앞 질문을 처리 중이라 이번 음성은 질문하지 않았어요 (▶로 들어 볼 수 있어요)"); return }
+        if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); answerView.text = "📵 인터넷 연결이 없어요"; speak("인터넷 연결이 없어요"); return }
+        asking = true
+        main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
         val w = lastWav ?: run { log("먼저 뒤쪽 버튼으로 질문을 녹음해 주세요"); return }
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
         if (withPhoto.isChecked && gatt != null && writeChar != null) {
@@ -609,6 +645,10 @@ class MainActivity : Activity() {
             try {
                 val d = Gemini.decide(key(), model(), w)
                 log("🤖 들은 질문: \"${d.question}\" · 사진 필요: ${if (d.needPhoto) "예" else "아니오"} (${d.ms}ms)")
+                if (d.question.isBlank() || d.question.contains("JSON") || d.question.contains("need_photo")) {
+                    log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { answerView.text = "잘 못 들었어요. 다시 말해 주세요"; speak("잘 못 들었어요") }
+                    asking = false; return@Thread
+                }
                 if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
                 main.post {
                     if (gatt != null && writeChar != null) {
@@ -646,12 +686,14 @@ class MainActivity : Activity() {
                 val a = Gemini.ask(key(), model(), q, wav, jpg)
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
+                asking = false
                 log("❌ Gemini 오류: ${e.message}"); main.post { answerView.text = "오류: ${e.message}" }
             }
         }.start()
     }
 
     private fun showAnswer(text: String, ms: Long) {
+        asking = false
         log("🤖 답변 (${ms}ms): $text")
         main.post { answerView.text = text; speak(text) }
     }
