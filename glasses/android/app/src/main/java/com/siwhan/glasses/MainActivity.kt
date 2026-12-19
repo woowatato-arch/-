@@ -135,7 +135,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
         })
-        log("AI 안경 v0.17 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 안경 v0.18 시작 · Android ${Build.VERSION.RELEASE}")
         log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 안경 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -872,7 +872,11 @@ class MainActivity : Activity() {
         val ck = if (f.checksumOk) "" else " ⚠합계 불일치"
         var extra = ""
         when (f.cmd) {
-            0x17 -> { val b = Protocol.ascii(f.data.copyOfRange(0, minOf(2, f.data.size))); extra = " → 배터리 $b%"; batteryPct = b.toIntOrNull() ?: batteryPct; updateHome() }
+            0x17 -> {
+                // 두 바이트가 각 자리 숫자('0'=0x30). 100%는 앞자리가 ':'(0x3A = 10)로 온다 → 10*10+0
+                val b = if (f.data.size >= 2) ((f.data[0].toInt() and 0xFF) - 0x30) * 10 + ((f.data[1].toInt() and 0xFF) - 0x30) else null
+                extra = " → 배터리 ${b ?: "?"}%"; if (b != null && b in 0..100) batteryPct = b; updateHome()
+            }
             0x64 -> extra = " → \"${Protocol.ascii(f.data)}\""
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
@@ -1063,8 +1067,9 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · 뒤쪽 버튼을 누르고 말하세요")
-            speak("통역 모드입니다")
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 안경 뒤쪽 버튼을 한 번 눌러야 듣기 시작해요")
+            speak("통역 모드입니다. 안경 뒤쪽 버튼을 한 번 누르고 말하세요")
+            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 안경 뒤쪽 버튼을 한 번 눌러 주세요 (아직 듣고 있지 않아요)"); speak("안경 뒤쪽 버튼을 한 번 눌러 주세요") } }, 12000)
         } else {
             if (audioCount > 0) finishAudio()
             if (gatt != null && writeChar != null) stopGlassesMic()

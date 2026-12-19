@@ -24,7 +24,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.17 (2026-12-19)"
+        const val VERSION = "v0.18 (2026-12-19)"
 
         val SECTIONS = listOf(
             Section("그림 번호", listOf(
@@ -54,7 +54,7 @@ class ManualActivity : Activity() {
             )),
             Section("실시간 통역", listOf(
                 Item("켜기", "홈 [통역 모드] → 화면이 '통역 중'으로 바뀌어요"),
-                Item("말하기", "뒤쪽 버튼 1번 → 말하기. 한마디 끝날 때마다 바로 번역해요 (마이크는 계속 켜져 있어요)"),
+                Item("말하기", "통역 모드를 켠 뒤 꼭 안경 뒤쪽 버튼을 1번 눌러야 듣기 시작해요 → 말하기. 한마디 끝날 때마다 바로 번역 (마이크는 계속 켜져 있어요)"),
                 Item("방향", "한국어로 말하면 설정한 언어로, 다른 언어가 들리면 한국어로 번역"),
                 Item("상대에게 보여주기", "번역된 글이 홈 화면에 크게 나와요. 폰 화면을 상대에게 보여 주세요"),
                 Item("끝내기", "뒤쪽 버튼 1번 더, 또는 홈 [통역 모드]를 다시 눌러 끄기"),
@@ -95,6 +95,7 @@ class ManualActivity : Activity() {
                 Item("v0.10~0.13", "설명서, 서버 보관함, 말 끝 자동 감지"),
                 Item("v0.14~0.16", "화면 전면 개편, 연결 테스트·연결 상태 표시"),
                 Item("v0.17", "실시간 통역, 보이는 글 번역, 소리 키우기·말하기 속도, 말 끝 기다림 0.9초, 설명서·그림 새로 그림"),
+                Item("v0.18", "배터리 100%가 ':0%'로 보이던 문제 수정, 통역 모드에서 뒤쪽 버튼 안내"),
             )),
         )
     }
