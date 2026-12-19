@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.glasses"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -18,4 +18,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
-dependencies {}
+dependencies {
+    implementation("androidx.core:core:1.13.1")
+}

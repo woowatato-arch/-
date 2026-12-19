@@ -63,6 +63,9 @@ class MainActivity : Activity() {
 
     // 음성 묶음 요약
     private var audioCount = 0
+    private val audioPackets = ArrayList<ByteArray>()
+    private var lastWav: File? = null
+    private var player: android.media.MediaPlayer? = null
     private var audioStart = 0L
     private val audioEnd = Runnable { finishAudio() }
 
@@ -77,7 +80,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.3 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.4 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -123,7 +126,8 @@ class MainActivity : Activity() {
             return r
         }
         root.addView(row("① 연결" to { startScan() }, "연결 해제" to { disconnect() }, "배터리 확인" to { sendBattery() }))
-        root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
+        root.addView(row("📷 AI 사진 받기" to { send(Protocol.AI_PHOTO, "AI 사진 22 31") }, "▶ 마지막 음성" to { playLast() }, "음성 공유" to { shareWav() }))
+        root.addView(row("로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }, "화면 지우기" to { clearShown() }))
 
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
         root.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(160)))
@@ -396,6 +400,7 @@ class MainActivity : Activity() {
             main.post {
                 if (audioCount == 0) { audioStart = System.currentTimeMillis(); log("🎤 음성 데이터 시작 (Opus)") }
                 audioCount++
+                audioPackets.add(f.data)
                 main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 800)
             }
             return
@@ -428,7 +433,41 @@ class MainActivity : Activity() {
         if (audioCount == 0) return
         val ms = System.currentTimeMillis() - audioStart
         log("🎤 음성 데이터 끝: ${audioCount}개 조각 (소리 길이 약 ${"%.1f".format(audioCount * 0.02)}초, 받은 시간 ${"%.1f".format(ms / 1000.0)}초)")
-        audioCount = 0
+        val pk = ArrayList(audioPackets)
+        audioCount = 0; audioPackets.clear()
+        if (pk.size < 25) return   // 0.5초 미만은 저장하지 않음
+        val name = "voice_" + SimpleDateFormat("HHmmss", Locale.KOREA).format(Date(audioStart)) + ".wav"
+        Thread {
+            try {
+                val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
+                val r = OpusWav.decodeToWav(pk, File(dir, name))
+                lastWav = r.file
+                log("💾 음성 저장: ${r.file.name} (${"%.1f".format(r.seconds)}초, ${r.sampleRate}Hz${if (r.errors > 0) ", 끝부분 오류" else ""}) → '▶ 마지막 음성'으로 들어 보세요")
+            } catch (e: Exception) { log("음성 변환 실패: ${e.javaClass.simpleName} ${e.message}") }
+        }.start()
+    }
+
+    private fun playLast() {
+        val f = lastWav ?: run { log("아직 저장된 음성이 없어요. 뒤쪽 버튼을 누르고 말한 뒤 다시 뒤쪽 버튼을 눌러 주세요."); return }
+        try {
+            player?.release()
+            player = android.media.MediaPlayer().apply {
+                setDataSource(f.absolutePath); prepare(); start()
+                setOnCompletionListener { log("▶ 재생 끝") }
+            }
+            log("▶ 재생: ${f.name}")
+        } catch (e: Exception) { log("재생 실패: ${e.message}") }
+    }
+
+    private fun shareWav() {
+        val f = lastWav ?: run { log("아직 저장된 음성이 없어요"); return }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "audio/wav"; putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "음성 공유"))
+        } catch (e: Exception) { log("공유 실패: ${e.message}") }
     }
 
     private fun onPhoto(v: ByteArray) {
