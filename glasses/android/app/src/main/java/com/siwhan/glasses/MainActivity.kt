@@ -100,7 +100,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.7 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.8 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -166,7 +166,7 @@ class MainActivity : Activity() {
         val opt = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         autoAsk = CheckBox(this).apply { text = "말 끝나면 자동 질문"; textSize = 13f; isChecked = prefs.getBoolean("auto", true)
             setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("auto", b).apply() } }
-        withPhoto = CheckBox(this).apply { text = "질문할 때 사진도"; textSize = 13f; isChecked = prefs.getBoolean("photo", false)
+        withPhoto = CheckBox(this).apply { text = "항상 사진 (끄면 AI가 판단)"; textSize = 13f; isChecked = prefs.getBoolean("photo", false)
             setOnCheckedChangeListener { _, b -> prefs.edit().putBoolean("photo", b).apply() } }
         opt.addView(autoAsk); opt.addView(withPhoto)
         root.addView(opt)
@@ -540,7 +540,31 @@ class MainActivity : Activity() {
             waitingPhotoFor = w
             send(Protocol.AI_PHOTO, "AI 사진 22 31")
             main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
-        } else runAsk(w, null)
+        } else decideThenAsk(w)
+    }
+
+    /** STEP 14: 음성만 먼저 보내 사진이 필요한지 AI가 판단 → 필요하면 안경으로 찍어서 다시 질문 */
+    private fun decideThenAsk(w: File) {
+        main.post { answerView.text = "🤖 듣는 중…" }
+        log("🤖 1단계: 사진이 필요한 질문인지 판단 요청")
+        Thread {
+            try {
+                val d = Gemini.decide(key(), model(), w)
+                log("🤖 들은 질문: \"${d.question}\" · 사진 필요: ${if (d.needPhoto) "예" else "아니오"} (${d.ms}ms)")
+                if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
+                main.post {
+                    if (gatt != null && writeChar != null) {
+                        answerView.text = "📷 보고 있는 걸 찍는 중…"
+                        waitingPhotoFor = w
+                        send(Protocol.AI_PHOTO, "AI 사진 22 31")
+                        main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
+                    } else { log("안경이 연결되지 않아 사진 없이 답합니다"); runAsk(w, null) }
+                }
+            } catch (e: Exception) {
+                log("❌ 판단 단계 오류: ${e.message} → 사진 없이 바로 질문")
+                runAsk(w, null)
+            }
+        }.start()
     }
 
     private fun runAsk(wav: File, jpg: File?) {

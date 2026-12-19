@@ -17,11 +17,32 @@ object Gemini {
 
     const val SYSTEM = "너는 스마트 안경에 들어 있는 음성 비서야. 사용자의 음성 질문에 한국어로 답해. " +
             "답은 귀로 듣기 좋게 1~3문장, 마크다운·별표·목록·이모지 없이 말하듯이 써. " +
-            "사진이 함께 오면 그건 사용자가 지금 안경으로 보고 있는 장면이야. 질문과 관련 있을 때만 사진을 참고해."
+            "사진이 함께 오면 그건 사용자가 지금 안경으로 보고 있는 장면이야. 질문과 관련 있을 때만 사진을 참고해. " +
+            "사진이 없으면 사용자 주변이나 눈앞의 모습을 절대 지어내지 마."
+
+    /** 1단계: 사진 없이 음성만 보고, 사진이 필요한 질문인지 AI가 판단한다 (STEP 14) */
+    const val DECIDE = "음성 질문을 듣고 JSON 하나로만 답해: " +
+            "{\"question\": 들은 질문을 한국어로 그대로 적은 것, " +
+            "\"need_photo\": 사용자가 지금 보고 있는 것·눈앞·주변·이거·저거·글자 읽기·색깔처럼 안경 카메라로 봐야 답할 수 있으면 true 아니면 false, " +
+            "\"answer\": need_photo가 false일 때의 음성용 답(1~3문장), true면 빈 문자열}"
+
+    class Decision(val question: String, val needPhoto: Boolean, val answer: String, val ms: Long)
+
+    fun decide(key: String, model: String, wav: File): Decision {
+        val t0 = System.currentTimeMillis()
+        val raw = askRaw(key, model, DECIDE, wav, null, json = true)
+        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optString("answer"), System.currentTimeMillis() - t0)
+    }
 
     class Answer(val text: String, val ms: Long)
 
     fun ask(key: String, model: String, question: String?, wav: File?, jpg: File?): Answer {
+        val t0 = System.currentTimeMillis()
+        return Answer(askRaw(key, model, question, wav, jpg, json = false), System.currentTimeMillis() - t0)
+    }
+
+    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean): String {
         val parts = JSONArray()
         if (wav != null) parts.put(inline("audio/wav", wav.readBytes()))
         if (jpg != null) parts.put(inline("image/jpeg", jpg.readBytes()))
@@ -29,7 +50,7 @@ object Gemini {
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
-        val t0 = System.currentTimeMillis()
+        if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
         val res = post("$BASE/models/$model:generateContent", key, body.toString())
         val json = JSONObject(res)
         val sb = StringBuilder()
@@ -39,7 +60,7 @@ object Gemini {
             if (ps != null) for (i in 0 until ps.length()) sb.append(ps.getJSONObject(i).optString("text"))
         }
         if (sb.isEmpty()) throw RuntimeException("답변이 비어 있어요: " + res.take(300))
-        return Answer(sb.toString().trim(), System.currentTimeMillis() - t0)
+        return sb.toString().trim()
     }
 
     /** 이 키로 쓸 수 있는 Flash 계열 모델 이름 목록 */
@@ -58,7 +79,14 @@ object Gemini {
     private fun inline(mime: String, bytes: ByteArray) = JSONObject().put("inline_data",
         JSONObject().put("mime_type", mime).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)))
 
-    private fun post(url: String, key: String, body: String): String = http(url, key, body)
+    private fun post(url: String, key: String, body: String): String {
+        var last: Exception? = null
+        repeat(3) { n ->
+            try { return http(url, key, body) }
+            catch (e: java.io.IOException) { last = e; Thread.sleep(800L * (n + 1)) }   // 인터넷 순간 끊김: 0.8초, 1.6초 뒤 다시
+        }
+        throw last!!
+    }
     private fun get(url: String, key: String): String = http(url, key, null)
 
     private fun http(url: String, key: String, body: String?): String {
