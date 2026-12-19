@@ -116,7 +116,7 @@ class MainActivity : Activity() {
             override fun onDone(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
             @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
         })
-        log("AI 안경 v0.15 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 안경 v0.16 시작 · Android ${Build.VERSION.RELEASE}")
         log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 안경 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -142,6 +142,11 @@ class MainActivity : Activity() {
     private lateinit var qView: TextView
     private lateinit var historyList: LinearLayout
     private var connectedNow = false
+    private var connectingNow = false
+    private lateinit var glassRowIcon: LinearLayout
+    private lateinit var glassRowImg: ImageView
+    private lateinit var glassRowSub: TextView
+    private lateinit var glassRowTitle: TextView
     private var batteryPct: Int? = null
     private var lastQuestion = ""
     private lateinit var aiResultView: TextView
@@ -351,7 +356,16 @@ class MainActivity : Activity() {
 
         set.addView(sectionTitle("더 보기"))
         val more = card().apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
-        more.addView(listRow(R.drawable.ic_glasses, "안경 다시 연결", null) { disconnect(); main.postDelayed({ startScan() }, 600) })
+        val gRow = listRow(R.drawable.ic_glasses, "안경 연결", "확인 중…") {
+            if (connectingNow) return@listRow
+            connectingNow = true; updateHome()
+            if (connectedNow) { disconnect(); connectingNow = true; updateHome(); main.postDelayed({ startScan() }, 600) } else startScan()
+        }
+        glassRowIcon = gRow.getChildAt(0) as LinearLayout
+        glassRowImg = glassRowIcon.getChildAt(0) as ImageView
+        val gCol = gRow.getChildAt(1) as LinearLayout
+        glassRowTitle = gCol.getChildAt(0) as TextView; glassRowSub = gCol.getChildAt(1) as TextView
+        more.addView(gRow)
         more.addView(listRow(R.drawable.ic_help, "기능 설명서", "안경 그림과 사용법") { startActivity(Intent(this, ManualActivity::class.java)) })
         more.addView(listRow(R.drawable.ic_code, "개발자 화면", "로그 · 신호 확인 · 점검 도구") { showPage(4) })
         set.addView(more)
@@ -432,7 +446,19 @@ class MainActivity : Activity() {
         if (!::homeTitle.isInitialized) return@post
         homeTitle.text = if (connectedNow) "M89S 연결됨" else "안경 연결 안 됨"
         homeSub.text = if (connectedNow) "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 자동 연결" else "눌러서 다시 연결"
-        (homeDot.background as android.graphics.drawable.GradientDrawable).setColor(if (connectedNow) C_OK else C_WARN)
+        if (connectingNow && !connectedNow) { homeTitle.text = "안경 연결 중…"; homeSub.text = "잠시만 기다려 주세요" }
+        (homeDot.background as android.graphics.drawable.GradientDrawable).setColor(if (connectedNow) C_OK else if (connectingNow) C_SUB else C_WARN)
+        if (::glassRowIcon.isInitialized) {
+            val (bg, fg, title, sub) = when {
+                connectedNow -> listOf(Color.parseColor("#E1F5EE"), C_OK, "안경 연결됨", "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 누르면 다시 연결")
+                connectingNow -> listOf(C_TINT, C_SUB, "안경 연결 중…", "잠시만 기다려 주세요")
+                else -> listOf(Color.parseColor("#FAECE7"), C_WARN, "안경 연결 안 됨", "눌러서 연결")
+            }
+            glassRowIcon.background = rounded(bg as Int, 10)
+            glassRowImg.imageTintList = android.content.res.ColorStateList.valueOf(fg as Int)
+            glassRowTitle.text = title as String; glassRowTitle.setTextColor(if (connectedNow) Color.parseColor("#085041") else if (connectingNow) C_TEXT else Color.parseColor("#712B13"))
+            glassRowSub.text = sub as String
+        }
     }
 
     /** 홈 대화 카드의 단계 표시: 듣는 중 → 생각하는 중 → 말하는 중 */
@@ -570,7 +596,7 @@ class MainActivity : Activity() {
                 scanning = false
                 try { scanner.stopScan(cb) } catch (_: Exception) {}
                 log("15초 동안 안경을 못 찾았어요. 안경 전원과 Genimiro 강제 중지를 확인해 주세요.")
-                connectedNow = false; updateHome()
+                connectedNow = false; connectingNow = false; updateHome()
                 setStatus("안경을 찾지 못함")
             }
         }, 15000)
@@ -585,6 +611,7 @@ class MainActivity : Activity() {
     private var triedAuto = false
 
     private fun connect(dev: BluetoothDevice, name: String) {
+        connectingNow = true; updateHome()
         setStatus("$name 연결 중…")
         log("연결 시도: $name")
         gatt = dev.connectGatt(this, false, gattCb, BluetoothDevice.TRANSPORT_LE)
@@ -594,7 +621,7 @@ class MainActivity : Activity() {
         if (scanning) { scanning = false; try { scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) } } catch (_: Exception) {} ; log("검색 중지") }
         gatt?.let { it.disconnect(); it.close() }
         gatt = null; writeChar = null; queue.clear(); busy = false
-        setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; updateHome()
+        setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; connectingNow = false; updateHome()
     }
 
     override fun onDestroy() { disconnect(); tts?.shutdown(); super.onDestroy() }
@@ -617,7 +644,7 @@ class MainActivity : Activity() {
                 main.postDelayed({ g.requestMtu(517) }, 300)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 log("❌ 연결 끊김 (status=$st)")
-                connectedNow = false; updateHome()
+                connectedNow = false; connectingNow = (writeChar == null && !triedAuto); updateHome()
                 setStatus("연결 끊김")
                 val dev = g.device
                 g.close(); if (gatt == g) gatt = null
@@ -665,7 +692,7 @@ class MainActivity : Activity() {
             for (c in notifyTargets) enqueue { subscribe(g, c) }
             enqueue {
                 log("✅ 준비 완료. 이제 안경 뒤쪽 버튼을 눌러 보세요.")
-                connectedNow = true; updateHome()
+                connectedNow = true; connectingNow = false; updateHome()
                 main.postDelayed({ sendBattery() }, 300)
                 setStatus("준비 완료 · 버튼을 눌러 보세요")
                 done()
