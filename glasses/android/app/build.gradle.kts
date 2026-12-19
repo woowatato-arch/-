@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.glasses"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,4 +20,6 @@ android {
 }
 dependencies {
     implementation("androidx.core:core:1.13.1")
+    // libopus를 자바로 옮긴 Opus 디코더 (BSD)
+    implementation("io.github.jaredmdobson:concentus:1.0.2")
 }

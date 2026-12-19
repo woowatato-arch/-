@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#3B2A8C")
         buildUi()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        log("안경 진단기 v0.4 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.5 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
                 val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
                 val r = OpusWav.decodeToWav(pk, File(dir, name))
                 lastWav = r.file
-                log("💾 음성 저장: ${r.file.name} (${"%.1f".format(r.seconds)}초, ${r.sampleRate}Hz${if (r.errors > 0) ", 끝부분 오류" else ""}) → '▶ 마지막 음성'으로 들어 보세요")
+                log("💾 음성 저장: ${r.file.name} (${"%.1f".format(r.seconds)}초, ${r.sampleRate}Hz, 최대 ${r.peak}, 평균 ${r.rms}, 오류 ${r.errors}) → '▶ 마지막 음성'으로 들어 보세요")
             } catch (e: Exception) { log("음성 변환 실패: ${e.javaClass.simpleName} ${e.message}") }
         }.start()
     }
