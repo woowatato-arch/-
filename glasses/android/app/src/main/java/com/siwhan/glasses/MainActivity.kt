@@ -104,7 +104,7 @@ class MainActivity : Activity() {
                 log(if (ttsReady) "음성 읽기(TTS) 준비됨" else "TTS 한국어를 쓸 수 없어요 (설정 → 일반 → 텍스트 음성 변환 확인)")
             } else log("TTS 시작 실패")
         }
-        log("안경 진단기 v0.9 시작 · Android ${Build.VERSION.RELEASE}")
+        log("안경 진단기 v0.10 시작 · Android ${Build.VERSION.RELEASE}")
         log("테스트 전에 Genimiro 앱을 '강제 중지'해 주세요.")
     }
 
@@ -117,10 +117,16 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.parseColor("#F4F2FB"))
             setPadding(px(12), px(12), px(12), px(8))
         }
-        root.addView(TextView(this).apply {
+        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        titleRow.addView(TextView(this).apply {
             text = "안경 진단기"; textSize = 22f; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#2A1F7A"))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        titleRow.addView(Button(this).apply {
+            text = "📖 기능 설명서"; textSize = 14f; isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
         })
+        root.addView(titleRow)
         status = TextView(this).apply {
             text = "상태: 연결 안 됨"; textSize = 15f; setTextColor(Color.parseColor("#333333"))
             setPadding(0, px(4), 0, px(4))
