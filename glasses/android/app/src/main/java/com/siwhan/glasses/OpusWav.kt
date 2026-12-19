@@ -1,6 +1,6 @@
 package com.siwhan.glasses
 
-import org.concentus.OpusDecoder
+import io.github.jaredmdobson.concentus.OpusDecoder
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.ByteBuffer

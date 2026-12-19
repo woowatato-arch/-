@@ -15,6 +15,13 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Opus decoder class check
+        continue-on-error: true
+        run: |
+          curl -fsL https://repo.maven.apache.org/maven2/io/github/jaredmdobson/concentus/1.0.2/concentus-1.0.2.jar -o /tmp/c.jar
+          unzip -l /tmp/c.jar | grep -i "OpusDecoder" || true
+          C=$(unzip -l /tmp/c.jar | grep -o "[^ ]*/OpusDecoder.class" | head -1 | sed 's/.class$//; s#/#.#g')
+          echo "CLASS=$C"; javap -cp /tmp/c.jar "$C" | grep -E "public|decode" | head -20
       - name: Build APK
         working-directory: glasses/android
         run: gradle assembleDebug --no-daemon
