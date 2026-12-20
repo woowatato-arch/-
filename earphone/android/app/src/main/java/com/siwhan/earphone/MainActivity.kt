@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.4.1"
+        const val VERSION = "0.5"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -71,8 +71,8 @@ class MainActivity : Activity() {
         buildUi()
         log.note("AI 이어폰 v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
         log.note("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요. (두 앱이 동시에 연결하면 신호가 섞일 수 있어요)")
-        // 이 이어폰은 BLE 연결을 받지 않아(기록 확인) 앱을 켜면 일반 블루투스 통로로 바로 연결
-        if (askPermission()) checkClassic()
+        // GlassX 기록 분석: 이어폰의 BLE는 등록 주소와 다른 'E12-xxxx' 기기. 고른 적 있으면 그 BLE로 바로 연결
+        if (askPermission()) startup()
         tick()
     }
 
@@ -161,6 +161,14 @@ class MainActivity : Activity() {
             typeface = Typeface.MONOSPACE
         }
         c3.addView(hexEdit)
+        c3.addView(row(button("자주 쓰는 명령", false) {
+            val p = Frame.PRESETS
+            AlertDialog.Builder(this).setTitle("GlassX가 쓰는 명령").setItems(p.map { it.first }.toTypedArray()) { _, i ->
+                hexEdit.setText(Hex.of(p[i].second))
+                // 명령 보낼 곳: 핸들 0x000C(첫 번째 쓰기 특성)가 기본
+                ble.writable.indexOfFirst { it.instanceId == 0x000C }.takeIf { it >= 0 }?.let { charSpin.setSelection(it) }
+            }.show()
+        }))
         c3.addView(row(button("보내기") {
             val data = Hex.parse(hexEdit.text.toString())
             val c = ble.writable.getOrNull(charSpin.selectedItemPosition)
@@ -264,18 +272,23 @@ class MainActivity : Activity() {
         status.text = "주변 BLE 찾는 중… (15초) 이어폰을 귀 가까이 두세요"
         ble.scan(15, { list -> status.text = "찾는 중… ${list.size}개 발견" }) { list ->
             if (list.isEmpty()) { status.text = "광고하는 BLE 기기를 못 찾았어요"; return@scan }
-            fun likely(f: Ble.Found) = (f.name ?: "").let { n -> n.contains("glass", true) || n.contains("luma", true) || (tail.length == 4 && n.contains(tail)) }
+            fun likely(f: Ble.Found) = (f.name ?: "").let { n -> n.startsWith("E12", true) || n.contains("glass", true) || n.contains("luma", true) || (tail.length == 4 && n.contains(tail)) }
             val sorted = list.sortedWith(compareByDescending<Ble.Found> { likely(it) }.thenByDescending { it.rssi })
             status.text = "찾기 끝: ${list.size}개 — 목록에서 이어폰을 골라 주세요"
             AlertDialog.Builder(this).setTitle("주변 BLE 기기 (⭐ 이어폰 같아 보임)")
                 .setItems(sorted.map { f -> "${if (likely(f)) "⭐ " else ""}${f.name ?: "(이름 없음)"}  ${f.rssi}dBm${if (!f.connectable) " · 연결불가" else ""}\n${f.addr}" }.toTypedArray()) { _, i ->
                     val f = sorted[i]
                     log.note("주변 찾기에서 고름: ${f.name} ${f.addr}")
-                    prefs.edit().putString("addr", f.addr).putString("name", f.name ?: f.addr).apply()
+                    prefs.edit().putString("addr", f.addr).putString("name", f.name ?: f.addr).putString("mode", "ble").apply()
                     deviceView.text = "이어폰: ${f.name ?: f.addr} (${f.addr})"
                     ble.connect(f.addr)
                 }.setNegativeButton("닫기", null).show()
         }
+    }
+
+    private fun startup() {
+        if (prefs.getString("mode", "") == "ble") autoConnect()
+        else { status.text = "[주변 찾기]에서 ⭐ E12-… 기기를 골라 주세요 (이어폰의 BLE 이름)"; log.note("처음 한 번: [주변 찾기] → ⭐ E12-… 를 고르세요") }
     }
 
     private fun addressDialog() {
