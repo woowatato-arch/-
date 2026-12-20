@@ -179,7 +179,7 @@ class LogicTest {
     private val swipe = listOf(0x69 to h("0E 0A 0F"), 0x45 to h("00 00 00 00 01 00 00 00 00 00 00"))
 
     @Test fun signatureFromTap() {
-        assertEquals("69:0E|45:000000010000000000", TouchPattern.signature(tap))
+        assertEquals("45:000000010000000000", TouchPattern.signature(tap))
     }
 
     @Test fun noMatchWithoutSaved() {
@@ -190,5 +190,24 @@ class LogicTest {
         val saved = TouchPattern.signature(tap)
         assertTrue(TouchPattern.matches(saved, tap))
         assertFalse(TouchPattern.matches(saved, swipe))
+    }
+
+    // 리뷰 4: 음량 단계(69 값)가 바뀌어도 같은 터치로 인식
+    @Test fun volumeChangeStillMatches() {
+        val saved = TouchPattern.signature(tap)
+        val tapAtOtherVolume = listOf(0x69 to h("0F 0A 0F"), 0x45 to h("00 00 00 01 00 00 00 00 00 00 00"))
+        assertTrue(TouchPattern.matches(saved, tapAtOtherVolume))
+    }
+
+    // 리뷰 5: '0으로 돌아온' 45 알림이 같은 묶음에 들어와도 결과가 같아야 함
+    @Test fun zeroStatusFrameIgnored() {
+        val saved = TouchPattern.signature(tap)
+        assertTrue(TouchPattern.matches(saved, tap + (0x45 to h("00 00 00 00 00 00 00 00 00 00 00"))))
+    }
+
+    // 리뷰 Minor 3: 69 없는 상태 알림(사진·녹음)은 터치가 아님
+    @Test fun statusWithoutTouchIsNotTouch() {
+        assertFalse(TouchPattern.isTouch(listOf(0x45 to h("01 00 00 00 00 00 00 00 00 00 00"))))
+        assertTrue(TouchPattern.isTouch(tap))
     }
 }
