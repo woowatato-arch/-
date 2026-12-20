@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 목에 거는 이어폰 띠 -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M34,46q20,30 40,0"/>
+    <!-- 양쪽 이어폰 -->
+    <path android:fillColor="#FFFFFF" android:pathData="M28,40a7,7 0,1 0,14 0a7,7 0,1 0,-14 0zM66,40a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z"/>
+    <!-- 카메라 렌즈 -->
+    <path android:fillColor="#9EE6FF" android:pathData="M70,40a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z"/>
+</vector>
