@@ -125,4 +125,70 @@ class LogicTest {
         assertEquals("DH-TwI-6A463C", String(f.data, Charsets.US_ASCII))
         assertNull(Frame.parse(h("11 22 33")))
     }
+
+    // ===== 2단계 =====
+    @Test fun earphoneName() {
+        assertTrue(EarphoneId.isEarphone("E12-91CF"))
+        assertTrue(EarphoneId.isEarphone("e12-0001"))
+        assertFalse(EarphoneId.isEarphone("Glasses_3154"))
+        assertFalse(EarphoneId.isEarphone(null))
+    }
+
+    @Test fun modelFromInfo() {
+        assertEquals("T2 / Y302", EarphoneId.model(h("54 32 00 00 59 33 30 32")))
+    }
+
+    private fun photoFrame(vararg body: Int): ByteArray {
+        val b = body.map { it.toByte() }.toByteArray() + byteArrayOf(0)   // 끝 1바이트(합계 자리)
+        return byteArrayOf(0x52, 0x58, (b.size shr 8).toByte(), b.size.toByte()) + b + byteArrayOf(0x58, 0x52)
+    }
+
+    @Test fun assemblesGlassesFraming() {
+        val a = PhotoAssembler()
+        assertNull(a.feed(photoFrame(0x97, 0, 0, 0, 6, 2)))
+        assertNull(a.feed(photoFrame(0x98, 0, 0, 0, 0, 0xFF, 0xD8, 1, 2, 0xFF, 0xD9)))
+        assertArrayEquals(h("FF D8 01 02 FF D9"), a.feed(photoFrame(0x99)))
+    }
+
+    @Test fun ignoresChunkWithoutStart() {
+        val a = PhotoAssembler()
+        assertNull(a.feed(photoFrame(0x98, 0, 0, 0, 0, 1, 2)))
+        assertNull(a.feed(photoFrame(0x99)))
+    }
+
+    @Test fun userShotWhenNoRequest() {
+        val t = ShotTracker { 10_000L }
+        assertTrue(t.onShot22())
+    }
+
+    @Test fun appShotWithin5s() {
+        var now = 10_000L
+        val t = ShotTracker { now }
+        t.appRequested(); now += 1_000
+        assertFalse(t.onShot22())
+    }
+
+    @Test fun userShotAfter5s() {
+        var now = 10_000L
+        val t = ShotTracker { now }
+        t.appRequested(); now += 6_000
+        assertTrue(t.onShot22())
+    }
+
+    private val tap = listOf(0x69 to h("0E 0A 0F"), 0x45 to h("00 00 00 01 00 00 00 00 00 00 00"))
+    private val swipe = listOf(0x69 to h("0E 0A 0F"), 0x45 to h("00 00 00 00 01 00 00 00 00 00 00"))
+
+    @Test fun signatureFromTap() {
+        assertEquals("69:0E|45:000000010000000000", TouchPattern.signature(tap))
+    }
+
+    @Test fun noMatchWithoutSaved() {
+        assertFalse(TouchPattern.matches(null, tap))
+    }
+
+    @Test fun swipeDoesNotMatchTap() {
+        val saved = TouchPattern.signature(tap)
+        assertTrue(TouchPattern.matches(saved, tap))
+        assertFalse(TouchPattern.matches(saved, swipe))
+    }
 }
