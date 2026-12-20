@@ -1,13 +1,265 @@
 package com.siwhan.earphone
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothGattCharacteristic
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
-import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.*
+import androidx.core.content.FileProvider
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 
-/** AI 이어폰 v0.1 — 1단계 진단 앱 */
+/**
+ * AI 이어폰 v0.1 — 1단계 진단 앱
+ *  - 등록된 이어폰에 바로 연결, 서비스·특성 목록 기록
+ *  - 모든 알림 신호를 원본 바이트로 기록, JPEG가 오면 모아서 보여 줌
+ *  - 터치(미디어 버튼) 신호 기록, 직접 명령 보내기, 기록 공유
+ */
+@SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
+    companion object {
+        const val VERSION = "0.1"
+        // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
+        val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
+        val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
+        val ACCENT = Color.parseColor("#2EC4B6"); val WARN = Color.parseColor("#FF9F43")
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("earphone", MODE_PRIVATE) }
+    private lateinit var log: LogBook
+    private lateinit var logFile: File
+    private lateinit var ble: Ble
+    private lateinit var keys: MediaKeys
+
+    private lateinit var status: TextView
+    private lateinit var deviceView: TextView
+    private lateinit var logView: TextView
+    private lateinit var scroll: ScrollView
+    private lateinit var photo: ImageView
+    private lateinit var charSpin: Spinner
+    private lateinit var touchBtn: TextView
+    private var shownCount = -1
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(TextView(this).apply { text = "AI 이어폰 v0.1"; textSize = 22f; setPadding(48, 96, 48, 48) })
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.statusBarColor = BG
+        val day = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.KOREA).format(System.currentTimeMillis())
+        val dir = File(getExternalFilesDir(null), "logs").apply { mkdirs() }
+        logFile = File(dir, "earphone_$day.txt")
+        log = LogBook(logFile)
+        ble = Ble(this, log, ::showPhoto) { s -> main.post { status.text = s; refreshChars() } }
+        keys = MediaKeys(this, log)
+        buildUi()
+        log.note("AI 이어폰 v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
+        log.note("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요. (두 앱이 동시에 연결하면 신호가 섞일 수 있어요)")
+        if (askPermission()) autoConnect()
+        tick()
     }
+
+    // ---------------- 화면 ----------------
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(18).toFloat() }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+    }
+    private fun label(t: String, size: Float = 14f, color: Int = TEXT, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+    private fun button(t: String, filled: Boolean = true, onClick: () -> Unit) = TextView(this).apply {
+        text = t; textSize = 15f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (filled) BG else ACCENT)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            if (filled) setColor(ACCENT) else { setColor(Color.TRANSPARENT); setStroke(dp(1), ACCENT) }
+        }
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }
+    }
+    private fun row(vararg v: android.view.View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        v.forEach { addView(it) }
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG); setPadding(dp(16), dp(20), dp(16), dp(8)) }
+
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            addView(label("AI 이어폰", 26f, TEXT, true))
+            addView(label("진단 모드 · v$VERSION", 13f, SUB))
+        })
+        head.addView(TextView(this).apply {
+            text = "📖 설명서"; textSize = 14f; setTextColor(ACCENT); setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
+        })
+        root.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+
+        // 연결 카드
+        val c1 = card()
+        deviceView = label("이어폰: " + (prefs.getString("name", null) ?: "아직 안 고름"), 15f, TEXT, true)
+        status = label("대기 중", 13f, SUB)
+        c1.addView(deviceView); c1.addView(status)
+        c1.addView(row(
+            button("이어폰 고르기") { pickDevice() },
+            button("다시 연결", false) { autoConnect() },
+            button("끊기", false) { ble.disconnect(); status.text = "연결 해제함" },
+        ))
+        root.addView(c1)
+
+        // 시험 카드
+        val c2 = card()
+        c2.addView(label("버튼·터치 시험", 15f, TEXT, true))
+        c2.addView(label("오른쪽 버튼 1·2·3번, 터치 1·2·3탭과 앞뒤 밀기를 하나씩 해 보세요. 할 때마다 '표시 남기기'를 누르면 기록에서 찾기 쉬워요.", 13f, SUB))
+        touchBtn = button("터치 듣기 켜기", false) { toggleTouch() }
+        c2.addView(row(
+            button("표시 남기기") { markDialog() },
+            touchBtn,
+            button("기록 공유", false) { shareLog() },
+        ))
+        root.addView(c2)
+
+        // 보내기 카드
+        val c3 = card()
+        c3.addView(label("명령 직접 보내기 (분석용)", 15f, TEXT, true))
+        charSpin = Spinner(this)
+        c3.addView(charSpin)
+        val hexEdit = EditText(this).apply {
+            hint = "헥스 예: AB 55 00 02 17 00 17"; setTextColor(TEXT); setHintTextColor(SUB); textSize = 14f
+            typeface = Typeface.MONOSPACE
+        }
+        c3.addView(hexEdit)
+        c3.addView(row(button("보내기") {
+            val data = Hex.parse(hexEdit.text.toString())
+            val c = ble.writable.getOrNull(charSpin.selectedItemPosition)
+            when {
+                data == null -> toast("잘못된 값이에요. 0~9, A~F 두 글자씩 입력해 주세요")
+                c == null -> toast("먼저 이어폰에 연결해 주세요")
+                else -> ble.send(c, data)
+            }
+        }))
+        root.addView(c3)
+
+        photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
+        root.addView(photo, LinearLayout.LayoutParams(-1, dp(180)).apply { bottomMargin = dp(12) })
+
+        root.addView(label("기록 (최근 500줄)", 13f, SUB))
+        logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 11f; setTextColor(TEXT); setTextIsSelectable(true) }
+        scroll = ScrollView(this).apply {
+            addView(logView)
+            background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(420)))
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(root) })
+    }
+
+    private fun refreshChars() {
+        val items = ble.writable.map { "${it.uuid.toString().substring(4, 8).uppercase()} #${it.instanceId} (서비스 ${it.service.uuid.toString().substring(4, 8).uppercase()})" }
+        charSpin.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items.ifEmpty { listOf("연결하면 보낼 곳이 나와요") })
+    }
+
+    private fun tick() {
+        if (log.count != shownCount) {
+            shownCount = log.count
+            logView.text = log.recent().joinToString("\n")
+            scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        }
+        main.postDelayed(::tick, 400)
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    // ---------------- 동작 ----------------
+    private fun pickDevice() {
+        if (!askPermission()) return
+        val list = ble.bonded()
+        if (list.isEmpty()) { toast("등록된 블루투스 기기가 없어요. 휴대폰 설정에서 이어폰을 먼저 연결해 주세요"); return }
+        AlertDialog.Builder(this).setTitle("등록된 기기")
+            .setItems(list.map { "${it.name ?: "이름 없음"}\n${it.address}" }.toTypedArray()) { _, i ->
+                val d = list[i]
+                prefs.edit().putString("addr", d.address).putString("name", d.name ?: d.address).apply()
+                deviceView.text = "이어폰: ${d.name ?: d.address}"
+                ble.connect(d.address)
+            }.show()
+    }
+
+    private fun autoConnect() {
+        val a = prefs.getString("addr", null)
+        if (a == null) { status.text = "'이어폰 고르기'로 등록된 이어폰을 골라 주세요"; return }
+        ble.connect(a)
+    }
+
+    private fun markDialog() {
+        val names = arrayOf("버튼 1번", "버튼 2번", "버튼 3번", "버튼 짧게(멈춤)", "터치 1탭", "터치 2탭", "터치 3탭", "앞으로 밀기", "뒤로 밀기", "Hi Luma 말함", "직접 쓰기…")
+        AlertDialog.Builder(this).setTitle("방금 한 동작").setItems(names) { _, i ->
+            if (i == names.size - 1) {
+                val e = EditText(this)
+                AlertDialog.Builder(this).setTitle("표시 내용").setView(e)
+                    .setPositiveButton("남기기") { _, _ -> log.note("━━━ 표시: ${e.text} ━━━") }.show()
+            } else log.note("━━━ 표시: ${names[i]} ━━━")
+        }.show()
+    }
+
+    private fun toggleTouch() {
+        if (keys.on) { keys.stop(); touchBtn.text = "터치 듣기 켜기" }
+        else { keys.start(); touchBtn.text = "터치 듣기 끄기" }
+    }
+
+    private fun showPhoto(jpg: ByteArray) {
+        val dir = File(getExternalFilesDir(null), "photos").apply { mkdirs() }
+        val f = File(dir, "photo_${System.currentTimeMillis()}.jpg").apply { writeBytes(jpg) }
+        val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
+        if (bmp == null) { log.note("⚠️ 사진을 열 수 없어요 (불완전): ${f.name}"); return }
+        log.note("📷 사진 저장 ${f.name} ${bmp.width}×${bmp.height}")
+        photo.setImageBitmap(bmp); photo.visibility = android.view.View.VISIBLE
+    }
+
+    private fun shareLog() {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", logFile)
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"; putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "AI 이어폰 기록 ${logFile.name}")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, "기록 공유"))
+    }
+
+    private fun askPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        val need = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (need.isEmpty()) return true
+        requestPermissions(need.toTypedArray(), 1)
+        return false
+    }
+
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
+        if (r.isNotEmpty() && r.all { it == PackageManager.PERMISSION_GRANTED }) autoConnect()
+        else status.text = "블루투스 권한이 필요해요"
+    }
+
+    override fun onDestroy() { keys.stop(); ble.disconnect(); super.onDestroy() }
 }

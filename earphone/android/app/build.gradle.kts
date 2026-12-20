@@ -22,3 +22,6 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     testImplementation("junit:junit:4.13.2")
 }
+tasks.withType<Test> {
+    testLogging { events("passed", "failed"); showStandardStreams = false }
+}
