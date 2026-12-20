@@ -108,4 +108,21 @@ class LogicTest {
         q.onDone("a", true)
         assertTrue(q.failed.isEmpty())
     }
+
+    // GlassX 블루투스 기록(2026-12-20 21:02~21:09)에서 실제로 보낸 바이트와 같아야 함
+    @Test fun frameMatchesGlassXLog() {
+        assertArrayEquals(h("AB 55 00 03 17 00 17"), Frame.cmd(0x17, 0x00))
+        assertArrayEquals(h("AB 55 00 02 64 64"), Frame.cmd(0x64))
+        assertArrayEquals(h("AB 55 00 03 22 30 52"), Frame.cmd(0x22, 0x30))
+        assertArrayEquals(h("AB 55 00 03 39 30 69"), Frame.cmd(0x39, 0x30))
+        assertArrayEquals(h("AB 55 00 08 59 1A 0C 14 15 02 14 BE"), Frame.cmd(0x59, 0x1A, 0x0C, 0x14, 0x15, 0x02, 0x14))
+    }
+
+    @Test fun parseNotifyFromEarphone() {
+        val f = Frame.parse(h("AC 55 00 0F 25 44 48 2D 54 77 49 2D 36 41 34 36 33 43 76"))!!
+        assertEquals(0x25, f.cmd)
+        assertTrue(f.checksumOk)
+        assertEquals("DH-TwI-6A463C", String(f.data, Charsets.US_ASCII))
+        assertNull(Frame.parse(h("11 22 33")))
+    }
 }
