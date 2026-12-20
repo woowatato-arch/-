@@ -25,7 +25,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * AI 이어폰 v0.1 — 1단계 진단 앱
+ * AI 이어폰 v0.2 — 1단계 진단 앱 (v0.2: 주변 BLE 찾기, 자동 연결 대기)
  *  - 등록된 이어폰에 바로 연결, 서비스·특성 목록 기록
  *  - 모든 알림 신호를 원본 바이트로 기록, JPEG가 오면 모아서 보여 줌
  *  - 터치(미디어 버튼) 신호 기록, 직접 명령 보내기, 기록 공유
@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.1"
+        const val VERSION = "0.2"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -124,8 +124,11 @@ class MainActivity : Activity() {
         c1.addView(deviceView); c1.addView(status)
         c1.addView(row(
             button("이어폰 고르기") { pickDevice() },
+            button("주변 찾기") { scanNearby() },
+        ))
+        c1.addView(row(
             button("다시 연결", false) { autoConnect() },
-            button("끊기", false) { ble.disconnect(); status.text = "연결 해제함" },
+            button("끊기", false) { ble.stopScan(); ble.disconnect(); status.text = "연결 해제함" },
         ))
         root.addView(c1)
 
@@ -217,6 +220,30 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    /** 주변 BLE 기기를 15초 찾고, 고르면 그 주소로 연결 */
+    private fun scanNearby() {
+        if (!askPermission()) return
+        if (ble.scanning) { toast("찾는 중이에요"); return }
+        ble.disconnect()
+        val myName = prefs.getString("name", "") ?: ""
+        val tail = myName.takeLast(4)
+        status.text = "주변 BLE 찾는 중… (15초) 이어폰을 귀 가까이 두세요"
+        ble.scan(15, { list -> status.text = "찾는 중… ${list.size}개 발견" }) { list ->
+            if (list.isEmpty()) { status.text = "광고하는 BLE 기기를 못 찾았어요"; return@scan }
+            fun likely(f: Ble.Found) = (f.name ?: "").let { n -> n.contains("glass", true) || n.contains("luma", true) || (tail.length == 4 && n.contains(tail)) }
+            val sorted = list.sortedWith(compareByDescending<Ble.Found> { likely(it) }.thenByDescending { it.rssi })
+            status.text = "찾기 끝: ${list.size}개 — 목록에서 이어폰을 골라 주세요"
+            AlertDialog.Builder(this).setTitle("주변 BLE 기기 (⭐ 이어폰 같아 보임)")
+                .setItems(sorted.map { f -> "${if (likely(f)) "⭐ " else ""}${f.name ?: "(이름 없음)"}  ${f.rssi}dBm${if (!f.connectable) " · 연결불가" else ""}\n${f.addr}" }.toTypedArray()) { _, i ->
+                    val f = sorted[i]
+                    log.note("주변 찾기에서 고름: ${f.name} ${f.addr}")
+                    prefs.edit().putString("addr", f.addr).putString("name", f.name ?: f.addr).apply()
+                    deviceView.text = "이어폰: ${f.name ?: f.addr} (${f.addr})"
+                    ble.connect(f.addr)
+                }.setNegativeButton("닫기", null).show()
+        }
+    }
+
     private fun addressDialog() {
         val e = EditText(this).apply { hint = "예: 12:34:56:78:9A:BC"; typeface = Typeface.MONOSPACE }
         AlertDialog.Builder(this).setTitle("BLE 주소 입력").setView(e).setPositiveButton("연결") { _, _ ->
@@ -282,5 +309,5 @@ class MainActivity : Activity() {
         else status.text = "블루투스 권한이 필요해요"
     }
 
-    override fun onDestroy() { keys.stop(); ble.disconnect(); super.onDestroy() }
+    override fun onDestroy() { keys.stop(); ble.stopScan(); ble.disconnect(); super.onDestroy() }
 }

@@ -43,12 +43,63 @@ class Ble(
 
     fun bonded(): List<BluetoothDevice> = adapter?.bondedDevices?.toList()?.sortedBy { it.name ?: "" } ?: emptyList()
 
-    fun connect(addr: String) {
+    /** 바로 연결이 실패하면 한 번은 '자동 연결'(이어폰이 광고할 때 붙기)로 기다린다 */
+    private var triedAuto = false
+    private var lastAddr: String? = null
+
+    fun connect(addr: String, auto: Boolean = false) {
         disconnect()
-        val dev = adapter?.getRemoteDevice(addr) ?: return
-        log.note("연결 시도: ${dev.name} ($addr) 종류=${typeName(dev.type)}")
-        onState("연결 중…")
-        gatt = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
+        if (adapter?.isEnabled != true) { log.note("⚠️ 블루투스가 꺼져 있어요"); onState("블루투스 꺼짐"); return }
+        val dev = adapter!!.getRemoteDevice(addr) ?: return
+        if (!auto) triedAuto = false
+        lastAddr = addr
+        log.note("연결 시도${if (auto) "(자동 연결 대기)" else ""}: ${dev.name} ($addr) 종류=${typeName(dev.type)}")
+        onState(if (auto) "자동 연결 대기 중… (이어폰을 껐다 켜 보세요)" else "연결 중…")
+        gatt = dev.connectGatt(ctx, auto, cb, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    // ---------------- 주변 BLE 찾기 ----------------
+    class Found(val addr: String, var name: String?, var rssi: Int, var connectable: Boolean, var detail: String)
+    private var scanCb: android.bluetooth.le.ScanCallback? = null
+    val scanning get() = scanCb != null
+
+    /** 주변에서 광고하는 BLE 기기를 모두 기록한다. 이어폰의 진짜 BLE 주소를 찾기 위함 */
+    fun scan(seconds: Int, onUpdate: (List<Found>) -> Unit, onEnd: (List<Found>) -> Unit) {
+        val sc = adapter?.bluetoothLeScanner
+        if (sc == null || adapter?.isEnabled != true) { log.note("⚠️ 블루투스가 꺼져 있어 찾을 수 없어요"); onEnd(emptyList()); return }
+        stopScan()
+        val found = LinkedHashMap<String, Found>()
+        log.note("🔍 주변 BLE 찾기 시작 (${seconds}초)")
+        val cb = object : android.bluetooth.le.ScanCallback() {
+            override fun onScanResult(type: Int, r: android.bluetooth.le.ScanResult) {
+                val a = r.device.address
+                val rec = r.scanRecord
+                val name = rec?.deviceName ?: r.device.name
+                val uuids = rec?.serviceUuids?.joinToString { it.uuid.toString().substring(4, 8).uppercase() } ?: ""
+                val mfr = rec?.manufacturerSpecificData?.let { m -> (0 until m.size()).joinToString { "${"%04X".format(m.keyAt(it))}:${Hex.of(m.valueAt(it), 24)}" } } ?: ""
+                val conn = if (android.os.Build.VERSION.SDK_INT >= 26) r.isConnectable else true
+                val detail = listOf(if (uuids.isNotEmpty()) "서비스[$uuids]" else "", if (mfr.isNotEmpty()) "제조사[$mfr]" else "").filter { it.isNotEmpty() }.joinToString(" ")
+                main.post {
+                    val f = found[a]
+                    if (f == null) {
+                        found[a] = Found(a, name, r.rssi, conn, detail)
+                        log.note("   발견 ${name ?: "(이름 없음)"} $a ${r.rssi}dBm ${if (conn) "연결가능" else "연결불가"} $detail")
+                        onUpdate(found.values.toList())
+                    } else { f.rssi = r.rssi; if (f.name == null && name != null) f.name = name }
+                }
+            }
+            override fun onScanFailed(errorCode: Int) { log.note("⚠️ 찾기 실패 코드 $errorCode"); main.post { stopScan(); onEnd(found.values.toList()) } }
+        }
+        scanCb = cb
+        sc.startScan(null, android.bluetooth.le.ScanSettings.Builder().setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+        main.postDelayed({
+            if (scanCb === cb) { stopScan(); log.note("🔍 찾기 끝: ${found.size}개"); onEnd(found.values.toList()) }
+        }, seconds * 1000L)
+    }
+
+    fun stopScan() {
+        scanCb?.let { try { adapter?.bluetoothLeScanner?.stopScan(it) } catch (_: Exception) {} }
+        scanCb = null
     }
 
     fun disconnect() {
@@ -154,9 +205,16 @@ class Ble(
                 log.note("❌ 연결 끊김 (status=$st)")
                 if (st == 133 || st == 147 || st == 62 || st == 8)
                     log.note("   ↳ 이 주소로 BLE 응답이 없어요. 이어폰 전원·거리를 확인하고, 그래도 안 되면 BLE 주소가 따로 있을 수 있어요 (기록 공유해 주세요)")
+                val wasReady = ready
                 g.close(); gatt = null
                 main.post { cleanup("연결 끊김") }
                 onState("연결 끊김")
+                val a = lastAddr
+                if (!wasReady && !triedAuto && a != null) {
+                    triedAuto = true
+                    log.note("   ↳ '자동 연결' 방식으로 한 번 더 기다립니다 (이어폰 전원을 껐다 켜면 빨리 붙어요)")
+                    main.postDelayed({ connect(a, auto = true) }, 500)
+                }
             }
         }
 
