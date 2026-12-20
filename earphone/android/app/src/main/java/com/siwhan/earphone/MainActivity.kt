@@ -67,7 +67,15 @@ class MainActivity : Activity() {
     private var waitingPhotoFor: File? = null
     private var describeNextPhoto = false
     private var photoReq = 0          // 다음에 오는 사진을 AI가 설명
-    private var frontPending = false               // 앞쪽 버튼 사진 저장이 끝나면 AI 사진 요청
+    private var frontPending = false               // 버튼 1번 사진 저장이 끝나면 AI 사진 요청
+    private val shots = ShotTracker()                  // 앱이 22 31로 찍은 것과 사용자가 버튼으로 찍은 것 구분
+    private val photoAsm = PhotoAssembler()
+    private val sco by lazy { ScoRecorder(this) }
+    private var modelName = ""                          // 64 응답 (예: T2 / Y302)
+    private var touchRegistering = false
+    private val touchFrames = ArrayList<Pair<Int, ByteArray>>()
+    private val touchEval = Runnable { evalTouch() }
+    private lateinit var touchInfo: TextView
     private var interp = false                       // 실시간 통역 모드
     private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
     private lateinit var interpBtn: LinearLayout
@@ -131,9 +139,9 @@ class MainActivity : Activity() {
             override fun onStart(id: String?) { if (id != "synth") stage("🔊 말하는 중") }
             override fun onDone(id: String?) {
                 if (id == "synth") { val f = pendingTts; if (f != null) main.post { playBoosted(f) } }
-                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "이어폰 뒤쪽 버튼을 누르고 말해 보세요")
+                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else ""Hi Luma" 하고 말해 보세요")
             }
-            @Deprecated("old") override fun onError(id: String?) { stage("이어폰 뒤쪽 버튼을 누르고 말해 보세요") }
+            @Deprecated("old") override fun onError(id: String?) { stage(""Hi Luma" 하고 말해 보세요") }
         })
         log("AI 이어폰 v0.18 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
@@ -257,7 +265,7 @@ class MainActivity : Activity() {
 
         // 대화 카드
         val talk = card()
-        stageView = text("이어폰 뒤쪽 버튼을 누르고 말해 보세요", 14f, C_PRIMARY, true)
+        stageView = text(""Hi Luma" 하고 말해 보세요", 14f, C_PRIMARY, true)
         talk.addView(stageView)
         qView = text("", 17f, C_TEXT, true).apply { setPadding(0, dp(8), 0, 0); visibility = View.GONE }
         talk.addView(qView)
@@ -287,7 +295,7 @@ class MainActivity : Activity() {
         home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
         val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
-        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 앞쪽 버튼 → 설정한 동작 (장면 설명 / 글자 번역)\n• 전화가 오면 이어폰 터치 영역 1번 = 받기, 2번 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 설정에서 터치를 등록하면 그 터치로도 AI를 불러요\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
 
         // ===== 대화 기록 =====
@@ -347,7 +355,7 @@ class MainActivity : Activity() {
         }
         boostBar = slider("소리 키우기", 15, "boost", 10, { if (it == 0) "끔" else "+${it}dB" }) { speak("소리 크기 확인입니다") }
         rateBar = slider("말하기 속도", 7, "rate", 3, { "%.1f배".format(0.8 + it * 0.1) }) { speak("말하기 속도 확인입니다") }
-        volCard.addView(text("그래도 작으면 이어폰 앞쪽 버튼을 빠르게 2번 (볼륨+), 폰 블루투스 설정의 '미디어 볼륨 동기화' 켜기", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) })
+        volCard.addView(text("그래도 작으면 이어폰 터치 영역을 앞으로 밀기 (볼륨+), 폰 블루투스 설정의 '미디어 볼륨 동기화' 켜기", 13f, C_SUB).apply { setPadding(0, dp(8), 0, 0) })
         showVol()
         set.addView(volCard)
 
@@ -393,8 +401,15 @@ class MainActivity : Activity() {
             }
             paint()
         }
-        choice(optCard, "앞쪽 버튼 동작", "앞쪽 버튼을 누르면 사진을 찍은 뒤", listOf("장면 설명", "글자 번역", "사진 저장만"), "front_mode", if (prefs.getBoolean("front", true)) 0 else 2)
+        choice(optCard, "버튼 1번(사진) 동작", "버튼 1번으로 사진을 찍은 뒤", listOf("장면 설명", "글자 번역", "사진 저장만"), "front_mode", if (prefs.getBoolean("front", true)) 0 else 2)
         choice(optCard, "말 끝 기다림", "짧을수록 빨리 대답해요", listOf("0.6초", "0.9초", "1.2초"), "end_ms", 1)
+        sw("터치로 AI 부르기", "등록한 터치를 하면 통화 마이크로 듣고 대답해요", "touch_ai", false).also { it.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("touch_ai", on).apply()
+            if (on && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        } }
+        touchInfo = text(touchText(), 13f, C_SUB).apply { setPadding(0, dp(4), 0, 0) }
+        optCard.addView(touchInfo)
+        optCard.addView(pill("터치 등록", false, 14f) { registerTouch() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(6) })
         optCard.addView(View(this), LinearLayout.LayoutParams(1, dp(10)))
         set.addView(optCard)
 
@@ -513,7 +528,7 @@ class MainActivity : Activity() {
     /** 홈 연결 카드 갱신 */
     private fun updateHome() = main.post {
         if (!::homeTitle.isInitialized) return@post
-        homeTitle.text = if (connectedNow) "M89S 연결됨" else "이어폰 연결 안 됨"
+        homeTitle.text = if (connectedNow) "이어폰 연결됨" + (if (modelName.isNotEmpty()) " ($modelName)" else "") else "이어폰 연결 안 됨"
         homeSub.text = if (connectedNow) "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 자동 연결" else "눌러서 다시 연결"
         if (connectingNow && !connectedNow) { homeTitle.text = "이어폰 연결 중…"; homeSub.text = "잠시만 기다려 주세요" }
         (homeDot.background as android.graphics.drawable.GradientDrawable).setColor(if (connectedNow) C_OK else if (connectingNow) C_SUB else C_WARN)
@@ -627,25 +642,22 @@ class MainActivity : Activity() {
         if (!a.isEnabled) { log("블루투스가 꺼져 있어요. 켠 뒤 다시 눌러 주세요."); return }
         if (gatt != null) { log("이미 연결(시도) 중이에요"); return }
         triedAuto = false
-        // 이어폰은 이미 폰에 '등록된 기기'라서 검색 없이 바로 연결해 본다
-        val bonded = a.bondedDevices.filter { (it.name ?: "").contains("M89", true) }
-        log("등록된 기기 중 이어폰: " + (bonded.joinToString { "${it.name} (…${it.address.takeLast(5)}, 종류 ${typeName(it.type)})" }.ifEmpty { "없음" }))
-        if (bonded.isNotEmpty()) {
-            val d = bonded.first()
-            log("검색 없이 등록된 이어폰으로 바로 연결합니다")
-            connect(d, d.name ?: "이어폰")
+        // 한 번 찾은 이어폰 BLE 주소(E12-…)가 있으면 검색 없이 바로 연결
+        prefs.getString("addr", null)?.let { addr ->
+            log("저장된 이어폰 주소로 바로 연결: …${addr.takeLast(5)}")
+            connect(a.getRemoteDevice(addr), prefs.getString("dev_name", "이어폰") ?: "이어폰")
             return
         }
         val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
         if (scanning) return
         scanning = true
         setStatus("이어폰 찾는 중… (최대 15초)")
-        log("BLE 검색 시작: 이름에 'M89'가 들어간 기기")
+        log("BLE 검색 시작: 이름이 'E12-'로 시작하는 기기 (이어폰의 BLE 이름)")
         val seen = HashSet<String>(); val others = HashSet<String>()
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, r: ScanResult) {
                 val name = r.scanRecord?.deviceName ?: r.device.name ?: return
-                if (!name.contains("M89", true)) {
+                if (!EarphoneId.isEarphone(name)) {
                     if (others.size < 15 && others.add(name)) log("  (주변 기기: $name)")
                     return
                 }
@@ -653,6 +665,7 @@ class MainActivity : Activity() {
                 if (scanning) {
                     scanning = false
                     try { scanner.stopScan(this) } catch (_: Exception) {}
+                    prefs.edit().putString("addr", r.device.address).putString("dev_name", name).apply()
                     connect(r.device, name)
                 }
             }
@@ -760,9 +773,9 @@ class MainActivity : Activity() {
             log("명령 보낼 곳: " + (writeChar?.let { "핸들 0x%04X %s".format(it.instanceId, it.uuid) } ?: "못 찾음"))
             for (c in notifyTargets) enqueue { subscribe(g, c) }
             enqueue {
-                log("✅ 준비 완료. 이제 이어폰 뒤쪽 버튼을 눌러 보세요.")
+                log("✅ 준비 완료. 이제 "Hi Luma" 하고 말해 보세요.")
                 connectedNow = true; connectingNow = false; updateHome()
-                main.postDelayed({ sendBattery() }, 300)
+                main.postDelayed({ sendInit() }, 300)   // GlassX가 연결 직후 보내는 순서 (배터리·기기 정보·시간 맞추기)
                 setStatus("준비 완료 · 버튼을 눌러 보세요")
                 done()
             }
@@ -830,9 +843,9 @@ class MainActivity : Activity() {
     /** GlassX 연결 직후와 같은 명령을 같은 순서로 보낸다. 음성이 깨지는 원인이 '초기화 안 함'인지 확인용. */
     private fun sendInit() {
         if (gatt == null || writeChar == null) { log("연결 후에 눌러 주세요"); return }
-        log("② GlassX 초기화 순서 그대로 보내기 시작")
+        log("GlassX 초기화 순서 그대로 보내기 시작")
         Protocol.genimiroInit().forEach { (label, b) -> send(b, label) }
-        enqueue { log("② 초기화 보내기 끝. 이제 뒤쪽 버튼으로 음성을 다시 녹음해 보세요."); done() }
+        enqueue { log("초기화 보내기 끝. 이제 \"Hi Luma\" 하고 말해 보세요."); done() }
     }
 
     // ---------------- 받은 데이터 ----------------
@@ -878,7 +891,17 @@ class MainActivity : Activity() {
                 val b = if (f.data.size >= 2) ((f.data[0].toInt() and 0xFF) - 0x30) * 10 + ((f.data[1].toInt() and 0xFF) - 0x30) else null
                 extra = " → 배터리 ${b ?: "?"}%"; if (b != null && b in 0..100) batteryPct = b; updateHome()
             }
-            0x64 -> extra = " → \"${Protocol.ascii(f.data)}\""
+            0x64 -> { modelName = EarphoneId.model(f.data); extra = " → $modelName"; updateHome() }
+            0x22 -> if (f.data.firstOrNull()?.toInt() == 1) {
+                val user = shots.onShot22()
+                extra = if (user) " → 버튼 1번 사진" else " → 앱이 요청한 AI 사진"
+                if (user) main.post {
+                    frontCount++; frontView.text = "🟠 버튼 1번 사진! (${frontCount}회)"
+                    if (frontMode() != 2 && key().isNotEmpty() && !interp) { frontPending = true; stage("📷 이어폰이 사진 저장 중… 이어서 " + (if (frontMode() == 1) "번역할" else "설명할") + " 사진을 찍어요") }
+                }
+            }
+            0x97 -> main.post { rearCount++; button.text = "🔵 Hi Luma! (${rearCount}회)" }
+            0x69, 0x45 -> main.post { onTouchFrame(f.cmd, f.data) }
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
                 extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
@@ -893,7 +916,7 @@ class MainActivity : Activity() {
             }
             0x42 -> {
                 extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
-                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("앞쪽 버튼", frontMode()) }, 300) } }
+                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("버튼 1번", frontMode()) }, 300) } }
             }
             0x53 -> { val b = f.data.lastOrNull()?.toInt()?.and(0xFF); extra = " → 값 $b"; if (b != null && b in 1..100) { batteryPct = b; updateHome() } }
         }
@@ -987,12 +1010,12 @@ class MainActivity : Activity() {
         if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요"); return }
         asking = true
         main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
-        val w = lastWav ?: run { log("먼저 뒤쪽 버튼으로 질문을 녹음해 주세요"); return }
+        val w = lastWav ?: run { log("먼저 "Hi Luma"로 질문해 주세요"); return }
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
         if (withPhoto.isChecked && gatt != null && writeChar != null) {
             log("📷 질문용 사진 요청")
             waitingPhotoFor = w
-            send(Protocol.AI_PHOTO, "AI 사진 22 31")
+            requestAiPhoto()
             main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
         } else decideThenAsk(w)
     }
@@ -1015,7 +1038,7 @@ class MainActivity : Activity() {
                     if (gatt != null && writeChar != null) {
                         stage("📷 보고 있는 걸 찍는 중…")
                         waitingPhotoFor = w
-                        send(Protocol.AI_PHOTO, "AI 사진 22 31")
+                        requestAiPhoto()
                         main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
                     } else { log("이어폰이 연결되지 않아 사진 없이 답합니다"); runAsk(w, null) }
                 }
@@ -1026,7 +1049,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    /** 사진을 찍어서 AI가 설명하게 한다 (앱 버튼 / 이어폰 앞쪽 버튼) */
+    /** 사진을 찍어서 AI가 설명하게 한다 (앱 버튼 / 이어폰 버튼 1번) */
     private fun photoAndDescribe(from: String, mode: Int) {
         if (gatt == null || writeChar == null) { log("이어폰을 먼저 연결해 주세요"); return }
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
@@ -1037,7 +1060,7 @@ class MainActivity : Activity() {
         photoMode = mode
         setQuestion(if (mode == 1) "보이는 글 번역해 줘" else "지금 보이는 것 설명해 줘"); main.post { answerView.text = "" }
         stage("📷 찍는 중…")
-        send(Protocol.AI_PHOTO, "AI 사진 22 31")
+        requestAiPhoto()
         main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; stage("사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
     }
 
@@ -1068,13 +1091,13 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 이어폰 뒤쪽 버튼을 한 번 눌러야 듣기 시작해요")
-            speak("통역 모드입니다. 이어폰 뒤쪽 버튼을 한 번 누르고 말하세요")
-            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 이어폰 뒤쪽 버튼을 한 번 눌러 주세요 (아직 듣고 있지 않아요)"); speak("이어폰 뒤쪽 버튼을 한 번 눌러 주세요") } }, 12000)
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 "Hi Luma" 하고 말해야 듣기 시작해요")
+            speak("통역 모드입니다. 하이 루마 하고 말하세요")
+            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 "Hi Luma" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak(""Hi Luma" 하고 말해 주세요") } }, 12000)
         } else {
             if (audioCount > 0) finishAudio()
             if (gatt != null && writeChar != null) stopGlassesMic()
-            stage("이어폰 뒤쪽 버튼을 누르고 말해 보세요")
+            stage(""Hi Luma" 하고 말해 보세요")
         }
         log(if (on) "🌐 통역 모드 켬 (${targetLang()})" else "🌐 통역 모드 끔")
     }
@@ -1156,14 +1179,14 @@ class MainActivity : Activity() {
             mp.setDataSource(f.absolutePath); mp.prepare()
             try { enhancer?.release() } catch (_: Exception) {}
             enhancer = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(gain * 100); enabled = true }
-            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "이어폰 뒤쪽 버튼을 누르고 말해 보세요"); it.release(); f.delete() }
+            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else ""Hi Luma" 하고 말해 보세요"); it.release(); f.delete() }
             stage("🔊 말하는 중")
             mp.start(); boostPlayer = mp
         } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}") }
     }
 
     private fun playLast() {
-        val f = lastWav ?: run { log("아직 저장된 음성이 없어요. 뒤쪽 버튼을 누르고 말한 뒤 다시 뒤쪽 버튼을 눌러 주세요."); return }
+        val f = lastWav ?: run { log("아직 저장된 음성이 없어요. "Hi Luma" 하고 말해 주세요."); return }
         try {
             applyVolume()
             player?.release()
@@ -1187,38 +1210,74 @@ class MainActivity : Activity() {
     }
 
     private fun onPhoto(v: ByteArray) {
-        val len = ((v[2].toInt() and 0xFF) shl 8) or (v[3].toInt() and 0xFF)
-        if (4 + len > v.size || len < 2) { log("← 사진 조각 형식 이상 ${Protocol.hex(v, 16)}"); return }
-        val body = v.copyOfRange(4, 4 + len)
-        when (body[0].toInt() and 0xFF) {
-            0x97 -> {
-                photoSize = ((body[1].toInt() and 0xFF) shl 24) or ((body[2].toInt() and 0xFF) shl 16) or
-                        ((body[3].toInt() and 0xFF) shl 8) or (body[4].toInt() and 0xFF)
-                photoBuf = ByteArrayOutputStream(); photoChunks = 0
-                log("📷 사진 전송 시작: ${photoSize}바이트")
+        val jpg = photoAsm.feed(v) ?: return
+        log("📷 사진 전송 끝: 조각 ${photoAsm.chunks}개, ${jpg.size}바이트")
+        try {
+            val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
+            log("📷 저장: ${f.name}")
+            lastPhoto = f; lastPhotoAt = System.currentTimeMillis()
+            main.post {
+                val w = waitingPhotoFor
+                if (w != null) { waitingPhotoFor = null; runAsk(w, f) }
+                else if (describeNextPhoto) { describeNextPhoto = false; runAsk(null, f) }
             }
-            0x98 -> { photoBuf.write(body, 5, body.size - 6); photoChunks++ }
-            0x99 -> {
-                val all = photoBuf.toByteArray()
-                val jpg = if (photoSize in 1..all.size) all.copyOf(photoSize) else all
-                log("📷 사진 전송 끝: 조각 ${photoChunks}개, ${jpg.size}바이트, 시작표시 ${Protocol.hex(jpg.copyOf(minOf(3, jpg.size)))}")
-                try {
-                    val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
-                    log("📷 저장: ${f.name}")
-                    lastPhoto = f; lastPhotoAt = System.currentTimeMillis()
-                    main.post {
-                        val w = waitingPhotoFor
-                        if (w != null) { waitingPhotoFor = null; runAsk(w, f) }
-                        else if (describeNextPhoto) { describeNextPhoto = false; runAsk(null, f) }
-                    }
-                } catch (_: Exception) {}
-                val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
-                main.post {
-                    if (bmp != null) { photo.setImageBitmap(bmp); photo.visibility = android.view.View.VISIBLE; log("📷 사진 표시 (${bmp.width}×${bmp.height})") }
-                    else log("📷 사진을 열 수 없어요")
-                }
+        } catch (_: Exception) {}
+        val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
+        main.post {
+            if (bmp != null) { photo.setImageBitmap(bmp); photo.visibility = android.view.View.VISIBLE; log("📷 사진 표시 (${bmp.width}×${bmp.height})") }
+            else log("📷 사진을 열 수 없어요")
+        }
+    }
+
+    /** AI용 사진(22 31) 요청 — 이어서 오는 22 01을 '사용자 버튼'으로 착각하지 않게 표시 */
+    private fun requestAiPhoto() { shots.appRequested(); send(Protocol.AI_PHOTO, "AI 사진 22 31") }
+
+    // ---------------- 터치로 AI 부르기 ----------------
+    private fun touchText() = if (prefs.getString("touch_sig", null).isNullOrEmpty()) "등록된 터치: 없음 — [터치 등록]을 누르고 쓰고 싶은 터치를 한 번 하세요"
+        else "등록된 터치: 있음 (다시 누르면 바꿔요)"
+
+    private fun registerTouch() {
+        if (!connectedNow) { toast("이어폰 연결 후에 등록해 주세요"); return }
+        touchRegistering = true; touchFrames.clear()
+        touchInfo.text = "👉 지금 이어폰에서 AI를 부를 때 쓸 터치를 한 번 해 주세요 (10초)"
+        main.postDelayed({ if (touchRegistering) { touchRegistering = false; touchInfo.text = "터치 신호가 오지 않았어요. 다시 해 주세요"; } }, 10_000)
+    }
+
+    /** 69·45 신호를 300ms 동안 모았다가 한 번의 터치로 본다 */
+    private fun onTouchFrame(cmd: Int, data: ByteArray) {
+        touchFrames += cmd to data
+        main.removeCallbacks(touchEval); main.postDelayed(touchEval, 300)
+    }
+
+    private fun evalTouch() {
+        val frames = ArrayList(touchFrames); touchFrames.clear()
+        if (frames.none { it.first == 0x69 } && frames.all { it.second.all { b -> b.toInt() == 0 } }) return   // 상태 0으로 돌아온 알림만 온 경우
+        val sig = TouchPattern.signature(frames)
+        if (touchRegistering) {
+            touchRegistering = false
+            prefs.edit().putString("touch_sig", sig).apply()
+            touchInfo.text = touchText(); log("👆 터치 등록: $sig"); speak("터치를 등록했어요")
+            return
+        }
+        log("👆 터치 신호: $sig")
+        if (prefs.getBoolean("touch_ai", false) && TouchPattern.matches(prefs.getString("touch_sig", null), frames)) startTouchAsk()
+    }
+
+    private fun startTouchAsk() {
+        if (sco.running || asking || interp) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); return }
+        if (key().isEmpty()) { stage("⚠ 설정 › AI 연결에서 Gemini 키를 먼저 넣어 주세요"); return }
+        setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
+        log("👆 등록한 터치 → 통화 마이크로 듣기")
+        val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
+        val out = File(dir, "touch_" + SimpleDateFormat("HHmmss", Locale.KOREA).format(Date()) + ".wav")
+        sco.record(out, endMs(), { st -> stage(st) }) { f, err ->
+            main.post {
+                if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err"); return@post }
+                log("💾 터치 질문 녹음: ${f.name}")
+                lastWav = f
+                if (autoAsk.isChecked) askLast()
             }
-            else -> log("← 사진 채널 새 명령 ${Protocol.hex(body, 16)}")
         }
     }
 }
