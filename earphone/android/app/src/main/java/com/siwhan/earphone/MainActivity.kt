@@ -163,7 +163,7 @@ class MainActivity : Activity() {
         root.addView(c3)
 
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
-        root.addView(photo, LinearLayout.LayoutParams(-1, dp(180)).apply { bottomMargin = dp(12) })
+        root.addView(photo, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(12) })
 
         root.addView(label("기록 (최근 500줄)", 13f, SUB))
         logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 11f; setTextColor(TEXT); setTextIsSelectable(true) }
@@ -172,21 +172,30 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
-        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(420)))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(root) })
+        // 위쪽 카드는 접어서 볼 수 있게 하고, 기록 창이 남은 높이를 모두 쓴다 (스크롤 겹침 방지)
+        setContentView(root)
     }
 
+    private var charKeys: List<String> = listOf("-")
     private fun refreshChars() {
+        val keysNow = ble.writable.map { "${it.service.uuid}/${it.uuid}/${it.instanceId}" }
+        if (keysNow == charKeys) return   // 목록이 그대로면 고른 것을 유지
+        val picked = charKeys.getOrNull(charSpin.selectedItemPosition)
+        charKeys = keysNow
         val items = ble.writable.map { "${it.uuid.toString().substring(4, 8).uppercase()} #${it.instanceId} (서비스 ${it.service.uuid.toString().substring(4, 8).uppercase()})" }
         charSpin.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items.ifEmpty { listOf("연결하면 보낼 곳이 나와요") })
+        val i = keysNow.indexOf(picked)
+        if (i >= 0) charSpin.setSelection(i)
     }
 
     private fun tick() {
         if (log.count != shownCount) {
             shownCount = log.count
+            val atBottom = scroll.getChildAt(0)?.let { it.bottom - (scroll.height + scroll.scrollY) < dp(40) } ?: true
             logView.text = log.recent().joinToString("\n")
-            scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+            if (atBottom) scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
         }
         main.postDelayed(::tick, 400)
     }
@@ -197,14 +206,26 @@ class MainActivity : Activity() {
     private fun pickDevice() {
         if (!askPermission()) return
         val list = ble.bonded()
-        if (list.isEmpty()) { toast("등록된 블루투스 기기가 없어요. 휴대폰 설정에서 이어폰을 먼저 연결해 주세요"); return }
-        AlertDialog.Builder(this).setTitle("등록된 기기")
-            .setItems(list.map { "${it.name ?: "이름 없음"}\n${it.address}" }.toTypedArray()) { _, i ->
+        val names = list.map { "${it.name ?: "이름 없음"}\n${it.address}" } + "✏️ 주소 직접 입력 (BLE 주소가 다를 때)"
+        AlertDialog.Builder(this).setTitle(if (list.isEmpty()) "등록된 기기가 없어요" else "등록된 기기")
+            .setItems(names.toTypedArray()) { _, i ->
+                if (i == list.size) { addressDialog(); return@setItems }
                 val d = list[i]
                 prefs.edit().putString("addr", d.address).putString("name", d.name ?: d.address).apply()
                 deviceView.text = "이어폰: ${d.name ?: d.address}"
                 ble.connect(d.address)
             }.show()
+    }
+
+    private fun addressDialog() {
+        val e = EditText(this).apply { hint = "예: 12:34:56:78:9A:BC"; typeface = Typeface.MONOSPACE }
+        AlertDialog.Builder(this).setTitle("BLE 주소 입력").setView(e).setPositiveButton("연결") { _, _ ->
+            val a = e.text.toString().trim().uppercase()
+            if (!Regex("([0-9A-F]{2}:){5}[0-9A-F]{2}").matches(a)) { toast("주소 형식이 달라요 (예: 12:34:56:78:9A:BC)"); return@setPositiveButton }
+            prefs.edit().putString("addr", a).putString("name", a).apply()
+            deviceView.text = "이어폰: $a"
+            ble.connect(a)
+        }.show()
     }
 
     private fun autoConnect() {
@@ -231,9 +252,9 @@ class MainActivity : Activity() {
 
     private fun showPhoto(jpg: ByteArray) {
         val dir = File(getExternalFilesDir(null), "photos").apply { mkdirs() }
-        val f = File(dir, "photo_${System.currentTimeMillis()}.jpg").apply { writeBytes(jpg) }
         val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
-        if (bmp == null) { log.note("⚠️ 사진을 열 수 없어요 (불완전): ${f.name}"); return }
+        val f = File(dir, (if (bmp == null) "photo_incomplete_" else "photo_") + "${System.currentTimeMillis()}.jpg").apply { writeBytes(jpg) }
+        if (bmp == null) { log.note("⚠️ 사진을 열 수 없어요 (불완전, 분석용으로만 저장): ${f.name}"); return }
         log.note("📷 사진 저장 ${f.name} ${bmp.width}×${bmp.height}")
         photo.setImageBitmap(bmp); photo.visibility = android.view.View.VISIBLE
     }

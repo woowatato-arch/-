@@ -8,19 +8,24 @@ import java.util.Locale
 class LogBook(private val file: File) {
     private val tf = SimpleDateFormat("HH:mm:ss.SSS", Locale.KOREA)
     private val shown = ArrayDeque<String>()
-    var count = 0
+    @Volatile var count = 0
         private set
 
-    @Synchronized private fun put(line: String) {
-        val l = "${tf.format(System.currentTimeMillis())} $line"
-        file.appendText(l + "\n")
+    /** fileLine: 파일에 남길 전체 줄, screenLine: 화면용 (없으면 같음) */
+    @Synchronized private fun put(fileLine: String, screenLine: String = fileLine) {
+        val t = tf.format(System.currentTimeMillis())
+        file.appendText("$t $fileLine\n")
+        val l = "$t $screenLine"
         shown.addLast(l)
         while (shown.size > 500) shown.removeFirst()
         count++
     }
 
-    fun add(src: String, uuid: String, b: ByteArray) =
-        put("[$src] ${uuid.takeLast(4).ifEmpty { uuid }} | ${Hex.of(b)} | ${FrameGuess.describe(b)}")
+    fun add(src: String, uuid: String, b: ByteArray) {
+        val head = "[$src] $uuid (${b.size}B)"
+        val guess = FrameGuess.describe(b)
+        put("$head | ${Hex.of(b, Int.MAX_VALUE)} | $guess", "$head | ${Hex.of(b)} | $guess")
+    }
 
     fun note(text: String) = put(text)
 

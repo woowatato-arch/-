@@ -8,6 +8,13 @@ class JpegCatcher(private val maxBytes: Int = 2 * 1024 * 1024) {
     private var prev = -1
     var broken = 0
         private set
+    val open get() = buf != null
+
+    /** 끊김·시간 초과: 열린 사진을 망가진 것으로 버린다 */
+    fun reset() {
+        if (buf != null) broken++
+        buf = null; prev = -1
+    }
 
     fun feed(b: ByteArray): ByteArray? {
         var i = 0
@@ -20,6 +27,9 @@ class JpegCatcher(private val maxBytes: Int = 2 * 1024 * 1024) {
                 } else if (prev == 0xFF && c == 0xD9) {
                     broken++   // 시작 없이 끝만 옴
                 }
+            } else if (prev == 0xFF && c == 0xD8 && i + 1 < b.size && (b[i + 1].toInt() and 0xFF) == 0xFF) {
+                broken++   // 끝나기 전에 새 사진이 시작됨 → 앞의 것은 버림
+                buf = ByteArrayOutputStream().apply { write(0xFF); write(0xD8) }
             } else {
                 cur.write(c)
                 if (cur.size() > maxBytes) { buf = null; broken++ }

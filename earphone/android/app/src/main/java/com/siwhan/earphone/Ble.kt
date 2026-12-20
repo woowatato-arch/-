@@ -22,10 +22,18 @@ class Ble(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-    private var gatt: BluetoothGatt? = null
+    @Volatile private var gatt: BluetoothGatt? = null
     private val byKey = HashMap<String, BluetoothGattCharacteristic>()
-    private val catcher = JpegCatcher()
+    /** 특성마다 따로 사진을 모은다 (다른 신호가 섞이지 않게) */
+    private val catchers = HashMap<String, JpegCatcher>()
+    private val idle = HashMap<String, Runnable>()
+    private var warned5258 = false
     private var queue: DescriptorQueue? = null
+    private var cccdTimeout: Runnable? = null
+    private var mtuFallback: Runnable? = null
+    /** 알림 켜기가 끝나야 직접 보내기를 허용 (GATT 작업은 한 번에 하나) */
+    @Volatile var ready = false
+        private set
     var writable: List<BluetoothGattCharacteristic> = emptyList()
         private set
     val connected get() = gatt != null
@@ -46,13 +54,15 @@ class Ble(
     fun disconnect() {
         gatt?.let { it.disconnect(); it.close() }
         if (gatt != null) log.note("연결 해제")
-        gatt = null; byKey.clear(); writable = emptyList(); queue = null
+        gatt = null
+        main.post { cleanup("연결 해제") }
     }
 
     /** 특성에 직접 바이트를 보낸다 (분석용) */
     @Suppress("DEPRECATION")
     fun send(c: BluetoothGattCharacteristic, data: ByteArray): Boolean {
         val g = gatt ?: return false
+        if (!ready) { log.note("⚠️ 아직 알림 켜는 중이라 보내지 않았어요. '준비 완료' 뒤에 다시 보내 주세요"); return false }
         val noResp = c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0 &&
             c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0
         val type = if (noResp) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -74,34 +84,94 @@ class Ble(
         else { d.value = v; g.writeDescriptor(d) }
     }
 
+    /** 알림 신호 처리. GATT 콜백은 한 줄로 들어오지만, 상태는 메인 스레드에서만 바꾼다 */
     private fun onData(c: BluetoothGattCharacteristic, v: ByteArray) {
-        log.add("수신", short(c.uuid) + "#" + c.instanceId, v)
-        catcher.feed(v)?.let { jpg ->
-            log.note("📷 사진 완성 ${jpg.size}바이트 (망가진 조각 누적 ${catcher.broken})")
-            main.post { onPhoto(jpg) }
+        val name = short(c.uuid) + "#" + c.instanceId
+        log.add("수신", name, v)
+        main.post {
+            if (!warned5258 && FrameGuess.describe(v).startsWith("5258")) {
+                warned5258 = true
+                log.note("⚠️ 5258 틀(안경식 사진 포장) 감지 — 사진 자동 조립 결과는 믿을 수 없어요. 원본 기록으로 분석합니다")
+            }
+            val k = key(c)
+            val cat = catchers.getOrPut(k) { JpegCatcher() }
+            val before = cat.broken
+            cat.feed(v)?.let { jpg ->
+                log.note("📷 사진 완성 ${jpg.size}바이트 ($name)")
+                onPhoto(jpg)
+            }
+            if (cat.broken > before) log.note("⚠️ 불완전한 사진 조각을 버렸어요 ($name, 누적 ${cat.broken})")
+            idle.remove(k)?.let { main.removeCallbacks(it) }
+            if (cat.open) {
+                val r = Runnable {
+                    if (cat.open) { cat.reset(); log.note("⚠️ 사진 전송이 2초 동안 멈춰 불완전으로 버렸어요 ($name)") }
+                }
+                idle[k] = r; main.postDelayed(r, 2000)
+            }
         }
+    }
+
+    /** 메인 스레드에서: 연결이 끝났을 때 상태 정리 */
+    private fun cleanup(why: String) {
+        cccdTimeout?.let { main.removeCallbacks(it) }; cccdTimeout = null
+        mtuFallback?.let { main.removeCallbacks(it) }; mtuFallback = null
+        queue?.let { q ->
+            val left = q.abort()
+            if (left.isNotEmpty()) log.note("⚠️ $why — 알림을 켜지 못하고 남은 특성 ${left.size}개: " + left.joinToString { it.split("/")[1].substring(4, 8) })
+        }
+        queue = null
+        idle.values.forEach { main.removeCallbacks(it) }; idle.clear()
+        catchers.values.forEach { if (it.open) { it.reset(); log.note("⚠️ $why — 받는 중이던 사진은 불완전으로 버렸어요") } }
+        catchers.clear(); byKey.clear(); writable = emptyList(); ready = false
+    }
+
+    /** 메인 스레드에서: 알림 하나 켜기 + 3초 응답 없으면 실패로 넘어감 */
+    private fun startCccd(k: String): Boolean {
+        val ok = enableNotify(k)
+        if (ok) {
+            val r = Runnable {
+                log.note("⚠️ 알림 켜기 응답 없음(3초 시간 초과): ${k.split("/")[1].substring(4, 8)}")
+                queue?.let { q -> q.onDone(k, false); if (q.finished) finishSubscribe(q) }
+            }
+            cccdTimeout = r; main.postDelayed(r, 3000)
+        }
+        return ok
     }
 
     private val cb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, st: Int, newState: Int) {
+            if (g !== gatt) { g.close(); return }   // 예전 연결의 늦은 소식은 무시
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 log.note("✅ BLE 연결됨 (status=$st)")
                 onState("연결됨 · MTU 요청 중")
-                main.postDelayed({ g.requestMtu(517) }, 300)
+                main.postDelayed({
+                    if (g !== gatt) return@postDelayed
+                    if (!g.requestMtu(517)) { log.note("MTU 요청 실패 → 바로 서비스 검색"); g.discoverServices(); return@postDelayed }
+                    val r = Runnable { if (g === gatt) { log.note("MTU 응답 없음(3초) → 바로 서비스 검색"); g.discoverServices() } }
+                    mtuFallback = r; main.postDelayed(r, 3000)
+                }, 300)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 log.note("❌ 연결 끊김 (status=$st)")
-                g.close(); if (gatt == g) gatt = null
+                if (st == 133 || st == 147 || st == 62 || st == 8)
+                    log.note("   ↳ 이 주소로 BLE 응답이 없어요. 이어폰 전원·거리를 확인하고, 그래도 안 되면 BLE 주소가 따로 있을 수 있어요 (기록 공유해 주세요)")
+                g.close(); gatt = null
+                main.post { cleanup("연결 끊김") }
                 onState("연결 끊김")
             }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, st: Int) {
+            if (g !== gatt) return
+            main.post { mtuFallback?.let { main.removeCallbacks(it) }; mtuFallback = null }
             log.note("MTU 결과: $mtu (status=$st)")
             g.discoverServices()
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, st: Int) {
+            if (g !== gatt) return
             log.note("서비스 검색 완료 (status=$st)")
+            if (st != BluetoothGatt.GATT_SUCCESS) { log.note("⚠️ 서비스 검색 실패 — '다시 연결'을 눌러 주세요"); onState("서비스 검색 실패"); return }
+            if (byKey.isNotEmpty()) return   // MTU 응답이 늦게 와서 두 번 검색된 경우
             val notify = mutableListOf<String>()
             val w = mutableListOf<BluetoothGattCharacteristic>()
             for (s in g.services) {
@@ -125,7 +195,7 @@ class Ble(
             log.note("알림 켤 특성 ${notify.size}개, 보낼 수 있는 특성 ${w.size}개")
             onState("알림 켜는 중…")
             main.post {
-                queue = DescriptorQueue { enableNotify(it) }.also { q ->
+                queue = DescriptorQueue { startCccd(it) }.also { q ->
                     q.start(notify)
                     if (q.finished) finishSubscribe(q)
                 }
@@ -133,10 +203,12 @@ class Ble(
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, st: Int) {
+            if (g !== gatt) return
             val c = d.characteristic
             log.note("알림 켜기 ${short(c.uuid)}#${c.instanceId} → status=$st")
             main.post {
                 val q = queue ?: return@post
+                if (q.current == key(c)) { cccdTimeout?.let { main.removeCallbacks(it) }; cccdTimeout = null }
                 q.onDone(key(c), st == BluetoothGatt.GATT_SUCCESS)
                 if (q.finished) finishSubscribe(q)
             }
@@ -147,7 +219,9 @@ class Ble(
             if (Build.VERSION.SDK_INT < 33) { @Suppress("DEPRECATION") onData(c, c.value ?: ByteArray(0)) }
         }
 
-        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) = onData(c, value)
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+            if (g === gatt) onData(c, value)
+        }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, st: Int) {
             log.note("보냄 결과 ${short(c.uuid)} status=$st")
@@ -156,6 +230,7 @@ class Ble(
 
     private fun finishSubscribe(q: DescriptorQueue) {
         if (q.failed.isNotEmpty()) log.note("⚠️ 알림을 못 켠 특성: " + q.failed.joinToString { it.split("/")[1].substring(4, 8) })
+        ready = true
         log.note("✅ 준비 완료. 이어폰 버튼·터치를 하나씩 눌러 보세요.")
         onState("준비 완료 · 버튼·터치를 눌러 보세요")
     }
