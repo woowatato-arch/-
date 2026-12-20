@@ -42,7 +42,7 @@ class UploadActivity : Activity() {
         cloud = Cloud(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(14), px(14), px(14)); setBackgroundColor(Color.parseColor("#F4F2FB")) }
         col.addView(TextView(this).apply { text = "☁️ 서버 보관함 올리기"; textSize = 21f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#2A1F7A")) })
-        col.addView(TextView(this).apply { text = "메인서버 › glasses 보관함 · 고른 파일만 올라가요 (파일당 50MB까지)"; textSize = 12.5f; setTextColor(Color.GRAY) })
+        col.addView(TextView(this).apply { text = "메인서버 › earphone 보관함 · 고른 파일만 올라가요 (파일당 50MB까지)"; textSize = 12.5f; setTextColor(Color.GRAY) })
         status = TextView(this).apply { textSize = 14f; setPadding(0, px(8), 0, px(4)); setTextColor(Color.parseColor("#1F2430")) }
         col.addView(status)
 

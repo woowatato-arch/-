@@ -8,16 +8,16 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * 메인서버(woowatato-main) glasses 파티션.
- *  - 저장소 버킷 'glasses' : {사용자ID}/{날짜}/{파일}
- *  - 표 glasses.media : 올린 파일 목록
+ * 메인서버(woowatato-main) earphone 파티션.
+ *  - 저장소 버킷 'earphone' : {사용자ID}/{날짜}/{파일}
+ *  - 표 earphone.media : 올린 파일 목록
  * 공개 키(publishable)만 넣는다. 로그인은 사용자가 직접 이메일·비밀번호로 한다.
  */
 class Cloud(ctx: Context) {
     companion object {
         const val URL_BASE = "https://mzhratkvmopaeoimprcv.supabase.co"
         const val KEY = "sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D"
-        const val BUCKET = "glasses"
+        const val BUCKET = "earphone"
         const val MAX_BYTES = 50L * 1024 * 1024
     }
 
@@ -65,12 +65,12 @@ class Cloud(ctx: Context) {
         val row = JSONObject().put("kind", kind).put("name", name).put("path", path).put("mime", mime).put("size", bytes.size.toLong()).put("source", source)
         if (takenAt != null) row.put("taken_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(takenAt)))
         call("POST", "/rest/v1/media", row.toString().toByteArray(), "application/json",
-            extra = mapOf("Content-Profile" to "glasses", "Prefer" to "return=minimal"))
+            extra = mapOf("Content-Profile" to "earphone", "Prefer" to "return=minimal"))
         return path
     }
 
     fun countOnServer(): Int {
-        val r = call("GET", "/rest/v1/media?select=id", null, null, extra = mapOf("Accept-Profile" to "glasses", "Prefer" to "count=exact", "Range" to "0-0"))
+        val r = call("GET", "/rest/v1/media?select=id", null, null, extra = mapOf("Accept-Profile" to "earphone", "Prefer" to "count=exact", "Range" to "0-0"))
         return try { org.json.JSONArray(r).length().let { lastCount ?: it } } catch (_: Exception) { 0 }
     }
     private var lastCount: Int? = null
