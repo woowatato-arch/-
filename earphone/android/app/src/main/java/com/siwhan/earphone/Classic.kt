@@ -85,16 +85,18 @@ class Classic(private val ctx: Context, private val log: LogBook) {
     }
 
     /** RFCOMM 통로에 연결하고 받은 바이트를 계속 기록한다 */
-    fun open(addr: String, uuid: UUID, onState: (String) -> Unit) {
+    fun open(addr: String, uuid: UUID, onState: (String) -> Unit, onFail: () -> Unit = {}) {
         close()
         val dev = adapter?.getRemoteDevice(addr) ?: return
         log.note("🔌 일반 블루투스 통로 연결 시도: $uuid (${nameOf(uuid)})")
         onState("일반 블루투스 통로 연결 중…")
         Thread {
+            var opened = false
             try {
                 adapter.cancelDiscovery()
                 val s = dev.createRfcommSocketToServiceRecord(uuid)
                 s.connect()
+                opened = true
                 socket = s
                 log.note("✅ 일반 블루투스 통로 연결됨 — 이제 버튼·터치를 하나씩 눌러 보세요")
                 onState("일반 블루투스 연결됨 · 버튼·터치를 눌러 보세요")
@@ -113,6 +115,7 @@ class Classic(private val ctx: Context, private val log: LogBook) {
                 try { socket?.close() } catch (_: Exception) {}
                 socket = null
                 onState("일반 블루투스 연결 끊김")
+                if (!opened) main.post(onFail)
             }
         }.start()
     }

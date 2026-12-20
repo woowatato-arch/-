@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.3.2"
+        const val VERSION = "0.4"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -71,7 +71,8 @@ class MainActivity : Activity() {
         buildUi()
         log.note("AI 이어폰 v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
         log.note("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요. (두 앱이 동시에 연결하면 신호가 섞일 수 있어요)")
-        if (askPermission()) autoConnect()
+        // 이 이어폰은 BLE 연결을 받지 않아(기록 확인) 앱을 켜면 일반 블루투스 통로로 바로 연결
+        if (askPermission()) checkClassic()
         tick()
     }
 
@@ -131,9 +132,9 @@ class MainActivity : Activity() {
             button("이어폰 고르기") { pickDevice() },
             button("주변 찾기") { scanNearby() },
         ))
-        c1.addView(row(button("일반 블루투스(SPP) 확인") { checkClassic() }))
+        c1.addView(row(button("일반 블루투스(SPP) 연결") { checkClassic() }))
         c1.addView(row(
-            button("다시 연결", false) { autoConnect() },
+            button("BLE 연결", false) { autoConnect() },
             button("끊기", false) { ble.stopScan(); ble.disconnect(); classic.close(); status.text = "연결 해제함" },
         ))
         top.addView(c1)
@@ -242,11 +243,13 @@ class MainActivity : Activity() {
                 status.text = "연결해 볼 데이터 통로가 없어요 (기록 공유해 주세요)"
                 log.note("⚠️ SPP·제조사 전용 통로가 없어요. 그래도 SPP로 한 번 시도해 볼 수 있어요")
             }
+            // 고르는 창 없이 제조사 전용 통로부터 차례로 자동 연결 (실패하면 다음 통로)
             val options = (list.ifEmpty { listOf(Classic.SPP) })
-            AlertDialog.Builder(this).setTitle("연결해 볼 통로 (${dev.name})")
-                .setItems(options.map { "${Classic.nameOf(it)}\n$it" }.toTypedArray()) { _, i ->
-                    classic.open(dev.address, options[i]) { st -> main.post { status.text = st } }
-                }.setNegativeButton("닫기", null).show()
+            fun attempt(i: Int) {
+                if (i >= options.size) { status.text = "모든 데이터 통로 연결 실패 (기록 공유해 주세요)"; log.note("⚠️ 모든 데이터 통로 연결 실패"); return }
+                classic.open(dev.address, options[i], { st -> main.post { status.text = st } }) { attempt(i + 1) }
+            }
+            attempt(0)
         }
     }
 
@@ -335,7 +338,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
-        if (r.isNotEmpty() && r.all { it == PackageManager.PERMISSION_GRANTED }) autoConnect()
+        if (r.isNotEmpty() && r.all { it == PackageManager.PERMISSION_GRANTED }) checkClassic()
         else status.text = "블루투스 권한이 필요해요"
     }
 
