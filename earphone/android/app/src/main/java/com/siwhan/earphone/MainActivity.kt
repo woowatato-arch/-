@@ -139,9 +139,9 @@ class MainActivity : Activity() {
             override fun onStart(id: String?) { if (id != "synth") stage("🔊 말하는 중") }
             override fun onDone(id: String?) {
                 if (id == "synth") { val f = pendingTts; if (f != null) main.post { playBoosted(f) } }
-                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else ""Hi Luma" 하고 말해 보세요")
+                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "\"Hi Luma\" 하고 말해 보세요")
             }
-            @Deprecated("old") override fun onError(id: String?) { stage(""Hi Luma" 하고 말해 보세요") }
+            @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
         log("AI 이어폰 v0.18 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
@@ -265,7 +265,7 @@ class MainActivity : Activity() {
 
         // 대화 카드
         val talk = card()
-        stageView = text(""Hi Luma" 하고 말해 보세요", 14f, C_PRIMARY, true)
+        stageView = text("\"Hi Luma\" 하고 말해 보세요", 14f, C_PRIMARY, true)
         talk.addView(stageView)
         qView = text("", 17f, C_TEXT, true).apply { setPadding(0, dp(8), 0, 0); visibility = View.GONE }
         talk.addView(qView)
@@ -773,7 +773,7 @@ class MainActivity : Activity() {
             log("명령 보낼 곳: " + (writeChar?.let { "핸들 0x%04X %s".format(it.instanceId, it.uuid) } ?: "못 찾음"))
             for (c in notifyTargets) enqueue { subscribe(g, c) }
             enqueue {
-                log("✅ 준비 완료. 이제 "Hi Luma" 하고 말해 보세요.")
+                log("✅ 준비 완료. 이제 \"Hi Luma\" 하고 말해 보세요.")
                 connectedNow = true; connectingNow = false; updateHome()
                 main.postDelayed({ sendInit() }, 300)   // GlassX가 연결 직후 보내는 순서 (배터리·기기 정보·시간 맞추기)
                 setStatus("준비 완료 · 버튼을 눌러 보세요")
@@ -1010,7 +1010,7 @@ class MainActivity : Activity() {
         if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요"); return }
         asking = true
         main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
-        val w = lastWav ?: run { log("먼저 "Hi Luma"로 질문해 주세요"); return }
+        val w = lastWav ?: run { log("먼저 \"Hi Luma\"로 질문해 주세요"); return }
         if (key().isEmpty()) { log("API 키를 먼저 넣어 주세요"); return }
         if (withPhoto.isChecked && gatt != null && writeChar != null) {
             log("📷 질문용 사진 요청")
@@ -1091,13 +1091,13 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 "Hi Luma" 하고 말해야 듣기 시작해요")
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 \"Hi Luma\" 하고 말해야 듣기 시작해요")
             speak("통역 모드입니다. 하이 루마 하고 말하세요")
-            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 "Hi Luma" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak(""Hi Luma" 하고 말해 주세요") } }, 12000)
+            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 \"Hi Luma\" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak("\"Hi Luma\" 하고 말해 주세요") } }, 12000)
         } else {
             if (audioCount > 0) finishAudio()
             if (gatt != null && writeChar != null) stopGlassesMic()
-            stage(""Hi Luma" 하고 말해 보세요")
+            stage("\"Hi Luma\" 하고 말해 보세요")
         }
         log(if (on) "🌐 통역 모드 켬 (${targetLang()})" else "🌐 통역 모드 끔")
     }
@@ -1179,14 +1179,14 @@ class MainActivity : Activity() {
             mp.setDataSource(f.absolutePath); mp.prepare()
             try { enhancer?.release() } catch (_: Exception) {}
             enhancer = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(gain * 100); enabled = true }
-            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else ""Hi Luma" 하고 말해 보세요"); it.release(); f.delete() }
+            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "\"Hi Luma\" 하고 말해 보세요"); it.release(); f.delete() }
             stage("🔊 말하는 중")
             mp.start(); boostPlayer = mp
         } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}") }
     }
 
     private fun playLast() {
-        val f = lastWav ?: run { log("아직 저장된 음성이 없어요. "Hi Luma" 하고 말해 주세요."); return }
+        val f = lastWav ?: run { log("아직 저장된 음성이 없어요. \"Hi Luma\" 하고 말해 주세요."); return }
         try {
             applyVolume()
             player?.release()
