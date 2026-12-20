@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.4 (2026-12-20)"
+        const val VERSION = "v0.4.1 (2026-12-20)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -63,6 +63,7 @@ class ManualActivity : Activity() {
                 Item("개인정보", "기록에는 블루투스 신호만 남고 API 키는 들어가지 않아요"),
             )),
             Section("버전 기록", listOf(
+                Item("v0.4.1 (2026-12-20)", "통로 연결 실패 이유를 기록, 통로마다 보안·보안 없음·UUID 뒤집기 순으로 시도, 마지막에 채널 1~12 직접 연결 시도"),
                 Item("v0.4 (2026-12-20)", "앱을 켜면 일반 블루투스 데이터 통로로 자동 연결, 고르는 창 없이 제조사 통로부터 차례로 시도, '다시 연결'을 'BLE 연결'로 이름 변경"),
                 Item("v0.3.2 (2026-12-20)", "통로 이름 정리(애플 iAP·PAN 네트워크), 제조사 전용 통로를 목록 맨 위에"),
                 Item("v0.3.1 (2026-12-20)", "기록 창이 화면 아래 절반에 항상 보이게, BLE 대기 안내 문구 정리"),

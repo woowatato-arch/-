@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.4"
+        const val VERSION = "0.4.1"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -244,9 +244,10 @@ class MainActivity : Activity() {
                 log.note("⚠️ SPP·제조사 전용 통로가 없어요. 그래도 SPP로 한 번 시도해 볼 수 있어요")
             }
             // 고르는 창 없이 제조사 전용 통로부터 차례로 자동 연결 (실패하면 다음 통로)
-            val options = (list.ifEmpty { listOf(Classic.SPP) })
+            // 마지막에는 통로 번호(채널 1~12)로 직접 붙어 본다 (null = 채널 직접)
+            val options: List<java.util.UUID?> = list.ifEmpty { listOf(Classic.SPP) } + listOf(null)
             fun attempt(i: Int) {
-                if (i >= options.size) { status.text = "모든 데이터 통로 연결 실패 (기록 공유해 주세요)"; log.note("⚠️ 모든 데이터 통로 연결 실패"); return }
+                if (i >= options.size) { status.text = "모든 데이터 통로 연결 실패 (기록 공유해 주세요)"; log.note("⚠️ 모든 데이터 통로 연결 실패 — 위 ✗ 줄에 이유가 있어요"); return }
                 classic.open(dev.address, options[i], { st -> main.post { status.text = st } }) { attempt(i + 1) }
             }
             attempt(0)

@@ -84,38 +84,75 @@ class Classic(private val ctx: Context, private val log: LogBook) {
         }, 10000)
     }
 
-    /** RFCOMM 통로에 연결하고 받은 바이트를 계속 기록한다 */
-    fun open(addr: String, uuid: UUID, onState: (String) -> Unit, onFail: () -> Unit = {}) {
+    /** 128비트 UUID 바이트 순서 뒤집기 (일부 기기는 SDP에서 거꾸로 보고함) */
+    private fun reversed(u: UUID): UUID {
+        val b = java.nio.ByteBuffer.allocate(16).putLong(u.mostSignificantBits).putLong(u.leastSignificantBits).array().reversedArray()
+        val bb = java.nio.ByteBuffer.wrap(b)
+        return UUID(bb.long, bb.long)
+    }
+
+    /** 한 통로에 붙는 여러 방법: 보안 연결 → 보안 없는 연결 → 바이트 순서 뒤집은 UUID */
+    private fun ways(dev: BluetoothDevice, uuid: UUID): List<Pair<String, () -> BluetoothSocket>> {
+        val list = mutableListOf<Pair<String, () -> BluetoothSocket>>(
+            "보안 연결" to { dev.createRfcommSocketToServiceRecord(uuid) },
+            "보안 없는 연결" to { dev.createInsecureRfcommSocketToServiceRecord(uuid) },
+        )
+        if (!isStandard(uuid)) {
+            val r = reversed(uuid)
+            list += "뒤집은 UUID $r" to { dev.createInsecureRfcommSocketToServiceRecord(r) }
+        }
+        return list
+    }
+
+    /** 통로 번호(채널)로 직접 붙기 — UUID로 안 될 때 진단용 */
+    fun waysByChannel(dev: BluetoothDevice, range: IntRange): List<Pair<String, () -> BluetoothSocket>> = range.map { ch ->
+        "채널 $ch 직접" to {
+            dev.javaClass.getMethod("createInsecureRfcommSocket", Int::class.javaPrimitiveType).invoke(dev, ch) as BluetoothSocket
+        }
+    }
+
+    /** RFCOMM 통로에 연결하고 받은 바이트를 계속 기록한다. 실패하면 이유를 남기고 다음 방법으로 */
+    fun open(addr: String, uuid: UUID?, onState: (String) -> Unit, onFail: () -> Unit = {}) {
         close()
         val dev = adapter?.getRemoteDevice(addr) ?: return
-        log.note("🔌 일반 블루투스 통로 연결 시도: $uuid (${nameOf(uuid)})")
+        val tries = if (uuid != null) ways(dev, uuid) else waysByChannel(dev, 1..12)
+        log.note("🔌 일반 블루투스 통로 연결 시도: ${uuid ?: "채널 1~12"} (${uuid?.let { nameOf(it) } ?: "채널 직접"})")
         onState("일반 블루투스 통로 연결 중…")
         Thread {
-            var opened = false
+            var s: BluetoothSocket? = null
+            var how = ""
+            for ((name, make) in tries) {
+                try {
+                    adapter.cancelDiscovery()
+                    val t = make()
+                    t.connect()
+                    s = t; how = name
+                    break
+                } catch (e: Exception) {
+                    val c = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
+                    log.note("   ✗ $name 실패: ${c.javaClass.simpleName} ${c.message ?: ""}")
+                }
+            }
+            if (s == null) { onState("일반 블루투스 통로 연결 실패"); main.post(onFail); return@Thread }
+            socket = s
+            log.note("✅ 일반 블루투스 통로 연결됨 ($how) — 이제 버튼·터치를 하나씩 눌러 보세요")
+            onState("일반 블루투스 연결됨 ($how) · 버튼·터치를 눌러 보세요")
             try {
-                adapter.cancelDiscovery()
-                val s = dev.createRfcommSocketToServiceRecord(uuid)
-                s.connect()
-                opened = true
-                socket = s
-                log.note("✅ 일반 블루투스 통로 연결됨 — 이제 버튼·터치를 하나씩 눌러 보세요")
-                onState("일반 블루투스 연결됨 · 버튼·터치를 눌러 보세요")
                 val buf = ByteArray(1024)
                 val inp = s.inputStream
+                val tag = uuid?.let { short(it).take(8) } ?: how
                 while (true) {
                     val n = inp.read(buf)
                     if (n < 0) break
-                    log.add("SPP수신", short(uuid).take(8), buf.copyOf(n))
+                    log.add("SPP수신", tag, buf.copyOf(n))
                 }
                 log.note("❌ 일반 블루투스 통로가 닫혔어요")
             } catch (e: Exception) {
-                if (socket != null || e.message?.contains("closed", true) != true)
-                    log.note("❌ 일반 블루투스 통로 연결 실패/끊김: ${e.javaClass.simpleName} ${e.message}")
+                if (socket != null) log.note("❌ 일반 블루투스 통로 끊김: ${e.javaClass.simpleName} ${e.message ?: ""}")
             } finally {
-                try { socket?.close() } catch (_: Exception) {}
+                try { s.close() } catch (_: Exception) {}
                 socket = null
                 onState("일반 블루투스 연결 끊김")
-                if (!opened) main.post(onFail)
             }
         }.start()
     }
