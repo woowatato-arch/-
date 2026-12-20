@@ -76,12 +76,12 @@ class ManualActivity : Activity() {
         )
     }
 
-    private val ACCENT = MainActivity.ACCENT
-    private val BG = MainActivity.BG
-    private val CARD = MainActivity.CARD
+    private val ACCENT = DiagActivity.ACCENT
+    private val BG = DiagActivity.BG
+    private val CARD = DiagActivity.CARD
     private val LINE = Color.parseColor("#2A2F3A")
-    private val TEXT = MainActivity.TEXT
-    private val SUB = MainActivity.SUB
+    private val TEXT = DiagActivity.TEXT
+    private val SUB = DiagActivity.SUB
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,12 +136,12 @@ class ManualActivity : Activity() {
 class EarphoneDiagram(ctx: Context) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
     private val BODY = Color.parseColor("#3A404C"); private val EDGE = Color.parseColor("#C9D1DC")
-    private val ACCENT = MainActivity.ACCENT; private val AMBER = Color.parseColor("#FF9F43")
+    private val ACCENT = DiagActivity.ACCENT; private val AMBER = Color.parseColor("#FF9F43")
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5C6575"); strokeWidth = 1.5f * d }
-    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MainActivity.BG; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MainActivity.TEXT; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DiagActivity.BG; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DiagActivity.TEXT; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()

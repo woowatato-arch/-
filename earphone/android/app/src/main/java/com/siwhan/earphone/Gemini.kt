@@ -1,0 +1,128 @@
+package com.siwhan.earphone
+
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Gemini API (REST, generateContent). API 키는 헤더(x-goog-api-key)로만 보내고 로그에 남기지 않는다.
+ */
+object Gemini {
+
+    const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    private const val BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+    const val SYSTEM = "너는 스마트 이어폰에 들어 있는 음성 비서야. 사용자의 음성 질문에 한국어로 답해. " +
+            "답은 귀로 듣기 좋게 1~3문장, 마크다운·별표·목록·이모지 없이 말하듯이 써. " +
+            "사진이 함께 오면 그건 사용자가 지금 이어폰으로 보고 있는 장면이야. 질문과 관련 있을 때만 사진을 참고해. " +
+            "사진이 없으면 사용자 주변이나 눈앞의 모습을 절대 지어내지 마."
+
+    /** 1단계: 사진 없이 음성만 보고, 사진이 필요한 질문인지 AI가 판단한다 (STEP 14) */
+    const val DECIDE = "음성 질문을 듣고 JSON 하나로만 답해: " +
+            "{\"question\": 들은 질문을 한국어로 그대로 적은 것, " +
+            "\"need_photo\": 사용자가 지금 보고 있는 것·눈앞·주변·이거·저거·글자 읽기·색깔처럼 이어폰 카메라로 봐야 답할 수 있으면 true 아니면 false, " +
+            "\"answer\": need_photo가 false일 때의 음성용 답(1~3문장), true면 빈 문자열}"
+
+    class Decision(val question: String, val needPhoto: Boolean, val answer: String, val ms: Long)
+
+    fun decide(key: String, model: String, wav: File): Decision {
+        val t0 = System.currentTimeMillis()
+        val raw = askRaw(key, model, DECIDE, wav, null, json = true)
+        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optString("answer"), System.currentTimeMillis() - t0)
+    }
+
+    class Answer(val text: String, val ms: Long)
+
+    fun ask(key: String, model: String, question: String?, wav: File?, jpg: File?): Answer {
+        val t0 = System.currentTimeMillis()
+        return Answer(askRaw(key, model, question, wav, jpg, json = false), System.currentTimeMillis() - t0)
+    }
+
+    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM): String {
+        val parts = JSONArray()
+        if (wav != null) parts.put(inline("audio/wav", wav.readBytes()))
+        if (jpg != null) parts.put(inline("image/jpeg", jpg.readBytes()))
+        parts.put(JSONObject().put("text", question ?: "음성 질문에 답해 줘."))
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+        if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        val res = post("$BASE/models/$model:generateContent", key, body.toString())
+        val json = JSONObject(res)
+        val sb = StringBuilder()
+        val cands = json.optJSONArray("candidates")
+        if (cands != null && cands.length() > 0) {
+            val ps = cands.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
+            if (ps != null) for (i in 0 until ps.length()) sb.append(ps.getJSONObject(i).optString("text"))
+        }
+        if (sb.isEmpty()) throw RuntimeException("답변이 비어 있어요: " + res.take(300))
+        return sb.toString().trim()
+    }
+
+    /** 실시간 통역: 한국어면 target 언어로, 다른 언어면 한국어로 */
+    class Interp(val heard: String, val translation: String, val toKorean: Boolean, val ms: Long)
+
+    fun interpret(key: String, model: String, wav: File, target: String): Interp {
+        val t0 = System.currentTimeMillis()
+        val prompt = "너는 동시통역사야. 이 음성을 듣고 JSON 하나로만 답해: " +
+            "{\"heard\": 들은 말을 원래 언어 그대로 적은 것, \"is_korean\": 들은 말이 한국어면 true, " +
+            "\"translation\": 한국어면 $target 로, 한국어가 아니면 자연스러운 한국어로 번역한 문장}. " +
+            "말소리가 없거나 알아들을 수 없으면 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
+        val raw = askRaw(key, model, prompt, wav, null, json = true, system = "너는 정확하고 자연스러운 동시통역사야.")
+        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+        return Interp(j.optString("heard"), j.optString("translation"), j.optBoolean("is_korean"), System.currentTimeMillis() - t0)
+    }
+
+    /** 사진 속 글자 읽고 한국어로 번역 */
+    const val READ_TEXT = "지금 이어폰으로 보고 있는 장면이야. 사진 속 글자(간판·메뉴·안내문 등)를 읽고 한국어로 번역해서 말해 줘. " +
+        "외국어면 '원문 뜻은 ~예요'처럼 한국어로 자연스럽게, 이미 한국어면 그대로 읽어 줘. 글자가 없거나 너무 작아 안 보이면 '글자가 잘 안 보여요, 조금 더 가까이 가 주세요'라고 말해."
+
+    /** 이 키로 쓸 수 있는 Flash 계열 모델 이름 목록 */
+    fun listModels(key: String): List<String> {
+        val res = get("$BASE/models?pageSize=200", key)
+        val arr = JSONObject(res).optJSONArray("models") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).optString("name").removePrefix("models/") }
+            .filter { it.contains("flash") }
+    }
+
+    /** 음성으로 읽기 좋게 정리: 마크다운 기호 제거 */
+    fun forSpeech(s: String): String =
+        s.replace(Regex("[*#`_>|]"), "").replace(Regex("\\[(.*?)\\]\\(.*?\\)"), "$1")
+            .replace(Regex("\\s+"), " ").trim()
+
+    private fun inline(mime: String, bytes: ByteArray) = JSONObject().put("inline_data",
+        JSONObject().put("mime_type", mime).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+
+    private fun post(url: String, key: String, body: String): String {
+        var last: Exception? = null
+        repeat(3) { n ->
+            try { return http(url, key, body) }
+            catch (e: java.io.IOException) { last = e; Thread.sleep(800L * (n + 1)) }   // 인터넷 순간 끊김: 0.8초, 1.6초 뒤 다시
+        }
+        throw last!!
+    }
+    private fun get(url: String, key: String): String = http(url, key, null)
+
+    private fun http(url: String, key: String, body: String?): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 60000
+        c.setRequestProperty("x-goog-api-key", key)
+        if (body != null) {
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
+        c.disconnect()
+        if (code !in 200..299) {
+            val msg = try { JSONObject(text).optJSONObject("error")?.optString("message") ?: text } catch (_: Exception) { text }
+            throw RuntimeException("HTTP $code: " + msg.replace(key, "***").take(300))
+        }
+        return text
+    }
+}
