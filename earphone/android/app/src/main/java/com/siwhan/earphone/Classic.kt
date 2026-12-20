@@ -35,11 +35,18 @@ class Classic(private val ctx: Context, private val log: LogBook) {
             "1101" to "SPP(데이터 통로)", "1108" to "HSP 헤드셋", "1112" to "HSP 오디오", "110a" to "A2DP 음원", "110b" to "A2DP 출력",
             "110c" to "AVRCP 리모컨", "110d" to "A2DP", "110e" to "AVRCP 리모컨", "110f" to "AVRCP", "111e" to "HFP 통화", "111f" to "HFP 통화",
             "1200" to "기기 정보(PnP)", "1132" to "문자(MAP)", "112f" to "연락처(PBAP)", "1105" to "파일 보내기(OPP)", "1124" to "HID 입력",
+            "1115" to "PAN 네트워크(PANU)", "1116" to "PAN 네트워크(NAP)",
         )
 
         fun isStandard(u: UUID) = u.toString().lowercase().endsWith(BASE)
         fun short(u: UUID) = if (isStandard(u)) u.toString().substring(4, 8) else u.toString()
-        fun nameOf(u: UUID): String = if (isStandard(u)) KNOWN[short(u)] ?: "표준 ${short(u).uppercase()}" else "제조사 전용"
+        /** 애플 액세서리 프로토콜(iAP) 통로 — 아이폰용이라 우선순위 낮음 */
+        val IAP: UUID = UUID.fromString("00000000-deca-fade-deca-deafdecacaff")
+        fun nameOf(u: UUID): String = when {
+            u == IAP -> "애플 기기용(iAP)"
+            isStandard(u) -> KNOWN[short(u)] ?: "표준 ${short(u).uppercase()}"
+            else -> "제조사 전용"
+        }
         /** 연결해 봐도 되는 통로: SPP 또는 제조사 전용 */
         fun tryable(u: UUID) = u == SPP || !isStandard(u)
     }
@@ -60,7 +67,7 @@ class Classic(private val ctx: Context, private val log: LogBook) {
                 val list = arr?.mapNotNull { (it as? ParcelUuid)?.uuid }?.distinct() ?: cached
                 log.note("📡 일반 블루투스 통로(이어폰에 새로 물어봄) ${list.size}개:")
                 list.forEach { log.note("   └ $it  ${nameOf(it)}${if (tryable(it)) "  ← 연결해 볼 통로" else ""}") }
-                onResult(list.filter(::tryable))
+                onResult(list.filter(::tryable).sortedBy { if (it == IAP) 1 else 0 })
             }
         }
         val f = IntentFilter(BluetoothDevice.ACTION_UUID)
@@ -72,7 +79,7 @@ class Classic(private val ctx: Context, private val log: LogBook) {
                 done = true
                 try { ctx.unregisterReceiver(r) } catch (_: Exception) {}
                 log.note("⚠️ 10초 동안 답이 없어 저장된 목록으로 진행해요")
-                onResult(cached.filter(::tryable))
+                onResult(cached.filter(::tryable).sortedBy { if (it == IAP) 1 else 0 })
             }
         }, 10000)
     }
