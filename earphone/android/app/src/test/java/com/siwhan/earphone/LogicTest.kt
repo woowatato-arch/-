@@ -68,4 +68,44 @@ class LogicTest {
         q.onDone("b", true)
         assertTrue(q.finished)
     }
+
+    // 리뷰 I1: 파일에는 원본 전체, 화면에만 줄임
+    @Test fun logFileKeepsFullPacket() {
+        val f = File.createTempFile("log", ".txt")
+        val l = LogBook(f)
+        l.add("수신", "AA14", ByteArray(100) { 0x11 })
+        assertFalse(f.readText().contains("…"))
+        assertEquals(100, Regex("11").findAll(f.readText()).count())
+        assertTrue(l.recent().last().contains("…(+36)"))
+    }
+
+    // 리뷰 I2: 열린 사진이 있는데 새 시작이 오면 앞의 것은 망가진 것으로
+    @Test fun jpegNewStartWhileOpenCountsBroken() {
+        val c = JpegCatcher()
+        assertNull(c.feed(h("FF D8 FF 01 02")))
+        val j = c.feed(h("FF D8 FF 03 FF D9"))!!
+        assertArrayEquals(h("FF D8 FF 03 FF D9"), j)
+        assertEquals(1, c.broken)
+    }
+
+    @Test fun jpegResetDropsOpenBufferAsBroken() {
+        val c = JpegCatcher()
+        c.feed(h("FF D8 FF 01"))
+        assertTrue(c.open)
+        c.reset()
+        assertFalse(c.open)
+        assertEquals(1, c.broken)
+        assertNull(c.feed(h("02 FF D9")))
+    }
+
+    // 리뷰 I3: 연결이 끊기면 남은 항목을 돌려주고 멈춤
+    @Test fun queueAbortReturnsPending() {
+        val q = DescriptorQueue { true }
+        q.start(listOf("a", "b", "c"))
+        assertEquals("a", q.current)
+        assertEquals(listOf("a", "b", "c"), q.abort())
+        assertTrue(q.finished)
+        q.onDone("a", true)
+        assertTrue(q.failed.isEmpty())
+    }
 }
