@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.3"
+        const val VERSION = "0.3.1"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -118,6 +118,9 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
         })
         root.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        // 위쪽 카드는 따로 스크롤, 아래 기록 창은 화면 절반을 항상 차지 (스크롤 겹침 없음)
+        val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(ScrollView(this).apply { addView(top) }, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // 연결 카드
         val c1 = card()
@@ -133,7 +136,7 @@ class MainActivity : Activity() {
             button("다시 연결", false) { autoConnect() },
             button("끊기", false) { ble.stopScan(); ble.disconnect(); classic.close(); status.text = "연결 해제함" },
         ))
-        root.addView(c1)
+        top.addView(c1)
 
         // 시험 카드
         val c2 = card()
@@ -145,7 +148,7 @@ class MainActivity : Activity() {
             touchBtn,
             button("기록 공유", false) { shareLog() },
         ))
-        root.addView(c2)
+        top.addView(c2)
 
         // 보내기 카드
         val c3 = card()
@@ -167,10 +170,10 @@ class MainActivity : Activity() {
                 else -> ble.send(c, data)
             }
         }))
-        root.addView(c3)
+        top.addView(c3)
 
         photo = ImageView(this).apply { adjustViewBounds = true; visibility = android.view.View.GONE }
-        root.addView(photo, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(12) })
+        top.addView(photo, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(12) })
 
         root.addView(label("기록 (최근 500줄)", 13f, SUB))
         logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 11f; setTextColor(TEXT); setTextIsSelectable(true) }

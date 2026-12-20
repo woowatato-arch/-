@@ -54,7 +54,7 @@ class Ble(
         if (!auto) triedAuto = false
         lastAddr = addr
         log.note("연결 시도${if (auto) "(자동 연결 대기)" else ""}: ${dev.name} ($addr) 종류=${typeName(dev.type)}")
-        onState(if (auto) "자동 연결 대기 중… (이어폰을 껐다 켜 보세요)" else "연결 중…")
+        onState(if (auto) "BLE 자동 연결 대기 중… (휴대폰 블루투스 연결과는 별개예요. SPP 확인을 눌러도 돼요)" else "BLE 연결 중…")
         gatt = dev.connectGatt(ctx, auto, cb, BluetoothDevice.TRANSPORT_LE)
     }
 
