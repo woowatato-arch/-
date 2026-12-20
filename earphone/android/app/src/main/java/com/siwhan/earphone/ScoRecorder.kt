@@ -18,7 +18,9 @@ import kotlin.math.sqrt
  * 말이 끝나고 endMs 조용하면 끝, 처음 5초 동안 말이 없으면 취소, 최대 20초.
  */
 class ScoRecorder(ctx: Context) {
+    private val app = ctx.applicationContext
     private val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var oldMode = AudioManager.MODE_NORMAL
     @Volatile private var stopFlag = false
     @Volatile var running = false
         private set
@@ -68,26 +70,44 @@ class ScoRecorder(ctx: Context) {
         }.start()
     }
 
-    /** 통화 마이크(SCO) 켜기. 3초 안에 켜지면 true */
+    /**
+     * 통화 마이크(SCO) 켜기 — 요청만 보고 판단하지 않고, 실제로 SCO 음성 연결이 됐다는
+     * 시스템 알림(ACTION_SCO_AUDIO_STATE_UPDATED = CONNECTED)을 4초까지 기다린다 (리뷰 6).
+     * 삼성 폰은 통화 모드(MODE_IN_COMMUNICATION)여야 SCO가 켜지는 경우가 있어 먼저 바꾼다.
+     */
     @Suppress("DEPRECATION")
     private fun scoOn(): Boolean {
-        if (Build.VERSION.SDK_INT >= 31) {
-            val dev = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: return false
-            if (!am.setCommunicationDevice(dev)) return false
-            repeat(30) { if (am.communicationDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) { Thread.sleep(300); return true }; Thread.sleep(100) }
-            return false
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                if (i.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1) == AudioManager.SCO_AUDIO_STATE_CONNECTED) latch.countDown()
+            }
         }
-        am.mode = AudioManager.MODE_IN_COMMUNICATION
-        am.startBluetoothSco(); am.isBluetoothScoOn = true
-        repeat(30) { if (am.isBluetoothScoOn) { Thread.sleep(300); return true }; Thread.sleep(100) }
-        return false
+        val f = android.content.IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
+        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, f)
+        try {
+            oldMode = am.mode
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= 31) {
+                val dev = am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: return false
+                if (!am.setCommunicationDevice(dev)) return false
+            } else {
+                am.startBluetoothSco(); am.isBluetoothScoOn = true
+            }
+            if (!latch.await(4, java.util.concurrent.TimeUnit.SECONDS)) return false
+            Thread.sleep(300)   // SCO가 켜질 때 나는 '딸깍' 소리 건너뛰기
+            return true
+        } finally {
+            try { app.unregisterReceiver(r) } catch (_: Exception) {}
+        }
     }
 
     @Suppress("DEPRECATION")
     private fun scoOff() {
         try {
             if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
-            else { am.isBluetoothScoOn = false; am.stopBluetoothSco(); am.mode = AudioManager.MODE_NORMAL }
+            else { am.isBluetoothScoOn = false; am.stopBluetoothSco() }
+            am.mode = oldMode
         } catch (_: Exception) {}
     }
 

@@ -28,6 +28,7 @@ class Ble(
     private val catchers = HashMap<String, JpegCatcher>()
     private val idle = HashMap<String, Runnable>()
     private var warned5258 = false
+    private val photoAsm = PhotoAssembler()
     private var queue: DescriptorQueue? = null
     private var cccdTimeout: Runnable? = null
     private var mtuFallback: Runnable? = null
@@ -140,6 +141,13 @@ class Ble(
         val name = short(c.uuid) + "#" + c.instanceId
         log.add("수신", name, v)
         main.post {
+            // 사진 통로(AA15)는 안경식 97/98/99 포장 → PhotoAssembler로 정확히 조립 (2단계 계획 Task 3)
+            if (c.uuid.toString().startsWith("0000aa15")) {
+                photoAsm.feed(v)?.let { jpg -> log.note("📷 사진 완성 ${jpg.size}바이트 ($name)"); onPhoto(jpg) }
+                return@post
+            }
+            // AC55 명령·음성(46)은 사진이 아님 — 음성 바이트 속 우연한 FF D8을 사진으로 착각하지 않게
+            if (Frame.parse(v) != null) return@post
             if (!warned5258 && FrameGuess.describe(v).startsWith("5258")) {
                 warned5258 = true
                 log.note("⚠️ 5258 틀(안경식 사진 포장) 감지 — 사진 자동 조립 결과는 믿을 수 없어요. 원본 기록으로 분석합니다")

@@ -143,7 +143,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.18 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.6 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -310,7 +310,7 @@ class MainActivity : Activity() {
         vault.addView(text("서버 보관함", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
         val vc = card()
         vc.addView(text("고른 것만 올라가요", 17f, C_TEXT, true))
-        vc.addView(text("이 앱이 받은 사진·녹음, 폰 갤러리의 사진·동영상을 골라 메인서버(woowatato-main › glasses)에 올려요. 자동으로 올라가는 건 없어요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        vc.addView(text("이 앱이 받은 사진·녹음, 폰 갤러리의 사진·동영상을 골라 메인서버(woowatato-main › earphone)에 올려요. 자동으로 올라가는 건 없어요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
         vc.addView(bigAction(R.drawable.ic_cloud, "사진·동영상 올리기", true) { startActivity(Intent(this, UploadActivity::class.java)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
         vault.addView(vc, lp(12))
 
@@ -643,9 +643,15 @@ class MainActivity : Activity() {
         if (gatt != null) { log("이미 연결(시도) 중이에요"); return }
         triedAuto = false
         // 한 번 찾은 이어폰 BLE 주소(E12-…)가 있으면 검색 없이 바로 연결
-        prefs.getString("addr", null)?.let { addr ->
-            log("저장된 이어폰 주소로 바로 연결: …${addr.takeLast(5)}")
-            connect(a.getRemoteDevice(addr), prefs.getString("dev_name", "이어폰") ?: "이어폰")
+        userDisconnect = false
+        // 이 키는 E12 검색으로 찾은 BLE 주소만 저장 (진단 화면의 'addr'와 분리 — 리뷰 2)
+        val saved = prefs.getString("ble_addr", null)
+        if (saved != null && EarphoneId.isEarphone(prefs.getString("ble_name", null))) {
+            log("저장된 이어폰 주소로 바로 연결: …${saved.takeLast(5)} (15초 안에 안 붙으면 다시 찾아요)")
+            // E12 주소는 '랜덤 고정 주소'라 Android 13+는 주소 종류를 알려 준다 (리뷰 3)
+            val dev = if (Build.VERSION.SDK_INT >= 33) a.getRemoteLeDevice(saved, BluetoothDevice.ADDRESS_TYPE_RANDOM) else a.getRemoteDevice(saved)
+            connect(dev, prefs.getString("ble_name", "이어폰") ?: "이어폰")
+            main.removeCallbacks(rescan); main.postDelayed(rescan, 15_000)
             return
         }
         val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
@@ -665,7 +671,7 @@ class MainActivity : Activity() {
                 if (scanning) {
                     scanning = false
                     try { scanner.stopScan(this) } catch (_: Exception) {}
-                    prefs.edit().putString("addr", r.device.address).putString("dev_name", name).apply()
+                    prefs.edit().putString("ble_addr", r.device.address).putString("ble_name", name).apply()
                     connect(r.device, name)
                 }
             }
@@ -690,6 +696,15 @@ class MainActivity : Activity() {
     }
 
     private var scanCb: ScanCallback? = null
+    /** 저장된 주소로 15초 안에 못 붙으면 주소를 잊고 E12 기기를 다시 찾는다 */
+    private val rescan = Runnable {
+        if (!connectedNow && !userDisconnect) {
+            log("저장된 주소로 연결이 안 돼서 이어폰을 다시 찾습니다")
+            gatt?.let { it.disconnect(); it.close() }; gatt = null
+            prefs.edit().remove("ble_addr").apply()
+            startScan()
+        }
+    }
     private var triedAuto = false
 
     private fun connect(dev: BluetoothDevice, name: String) {
@@ -699,14 +714,16 @@ class MainActivity : Activity() {
         gatt = dev.connectGatt(this, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
 
+    private var userDisconnect = false
     private fun disconnect() {
+        userDisconnect = true
         if (scanning) { scanning = false; try { scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) } } catch (_: Exception) {} ; log("검색 중지") }
         gatt?.let { it.disconnect(); it.close() }
         gatt = null; writeChar = null; queue.clear(); busy = false
         setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; connectingNow = false; updateHome()
     }
 
-    override fun onDestroy() { disconnect(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { sco.cancel(); disconnect(); tts?.shutdown(); super.onDestroy() }
 
     // ---------------- 작업 줄 세우기 ----------------
     private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
@@ -721,6 +738,7 @@ class MainActivity : Activity() {
     private val gattCb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, st: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                triedAuto = false; main.removeCallbacks(rescan)
                 log("✅ BLE 연결됨 (status=$st)")
                 setStatus("연결됨 · MTU 요청 중")
                 main.postDelayed({ g.requestMtu(517) }, 300)
@@ -730,11 +748,13 @@ class MainActivity : Activity() {
                 setStatus("연결 끊김")
                 val dev = g.device
                 g.close(); if (gatt == g) gatt = null
-                if (writeChar == null && !triedAuto) {
+                // 사용자가 끊은 게 아니면 항상 '자동 연결'로 다시 기다린다 (이어폰 껐다 켜도 다시 붙게 — 리뷰 1)
+                if (!userDisconnect && !triedAuto) {
                     triedAuto = true
-                    log("연결이 바로 안 됐어요. '자동 연결' 방식으로 다시 기다립니다 (이어폰 전원을 껐다 켜면 빨리 붙어요)")
+                    log("'자동 연결' 방식으로 다시 기다립니다 (이어폰이 켜지면 붙어요)")
                     setStatus("자동 연결 대기 중…")
-                    main.postDelayed({ gatt = dev.connectGatt(this@MainActivity, true, this, BluetoothDevice.TRANSPORT_LE) }, 500)
+                    connectingNow = true; updateHome()
+                    main.postDelayed({ if (!userDisconnect) gatt = dev.connectGatt(this@MainActivity, true, this, BluetoothDevice.TRANSPORT_LE) }, 500)
                 }
                 writeChar = null; main.post { queue.clear(); busy = false }
             }
@@ -868,10 +888,11 @@ class MainActivity : Activity() {
                 audioPackets.add(f.data)
                 if (audioCount <= 3) log("   조각#$audioCount (${f.data.size}바이트) ${Protocol.hex(f.data, 16)}")
                 main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 3000)
-                if (autoEnd.isChecked) when (gate?.push(f.data)) {
-                    VoiceGate.Result.END_SPOKE -> { log("🗣 말이 끝남 (${endMs()}ms 조용함)"); finishAudio(); if (!interp) stopGlassesMic() }
+                // 무음 취소·최대 길이는 스위치와 상관없이 항상 (이어폰은 56을 받을 때까지 음성을 계속 보냄 — 리뷰 7)
+                when (gate?.push(f.data)) {
+                    VoiceGate.Result.END_SPOKE -> if (autoEnd.isChecked) { log("🗣 말이 끝남 (${endMs()}ms 조용함)"); finishAudio(); if (!interp) stopGlassesMic() }
                     VoiceGate.Result.END_MAX -> { log("⏱ 최대 길이라 끊습니다"); finishAudio(); if (!interp) stopGlassesMic() }
-                    VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic() }
+                    VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic(); stage("말소리가 없어 취소했어요 · \"Hi Luma\" 하고 다시 말해 보세요") }
                     else -> {}
                 }
             }
@@ -1251,7 +1272,7 @@ class MainActivity : Activity() {
 
     private fun evalTouch() {
         val frames = ArrayList(touchFrames); touchFrames.clear()
-        if (frames.none { it.first == 0x69 } && frames.all { it.second.all { b -> b.toInt() == 0 } }) return   // 상태 0으로 돌아온 알림만 온 경우
+        if (!TouchPattern.isTouch(frames)) return   // 69가 없거나 0으로 돌아온 알림뿐이면 터치가 아님
         val sig = TouchPattern.signature(frames)
         if (touchRegistering) {
             touchRegistering = false
@@ -1264,7 +1285,7 @@ class MainActivity : Activity() {
     }
 
     private fun startTouchAsk() {
-        if (sco.running || asking || interp) return
+        if (sco.running || asking || interp || audioCount > 0) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); return }
         if (key().isEmpty()) { stage("⚠ 설정 › AI 연결에서 Gemini 키를 먼저 넣어 주세요"); return }
         setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
