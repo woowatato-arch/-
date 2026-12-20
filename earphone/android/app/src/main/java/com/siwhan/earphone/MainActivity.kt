@@ -25,7 +25,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * AI 이어폰 v0.2 — 1단계 진단 앱 (v0.2: 주변 BLE 찾기, 자동 연결 대기)
+ * AI 이어폰 v0.2 — 1단계 진단 앱 (v0.2: 주변 BLE 찾기, 자동 연결 대기 · v0.3: 일반 블루투스 SPP 통로 확인)
  *  - 등록된 이어폰에 바로 연결, 서비스·특성 목록 기록
  *  - 모든 알림 신호를 원본 바이트로 기록, JPEG가 오면 모아서 보여 줌
  *  - 터치(미디어 버튼) 신호 기록, 직접 명령 보내기, 기록 공유
@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class MainActivity : Activity() {
     companion object {
-        const val VERSION = "0.2"
+        const val VERSION = "0.3"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var logFile: File
     private lateinit var ble: Ble
     private lateinit var keys: MediaKeys
+    private lateinit var classic: Classic
 
     private lateinit var status: TextView
     private lateinit var deviceView: TextView
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
         log = LogBook(logFile)
         ble = Ble(this, log, ::showPhoto) { s -> main.post { status.text = s; refreshChars() } }
         keys = MediaKeys(this, log)
+        classic = Classic(this, log)
         buildUi()
         log.note("AI 이어폰 v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
         log.note("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요. (두 앱이 동시에 연결하면 신호가 섞일 수 있어요)")
@@ -126,9 +128,10 @@ class MainActivity : Activity() {
             button("이어폰 고르기") { pickDevice() },
             button("주변 찾기") { scanNearby() },
         ))
+        c1.addView(row(button("일반 블루투스(SPP) 확인") { checkClassic() }))
         c1.addView(row(
             button("다시 연결", false) { autoConnect() },
-            button("끊기", false) { ble.stopScan(); ble.disconnect(); status.text = "연결 해제함" },
+            button("끊기", false) { ble.stopScan(); ble.disconnect(); classic.close(); status.text = "연결 해제함" },
         ))
         root.addView(c1)
 
@@ -159,6 +162,7 @@ class MainActivity : Activity() {
             val c = ble.writable.getOrNull(charSpin.selectedItemPosition)
             when {
                 data == null -> toast("잘못된 값이에요. 0~9, A~F 두 글자씩 입력해 주세요")
+                classic.connected -> classic.send(data)
                 c == null -> toast("먼저 이어폰에 연결해 주세요")
                 else -> ble.send(c, data)
             }
@@ -218,6 +222,29 @@ class MainActivity : Activity() {
                 deviceView.text = "이어폰: ${d.name ?: d.address}"
                 ble.connect(d.address)
             }.show()
+    }
+
+    /** 일반 블루투스: 등록된 이어폰의 통로 목록을 보고, 고른 통로(SPP·제조사 전용)에 연결 */
+    private fun checkClassic() {
+        if (!askPermission()) return
+        val bonded = ble.bonded()
+        val savedAddr = prefs.getString("addr", null); val savedName = prefs.getString("name", null)
+        val dev = bonded.firstOrNull { it.address == savedAddr } ?: bonded.firstOrNull { it.name != null && it.name == savedName }
+            ?: bonded.firstOrNull { (it.name ?: "").contains("glass", true) }
+        if (dev == null) { toast("[이어폰 고르기]에서 등록된 이어폰을 먼저 골라 주세요"); return }
+        ble.stopScan(); ble.disconnect()
+        status.text = "일반 블루투스 통로 확인 중… (${dev.name})"
+        classic.services(dev.address) { list ->
+            if (list.isEmpty()) {
+                status.text = "연결해 볼 데이터 통로가 없어요 (기록 공유해 주세요)"
+                log.note("⚠️ SPP·제조사 전용 통로가 없어요. 그래도 SPP로 한 번 시도해 볼 수 있어요")
+            }
+            val options = (list.ifEmpty { listOf(Classic.SPP) })
+            AlertDialog.Builder(this).setTitle("연결해 볼 통로 (${dev.name})")
+                .setItems(options.map { "${Classic.nameOf(it)}\n$it" }.toTypedArray()) { _, i ->
+                    classic.open(dev.address, options[i]) { st -> main.post { status.text = st } }
+                }.setNegativeButton("닫기", null).show()
+        }
     }
 
     /** 주변 BLE 기기를 15초 찾고, 고르면 그 주소로 연결 */
@@ -309,5 +336,5 @@ class MainActivity : Activity() {
         else status.text = "블루투스 권한이 필요해요"
     }
 
-    override fun onDestroy() { keys.stop(); ble.stopScan(); ble.disconnect(); super.onDestroy() }
+    override fun onDestroy() { keys.stop(); ble.stopScan(); ble.disconnect(); classic.close(); super.onDestroy() }
 }
