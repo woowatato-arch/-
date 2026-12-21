@@ -88,6 +88,9 @@ class MainActivity : Activity() {
     private var directTry = false                       // 저장 주소로 바로 연결 시도 중
     private lateinit var searchSub: TextView
     private var interp = false                       // 실시간 통역 모드
+    /** 통역 방식 (v0.7.8): 0 한마디씩(기본, Hi Luma·3탭마다 한 문장) / 1 계속 듣기 */
+    private fun interpCont() = interp && prefs.getInt("interp_mode", 0) == 1
+    private fun interpIdle() = if (interpCont()) "🌐 통역 중 · 듣고 있어요" else "🌐 통역 모드 · \"Hi Luma\" 또는 3탭 하고 한마디 하세요"
     private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
     private lateinit var interpBtn: LinearLayout
     private lateinit var boostBar: SeekBar
@@ -150,11 +153,11 @@ class MainActivity : Activity() {
             override fun onStart(id: String?) { if (id != "synth") stage("🔊 말하는 중") }
             override fun onDone(id: String?) {
                 if (id == "synth") { val f = pendingTts; if (f != null) main.post { playBoosted(f) } }
-                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "\"Hi Luma\" 하고 말해 보세요")
+                else stage(if (interp) interpIdle() else "\"Hi Luma\" 하고 말해 보세요")
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.7 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.8 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -430,6 +433,7 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
+        choice(langCard, "통역 방식", "한마디씩: \"Hi Luma\"·3탭마다 그 말만 (안정적) · 계속 듣기: 끌 때까지 들리는 말 모두", listOf("한마디씩", "계속 듣기"), "interp_mode", 0, perRow = 2)
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -921,8 +925,8 @@ class MainActivity : Activity() {
             main.post {
                 if (suppressAudio) { ignored++; return@post }
                 if (audioCount == 0) {
-                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 10000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
-                    if (interp) stage("🌐 통역 중 · 듣고 있어요") else { stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null }
+                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interpCont()) 600000 else 5000, maxMs = if (interpCont()) 10000 else if (interp) 15000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
+                    if (interp) stage("🌐 통역 · 듣고 있어요") else { stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null }
                 }
                 audioCount++
                 audioPackets.add(f.data)
@@ -930,9 +934,9 @@ class MainActivity : Activity() {
                 main.removeCallbacks(audioEnd); main.postDelayed(audioEnd, 3000)
                 // 무음 취소·최대 길이는 스위치와 상관없이 항상 (이어폰은 56을 받을 때까지 음성을 계속 보냄 — 리뷰 7)
                 when (gate?.push(f.data)) {
-                    VoiceGate.Result.END_SPOKE -> if (autoEnd.isChecked) { log("🗣 말이 끝남 (${endMs()}ms 조용함)"); finishAudio(); if (!interp) stopGlassesMic() }
-                    VoiceGate.Result.END_MAX -> { log("⏱ 최대 길이라 끊습니다"); finishAudio(); if (!interp) stopGlassesMic() }
-                    VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic(); stage("말소리가 없어 취소했어요 · \"Hi Luma\" 하고 다시 말해 보세요") }
+                    VoiceGate.Result.END_SPOKE -> if (autoEnd.isChecked) { log("🗣 말이 끝남 (${endMs()}ms 조용함)"); finishAudio(); if (!interpCont()) stopGlassesMic() }
+                    VoiceGate.Result.END_MAX -> { log("⏱ 최대 길이라 끊습니다"); finishAudio(); if (!interpCont()) stopGlassesMic() }
+                    VoiceGate.Result.END_NO_SPEECH -> { log("🤐 5초 동안 말소리가 없어 취소"); discardAudio(); stopGlassesMic(); stage(if (interp) "🌐 말소리가 없어요 · \"Hi Luma\" 또는 3탭 하고 다시" else "말소리가 없어 취소했어요 · \"Hi Luma\" 하고 다시 말해 보세요") }
                     else -> {}
                 }
             }
@@ -1163,7 +1167,7 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 \"Hi Luma\" 하고 말해야 듣기 시작해요")
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + (if (interpCont()) "계속 듣기\n👉 \"Hi Luma\" 한 번 하면 끌 때까지 계속 통역해요" else "한마디씩\n👉 \"Hi Luma\" 또는 3탭 하고 한마디 하면 그 말만 통역해요"))
             speak("통역 모드입니다. 하이 루마 하고 말하세요")
             main.postDelayed({ if (interp && audioCount == 0) { stage("👉 \"Hi Luma\" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak("\"Hi Luma\" 하고 말해 주세요") } }, 12000)
         } else {
@@ -1253,7 +1257,7 @@ class MainActivity : Activity() {
             mp.setDataSource(f.absolutePath); mp.prepare()
             try { enhancer?.release() } catch (_: Exception) {}
             enhancer = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(gain * 100); enabled = true }
-            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "\"Hi Luma\" 하고 말해 보세요"); it.release(); f.delete() }
+            mp.setOnCompletionListener { stage(if (interp) interpIdle() else "\"Hi Luma\" 하고 말해 보세요"); it.release(); f.delete() }
             stage("🔊 말하는 중")
             mp.start(); boostPlayer = mp
         } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}") }
@@ -1547,7 +1551,8 @@ class MainActivity : Activity() {
     }
 
     private fun startTapAsk() {
-        if (sco.running || asking || interp || audioCount > 0) return
+        if (sco.running || asking || audioCount > 0) return
+        if (interp && interpCont()) return            // 계속 듣기 통역 중에는 이어폰 마이크가 이미 켜져 있음
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); return }
         if (key().isEmpty()) { stage("⚠ 설정 › AI 연결에서 Gemini 키를 먼저 넣어 주세요"); return }
         setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
@@ -1559,7 +1564,7 @@ class MainActivity : Activity() {
                 if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err · ${sco.lastInfo}"); return@post }
                 log("💾 3탭 질문 녹음: ${f.name} · ${sco.lastInfo}")
                 lastWav = f
-                if (autoAsk.isChecked) askLast()
+                if (interp) translateVoice(f) else if (autoAsk.isChecked) askLast()
             }
         }
     }
