@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.7.4 (2026-12-21)"
+        const val VERSION = "v0.7.5 (2026-12-21)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -71,6 +71,7 @@ class ManualActivity : Activity() {
                 Item("개인정보", "API 키는 폰 안에만 저장돼요. 로그에는 블루투스 신호만 남아요"),
             )),
             Section("버전 기록", listOf(
+                Item("v0.7.5 (2026-12-21)", "API 키·사용량 한도 오류면 같은 질문을 두 번 보내지 않고 바로 이유를 알려 줘요"),
                 Item("v0.7.4 (2026-12-21)", "실시간 질문에서 지역을 말하지 않으면 폰 위치의 도시 기준으로 찾기 (도시 이름만 보냄, 위치 권한 필요)"),
                 Item("v0.7.3 (2026-12-21)", "통역 고침: 번역 방향을 번역문 글자로 판단(중국어를 한국어 목소리로 읽던 문제), 'Hi Luma'만 들리면 통역 안 함, 말이 조금이라도 들리면 통역. 미리보기 사진 겹침 수정, 시작 연결 4초로 단축, 실시간 검색에서 구글 검색어 기록"),
                 Item("v0.7.2 (2026-12-21)", "카메라 위치 조정 버튼: 가운데 십자·격자로 촬영 방향 확인"),

@@ -153,7 +153,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.4 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.5 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1110,6 +1110,8 @@ class MainActivity : Activity() {
                 asking = false; log("🤷 판단 결과를 읽을 수 없어요(${e.message?.take(60)}) → 다시 말해 달라고 함")
                 main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
             } catch (e: Exception) {
+                // 키·한도 오류(HTTP 4xx)는 다시 보내도 똑같이 실패하므로 바로 이유를 알린다 (v0.7.5)
+                if (e.message?.startsWith("HTTP 4") == true) { asking = false; log("❌ 판단 단계 오류: ${e.message}"); fail(e.message); return@Thread }
                 log("❌ 판단 단계 오류: ${e.message} → 사진 없이 바로 질문")
                 runAsk(w, null)
             }
