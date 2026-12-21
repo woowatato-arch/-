@@ -194,7 +194,8 @@ class VaultActivity : Activity() {
         val r = MediaMetadataRetriever()
         try { r.setDataSource(f.absolutePath)
             val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+            val sec = (ms + 500) / 1000                       // 반올림 (제조사 앱과 같게)
+            "%d:%02d".format(sec / 60, sec % 60)
         } catch (_: Exception) { "" } finally { runCatching { r.release() } }
     }
 
