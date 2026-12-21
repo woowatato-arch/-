@@ -1,0 +1,164 @@
+package com.siwhan.picklecall
+
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * 제미나이 3.5 플래시로 짧은 음성(호출 이름·명령)을 알아듣는다.
+ * - 답은 정해진 명령 중 하나 또는 "none"만 (엉뚱한 실행 방지)
+ * - 인터넷 끊김·횟수 초과·3초 넘으면 null → 휴대폰 엔진 결과로 대신 처리
+ */
+object Gemini {
+    const val MODEL = "gemini-3.5-flash"
+    private const val TIMEOUT_MS = 3000L
+    val CMDS = listOf("call", "micOn", "micOff", "hangup", "spkOn", "spkOff")
+
+    /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
+    data class Res(val heard: String, val name: Boolean, val cmd: String?)
+
+    /** 마지막 실패 이유 (설정 화면·기록에 표시) */
+    @Volatile var lastError = ""
+
+    private val pool = Executors.newSingleThreadExecutor()
+
+    /** wake=true: '이름 + (명령)'을 판단, false: 띵동 뒤 명령만 판단. 실패하면 null */
+    fun ask(p: Prefs, seg: FloatArray, wake: Boolean): Res? {
+        val key = p.geminiKey.trim()
+        if (key.isEmpty()) { lastError = "키 없음"; return null }
+        val f = pool.submit<Res?> { call(p, key, seg, wake) }
+        return try {
+            f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            f.cancel(true); lastError = "3초 넘게 답이 없음"; null
+        } catch (e: Exception) {
+            lastError = "연결 실패"; null
+        }
+    }
+
+    private fun prompt(p: Prefs, wake: Boolean): String {
+        val cmds = """
+            - call: "${p.callWord}" (연락해, 연락해줘)
+            - micOn: "녹음 켜" (녹음 켜줘, 녹음 시작)
+            - micOff: "녹음 꺼" (녹음 꺼줘, 녹음꺼, 녹음 중지)
+            - hangup: "끊어" (끊어줘, 통화 끊어)
+            - spkOn: "스피커 온" (스피커 켜, 스피커 켜줘, 스피커 on)
+            - spkOff: "스피커 오프" (스피커 꺼, 스피커 꺼줘, 스피커 off)
+        """.trimIndent()
+        return if (wake) """
+            짧은 한국어 음성입니다. 휴대폰 음성 비서를 부르는 소리인지 판단하세요.
+            호출 이름: "${p.name}" (발음이 조금 달라도 같은 이름이면 인정. 예: ${p.name.dropLast(1)}아, ${p.name.dropLast(1)}야)
+            - heard: 들린 말을 한글로 그대로
+            - name: 말 맨 앞에서 호출 이름을 불렀으면 true. 이름이 없거나, 대화·방송 속에 섞여 나온 이름이면 false
+            - cmd: 이름 바로 뒤에 아래 명령이 있으면 그 값, 없으면 "none"
+            $cmds
+            확실하지 않으면 name=false, cmd="none"으로 답하세요.
+        """.trimIndent() else """
+            짧은 한국어 음성 명령입니다. 휴대폰 음성 비서에게 한 명령을 고르세요.
+            - heard: 들린 말을 한글로 그대로
+            - name: 호출 이름 "${p.name}"이(가) 들어 있으면 true
+            - cmd: 아래 명령 중 하나, 해당 없으면 "none"
+            $cmds
+            확실하지 않으면 cmd="none"으로 답하세요.
+        """.trimIndent()
+    }
+
+    private fun call(p: Prefs, key: String, seg: FloatArray, wake: Boolean): Res? {
+        val schema = JSONObject().put("type", "OBJECT")
+            .put("properties", JSONObject()
+                .put("heard", JSONObject().put("type", "STRING"))
+                .put("name", JSONObject().put("type", "BOOLEAN"))
+                .put("cmd", JSONObject().put("type", "STRING").put("enum", JSONArray(CMDS + "none"))))
+            .put("required", JSONArray(listOf("heard", "name", "cmd")))
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray()
+                .put(JSONObject().put("text", prompt(p, wake)))
+                .put(JSONObject().put("inline_data", JSONObject()
+                    .put("mime_type", "audio/wav")
+                    .put("data", Base64.encodeToString(wav(seg), Base64.NO_WRAP)))))))
+            .put("generationConfig", JSONObject()
+                .put("temperature", 0)
+                .put("maxOutputTokens", 120)
+                .put("responseMimeType", "application/json")
+                .put("responseSchema", schema)
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+            .openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 2000; c.readTimeout = 3000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("x-goog-api-key", key)
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            if (code !in 200..299) {
+                val txt = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                lastError = when {
+                    code == 429 -> "하루 무료 횟수 초과"
+                    code == 400 && txt.contains("API key", true) -> "키가 맞지 않음"
+                    code == 401 || code == 403 -> "키가 맞지 않음"
+                    else -> "오류 $code"
+                }
+                return null
+            }
+            val txt = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val out = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts")
+            val sb = StringBuilder()
+            for (i in 0 until out.length()) sb.append(out.getJSONObject(i).optString("text"))
+            val o = JSONObject(sb.toString().trim().removePrefix("```json").removeSuffix("```").trim())
+            p.countGemini()
+            lastError = ""
+            val cmd = o.optString("cmd").takeIf { it in CMDS }
+            return Res(o.optString("heard").trim(), o.optBoolean("name", false), cmd)
+        } catch (e: Exception) {
+            if (lastError.isEmpty()) lastError = "응답을 읽지 못함"
+            return null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** 16kHz 모노 16비트 WAV로 */
+    private fun wav(x: FloatArray): ByteArray {
+        val n = x.size; val data = n * 2
+        val o = ByteArrayOutputStream(44 + data)
+        fun i32(v: Int) { o.write(v and 255); o.write(v shr 8 and 255); o.write(v shr 16 and 255); o.write(v shr 24 and 255) }
+        fun i16(v: Int) { o.write(v and 255); o.write(v shr 8 and 255) }
+        o.write("RIFF".toByteArray()); i32(36 + data); o.write("WAVE".toByteArray())
+        o.write("fmt ".toByteArray()); i32(16); i16(1); i16(1); i32(16000); i32(32000); i16(2); i16(16)
+        o.write("data".toByteArray()); i32(data)
+        for (v in x) i16((v.coerceIn(-1f, 1f) * 32767).toInt())
+        return o.toByteArray()
+    }
+
+    /** 설정 화면 '시험' 버튼: 키가 맞는지 짧은 글로 확인 */
+    fun testKey(key: String): String {
+        val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+            .openConnection() as HttpURLConnection
+        return try {
+            c.requestMethod = "POST"; c.connectTimeout = 5000; c.readTimeout = 10000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("x-goog-api-key", key.trim())
+            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
+                JSONArray().put(JSONObject().put("text", "'확인'이라고만 답하세요.")))))
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 20)
+                    .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            when (val code = c.responseCode) {
+                in 200..299 -> "ok"
+                429 -> "하루 무료 횟수를 넘었어요"
+                400, 401, 403 -> "키가 맞지 않아요"
+                404 -> "모델($MODEL)을 찾지 못했어요"
+                else -> "오류 $code"
+            }
+        } catch (e: Exception) {
+            "인터넷 연결을 확인해 주세요"
+        } finally { c.disconnect() }
+    }
+}

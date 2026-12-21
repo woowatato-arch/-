@@ -119,6 +119,8 @@ class MainActivity : Activity() {
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
+                .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
+                .put("geminiToday", p.geminiToday).put("geminiError", Gemini.lastError).put("geminiModel", Gemini.MODEL)
                 .put("spkLearned", p.btn("spk").learned).put("spkDesc", p.btn("spk").desc)
                 .put("place", p.place).put("places", p.places()).put("calibrating", ListenService.calibrating)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
@@ -143,6 +145,7 @@ class MainActivity : Activity() {
             if (o.has("beepVol")) p.beepVol = o.getInt("beepVol")
             if (o.has("beepBoost")) p.beepBoost = o.getInt("beepBoost")
             if (o.has("hangupListen")) p.hangupListen = o.getBoolean("hangupListen")
+            if (o.has("geminiOn")) p.geminiOn = o.getBoolean("geminiOn")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
             if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
             if (o.has("nearDb")) p.nearDb = o.getDouble("nearDb").toFloat()
@@ -266,6 +269,19 @@ class MainActivity : Activity() {
         @JavascriptInterface fun trialEnd(n: String, ok: Int, total: Int) {
             if (total > 0) p.saveTrial(n, ok, total)
             ListenService.send(this@MainActivity, ListenService.ACT_TRIAL_END)
+        }
+
+        // ---------- 제미나이 ----------
+        /** 키 저장 (빈 값이면 지움). 키는 화면으로 다시 보내지 않는다 */
+        @JavascriptInterface fun setGeminiKey(key: String) { p.geminiKey = key }
+        /** 키 시험: 결과는 {type:'gemtest', msg} 로 알려 준다 */
+        @JavascriptInterface fun geminiTest() {
+            val k = p.geminiKey
+            if (k.isBlank()) { ListenService.emit(JSONObject().put("type", "gemtest").put("msg", "키를 먼저 넣어 주세요")); return }
+            Thread {
+                val r = Gemini.testKey(k)
+                ListenService.emit(JSONObject().put("type", "gemtest").put("msg", r))
+            }.start()
         }
 
         // ---------- 장소별 인식값 ----------

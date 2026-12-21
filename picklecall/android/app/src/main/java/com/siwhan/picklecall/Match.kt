@@ -65,7 +65,8 @@ object Match {
         return Triple(bestS, bestSt, bestEnd)
     }
 
-    fun find(raw: String, name: String, nameVars: List<String>, callWord: String, callVars: List<String>): Hit {
+    /** loose: 제미나이가 한 번 더 확인할 때는 '비슷하게만' 들려도 후보로 본다 */
+    fun find(raw: String, name: String, nameVars: List<String>, callWord: String, callVars: List<String>, loose: Boolean = false): Hit {
         val t = norm(raw)
         var nameS = 0f; var end = -1; var start = -1
         for (k in (listOf(name) + nameVars).map(::norm).filter { it.isNotEmpty() }.distinct()) {
@@ -73,7 +74,7 @@ object Match {
             if (s > nameS) { nameS = s; end = e; start = st }
         }
         // 짧은 이름일수록 조금 더 엄격하게
-        val need = if (norm(name).length <= 2) 0.8f else 0.68f
+        val need = (if (norm(name).length <= 2) 0.8f else 0.68f) - if (loose) 0.18f else 0f
         if (nameS < need) return Hit(false, null)
         val rest = if (end in 0..t.length) t.substring(end) else t
         val (cmd, cmdEnd) = command(rest, callWord, callVars)

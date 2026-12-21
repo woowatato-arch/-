@@ -436,6 +436,54 @@ class ListenService : Service() {
         val now = System.currentTimeMillis()
         val cmdMode = now < commandUntil
         val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
+        val gem = p.geminiReady
+
+        // ✦ 제미나이: 띵동 뒤 명령
+        if (cmdMode && gem) {
+            val r = Gemini.ask(p, seg, wake = false)
+            if (r != null) {
+                emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.cmd != null))
+                val c = r.cmd
+                // '끊어'·'녹음 꺼'는 이름과 한 번에 말할 때만
+                val ok = c != null && (c != "hangup" && c != "micOff" || r.name)
+                if (ok && c != null) {
+                    commandUntil = 0; pendingOpen = false
+                    if (!voiceOk(seg, c, "✦ ${r.heard}", relaxed = !r.name)) return
+                    act(c, "✦ ${r.heard} · 제미나이"); return
+                }
+                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”)", null, false)
+                emit(JSONObject().put("type", "log")); return
+            }
+            p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
+        }
+
+        // ✦ 제미나이: '이름'이 비슷하게만 들려도 → 내 목소리 확인 → 제미나이가 이름·명령 판단
+        if (!cmdMode && gem && text.isNotEmpty()) {
+            val loose = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true)
+            if (loose.nameFound) {
+                val k0 = loose.cmd ?: "open"
+                if (p.startOnly && loose.start > 3) { reject(k0, "$text · 대화 속 이름이라 무시", null); return }
+                val snr0 = 20 * log10(peak / maxOf(noiseFloor, 30.0))
+                if (p.nearDb > 0f && snr0 < p.nearDb) { reject(k0, "$text · 멀리서 들린 소리(${snr0.toInt()}dB)라 무시", null); return }
+                if (!voiceOk(seg, k0, text, relaxed = false)) return
+                val r = Gemini.ask(p, seg, wake = true)
+                if (r != null) {
+                    emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
+                    if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”)", lastScore); return }
+                    val c = r.cmd
+                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이"); return }
+                    beginWait("✦ ${r.heard} · 제미나이"); return
+                }
+                p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
+                // 실패 → 아래 휴대폰 엔진(엄격한 기준)으로. 목소리는 이미 확인함
+                val hitS = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
+                if (!hitS.nameFound) return
+                if (p.startOnly && (hitS.start > 2 || hitS.extra > 4)) { reject(hitS.cmd ?: "open", "$text · 대화 속 이름이라 무시", null); return }
+                if (hitS.cmd != null) { pendingOpen = false; act(hitS.cmd, text); return }
+                beginWait(text); return
+            }
+            return
+        }
         if (text.isEmpty()) {
             if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
             return
@@ -478,8 +526,14 @@ class ListenService : Service() {
         // 3) 내 목소리인지
         if (!voiceOk(seg, kind, text, relaxed = false)) return
         if (hit.cmd != null) { pendingOpen = false; act(kind, text); return }
-        // 이름만 불렀으면: '띵동' → 정해 둔 시간(기본 5초) 동안 명령을 먼저 듣고, 없으면 앱만 연다
-        // (앱을 먼저 열면 화면 전환 중 마이크를 놓치거나 다른 앱이 마이크를 가져갈 수 있어서)
+        beginWait(text)
+    }
+
+    /**
+     * 이름만 불렀으면: '띵동' → 정해 둔 시간(기본 5초) 동안 명령을 먼저 듣고, 없으면 앱만 연다
+     * (앱을 먼저 열면 화면 전환 중 마이크를 놓치거나 다른 앱이 마이크를 가져갈 수 있어서)
+     */
+    private fun beginWait(text: String) {
         Actions.wakeBeep(this)
         ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
         cmdZeroFrames = 0; cmdLoudest = 0.0

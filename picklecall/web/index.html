@@ -185,6 +185,22 @@ details[open] summary::after{content:"접기"}
   </section>
 
   <section class="card">
+    <h2>✦ 제미나이로 더 정확하게 <small id="gemChip">꺼짐</small></h2>
+    <div class="row"><div><b>제미나이로 알아듣기</b><div class="d">‘짱구야’와 비슷하게 들리면 내 목소리인지 확인한 뒤 제미나이 3.5 플래시가 한 번 더 듣고, 띵동 뒤 명령도 알아들어요</div></div>
+      <label class="sw"><input type="checkbox" id="gemOn"><span></span></label></div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <input type="password" id="gemKey" autocomplete="off" placeholder="제미나이 키 붙여 넣기">
+      <button class="pri" id="gemSave" style="padding:0 16px">저장</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="ghost" id="gemTest" style="margin:0;flex:1">시험</button>
+      <button class="ghost" id="gemDel" style="margin:0;flex:1;color:var(--bad)">키 지우기</button>
+    </div>
+    <div class="d" id="gemInfo" style="color:var(--sub);font-size:13px;margin-top:10px"></div>
+    <div class="d" style="color:var(--mute);font-size:12px;margin-top:8px">키 만들기: 구글 계정으로 aistudio.google.com/apikey 에서 ‘API 키 만들기’ → 복사해서 붙여 넣기. 키는 이 휴대폰에만 저장되고 백업되지 않아요. 무료 등급은 보낸 소리(호출·명령 1~3초)를 구글이 제품 개선에 쓸 수 있어요. 인터넷이 끊기거나 하루 무료 횟수를 넘거나 3초 넘게 답이 없으면 휴대폰 엔진으로 대신 알아들어요.</div>
+  </section>
+
+  <section class="card">
     <h2>장소별 인식값 <small id="placeNow">장소 없음</small></h2>
     <div class="d" style="color:var(--sub);font-size:13px;margin:-4px 0 12px">지금 있는 곳을 고르세요. 처음 가는 장소만 한 번 테스트하고, 그다음부터는 저장한 값으로 바로 바뀌어요.</div>
     <div id="placeList" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
@@ -351,7 +367,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:true,inCall:false,micBlocked:false,voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -377,6 +393,8 @@ if (!native) {
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
     test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
     clearLog:()=>{st.log=[]},
+    setGeminiKey:(k)=>{st.geminiHasKey=!!k.trim()},
+    geminiTest:()=>{setTimeout(()=>fake({type:'gemtest',msg:st.geminiHasKey?'ok':'키를 먼저 넣어 주세요'}),600)},
     calibBegin:()=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i>=5){clearInterval(t);return}fake({type:'calib',idx:i++,ok:Math.random()>.2,text:st.name,snr:12+Math.round(Math.random()*8),noise:-58,score:.55+Math.random()*.2})},1300);return true},
     calibCancel:()=>{}, noiseNow:()=>-58,
     calibSave:(n)=>{const o={th:.45,near:9,strong:false,noise:-58,hits:5,total:5,t:Date.now()};st.places[n]=o;st.place=n;Object.assign(st,{threshold:o.th,nearDb:o.near,noiseStrong:o.strong});return JSON.stringify(Object.assign({ok:true,name:n},o))},
@@ -436,6 +454,12 @@ function render(){
   $('teachSpkBtn').textContent = S.spkLearned ? '다시' : '알려주기';
   $('teachSpkBtn').className = S.spkLearned ? 'ghost' : 'pri';
   drawPlaces();
+  const gReady = S.geminiOn && S.geminiHasKey;
+  $('gemOn').checked = S.geminiOn;
+  $('gemChip').textContent = gReady ? '켜짐' : S.geminiHasKey ? '꺼짐' : '키 없음';
+  $('gemChip').style.color = gReady ? 'var(--g)' : '';
+  $('gemKey').placeholder = S.geminiHasKey ? '키 저장됨 · 바꾸려면 새 키 붙여 넣기' : '제미나이 키 붙여 넣기';
+  $('gemInfo').innerHTML = `모델 ${esc(S.geminiModel)} · 오늘 ${S.geminiToday}회 사용${S.geminiError?` · <span style="color:var(--bad)">최근 문제: ${esc(S.geminiError)}</span>`:''}`;
   $('teachEndD').textContent = S.endLearned ? `배운 버튼: ${S.endDesc||'아이콘 버튼'} · ‘끊어’ 때 이 버튼을 눌러요` : '안 알려 줘도 ‘끊기·종료’ 버튼을 찾아요. 못 찾으면 알려 주세요 (통화를 건 뒤 통화 화면에서 눌러요)';
   $('teachEndBtn').textContent = S.endLearned ? '다시' : '알려주기';
   $('teachEndBtn').className = S.endLearned ? 'ghost' : 'pri';
@@ -564,6 +588,15 @@ $('placeList').onclick = e=>{
   if (PK.placeUse(n)) { toast(`‘${n}’ 저장값으로 바꿨어요 (테스트 생략)`); load(); }
   else openCalib(n);
 };
+$('gemOn').onchange = e=>save({geminiOn:e.target.checked});
+$('gemSave').onclick = ()=>{
+  const k=$('gemKey').value.trim();
+  if (!k) { toast('키를 붙여 넣어 주세요'); return; }
+  PK.setGeminiKey(k); $('gemKey').value=''; toast('키를 저장했어요. 시험해 볼게요…'); PK.geminiTest(); load();
+};
+$('gemTest').onclick = ()=>{ toast('제미나이에 연결해 보는 중…'); PK.geminiTest(); };
+$('gemDel').onclick = ()=>{ if (confirm('저장한 제미나이 키를 지울까요?')) { PK.setGeminiKey(''); load(); toast('키를 지웠어요. 휴대폰 엔진만 써요'); } };
+
 $('placeAdd').onclick = ()=>{
   const n=$('placeIn').value.trim();
   if (!n) { toast('장소 이름을 적어 주세요 (예: 차량 안, 집)'); return; }
@@ -727,6 +760,7 @@ window.onNative = (o)=>{
   if (o.type==='enroll') return onEnroll(o);
   if (o.type==='trial') return onTrial(o);
   if (o.type==='calib') return onCalib(o);
+  if (o.type==='gemtest') { toast(o.msg==='ok' ? '✦ 제미나이 연결 성공! 이제 제미나이가 같이 알아들어요' : `제미나이 연결 실패: ${o.msg}`); load(); return; }
   if (o.type==='heard') {
     $('last').innerHTML = `방금 들은 말: <b>${esc(o.text)}</b>`;
     if (o.hit){ $('hero').classList.add('heard'); setTimeout(()=>$('hero').classList.remove('heard'),500); }

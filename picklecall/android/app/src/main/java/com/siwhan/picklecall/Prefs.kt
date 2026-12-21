@@ -8,6 +8,21 @@ import org.json.JSONObject
 /** 앱 설정과 기록. 모든 데이터는 이 휴대폰 안에만 저장된다. */
 class Prefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("picklecall", Context.MODE_PRIVATE)
+    /** 제미나이 키 전용 (백업에서 빠짐: res/xml/backup_rules.xml) */
+    private val secret: SharedPreferences = ctx.getSharedPreferences("picklecall_secret", Context.MODE_PRIVATE)
+
+    var geminiKey: String
+        get() = secret.getString("geminiKey", "") ?: ""
+        set(v) = secret.edit().putString("geminiKey", v.trim()).apply()
+    /** 제미나이로 호출·명령 알아듣기 켜기 */
+    var geminiOn: Boolean
+        get() = sp.getBoolean("geminiOn", true)
+        set(v) = sp.edit().putBoolean("geminiOn", v).apply()
+    val geminiReady get() = geminiOn && geminiKey.isNotBlank()
+    private fun today() = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.KOREA).format(java.util.Date())
+    /** 오늘 제미나이 사용 횟수 */
+    val geminiToday: Int get() = if (sp.getString("gemDay", "") == today()) sp.getInt("gemCount", 0) else 0
+    fun countGemini() { sp.edit().putString("gemDay", today()).putInt("gemCount", geminiToday + 1).apply() }
 
     var name: String
         get() = sp.getString("name", "짱구야") ?: "짱구야"
