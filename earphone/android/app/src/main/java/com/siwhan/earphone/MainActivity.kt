@@ -158,7 +158,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.8.4 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.8.5 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -434,7 +434,7 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
-        choice(langCard, "통역 엔진", "개발자 화면의 [엔진 비교]로 같은 녹음을 셋 다 돌려 볼 수 있어요", ENGINES, "interp_engine", 1) { if (it == 2) ensureMic() }
+        choice(langCard, "통역 엔진", "Flash(기본)가 중국어를 가장 정확히 알아들어요", ENGINES, "interp_engine", 1) { if (it == 2) ensureMic() }
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -502,7 +502,6 @@ class MainActivity : Activity() {
         }
         dev.addView(tools("연결" to { startScan() }, "해제" to { disconnect() }, "배터리" to { sendBattery() }, "초기화" to { sendInit() }))
         dev.addView(tools("▶ 녹음" to { playLast() }, "녹음 공유" to { shareWav() }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
-        dev.addView(tools("🧪 통역 엔진 비교 (녹음 고르기)" to { compareEngines() }))
         dev.addView(tools("1단계 진단 화면 (신호 원본·주변 찾기)" to { disconnect(); startActivity(Intent(this, DiagActivity::class.java)) }))
         logView = TextView(this).apply { textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(C_TEXT); setTextIsSelectable(true) }
         scroll = ScrollView(this).apply { background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(8), dp(8), dp(8), dp(8)); addView(logView) }
@@ -1182,40 +1181,6 @@ class MainActivity : Activity() {
             else Gemini.translateCandidates(key(), model(), ko.text, ot.text, target)
         }
         else -> Gemini.interpret(key(), model(), wav, target)
-    }
-
-    /** 개발자 화면: 최근 녹음 중 하나를 골라 세 엔진으로 돌려 나란히 비교 (v0.8.1: 조용한 구간 대신 말한 녹음을 고르게) */
-    private fun compareEngines() {
-        if (key().isEmpty()) { toast("API 키를 먼저 저장해 주세요"); return }
-        val files = (File(getExternalFilesDir(null), "voice").listFiles() ?: emptyArray())
-            .filter { it.name.endsWith(".wav") }.sortedByDescending { it.lastModified() }.take(10)
-        if (files.isEmpty()) { toast("먼저 통역이나 질문으로 음성을 녹음해 주세요"); return }
-        val labels = files.map { f -> val (pk, sec) = OpusWav.peakOf(f); "${f.name} · ${"%.1f".format(sec)}초 · " + (if (Interp2.isSilent(pk, 9999)) "🔇 조용함" else "🗣 말소리 있음") }
-        android.app.AlertDialog.Builder(this).setTitle("비교할 녹음 고르기 (최근 순)")
-            .setItems(labels.toTypedArray()) { _, i -> compareOn(files[i]) }.show()
-    }
-
-    private fun compareOn(w: File) {
-        ensureMic()
-        val target = targetLang()
-        log("🧪 엔진 비교 시작: ${w.name} (한국어 ↔ $target)")
-        toast("엔진 3개로 통역 중… (10~30초)")
-        Thread {
-            val lines = ENGINES.indices.map { i ->
-                try {
-                    val t0 = System.currentTimeMillis()
-                    val r = interpretWith(i, w, target)
-                    val ms = System.currentTimeMillis() - t0
-                    "【${i + 1}. ${ENGINES[i]}】 ${ms / 1000.0}초\n들음: ${r.heard.ifBlank { "(없음)" }}\n통역: ${r.translation.ifBlank { "(없음)" }}"
-                } catch (e: Exception) { "【${i + 1}. ${ENGINES[i]}】 오류: ${e.message?.take(120)}" }
-            }
-            lines.forEach { log("🧪 " + it.replace("\n", " · ")) }
-            main.post {
-                android.app.AlertDialog.Builder(this).setTitle("통역 엔진 비교 · ${w.name}")
-                    .setMessage(lines.joinToString("\n\n") + "\n\n가장 좋은 엔진을 설정 › 통역 언어 › 통역 엔진에서 고르세요")
-                    .setPositiveButton("닫기", null).show()
-            }
-        }.start()
     }
 
     /** 폰 음성인식은 마이크 권한이 있어야 함 (오류 9) */

@@ -18,14 +18,6 @@ object OpusWav {
 
     private const val SR = 16000
 
-    /** 저장된 WAV의 최대 크기와 길이(초) — 엔진 비교에서 말한 녹음 고르기용 */
-    fun peakOf(f: File): Pair<Int, Double> = try {
-        val b = f.readBytes(); var peak = 0
-        var i = 44
-        while (i + 1 < b.size) { val v = kotlin.math.abs(((b[i + 1].toInt() shl 8) or (b[i].toInt() and 0xFF)).toShort().toInt()); if (v > peak) peak = v; i += 2 }
-        peak to ((b.size - 44).coerceAtLeast(0) / 2.0 / 16000)
-    } catch (_: Exception) { 0 to 0.0 }
-
     fun decodeToWav(packets: List<ByteArray>, out: File): Result {
         // 비교용 원본 저장
         DataOutputStream(File(out.parentFile, out.nameWithoutExtension + ".opus.bin").outputStream()).use { o ->
