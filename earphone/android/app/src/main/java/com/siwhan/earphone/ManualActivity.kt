@@ -90,7 +90,7 @@ class ManualActivity : Activity() {
                 Item("개인정보", "API 키는 폰 안에만 저장돼요. 로그에는 블루투스 신호만 남아요"),
             )),
             Section("버전 기록", listOf(
-                Item("v1.1 (2026-12-21)", "이어폰 보관함: 이어폰 와이파이로 사진·동영상 가져오기, 이어폰에서 지우기(허락 후), 사진첩 화면·크게 보기·재생·지우기·서버 올리기. 촬영하면 대화 기록에 카드. 서버 로그인 칸 글씨가 안 보이던 문제 수정"),
+                Item("v1.1 (2026-12-21)", "앱 이름을 '카메라이어폰 AI'(앱 안 제목 '카메라이어폰 AI 비서앱')로 바꿈. 이어폰 보관함: 이어폰 와이파이로 사진·동영상 가져오기, 이어폰에서 지우기(허락 후), 사진첩 화면·크게 보기·재생·지우기·서버 올리기. 촬영하면 대화 기록에 카드. 서버 로그인 칸 글씨가 안 보이던 문제 수정"),
                 Item("v0.7.6 (2026-12-21)", "질문에는 [저장]한 키만 써요 (입력칸을 고치다 만 글자가 섞이지 않게). 키 오류 때 보낸 키의 길이·끝자리를 기록"),
                 Item("v1.0 (2026-12-21)", "\"Hi Luma\" 말로 사진 찍기·동영상 찍기(촬영 시간 설정, 말로 길이 지정, 그만 찍어)"),
                 Item("v0.9.7 (2026-12-21)", "인터넷이 잠깐 끊긴 순간의 질문은 버리지 않고 최대 8초 기다렸다가 보내기, 위치는 10분 동안 다시 찾지 않아 위치 질문이 빨라짐"),
@@ -151,7 +151,7 @@ class ManualActivity : Activity() {
         top.addView(tv("‹", 30f, ACCENT, true).apply { setPadding(0, 0, px(14), px(4)); setOnClickListener { finish() } })
         val tcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tcol.addView(tv("기능 설명서", 24f, TEXT, true))
-        tcol.addView(tv("AI 이어폰 · $VERSION", 13f, SUB))
+        tcol.addView(tv("카메라이어폰 AI 비서앱 · $VERSION", 13f, SUB))
         top.addView(tcol)
         col.addView(top)
 

@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v1.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("카메라이어폰 AI 비서앱 v1.1 시작 · Android ${Build.VERSION.RELEASE}")
         // v1.1: 보관함 화면이 블루투스 명령을 보내고 응답을 받을 수 있게
         EarBridge.sender = { b, l -> if (gatt == null || writeChar == null) false else { send(b, l); true } }
         EarBridge.isLinked = { gatt != null && writeChar != null }
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
 
         // 상단 바
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(14), dp(12), dp(6)) }
-        top.addView(text("AI 이어폰", 24f, C_PRIMARY_DARK, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(text("카메라이어폰 AI 비서앱", 21f, C_PRIMARY_DARK, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(FrameLayout(this).apply {
             addView(icon(R.drawable.ic_help, C_SUB, 26).apply { layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER) })
             isClickable = true; contentDescription = "기능 설명서"

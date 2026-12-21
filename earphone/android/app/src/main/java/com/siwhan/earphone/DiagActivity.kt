@@ -111,7 +111,7 @@ class DiagActivity : Activity() {
         head.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            addView(label("AI 이어폰", 26f, TEXT, true))
+            addView(label("카메라이어폰 AI 비서앱", 22f, TEXT, true))
             addView(label("진단 모드 · v$VERSION", 13f, SUB))
         })
         head.addView(TextView(this).apply {
