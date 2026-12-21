@@ -112,6 +112,9 @@ object Interp2 {
         if (letters.isEmpty()) return false
         return letters.count { it in '\uAC00'..'\uD7A3' || it in '\u3131'..'\u318E' } * 2 >= letters.length
     }
+    /** 말소리 없는 조용한 구간 (v0.7.9 기록: 최대 1650~2106, 평균 370~435는 빈 통역, 말소리는 최대 30000·평균 3000 이상) */
+    fun isSilent(peak: Int, rms: Int): Boolean = peak < 4000 || rms < 500
+
     /** 음성이 비었을 때 AI가 지시문('이 음성을 통역해')을 그대로 돌려준 경우 */
     fun isEcho(heard: String): Boolean = heard.replace(" ", "").contains("이음성을통역")
 

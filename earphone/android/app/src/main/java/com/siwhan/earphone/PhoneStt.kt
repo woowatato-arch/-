@@ -47,7 +47,7 @@ class PhoneStt(ctx: Context) {
                         val conf = b?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
                         out = Result(list?.firstOrNull() ?: "", conf?.firstOrNull() ?: -1f, null); latch.countDown()
                     }
-                    override fun onError(e: Int) { out = Result("", -1f, "인식 오류 $e"); latch.countDown() }
+                    override fun onError(e: Int) { out = Result("", -1f, "인식 오류 $e" + when (e) { 9 -> " 마이크 권한 필요"; 7 -> " 말소리 못 찾음"; 6 -> " 말소리 없음"; 2, 1 -> " 인터넷 문제"; 5 -> " 이 폰의 음성인식이 파일 입력을 지원 안 함"; else -> "" }); latch.countDown() }
                     override fun onReadyForSpeech(p: Bundle?) {}
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(v: Float) {}
