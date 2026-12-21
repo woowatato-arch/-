@@ -23,7 +23,7 @@ object Gemini {
     private const val TIMEOUT_MS = 6000L
     /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
     @Volatile var lastMs = 0L
-    val CMDS = listOf("call", "micOn", "micOff", "hangup", "spkOn", "spkOff")
+    val CMDS = listOf("call")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
 
     /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
     data class Res(val heard: String, val name: Boolean, val cmd: String?)
@@ -50,12 +50,7 @@ object Gemini {
 
     private fun prompt(p: Prefs, wake: Boolean): String {
         val cmds = """
-            - call: "${p.callWord}" (연락해, 연락해줘)
-            - micOn: "녹음 켜" (녹음 켜줘, 녹음 시작)
-            - micOff: "녹음 꺼" (녹음 꺼줘, 녹음꺼, 녹음 중지)
-            - hangup: "끊어" (끊어줘, 통화 끊어)
-            - spkOn: "스피커 온" (스피커 켜, 스피커 켜줘, 스피커 on)
-            - spkOff: "스피커 오프" (스피커 꺼, 스피커 꺼줘, 스피커 off)
+            - call: "${p.callWord}" (연락해, 연락해줘, 전화해, 전화줘)
         """.trimIndent()
         return if (wake) """
             짧은 한국어 음성입니다. 휴대폰 음성 비서를 부르는 소리인지 판단하세요.

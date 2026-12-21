@@ -130,13 +130,6 @@ object Engine {
         phrase(name)?.let { lines += "$it :3.0" }
         phrase("$name $callWord")?.let { lines += "$it :3.0" }
         phrase(callWord)?.let { lines += "$it :$c" }
-        phrase("녹음 켜")?.let { lines += "$it :$c" }
-        phrase("녹음 꺼")?.let { lines += "$it :$c" }
-        phrase("녹음")?.let { lines += "$it :$c" }
-        if (inCall) {
-            phrase("끊어")?.let { lines += "$it :1.5" }
-            listOf("스피커 온", "스피커 오프", "스피커 켜", "스피커 꺼").forEach { w -> phrase(w)?.let { lines += "$it :1.5" } }
-        }
         return lines.joinToString("/")
     }
 

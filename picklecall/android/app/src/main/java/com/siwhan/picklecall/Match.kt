@@ -90,24 +90,13 @@ object Match {
         val keys = mutableListOf<Pair<String, String>>()
         (listOf(callWord, "연락해", "연락해줘", "연락", "전화줘", "전화해", "전화") + callVars)
             .forEach { keys += "call" to norm(it) }
-        listOf("녹음켜", "녹음켜줘", "녹음시작", "녹음해", "녹음해줘", "녹음켜기").forEach { keys += "micOn" to it }
-        listOf("녹음꺼", "녹음꺼줘", "녹음중지", "녹음멈춰", "녹음끝", "녹음그만", "녹음끄기", "녹음종료").forEach { keys += "micOff" to it }
-        listOf("스피커온", "스피커켜", "스피커켜줘", "스피커틀어", "스피커on").forEach { keys += "spkOn" to it }
-        listOf("스피커오프", "스피커꺼", "스피커꺼줘", "스피커off").forEach { keys += "spkOff" to it }
-        // 끊기는 '이름 + 끊어'로만 (예: 짱구야 끊어)
-        listOf("끊어", "끊어줘").forEach { keys += "hangup" to it }
+        // 녹음 켜/꺼·끊어·스피커온/오프 명령은 사용자 요청으로 뺐다 (2026-12-21) — '연락해'만 남김
         var bestK: String? = null; var bestS = 0f; var bestE = -1
         for ((k, key) in keys.filter { it.second.isNotEmpty() }) {
             val (sc, e) = best(t, key)
             if (sc > bestS + 0.001f) { bestS = sc; bestK = k; bestE = e }
         }
         if (bestS >= (if (loose) 0.7f else 0.75f)) return bestK to bestE
-        // 너그럽게: '녹음'과 비슷한 말이 있으면 🎤 (켜기·끄기는 같은 버튼이라 구별이 덜 중요)
-        val (mic, me) = best(t, "녹음")
-        if (mic >= (if (loose) 0.6f else 0.7f)) {
-            val off = Regex("꺼|끄|끝|중지|멈|그만|종료|정지").containsMatchIn(t.substring(maxOf(0, me - 1)))
-            return (if (off) "micOff" else "micOn") to t.length
-        }
         val (lc, le) = best(t, "연락")
         if (lc >= (if (loose) 0.7f else 0.8f)) return "call" to le
         return null to -1

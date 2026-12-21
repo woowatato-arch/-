@@ -69,7 +69,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putInt("beepBoost", v.coerceIn(0, 15)).apply()
     /** 통화 중에도 '이름 + 끊어'를 듣고, 화면에 📵 끊기 버튼을 띄운다 */
     var hangupListen: Boolean
-        get() = sp.getBoolean("hangupListen", true)
+        get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()
     var saver: Boolean
         get() = sp.getBoolean("saver", true)
