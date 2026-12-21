@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.2 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -452,6 +452,10 @@ class MainActivity : Activity() {
         aiCard.addView(aiBtns)
         aiResultView = text("", 15f, C_TEXT, true).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); visibility = View.GONE }
         aiCard.addView(aiResultView, lp(10))
+        // v0.9.2: 통역·검색에 쓸 모델을 따로 고름 (통역 기본 Flash, 검색 기본 Lite)
+        choice(aiCard, "통역 모델", "Flash: 중국어를 정확히 알아들음 · Lite: 빠르고 싸지만 받아쓰기가 자주 틀림", listOf("Flash", "Lite"), "interp_model", 0, perRow = 2)
+        choice(aiCard, "실시간 검색 모델", "Lite: 1.5~3초로 빠름 · Flash: 7~8초지만 답이 일정함", listOf("Lite", "Flash"), "search_model", 0, perRow = 2)
+        aiCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(aiCard)
 
         set.addView(sectionTitle("더 보기"))
@@ -1148,7 +1152,11 @@ class MainActivity : Activity() {
     }
 
     // ---------------- 통역: Gemini Flash 고정 (v0.9) ----------------
-    private fun interpretWith(wav: File, target: String): Gemini.Interp = Gemini.interpret(key(), Gemini.FLASH_MODEL, wav, target)
+    private fun interpretWith(wav: File, target: String): Gemini.Interp = Gemini.interpret(key(), interpModel(), wav, target)
+    /** 통역 모델: 설정 › AI 연결 › 통역 모델 (0 Flash 기본, 1 Lite) */
+    private fun interpModel() = if (prefs.getInt("interp_model", 0) == 1) Gemini.DEFAULT_MODEL else Gemini.FLASH_MODEL
+    /** 실시간 검색 모델: 설정 › AI 연결 › 실시간 검색 모델 (0 Lite 기본, 1 Flash) */
+    private fun searchModel() = if (prefs.getInt("search_model", 0) == 1) Gemini.FLASH_MODEL else Gemini.DEFAULT_MODEL
 
     // ---------------- 검색앱 비교 (v0.9) ----------------
     /** 비교 행 하나 (제미나이 모델별 답·걸린 시간) */
@@ -1195,7 +1203,7 @@ class MainActivity : Activity() {
             log("🔎 검색앱 비교 시작: \"$question\"")
             Thread {
                 val place = currentPlace()
-                listOf(model() to rows[0], Gemini.FLASH_MODEL to rows[1]).map { (m, r) ->
+                listOf(Gemini.DEFAULT_MODEL to rows[0], Gemini.FLASH_MODEL to rows[1]).map { (m, r) ->
                     Thread {
                         val t0 = System.currentTimeMillis()
                         try {
@@ -1445,17 +1453,17 @@ class MainActivity : Activity() {
 
     private fun liveGemini(q: String) {
         stage("🔎 구글 검색으로 찾는 중…")
-        log("🔎 실시간 질문 → 제미나이 구글 검색: \"$q\"")
+        log("🔎 실시간 질문 → 제미나이(${searchModel()}) 구글 검색: \"$q\"")
         try {
             Gemini.lastSearch = ""
             val place = currentPlace()
             log(if (place != null) "📍 지금 위치(도시): $place" else "📍 위치를 몰라요 (권한이 없거나 찾지 못함)")
-            val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q, place) }
+            val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), searchModel(), q, place) }
             var ans = a
             if (Gemini.lastSearch.isEmpty()) {
                 // 검색 없이 답하면 지어낸 정보일 수 있어 '반드시 검색'으로 1번 다시 (v0.7.7)
                 log("🔎 검색 없이 답해서 '반드시 검색'으로 다시 물어요")
-                ans = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q, place, force = true) }
+                ans = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), searchModel(), q, place, force = true) }
             }
             log(if (Gemini.lastSearch.isNotEmpty()) "🔎 구글 검색어: ${Gemini.lastSearch}" else "🔎 다시 물어도 구글 검색을 쓰지 않았어요")
             showAnswer(ans.text, ans.ms)
