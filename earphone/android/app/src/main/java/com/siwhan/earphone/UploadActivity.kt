@@ -48,11 +48,14 @@ class UploadActivity : Activity() {
 
         // 로그인
         loginBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val em = EditText(this).apply { hint = "이메일"; inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; setText(cloud.email ?: "") }
-        val pw = EditText(this).apply { hint = "비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        // v1.1: 어두운 기본 테마 때문에 입력 글씨가 흰색이라 안 보이던 문제 → 진한 글씨·회색 안내
+        val em = EditText(this).apply { hint = "이메일"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; setText(cloud.email ?: "")
+            setTextColor(Color.parseColor("#1F2430")); setHintTextColor(Color.parseColor("#8A879C")) }
+        val pw = EditText(this).apply { hint = "비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(Color.parseColor("#1F2430")); setHintTextColor(Color.parseColor("#8A879C")) }
         loginBox.addView(em); loginBox.addView(pw)
-        loginBox.addView(row("로그인" to { bg("로그인 중…") { cloud.login(em.text.toString().trim(), pw.text.toString()); "로그인 완료" } },
-            "처음이면 가입" to { bg("가입 중…") { cloud.signup(em.text.toString().trim(), pw.text.toString()) } }))
+        loginBox.addView(row("로그인" to { if (em.text.isBlank() || pw.text.isEmpty()) { status.text = "이메일과 비밀번호를 넣어 주세요" } else bg("로그인 중…") { cloud.login(em.text.toString().trim(), pw.text.toString()); "로그인 완료" } },
+            "처음이면 가입" to { if (em.text.isBlank() || pw.text.isEmpty()) { status.text = "이메일과 비밀번호를 넣어 주세요" } else bg("가입 중…") { cloud.signup(em.text.toString().trim(), pw.text.toString()) } }))
         col.addView(loginBox)
 
         col.addView(row("🖼 폰 갤러리에서 고르기" to { pickGallery() }, "⬆ 고른 것 올리기" to { uploadChosen() }))

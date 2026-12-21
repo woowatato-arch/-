@@ -327,4 +327,38 @@ class LogicTest {
         assertEquals(3, CameraCmd.videoSeconds(1, 1))
         assertEquals("1분", CameraCmd.label(60)); assertEquals("1분 30초", CameraCmd.label(90)); assertEquals("30초", CameraCmd.label(30))
     }
+
+    // ---- v1.1 이어폰 보관함 ----
+    @Test fun earCamParsesPathsFromAnyText() {
+        val t = """{"files":[{"name":"EVENT/20261221063610736.jpg"},{"name":"LOOP/20261221190839681.mp4"}, "AAC/20261221185128111.aac"]}"""
+        val l = EarCam.parseList(t)
+        assertEquals(listOf("EVENT/20261221063610736.jpg", "LOOP/20261221190839681.mp4", "AAC/20261221185128111.aac"), l.map { it.path })
+        assertEquals(2, l.count { EarCam.wanted(it) })     // 녹음은 보관함에 넣지 않음
+    }
+
+    @Test fun earCamBareNamesGetFolderByExtension() {
+        val l = EarCam.parseList("<a href=\"20261220215612734.jpg\">x</a> 20261220215618677.mp4 20261220215612734.jpg")
+        assertEquals(listOf("EVENT/20261220215612734.jpg", "LOOP/20261220215618677.mp4"), l.map { it.path })
+    }
+
+    @Test fun earCamTakenAt() {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = EarCam.takenAt("20261221063610736.jpg")!! }
+        assertEquals(2026, c.get(java.util.Calendar.YEAR)); assertEquals(11, c.get(java.util.Calendar.MONTH))
+        assertEquals(21, c.get(java.util.Calendar.DAY_OF_MONTH)); assertEquals(6, c.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(736, c.get(java.util.Calendar.MILLISECOND))
+        assertNull(EarCam.takenAt("photo.jpg"))
+    }
+
+    @Test fun earCamWifiCommandsMatchGlassX() {
+        assertEquals("AB 55 00 03 39 30 69", Hex.of(EarCam.WIFI_ON))          // 19:12:40 기록
+        assertEquals("AB 55 00 04 44 30 00 74", Hex.of(EarCam.WIFI_OFF))      // 19:13:58 기록
+    }
+
+    @Test fun earCamDeleteResponse() {
+        assertTrue(EarCam.deleteLooksOk(200, "{\"result\":0}"))
+        assertTrue(EarCam.deleteLooksOk(200, ""))
+        assertFalse(EarCam.deleteLooksOk(200, "{\"result\":-1}"))
+        assertFalse(EarCam.deleteLooksOk(200, "delete fail"))
+        assertFalse(EarCam.deleteLooksOk(404, ""))
+    }
 }

@@ -157,7 +157,11 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v1.0 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v1.1 시작 · Android ${Build.VERSION.RELEASE}")
+        // v1.1: 보관함 화면이 블루투스 명령을 보내고 응답을 받을 수 있게
+        EarBridge.sender = { b, l -> if (gatt == null || writeChar == null) false else { send(b, l); true } }
+        EarBridge.isLinked = { gatt != null && writeChar != null }
+        EarBridge.logger = { log(it) }
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -326,9 +330,14 @@ class MainActivity : Activity() {
 
         // ===== 보관함 =====
         val (vaultScroll, vault) = page()
-        vault.addView(text("서버 보관함", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        vault.addView(text("보관함", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        val ec = card()
+        ec.addView(text("이어폰 보관함", 17f, C_TEXT, true))
+        ec.addView(text("이어폰으로 찍은 사진·동영상을 이어폰 와이파이로 받아 이 앱에 보관해요. 크게 보기·재생, 지우기, 서버 올리기. 검색용 사진은 들어오지 않아요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        ec.addView(bigAction(R.drawable.ic_camera, "이어폰 보관함 열기", true) { startActivity(Intent(this, VaultActivity::class.java)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
+        vault.addView(ec, lp(12))
         val vc = card()
-        vc.addView(text("고른 것만 올라가요", 17f, C_TEXT, true))
+        vc.addView(text("서버 올리기 (고른 것만)", 17f, C_TEXT, true))
         vc.addView(text("이 앱이 받은 사진·녹음, 폰 갤러리의 사진·동영상을 골라 메인서버(woowatato-main › earphone)에 올려요. 자동으로 올라가는 건 없어요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
         vc.addView(bigAction(R.drawable.ic_cloud, "사진·동영상 올리기", true) { startActivity(Intent(this, UploadActivity::class.java)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
         vault.addView(vc, lp(12))
@@ -434,6 +443,11 @@ class MainActivity : Activity() {
         val camCard = card()
         camCard.addView(text("\"Hi Luma, 사진 찍어\" · \"동영상 찍어\" · \"그만 찍어\"", 14f, C_SUB).apply { setPadding(0, dp(4), 0, 0) })
         choice(camCard, "동영상 촬영 시간", "\"1분 동영상 찍어\"처럼 말하면 그 시간으로 찍어요", CameraCmd.NAMES, "video_len", 1, perRow = 4)
+        camCard.addView(text("이어폰 와이파이 비밀번호", 16f).apply { setPadding(0, dp(14), 0, 0) })
+        val passState = text("", 13f, C_SUB)
+        fun showPass() { passState.text = if ((prefs.getString(VaultActivity.PREF_PASS, "") ?: "").isEmpty()) "아직 없음 · 보관함 › 가져오기에 필요해요" else "저장됨 (이 휴대폰 안에만)" }
+        showPass(); camCard.addView(passState)
+        camCard.addView(pill("비밀번호 넣기·바꾸기", false, 15f) { askEarPass { showPass() } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
         camCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(camCard)
 
@@ -763,7 +777,7 @@ class MainActivity : Activity() {
         setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; connectingNow = false; updateHome()
     }
 
-    override fun onDestroy() { closePreview("앱 종료"); tapSession?.release(); sco.cancel(); disconnect(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { EarBridge.sender = null; EarBridge.logger = null; EarBridge.isLinked = { false }; closePreview("앱 종료"); tapSession?.release(); sco.cancel(); disconnect(); tts?.shutdown(); super.onDestroy() }
 
     // ---------------- 작업 줄 세우기 ----------------
     private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
@@ -950,6 +964,7 @@ class MainActivity : Activity() {
             else if (f.cmd == 0x51 && audioCount > 0) finishAudio()
         }
 
+        EarBridge.onFrame(f)
         val ck = if (f.checksumOk) "" else " ⚠합계 불일치"
         var extra = ""
         when (f.cmd) {
@@ -985,7 +1000,8 @@ class MainActivity : Activity() {
             0x42 -> {
                 extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
                 main.post {
-                    if (savePending) { savePending = false; log("📸 사진을 이어폰에 저장함"); stage("📸 사진을 이어폰에 저장했어요"); speak("사진을 찍었어요") }
+                    if (savePending) { savePending = false; log("📸 사진을 이어폰에 저장함"); stage("📸 사진을 이어폰에 저장했어요"); speak("사진을 찍었어요")
+                        addHistory("📸 사진 찍기", "이어폰에 저장했어요 · 보관함 › 이어폰 보관함 › [이어폰에서 가져오기]로 받아 볼 수 있어요", null) }
                     if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("버튼 1번", frontMode()) }, 300) }
                 }
             }
@@ -1188,6 +1204,21 @@ class MainActivity : Activity() {
     // ---------------- "Hi Luma" 사진·동영상 찍기 (v1.0) ----------------
     private var savePending = false            // 22 30(이어폰에 저장) 뒤 42가 오면 "저장했어요"
     private var videoRunning = false
+    private var videoStartedAt = 0L
+    /** 이어폰 와이파이 비밀번호 (v1.1, 휴대폰 안에만 저장, 기록에 남기지 않음) */
+    private fun askEarPass(then: () -> Unit) {
+        val e = EditText(this).apply {
+            hint = "이어폰 와이파이 비밀번호"; setTextColor(C_TEXT); setHintTextColor(C_SUB); isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
+            addView(text("휴대폰 설정 › 연결 › 와이파이 › 저장된 네트워크 › DH-… 를 누르면 비밀번호를 볼 수 있어요. 이 휴대폰 안에만 저장돼요.", 13f, C_SUB)); addView(e) }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert).setTitle("이어폰 와이파이 비밀번호").setView(box)
+            .setPositiveButton("저장") { _, _ ->
+                val p = e.text.toString()
+                if (p.length < 8) toast("비밀번호는 8글자 이상이에요") else { prefs.edit().putString(VaultActivity.PREF_PASS, p).apply(); toast("저장했어요"); then() }
+            }.setNegativeButton("취소", null).show()
+    }
     private val videoStop = Runnable { stopVideo("시간이 다 돼서") }
 
     private fun cameraCommand(d: Gemini.Decision) {
@@ -1205,7 +1236,7 @@ class MainActivity : Activity() {
                 "video" -> {
                     if (videoRunning) { speak("이미 동영상을 찍고 있어요"); return@post }
                     val sec = CameraCmd.videoSeconds(d.videoSec, prefs.getInt("video_len", 1))
-                    videoRunning = true
+                    videoRunning = true; videoStartedAt = System.currentTimeMillis()
                     send(Protocol.cmd(0x34, 0x01), "동영상 시작 34 01")
                     log("🎬 동영상 촬영 시작 · ${sec}초 뒤 자동으로 멈춤")
                     stage("🎬 동영상 찍는 중 · ${CameraCmd.label(sec)}"); speak("동영상 촬영을 시작해요. ${CameraCmd.label(sec)}")
@@ -1222,6 +1253,8 @@ class MainActivity : Activity() {
         send(Protocol.cmd(0x34, 0x00), "동영상 끝 34 00")
         log("🎬 동영상 촬영 끝 ($why)")
         stage("🎬 동영상을 이어폰에 저장했어요"); speak("동영상 촬영을 마쳤어요")
+        val secs = ((System.currentTimeMillis() - videoStartedAt) / 1000).coerceAtLeast(1)
+        addHistory("🎬 동영상 찍기 (약 ${secs}초)", "이어폰에 저장했어요 · 보관함 › 이어폰 보관함 › [이어폰에서 가져오기]로 받아 볼 수 있어요", null)
     }
 
     // ---------------- 통역: Gemini Flash 고정 (v0.9) ----------------
