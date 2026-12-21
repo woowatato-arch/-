@@ -74,3 +74,32 @@ object AiError {
         }
     }
 }
+
+/**
+ * 통화 마이크 말소리 판정 (v0.7.1). 20ms마다 소리 크기(rms)를 넣는다.
+ * - 처음 0.5초는 통화 마이크 켜질 때 '딸깍' 소리라 무시
+ * - 큰 소리가 합쳐서 0.2초 넘어야 '말 시작' (짧은 잡음으로 끝나지 않게)
+ * - 말 시작 뒤 endMs(최소 1.2초) 조용하면 끝, 6초 안에 말이 없으면 취소, 최대 20초
+ */
+class SpeechDetector(endMs: Int, private val loud: Double = 700.0) {
+    enum class State { WAIT, SPEAKING, DONE, NO_SPEECH, MAX }
+    private val end = maxOf(endMs, 1200)
+    var t = 0; private set
+    var loudMs = 0; private set
+    var peak = 0.0; private set
+    private var quiet = 0
+    val spoke get() = loudMs >= 200
+    fun push(rms: Double, ms: Int = 20): State {
+        t += ms
+        if (t <= 500) return State.WAIT
+        if (rms > peak) peak = rms
+        if (rms > loud) { loudMs += ms; quiet = 0 } else quiet += ms
+        return when {
+            t >= 20_000 -> State.MAX
+            !spoke && t >= 6_000 -> State.NO_SPEECH
+            spoke && quiet >= end -> State.DONE
+            spoke -> State.SPEAKING
+            else -> State.WAIT
+        }
+    }
+}

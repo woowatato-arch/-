@@ -26,6 +26,9 @@ class ScoRecorder(ctx: Context) {
         private set
 
     fun cancel() { stopFlag = true }
+    /** 마지막 녹음 정보 (기록용): 길이·말소리 길이·최대 크기 */
+    @Volatile var lastInfo = ""
+    private fun info(d: SpeechDetector) = "녹음 ${d.t / 1000.0}초 · 말소리 ${d.loudMs / 1000.0}초 · 최대 크기 ${d.peak.toInt()}"
 
     @SuppressLint("MissingPermission")
     fun record(out: File, endMs: Int, onState: (String) -> Unit, onDone: (File?, String?) -> Unit) {
@@ -41,21 +44,22 @@ class ScoRecorder(ctx: Context) {
                     AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate / 5))
                 if (rec.state != AudioRecord.STATE_INITIALIZED) { onDone(null, "녹음을 시작할 수 없어요 (마이크 권한 확인)"); return@Thread }
                 rec.startRecording()
-                onState("🎤 듣고 있어요… (통화 마이크)")
+                onState("🎤 지금 말하세요 (통화 마이크)")
                 val frame = ShortArray(rate / 50)             // 20ms
                 val pcm = java.io.ByteArrayOutputStream()
-                var t = 0; var spoke = false; var quiet = 0
-                while (!stopFlag && t < 20_000) {
+                val det = SpeechDetector(endMs)
+                var st = SpeechDetector.State.WAIT
+                while (!stopFlag) {
                     val n = rec.read(frame, 0, frame.size)
                     if (n <= 0) break
                     var sum = 0.0
                     for (i in 0 until n) { val v = frame[i].toInt(); sum += v * v; pcm.write(v and 0xFF); pcm.write((v shr 8) and 0xFF) }
                     val rms = sqrt(sum / n)
-                    t += 20
-                    if (rms > 700) { spoke = true; quiet = 0 } else quiet += 20
-                    if (!spoke && t >= 5_000) { onDone(null, "5초 동안 말소리가 없어 취소했어요"); return@Thread }
-                    if (spoke && quiet >= endMs) break
+                    st = det.push(rms, n * 1000 / rate)
+                    if (st == SpeechDetector.State.NO_SPEECH) { lastInfo = info(det); onDone(null, "6초 동안 말소리가 없어 취소했어요"); return@Thread }
+                    if (st == SpeechDetector.State.DONE || st == SpeechDetector.State.MAX) break
                 }
+                lastInfo = info(det)
                 if (stopFlag) { onDone(null, "취소했어요"); return@Thread }
                 writeWav(out, pcm.toByteArray(), rate)
                 onDone(out, null)

@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private var tapSession: android.media.session.MediaSession? = null
     private val preview = PreviewLoop()                 // 미리보기 모드 (v0.7)
     private var previewBusy = false
+    private var previewCount = 0
     private var previewJpg: ByteArray? = null
     private var previewDlg: android.app.Dialog? = null
     private var previewImg: ImageView? = null
@@ -150,7 +151,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.1 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -650,6 +651,11 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {   // 마이크 권한 (3탭 질문)
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { log("🎤 마이크 권한 허용됨 → 다시 3탭 해 주세요"); stage("마이크 허용됨 · 다시 3탭 해 주세요") }
+            else log("🎤 마이크 권한이 없어 3탭 질문을 할 수 없어요")
+            return
+        }
         if (hasPerms()) { log("권한 허용됨"); startScan() } else log("권한이 거부됐어요. '근처 기기' 권한을 허용해 주세요.")
     }
 
@@ -665,7 +671,7 @@ class MainActivity : Activity() {
         // 이 키는 E12 검색으로 찾은 BLE 주소만 저장 (진단 화면의 'addr'와 분리 — 리뷰 2)
         val saved = prefs.getString("ble_addr", null)
         if (saved != null && EarphoneId.isEarphone(prefs.getString("ble_name", null))) {
-            log("저장된 이어폰 주소로 바로 연결: …${saved.takeLast(5)} (안 붙으면 바로 안 붙으면 다시 찾아요)")
+            log("저장된 이어폰 주소로 바로 연결: …${saved.takeLast(5)} (안 붙으면 바로 다시 찾아요)")
             // E12 주소는 '랜덤 고정 주소'라 Android 13+는 주소 종류를 알려 준다 (리뷰 3)
             val dev = if (Build.VERSION.SDK_INT >= 33) a.getRemoteLeDevice(saved, BluetoothDevice.ADDRESS_TYPE_RANDOM) else a.getRemoteDevice(saved)
             directTry = true
@@ -1092,6 +1098,10 @@ class MainActivity : Activity() {
                 }
             } catch (e: java.io.IOException) {
                 asking = false; log("❌ 판단 단계 인터넷 오류: ${e.message}"); fail(e.message)
+            } catch (e: org.json.JSONException) {
+                // 음성을 못 알아들어 엉뚱한 글을 돌려준 경우 → 다시 말해 달라고 (v0.7.1)
+                asking = false; log("🤷 판단 결과를 읽을 수 없어요(${e.message?.take(60)}) → 다시 말해 달라고 함")
+                main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
             } catch (e: Exception) {
                 log("❌ 판단 단계 오류: ${e.message} → 사진 없이 바로 질문")
                 runAsk(w, null)
@@ -1263,7 +1273,8 @@ class MainActivity : Activity() {
         val jpg = photoAsm.feed(v) ?: return
         if (preview.running && previewBusy && waitingPhotoFor == null && !describeNextPhoto) {
             // 미리보기 사진은 저장하지 않고 화면에만 (버튼을 누를 때 저장)
-            previewBusy = false; previewJpg = jpg
+            previewBusy = false; previewJpg = jpg; previewCount++
+            log("📷 미리보기 사진 #$previewCount (${jpg.size}바이트)")
             val b = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
             main.post { if (b != null) previewImg?.setImageBitmap(b) }
             return
@@ -1427,7 +1438,7 @@ class MainActivity : Activity() {
         d.setContentView(col)
         d.setOnCancelListener { closePreview("뒤로") }
         d.show(); previewDlg = d
-        previewJpg = null; previewBusy = false
+        previewJpg = null; previewBusy = false; previewCount = 0
         preview.start(System.currentTimeMillis())
         log("📷 미리보기 켬 (1분 뒤 자동으로 꺼짐)")
         main.post(previewTick)
@@ -1478,8 +1489,8 @@ class MainActivity : Activity() {
         val out = File(dir, "tap_" + SimpleDateFormat("HHmmss", Locale.KOREA).format(Date()) + ".wav")
         sco.record(out, endMs(), { st -> stage(st) }) { f, err ->
             main.post {
-                if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err"); return@post }
-                log("💾 3탭 질문 녹음: ${f.name}")
+                if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err · ${sco.lastInfo}"); return@post }
+                log("💾 3탭 질문 녹음: ${f.name} · ${sco.lastInfo}")
                 lastWav = f
                 if (autoAsk.isChecked) askLast()
             }

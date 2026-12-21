@@ -35,7 +35,8 @@ object Gemini {
 
     fun decide(key: String, model: String, wav: File): Decision {
         val t0 = System.currentTimeMillis()
-        val raw = askRaw(key, model, DECIDE, wav, null, json = true)
+        // 지시를 시스템 쪽에 두어 음성이 비었을 때 지시문을 그대로 '질문'으로 돌려주지 않게 (v0.7.1)
+        val raw = askRaw(key, model, "첨부한 음성 질문을 듣고 지시대로 JSON으로만 답해.", wav, null, json = true, system = SYSTEM + " " + DECIDE)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
         return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optBoolean("realtime"), j.optString("answer"), System.currentTimeMillis() - t0)
     }

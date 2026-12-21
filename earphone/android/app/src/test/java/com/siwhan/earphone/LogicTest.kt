@@ -259,4 +259,38 @@ class LogicTest {
         assertTrue(AiError.reason("HTTP 400: API key not valid").contains("API 키"))
         assertTrue(AiError.reason(null).contains("개발자 화면"))
     }
+
+    // v0.7.1: 3탭 녹음이 '딸깍' 잡음만으로 2초 만에 끝난 문제
+    @Test fun scoClickAtStartIsIgnored() {
+        val d = SpeechDetector(900)
+        repeat(20) { d.push(5000.0) }              // 처음 0.4초 큰 잡음
+        var st = SpeechDetector.State.WAIT
+        repeat(100) { st = d.push(100.0) }         // 그 뒤 2초 조용
+        assertEquals(SpeechDetector.State.WAIT, st)
+        assertFalse(d.spoke)
+    }
+
+    @Test fun shortBlipIsNotSpeech() {
+        val d = SpeechDetector(900)
+        repeat(30) { d.push(100.0) }
+        repeat(5) { d.push(3000.0) }               // 0.1초 잡음
+        var st = SpeechDetector.State.WAIT
+        repeat(80) { st = d.push(100.0) }
+        assertEquals(SpeechDetector.State.WAIT, st)
+    }
+
+    @Test fun speechThenQuietEndsAfterAtLeast1200ms() {
+        val d = SpeechDetector(900)
+        repeat(30) { d.push(100.0) }
+        repeat(50) { d.push(3000.0) }              // 1초 말
+        repeat(59) { assertEquals(SpeechDetector.State.SPEAKING, d.push(100.0)) }
+        assertEquals(SpeechDetector.State.DONE, d.push(100.0))
+    }
+
+    @Test fun noSpeechCancelsAt6s() {
+        val d = SpeechDetector(900)
+        var st = SpeechDetector.State.WAIT
+        repeat(300) { st = d.push(100.0) }
+        assertEquals(SpeechDetector.State.NO_SPEECH, st)
+    }
 }
