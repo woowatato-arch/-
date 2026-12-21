@@ -63,6 +63,16 @@ object EarCam {
         return out.values.toList()
     }
 
+    /**
+     * 제조사 앱이 갤러리에 저장한 이름 → 보관함 이름 (v1.2).
+     * 예: DH-261221-063610736-20261221063610736.jpg → 20261221063610736.jpg (이어폰 원래 이름과 같게 맞춰 중복을 막음)
+     * 사진·동영상이 아니거나 형식이 다르면 null
+     */
+    fun vaultName(galleryName: String): String? {
+        val m = Regex("""(?i)^DH-.*?(\d{17})\.(jpg|jpeg|mp4|mov)$""").find(galleryName) ?: return null
+        return m.groupValues[1] + "." + m.groupValues[2].lowercase()
+    }
+
     /** 보관함에 넣을 것: 사진·동영상만 (녹음 제외) */
     fun wanted(m: Media) = m.isPhoto || m.isVideo
 

@@ -97,7 +97,10 @@ class VaultActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
         head.addView(tv("이어폰으로 찍은 사진·동영상만 모아요. 검색용 사진은 들어오지 않아요.", 14f, C_SUB))
         importBtn = pill("⬇  이어폰에서 가져오기", true) { startImport() }
-        head.addView(importBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(10) })
+        // v1.2: 비밀번호를 모를 때 — 제조사 앱으로 갤러리에 받은 이어폰 파일(DH-…)을 담기
+        head.addView(pill("🖼  갤러리에서 가져오기 (제조사 앱으로 받은 것)", true) { startGallery() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(10) })
+        head.addView(importBtn.apply { background = round(C_TINT); setTextColor(C_DARK) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
         status = tv("", 14f).apply { setPadding(dp(2), dp(8), 0, 0) }
         head.addView(status)
         root.addView(head)
@@ -253,6 +256,60 @@ class VaultActivity : Activity() {
         }.start()
     }
 
+    // ---------------- 갤러리에서 가져오기 (v1.2) ----------------
+    private fun mediaPerms(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    private fun startGallery() {
+        if (busy) return
+        val granted = mediaPerms().any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        if (!granted) { requestPermissions(mediaPerms(), 8); return }
+        busy = true
+        say("🔎 갤러리에서 이어폰 사진·동영상(DH-…)을 찾는 중…")
+        Thread {
+            try { runGallery() } catch (e: Exception) { say("❌ ${e.message}"); log("갤러리 가져오기 오류: ${e.message}") }
+            finally { busy = false }
+        }.start()
+    }
+
+    private fun runGallery() {
+        val removed = prefs.getStringSet(PREF_REMOVED, emptySet()) ?: emptySet()
+        val found = ArrayList<Pair<android.net.Uri, String>>()     // (주소, 보관함 이름)
+        val sources = listOf(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        for (base in sources) {
+            val proj = arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+            contentResolver.query(base, proj, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?", arrayOf("DH-%"), null)?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1) ?: continue
+                    val vname = EarCam.vaultName(name) ?: continue
+                    found += android.content.ContentUris.withAppendedId(base, c.getLong(0)) to vname
+                }
+            }
+        }
+        val todo = found.filter { (_, n) -> !File(dir(this), n).exists() && n !in removed }
+        log("갤러리: 이어폰 파일 ${found.size}개, 새로 담을 것 ${todo.size}개")
+        if (found.isEmpty()) {
+            say("⚠ 갤러리에 이어폰 파일(DH-…)이 없어요 · 제조사 앱 › 앨범 › [가져오기]를 먼저 해 주세요"); return
+        }
+        var ok = 0
+        todo.forEachIndexed { i, (uri, n) ->
+            say("📥 담는 중 ${i + 1}/${todo.size}")
+            val dest = File(dir(this), n); val tmp = File(dir(this), "$n.part")
+            try {
+                contentResolver.openInputStream(uri)?.use { inp -> tmp.outputStream().use { inp.copyTo(it) } } ?: throw RuntimeException("열 수 없음")
+                if (tmp.length() == 0L || !tmp.renameTo(dest)) throw RuntimeException("저장 실패")
+                ok++
+            } catch (e: Exception) { tmp.delete(); log("담기 실패 $n: ${e.message}") }
+        }
+        main.post { refresh() }
+        say(if (todo.isEmpty()) "✅ 새로 담을 것이 없어요 (이어폰 파일 ${found.size}개 모두 보관함에 있음)" else "✅ ${ok}개를 보관함에 담았어요" + if (ok < todo.size) " · 실패 ${todo.size - ok}개" else "")
+    }
+
     // ---------------- 이어폰에서 가져오기 ----------------
     private fun needWifiPerm(): Array<String> =
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -272,6 +329,7 @@ class VaultActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (code == 8) { if (res.isNotEmpty() && res.any { it == PackageManager.PERMISSION_GRANTED }) startGallery() else say("⚠ 사진·동영상 권한이 있어야 갤러리에서 찾을 수 있어요"); return }
         if (code == 7) { if (res.isNotEmpty() && res.all { it == PackageManager.PERMISSION_GRANTED }) startImport() else say("⚠ '근처 기기' 권한이 있어야 이어폰 와이파이에 붙을 수 있어요") }
     }
 

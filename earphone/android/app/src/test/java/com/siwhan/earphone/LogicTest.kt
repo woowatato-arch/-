@@ -361,4 +361,11 @@ class LogicTest {
         assertFalse(EarCam.deleteLooksOk(200, "delete fail"))
         assertFalse(EarCam.deleteLooksOk(404, ""))
     }
+
+    @Test fun galleryNameToVaultName() {
+        assertEquals("20261221063610736.jpg", EarCam.vaultName("DH-261221-063610736-20261221063610736.jpg"))
+        assertEquals("20261220215618677.mp4", EarCam.vaultName("DH-261220-215618677-20261220215618677.mp4"))
+        assertNull(EarCam.vaultName("DH-261221-185128111-20261221185128111.aac"))   // 녹음은 보관함에 넣지 않음
+        assertNull(EarCam.vaultName("IMG_20261221.jpg"))
+    }
 }
