@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.earphone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "0.7.8"
+        versionCode = 19
+        versionName = "0.7.9"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -88,9 +88,9 @@ class MainActivity : Activity() {
     private var directTry = false                       // 저장 주소로 바로 연결 시도 중
     private lateinit var searchSub: TextView
     private var interp = false                       // 실시간 통역 모드
-    /** 통역 방식 (v0.7.8): 0 한마디씩(기본, Hi Luma·3탭마다 한 문장) / 1 계속 듣기 */
-    private fun interpCont() = interp && prefs.getInt("interp_mode", 0) == 1
-    private fun interpIdle() = if (interpCont()) "🌐 통역 중 · 듣고 있어요" else "🌐 통역 모드 · \"Hi Luma\" 또는 3탭 하고 한마디 하세요"
+    /** 통역 방식 (v0.7.9, 사용자 결정): "Hi Luma"(이어폰 마이크) = 끌 때까지 계속 통역, 3탭(통화 마이크) = 한 문장만 */
+    private fun interpCont() = interp
+    private fun interpIdle() = "🌐 통역 모드 · \"Hi Luma\" = 계속 통역 · 3탭 = 한 문장"
     private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
     private lateinit var interpBtn: LinearLayout
     private lateinit var boostBar: SeekBar
@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.8 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.9 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -433,7 +433,6 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
-        choice(langCard, "통역 방식", "한마디씩: \"Hi Luma\"·3탭마다 그 말만 (안정적) · 계속 듣기: 끌 때까지 들리는 말 모두", listOf("한마디씩", "계속 듣기"), "interp_mode", 0, perRow = 2)
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -1167,7 +1166,7 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + (if (interpCont()) "계속 듣기\n👉 \"Hi Luma\" 한 번 하면 끌 때까지 계속 통역해요" else "한마디씩\n👉 \"Hi Luma\" 또는 3탭 하고 한마디 하면 그 말만 통역해요"))
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + "\n👉 \"Hi Luma\" = 끌 때까지 계속 통역 · 3탭 = 한 문장만")
             speak("통역 모드입니다. 하이 루마 하고 말하세요")
             main.postDelayed({ if (interp && audioCount == 0) { stage("👉 \"Hi Luma\" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak("\"Hi Luma\" 하고 말해 주세요") } }, 12000)
         } else {
