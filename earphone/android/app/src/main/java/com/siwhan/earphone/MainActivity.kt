@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.8.2 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.8.3 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)

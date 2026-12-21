@@ -318,4 +318,9 @@ class LogicTest {
         assertTrue(Interp2.isSilent(2046, 432))
         assertFalse(Interp2.isSilent(30000, 3679))
     }
+
+    @Test fun shortLoudWordInQuietChunkIsSent() {
+        assertFalse(Interp2.isSilent(30000, 476))   // 17:25 voice_172504: 짧은 한마디
+        assertTrue(Interp2.isSilent(6660, 420))     // 17:24 voice_172354: 잡음
+    }
 }
