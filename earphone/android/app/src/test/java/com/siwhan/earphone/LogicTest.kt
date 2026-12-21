@@ -175,39 +175,88 @@ class LogicTest {
         assertTrue(t.onShot22())
     }
 
-    private val tap = listOf(0x69 to h("0E 0A 0F"), 0x45 to h("00 00 00 01 00 00 00 00 00 00 00"))
-    private val swipe = listOf(0x69 to h("0E 0A 0F"), 0x45 to h("00 00 00 00 01 00 00 00 00 00 00"))
-
-    @Test fun signatureFromTap() {
-        assertEquals("45:000000010000000000", TouchPattern.signature(tap))
+    // ---- v0.7 ----
+    @Test fun normalQuestionStaysInApp() {
+        assertEquals(SearchRoute.Route.GEMINI_PLAIN, SearchRoute.route(false, SearchRoute.PICKLE, "com.x"))
     }
 
-    @Test fun noMatchWithoutSaved() {
-        assertFalse(TouchPattern.matches(null, tap))
+    @Test fun realtimeUsesGeminiSearchByDefault() {
+        assertEquals(SearchRoute.Route.GEMINI_SEARCH, SearchRoute.route(true, SearchRoute.GEMINI, null))
     }
 
-    @Test fun swipeDoesNotMatchTap() {
-        val saved = TouchPattern.signature(tap)
-        assertTrue(TouchPattern.matches(saved, tap))
-        assertFalse(TouchPattern.matches(saved, swipe))
+    @Test fun realtimeGoesToPickedApp() {
+        assertEquals(SearchRoute.Route.HANDOFF, SearchRoute.route(true, SearchRoute.DUET, "com.duet"))
     }
 
-    // 리뷰 4: 음량 단계(69 값)가 바뀌어도 같은 터치로 인식
-    @Test fun volumeChangeStillMatches() {
-        val saved = TouchPattern.signature(tap)
-        val tapAtOtherVolume = listOf(0x69 to h("0F 0A 0F"), 0x45 to h("00 00 00 01 00 00 00 00 00 00 00"))
-        assertTrue(TouchPattern.matches(saved, tapAtOtherVolume))
+    @Test fun realtimeWithoutPickedAppFallsBackToGemini() {
+        assertEquals(SearchRoute.Route.GEMINI_SEARCH, SearchRoute.route(true, SearchRoute.PICKLE, ""))
     }
 
-    // 리뷰 5: '0으로 돌아온' 45 알림이 같은 묶음에 들어와도 결과가 같아야 함
-    @Test fun zeroStatusFrameIgnored() {
-        val saved = TouchPattern.signature(tap)
-        assertTrue(TouchPattern.matches(saved, tap + (0x45 to h("00 00 00 00 00 00 00 00 00 00 00"))))
+    @Test fun handoffPrefersShareThenClipboard() {
+        assertEquals(Handoff.Mode.SHARE, Handoff.mode(true, true))
+        assertEquals(Handoff.Mode.CLIPBOARD_LAUNCH, Handoff.mode(false, true))
+        assertEquals(Handoff.Mode.NONE, Handoff.mode(false, false))
     }
 
-    // 리뷰 Minor 3: 69 없는 상태 알림(사진·녹음)은 터치가 아님
-    @Test fun statusWithoutTouchIsNotTouch() {
-        assertFalse(TouchPattern.isTouch(listOf(0x45 to h("01 00 00 00 00 00 00 00 00 00 00"))))
-        assertTrue(TouchPattern.isTouch(tap))
+    @Test fun netRetryWaitsForNetworkThenRetriesOnce() {
+        var calls = 0; var waited = 0L; var onlineAfter = 3
+        val r = NetRetry.run({ onlineAfter-- <= 0 }, { waited += it }, {}) {
+            calls++; if (calls == 1) throw java.net.UnknownHostException("Unable to resolve host"); "ok"
+        }
+        assertEquals("ok", r); assertEquals(2, calls); assertEquals(1500L, waited)
+    }
+
+    @Test fun netRetryGivesUpAfterSecondFailure() {
+        var calls = 0
+        try {
+            NetRetry.run({ true }, {}, {}) { calls++; throw java.io.IOException("down") }
+            fail("should throw")
+        } catch (e: java.io.IOException) { assertEquals(2, calls) }
+    }
+
+    @Test fun netRetryDoesNotRetryHttpErrors() {
+        var calls = 0
+        try { NetRetry.run({ true }, {}, {}) { calls++; throw RuntimeException("HTTP 400") }; fail("should throw") }
+        catch (e: RuntimeException) { assertEquals(1, calls) }
+    }
+
+    @Test fun threeTapCallsAiOncePerTap() {
+        val t = TapCall()
+        assertTrue(t.isAiCall(88, true, 0, 1000))
+        assertFalse(t.isAiCall(88, false, 0, 1050))     // 뗌
+        assertFalse(t.isAiCall(88, true, 0, 1500))      // 1.5초 안 중복
+        assertTrue(t.isAiCall(88, true, 0, 3000))
+    }
+
+    @Test fun otherKeysDoNotCallAi() {
+        val t = TapCall()
+        assertFalse(t.isAiCall(87, true, 0, 0))         // 다음 곡(2탭)
+        assertFalse(t.isAiCall(85, true, 0, 0))         // 재생/정지(1탭)
+    }
+
+    @Test fun previewShootsEvery3sWhenIdle() {
+        val p = PreviewLoop()
+        assertFalse(p.shouldShoot(0, false))
+        p.start(0)
+        assertTrue(p.shouldShoot(0, false)); p.shot(0)
+        assertFalse(p.shouldShoot(2000, false))
+        assertFalse(p.shouldShoot(3000, true))          // 앞 사진 받는 중
+        assertTrue(p.shouldShoot(3000, false))
+    }
+
+    @Test fun previewStopsAfterOneMinute() {
+        val p = PreviewLoop()
+        p.start(0)
+        assertEquals(60, p.leftSec(0)); assertEquals(1, p.leftSec(59_500))
+        assertFalse(p.expired(59_999)); assertTrue(p.expired(60_000))
+        assertFalse(p.shouldShoot(60_000, false))
+        p.stop(); assertFalse(p.running)
+    }
+
+    @Test fun errorReasonsInPlainWords() {
+        assertTrue(AiError.reason("Unable to resolve host \"generativelanguage.googleapis.com\"").startsWith("인터넷"))
+        assertTrue(AiError.reason("HTTP 429: quota").contains("한도"))
+        assertTrue(AiError.reason("HTTP 400: API key not valid").contains("API 키"))
+        assertTrue(AiError.reason(null).contains("개발자 화면"))
     }
 }

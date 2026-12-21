@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class DiagActivity : Activity() {
     companion object {
-        const val VERSION = "0.5"
+        const val VERSION = "0.7"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
@@ -118,7 +118,14 @@ class DiagActivity : Activity() {
             text = "📖 설명서"; textSize = 14f; setTextColor(ACCENT); setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { startActivity(Intent(this@DiagActivity, ManualActivity::class.java)) }
         })
-        root.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        // 자주 누르는 버튼은 스크롤 밖 맨 위에 고정 (v0.7)
+        touchBtn = button("터치 듣기 켜기", false) { toggleTouch() }
+        root.addView(row(
+            button("표시 남기기") { markDialog() },
+            touchBtn,
+            button("기록 공유", false) { shareLog() },
+        ).apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(10) })
         // 위쪽 카드는 따로 스크롤, 아래 기록 창은 화면 절반을 항상 차지 (스크롤 겹침 없음)
         val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(top) }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -142,13 +149,7 @@ class DiagActivity : Activity() {
         // 시험 카드
         val c2 = card()
         c2.addView(label("버튼·터치 시험", 15f, TEXT, true))
-        c2.addView(label("오른쪽 버튼 1·2·3번, 터치 1·2·3탭과 앞뒤 밀기를 하나씩 해 보세요. 할 때마다 '표시 남기기'를 누르면 기록에서 찾기 쉬워요.", 13f, SUB))
-        touchBtn = button("터치 듣기 켜기", false) { toggleTouch() }
-        c2.addView(row(
-            button("표시 남기기") { markDialog() },
-            touchBtn,
-            button("기록 공유", false) { shareLog() },
-        ))
+        c2.addView(label("오른쪽 버튼 1·2·3번, 터치 1·2·3탭과 앞뒤 밀기를 하나씩 해 보세요. 할 때마다 맨 위 '표시 남기기'를 누르면 기록에서 찾기 쉬워요.", 13f, SUB))
         top.addView(c2)
 
         // 보내기 카드

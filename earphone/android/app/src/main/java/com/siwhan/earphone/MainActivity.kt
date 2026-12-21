@@ -72,10 +72,17 @@ class MainActivity : Activity() {
     private val photoAsm = PhotoAssembler()
     private val sco by lazy { ScoRecorder(this) }
     private var modelName = ""                          // 64 응답 (예: T2 / Y302)
-    private var touchRegistering = false
-    private val touchFrames = ArrayList<Pair<Int, ByteArray>>()
-    private val touchEval = Runnable { evalTouch() }
-    private lateinit var touchInfo: TextView
+    private val tapCall = TapCall()                     // 3탭(이전 곡) = AI 부르기 (v0.7)
+    private var tapSession: android.media.session.MediaSession? = null
+    private val preview = PreviewLoop()                 // 미리보기 모드 (v0.7)
+    private var previewBusy = false
+    private var previewJpg: ByteArray? = null
+    private var previewDlg: android.app.Dialog? = null
+    private var previewImg: ImageView? = null
+    private var previewInfo: TextView? = null
+    private val previewTick = object : Runnable { override fun run() { previewStep() } }
+    private var directTry = false                       // 저장 주소로 바로 연결 시도 중
+    private lateinit var searchSub: TextView
     private var interp = false                       // 실시간 통역 모드
     private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
     private lateinit var interpBtn: LinearLayout
@@ -143,11 +150,14 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.6 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
+        startTapSession()
     }
+
+    override fun onResume() { super.onResume(); if (tapSession != null) playSilence() }
 
     // ---------------- 화면 (v0.14: 홈 / 대화 기록 / 보관함 / 설정 + 개발자 화면) ----------------
     private val C_PRIMARY = Color.parseColor("#534AB7")
@@ -290,12 +300,13 @@ class MainActivity : Activity() {
             addView(b, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginStart = dp(6) })
         }
         interpBtn = bigAction(R.drawable.ic_chat, "통역 모드", false) { toggleInterp() }
+        home.addView(bigAction(R.drawable.ic_camera, "카메라 켜기 · 화면 확인", false) { openPreview() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(84)).apply { topMargin = dp(14) })
         home.addView(twoUp(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼", 0) },
             bigAction(R.drawable.ic_translate, "보이는 글 번역", true) { photoAndDescribe("앱 버튼", 1) }), lp(14))
         home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
         val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
-        tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 설정에서 터치를 등록하면 그 터치로도 AI를 불러요\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 터치 영역 3번 톡톡(이전 곡) → 통화 마이크로 질문\n• [카메라 켜기]로 방향을 맞춘 뒤 번역·설명\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
 
         // ===== 대화 기록 =====
@@ -381,7 +392,7 @@ class MainActivity : Activity() {
         autoAsk = sw("말 끝나면 바로 질문", "끄면 '다시 질문'을 눌러야 보내요", "auto", true)
 
         withPhoto = sw("모든 질문에 사진 붙이기", "끄면 AI가 필요할 때만 찍어요 (추천)", "photo", false)
-        fun choice(card: LinearLayout, title: String, sub: String?, opts: List<String>, key: String, def: Int, perRow: Int = 3) {
+        fun choice(card: LinearLayout, title: String, sub: String?, opts: List<String>, key: String, def: Int, perRow: Int = 3, onPick: ((Int) -> Unit)? = null) {
             card.addView(text(title, 16f).apply { setPadding(0, dp(12), 0, 0) })
             if (sub != null) card.addView(text(sub, 13f, C_SUB))
             val pills = ArrayList<TextView>()
@@ -392,7 +403,7 @@ class MainActivity : Activity() {
                 chunk.forEachIndexed { c, o ->
                     val idx = r * perRow + c
                     val t = TextView(this).apply { text = o; textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); maxLines = 1
-                        isClickable = true; setOnClickListener { prefs.edit().putInt(key, idx).apply(); paint() } }
+                        isClickable = true; setOnClickListener { prefs.edit().putInt(key, idx).apply(); paint(); onPick?.invoke(idx) } }
                     pills += t
                     row.addView(t, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (c < perRow - 1) marginEnd = dp(6) })
                 }
@@ -403,13 +414,11 @@ class MainActivity : Activity() {
         }
         choice(optCard, "버튼 1번(사진) 동작", "버튼 1번으로 사진을 찍은 뒤", listOf("장면 설명", "글자 번역", "사진 저장만"), "front_mode", if (prefs.getBoolean("front", true)) 0 else 2)
         choice(optCard, "말 끝 기다림", "짧을수록 빨리 대답해요", listOf("0.6초", "0.9초", "1.2초"), "end_ms", 1)
-        sw("터치로 AI 부르기", "등록한 터치를 하면 통화 마이크로 듣고 대답해요", "touch_ai", false).also { it.setOnCheckedChangeListener { _, on ->
-            prefs.edit().putBoolean("touch_ai", on).apply()
-            if (on && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        sw("3탭으로 AI 부르기", "터치 영역을 3번 톡톡(이전 곡) → 통화 마이크로 듣고 대답. 다른 앱에서 음악이 나오면 그 앱으로 가요", "tap3_ai", true).also { it.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("tap3_ai", on).apply()
+            if (on) { startTapSession(); if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2) }
+            else stopTapSession()
         } }
-        touchInfo = text(touchText(), 13f, C_SUB).apply { setPadding(0, dp(4), 0, 0) }
-        optCard.addView(touchInfo)
-        optCard.addView(pill("터치 등록", false, 14f) { registerTouch() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(6) })
         optCard.addView(View(this), LinearLayout.LayoutParams(1, dp(10)))
         set.addView(optCard)
 
@@ -436,6 +445,15 @@ class MainActivity : Activity() {
         aiResultView = text("", 15f, C_TEXT, true).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); visibility = View.GONE }
         aiCard.addView(aiResultView, lp(10))
         set.addView(aiCard)
+
+        set.addView(sectionTitle("실시간 검색"))
+        val sCard = card()
+        choice(sCard, "실시간 검색 앱", "날씨·뉴스·가격처럼 지금 정보를 찾는 질문만 이 앱으로 보내요", SearchRoute.NAMES, "search_app", SearchRoute.GEMINI) { i ->
+            if (i != SearchRoute.GEMINI) pickSearchApp(i) else showSearchSub()
+        }
+        searchSub = text("", 13f, C_SUB).apply { setPadding(0, dp(8), 0, dp(10)) }
+        sCard.addView(searchSub); showSearchSub()
+        set.addView(sCard)
 
         set.addView(sectionTitle("더 보기"))
         val more = card().apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
@@ -647,11 +665,12 @@ class MainActivity : Activity() {
         // 이 키는 E12 검색으로 찾은 BLE 주소만 저장 (진단 화면의 'addr'와 분리 — 리뷰 2)
         val saved = prefs.getString("ble_addr", null)
         if (saved != null && EarphoneId.isEarphone(prefs.getString("ble_name", null))) {
-            log("저장된 이어폰 주소로 바로 연결: …${saved.takeLast(5)} (15초 안에 안 붙으면 다시 찾아요)")
+            log("저장된 이어폰 주소로 바로 연결: …${saved.takeLast(5)} (안 붙으면 바로 안 붙으면 다시 찾아요)")
             // E12 주소는 '랜덤 고정 주소'라 Android 13+는 주소 종류를 알려 준다 (리뷰 3)
             val dev = if (Build.VERSION.SDK_INT >= 33) a.getRemoteLeDevice(saved, BluetoothDevice.ADDRESS_TYPE_RANDOM) else a.getRemoteDevice(saved)
+            directTry = true
             connect(dev, prefs.getString("ble_name", "이어폰") ?: "이어폰")
-            main.removeCallbacks(rescan); main.postDelayed(rescan, 15_000)
+            main.removeCallbacks(rescan); main.postDelayed(rescan, 8_000)
             return
         }
         val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
@@ -698,6 +717,7 @@ class MainActivity : Activity() {
     private var scanCb: ScanCallback? = null
     /** 저장된 주소로 15초 안에 못 붙으면 주소를 잊고 E12 기기를 다시 찾는다 */
     private val rescan = Runnable {
+        directTry = false
         if (!connectedNow && !userDisconnect) {
             log("저장된 주소로 연결이 안 돼서 이어폰을 다시 찾습니다")
             gatt?.let { it.disconnect(); it.close() }; gatt = null
@@ -723,7 +743,7 @@ class MainActivity : Activity() {
         setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; connectingNow = false; updateHome()
     }
 
-    override fun onDestroy() { sco.cancel(); disconnect(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { closePreview("앱 종료"); tapSession?.release(); sco.cancel(); disconnect(); tts?.shutdown(); super.onDestroy() }
 
     // ---------------- 작업 줄 세우기 ----------------
     private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
@@ -738,7 +758,7 @@ class MainActivity : Activity() {
     private val gattCb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, st: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) {
-                triedAuto = false; main.removeCallbacks(rescan)
+                triedAuto = false; directTry = false; main.removeCallbacks(rescan)
                 log("✅ BLE 연결됨 (status=$st)")
                 setStatus("연결됨 · MTU 요청 중")
                 main.postDelayed({ g.requestMtu(517) }, 300)
@@ -748,6 +768,11 @@ class MainActivity : Activity() {
                 setStatus("연결 끊김")
                 val dev = g.device
                 g.close(); if (gatt == g) gatt = null
+                // 저장 주소로 바로 연결이 실패(147 등)하면 기다리지 않고 바로 다시 찾는다 (v0.7)
+                if (directTry && !userDisconnect) {
+                    directTry = false; writeChar = null; main.post { queue.clear(); busy = false }
+                    main.removeCallbacks(rescan); main.post(rescan); return
+                }
                 // 사용자가 끊은 게 아니면 항상 '자동 연결'로 다시 기다린다 (이어폰 껐다 켜도 다시 붙게 — 리뷰 1)
                 if (!userDisconnect && !triedAuto) {
                     triedAuto = true
@@ -922,7 +947,8 @@ class MainActivity : Activity() {
                 }
             }
             0x97 -> main.post { rearCount++; button.text = "🔵 Hi Luma! (${rearCount}회)" }
-            0x69, 0x45 -> main.post { onTouchFrame(f.cmd, f.data) }
+            0x69 -> extra = " → 음량 ${f.data.firstOrNull()?.toInt()?.and(0xFF)}"
+            0x45 -> if (f.data.size > 7) extra = if (f.data[7].toInt() != 0) " → 재생 중" else " → 멈춤"
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
                 extra = if (front) " → 앞쪽 버튼" else " → 뒤쪽 버튼"
@@ -1047,13 +1073,14 @@ class MainActivity : Activity() {
         log("🤖 1단계: 사진이 필요한 질문인지 판단 요청")
         Thread {
             try {
-                val d = Gemini.decide(key(), model(), w)
+                val d = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.decide(key(), model(), w) }
                 log("🤖 들은 질문: \"${d.question}\" · 사진 필요: ${if (d.needPhoto) "예" else "아니오"} (${d.ms}ms)")
                 if (d.question.isNotBlank() && !d.question.contains("JSON")) setQuestion(d.question)
                 if (d.question.isBlank() || d.question.contains("JSON") || d.question.contains("need_photo")) {
                     log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
                     asking = false; return@Thread
                 }
+                if (d.realtime) { askRealtime(d.question); return@Thread }
                 if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
                 main.post {
                     if (gatt != null && writeChar != null) {
@@ -1063,6 +1090,8 @@ class MainActivity : Activity() {
                         main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
                     } else { log("이어폰이 연결되지 않아 사진 없이 답합니다"); runAsk(w, null) }
                 }
+            } catch (e: java.io.IOException) {
+                asking = false; log("❌ 판단 단계 인터넷 오류: ${e.message}"); fail(e.message)
             } catch (e: Exception) {
                 log("❌ 판단 단계 오류: ${e.message} → 사진 없이 바로 질문")
                 runAsk(w, null)
@@ -1092,11 +1121,11 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val q = if (wav == null) (if (photoMode == 1) Gemini.READ_TEXT else "지금 이어폰으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘.") else null
-                val a = Gemini.ask(key(), model(), q, wav, jpg)
+                val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.ask(key(), model(), q, wav, jpg) }
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
                 asking = false
-                log("❌ Gemini 오류: ${e.message}"); stage("⚠ 대답을 받지 못했어요 (설정 › 개발자 화면에서 원인 확인)")
+                log("❌ Gemini 오류: ${e.message}"); fail(e.message)
             }
         }.start()
     }
@@ -1232,6 +1261,13 @@ class MainActivity : Activity() {
 
     private fun onPhoto(v: ByteArray) {
         val jpg = photoAsm.feed(v) ?: return
+        if (preview.running && previewBusy && waitingPhotoFor == null && !describeNextPhoto) {
+            // 미리보기 사진은 저장하지 않고 화면에만 (버튼을 누를 때 저장)
+            previewBusy = false; previewJpg = jpg
+            val b = BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
+            main.post { if (b != null) previewImg?.setImageBitmap(b) }
+            return
+        }
         log("📷 사진 전송 끝: 조각 ${photoAsm.chunks}개, ${jpg.size}바이트")
         try {
             val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
@@ -1253,49 +1289,197 @@ class MainActivity : Activity() {
     /** AI용 사진(22 31) 요청 — 이어서 오는 22 01을 '사용자 버튼'으로 착각하지 않게 표시 */
     private fun requestAiPhoto() { shots.appRequested(); send(Protocol.AI_PHOTO, "AI 사진 22 31") }
 
-    // ---------------- 터치로 AI 부르기 ----------------
-    private fun touchText() = if (prefs.getString("touch_sig", null).isNullOrEmpty()) "등록된 터치: 없음 — [터치 등록]을 누르고 쓰고 싶은 터치를 한 번 하세요"
-        else "등록된 터치: 있음 (다시 누르면 바꿔요)"
-
-    private fun registerTouch() {
-        if (!connectedNow) { toast("이어폰 연결 후에 등록해 주세요"); return }
-        touchRegistering = true; touchFrames.clear()
-        touchInfo.text = "👉 지금 이어폰에서 AI를 부를 때 쓸 터치를 한 번 해 주세요 (10초)"
-        main.postDelayed({ if (touchRegistering) { touchRegistering = false; touchInfo.text = "터치 신호가 오지 않았어요. 다시 해 주세요"; } }, 10_000)
+    // ---------------- 3탭(이전 곡)으로 AI 부르기 (v0.7) ----------------
+    private fun startTapSession() {
+        if (tapSession != null || !prefs.getBoolean("tap3_ai", true)) return
+        val s = android.media.session.MediaSession(this, "earphone-ai")
+        s.setCallback(object : android.media.session.MediaSession.Callback() {
+            override fun onMediaButtonEvent(i: Intent): Boolean {
+                @Suppress("DEPRECATION")
+                val e = i.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+                if (e.action == android.view.KeyEvent.ACTION_DOWN) log("🎵 이어폰 터치: ${android.view.KeyEvent.keyCodeToString(e.keyCode)}")
+                if (tapCall.isAiCall(e.keyCode, e.action == android.view.KeyEvent.ACTION_DOWN, e.repeatCount, System.currentTimeMillis())) main.post { startTapAsk() }
+                return true
+            }
+        })
+        s.setPlaybackState(android.media.session.PlaybackState.Builder()
+            .setActions(android.media.session.PlaybackState.ACTION_PLAY_PAUSE or android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT or android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+            .setState(android.media.session.PlaybackState.STATE_PLAYING, 0, 1f).build())
+        s.isActive = true
+        tapSession = s
+        playSilence()
+        log("🎵 3탭 호출 켬 (다른 앱에서 음악이 나오면 터치는 그 앱으로 가요)")
     }
 
-    /** 69·45 신호를 300ms 동안 모았다가 한 번의 터치로 본다 */
-    private fun onTouchFrame(cmd: Int, data: ByteArray) {
-        touchFrames += cmd to data
-        main.removeCallbacks(touchEval); main.postDelayed(touchEval, 300)
+    private fun stopTapSession() {
+        tapSession?.let { it.isActive = false; it.release() }; tapSession = null
+        log("🎵 3탭 호출 끔")
     }
 
-    private fun evalTouch() {
-        val frames = ArrayList(touchFrames); touchFrames.clear()
-        if (!TouchPattern.isTouch(frames)) return   // 69가 없거나 0으로 돌아온 알림뿐이면 터치가 아님
-        val sig = TouchPattern.signature(frames)
-        if (touchRegistering) {
-            touchRegistering = false
-            prefs.edit().putString("touch_sig", sig).apply()
-            touchInfo.text = touchText(); log("👆 터치 등록: $sig"); speak("터치를 등록했어요")
+    /** 0.3초 무음: 이 앱을 '마지막으로 소리 낸 앱'으로 만들어 터치 신호를 받는다 */
+    private fun playSilence() {
+        try {
+            val rate = 16000; val n = rate * 3 / 10
+            val t = android.media.AudioTrack.Builder()
+                .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(n * 2).build()
+            t.write(ShortArray(n), 0, n); t.play()
+            Thread { Thread.sleep(600); try { t.release() } catch (_: Exception) {} }.start()
+        } catch (e: Exception) { log("무음 재생 실패: ${e.message}") }
+    }
+
+    // ---------------- 실시간 검색 (v0.7) ----------------
+    private fun netWait() { log("📶 인터넷이 끊겼어요 → 연결되면 1번 다시 보냅니다"); stage("📶 인터넷 연결을 기다리는 중…") }
+
+    private fun fail(msg: String?) = main.post { val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
+
+    private fun searchPkg(i: Int) = prefs.getString("search_pkg_$i", null)
+
+    private fun showSearchSub() {
+        if (!::searchSub.isInitialized) return
+        val i = prefs.getInt("search_app", SearchRoute.GEMINI)
+        searchSub.text = if (i == SearchRoute.GEMINI) "지금: 제미나이가 구글 검색으로 찾아 답해요 (결제 키 필요)"
+            else { val pkg = searchPkg(i); if (pkg == null) "앱을 아직 고르지 않았어요 → 제미나이로 찾아요" else "지금: ${appLabel(pkg)} 앱으로 질문을 보내요 (누르면 다시 고르기)" }
+        searchSub.setOnClickListener { val k = prefs.getInt("search_app", 0); if (k != SearchRoute.GEMINI) pickSearchApp(k) }
+    }
+
+    private fun appLabel(pkg: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+
+    /** 설치된 앱 목록에서 피클 / Claude Duet 앱을 고른다 */
+    private fun pickSearchApp(i: Int) {
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launch, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+            .filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second }
+        val hint = if (i == SearchRoute.PICKLE) "피클" else "Claude"
+        val ordered = apps.filter { it.second.contains(hint, true) } + apps.filterNot { it.second.contains(hint, true) }
+        android.app.AlertDialog.Builder(this).setTitle("${SearchRoute.NAMES[i]} 앱 고르기")
+            .setItems(ordered.map { it.second }.toTypedArray()) { _, k ->
+                prefs.edit().putString("search_pkg_$i", ordered[k].first).apply(); showSearchSub()
+                log("실시간 검색 앱: ${ordered[k].second} (${ordered[k].first})")
+            }
+            .setOnCancelListener { if (searchPkg(i) == null) prefs.edit().putInt("search_app", SearchRoute.GEMINI).apply(); showSearchSub() }
+            .show()
+    }
+
+    /** 실시간 질문: 고른 앱으로 넘기거나 제미나이 구글 검색으로 답한다 */
+    private fun askRealtime(q: String) {
+        val app = prefs.getInt("search_app", SearchRoute.GEMINI); val pkg = searchPkg(app)
+        if (SearchRoute.route(true, app, pkg) == SearchRoute.Route.HANDOFF && pkg != null) {
+            main.post {
+                if (handoff(pkg, q)) { asking = false; stage("📤 ${appLabel(pkg)}에 질문을 보냈어요"); speak("${appLabel(pkg)}로 보냈어요") }
+                else { log("앱을 열 수 없어 제미나이 검색으로 답합니다"); Thread { liveGemini(q) }.start() }
+            }
             return
         }
-        log("👆 터치 신호: $sig")
-        if (prefs.getBoolean("touch_ai", false) && TouchPattern.matches(prefs.getString("touch_sig", null), frames)) startTouchAsk()
+        liveGemini(q)
     }
 
-    private fun startTouchAsk() {
+    private fun liveGemini(q: String) {
+        stage("🔎 구글 검색으로 찾는 중…")
+        log("🔎 실시간 질문 → 제미나이 구글 검색: \"$q\"")
+        try {
+            val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q) }
+            showAnswer(a.text, a.ms)
+        } catch (e: Exception) {
+            asking = false; log("❌ 검색 답변 오류: ${e.message}")
+            if (e.message?.contains("HTTP 4") == true && e.message?.contains("429") != true) {
+                main.post { val r = "지금 정보를 확인하지 못했어요. 검색 연결은 결제 키에서만 돼요"; stage("⚠ $r"); speak("지금 정보를 확인하지 못했어요") }
+            } else fail(e.message)
+        }
+    }
+
+    private fun handoff(pkg: String, q: String): Boolean {
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, q).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        return try {
+            when (Handoff.mode(share.resolveActivity(packageManager) != null, launch != null)) {
+                Handoff.Mode.SHARE -> { startActivity(share); log("📤 공유로 보냄: $pkg"); true }
+                Handoff.Mode.CLIPBOARD_LAUNCH -> {
+                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("질문", q))
+                    startActivity(launch!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); toast("질문을 복사했어요. 붙여넣기 해 주세요"); log("📋 복사 후 앱 실행: $pkg"); true
+                }
+                Handoff.Mode.NONE -> false
+            }
+        } catch (e: Exception) { log("앱 열기 실패: ${e.message}"); false }
+    }
+
+    // ---------------- 미리보기 모드 (v0.7) ----------------
+    private fun openPreview() {
+        if (gatt == null || writeChar == null) { toast("이어폰을 먼저 연결해 주세요"); return }
+        if (preview.running) return
+        val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(dp(16), dp(24), dp(16), dp(24)); gravity = Gravity.CENTER_HORIZONTAL }
+        previewInfo = text("📷 카메라 켜는 중…", 16f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        col.addView(previewInfo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(text("이어폰 카메라가 보는 화면이에요. 약 3초마다 바뀌어요", 13f, Color.parseColor("#BBBBBB")).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(Color.parseColor("#111111")) }
+        col.addView(previewImg, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(16), 0, 0) }
+        row.addView(pill("글자 번역", true, 17f) { sendPreview(1) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginEnd = dp(6) })
+        row.addView(pill("장면 설명", true, 17f) { sendPreview(0) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginStart = dp(6) })
+        col.addView(row)
+        col.addView(pill("끄기", false, 16f) { closePreview("끔") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
+        d.setContentView(col)
+        d.setOnCancelListener { closePreview("뒤로") }
+        d.show(); previewDlg = d
+        previewJpg = null; previewBusy = false
+        preview.start(System.currentTimeMillis())
+        log("📷 미리보기 켬 (1분 뒤 자동으로 꺼짐)")
+        main.post(previewTick)
+    }
+
+    private fun previewStep() {
+        if (!preview.running) return
+        val now = System.currentTimeMillis()
+        if (preview.expired(now) || gatt == null || writeChar == null) { closePreview(if (preview.expired(now)) "1분 지나 자동으로" else "연결 끊김"); return }
+        val idle = !asking && waitingPhotoFor == null && !describeNextPhoto
+        if (preview.shouldShoot(now, previewBusy || !idle)) {
+            preview.shot(now); previewBusy = true
+            requestAiPhoto()
+            main.postDelayed({ previewBusy = false }, 6000)   // 사진이 안 오면 6초 뒤 다시
+        }
+        previewInfo?.text = "📷 미리보기 중 · ${preview.leftSec(now)}초 뒤 자동으로 꺼짐"
+        main.postDelayed(previewTick, 500)
+    }
+
+    private fun closePreview(why: String) {
+        if (!preview.running && previewDlg == null) return
+        preview.stop(); main.removeCallbacks(previewTick); previewBusy = false
+        previewDlg?.let { d -> previewDlg = null; try { d.dismiss() } catch (_: Exception) {} }
+        previewImg = null; previewInfo = null
+        log("📷 미리보기 끝 ($why)")
+    }
+
+    /** 미리보기에 보이는 사진을 그대로 AI에 보낸다 (mode 1 글자 번역, 0 장면 설명) */
+    private fun sendPreview(mode: Int) {
+        val jpg = previewJpg ?: run { toast("아직 사진이 없어요. 잠깐만요"); return }
+        if (key().isEmpty()) { toast("설정 › AI 연결에서 키를 먼저 넣어 주세요"); return }
+        closePreview(if (mode == 1) "글자 번역" else "장면 설명")
+        val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
+        lastPhoto = f; lastPhotoAt = System.currentTimeMillis()
+        photoMode = mode; askPhoto = null
+        setQuestion(if (mode == 1) "보이는 글 번역해 줘" else "지금 보이는 것 설명해 줘"); answerView.text = ""
+        BitmapFactory.decodeByteArray(jpg, 0, jpg.size)?.let { photo.setImageBitmap(it); photo.visibility = View.VISIBLE }
+        runAsk(null, f)
+    }
+
+    private fun startTapAsk() {
         if (sco.running || asking || interp || audioCount > 0) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); return }
         if (key().isEmpty()) { stage("⚠ 설정 › AI 연결에서 Gemini 키를 먼저 넣어 주세요"); return }
         setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
-        log("👆 등록한 터치 → 통화 마이크로 듣기")
+        log("👆 3탭 → 통화 마이크로 듣기"); closePreview("3탭 질문")
         val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
-        val out = File(dir, "touch_" + SimpleDateFormat("HHmmss", Locale.KOREA).format(Date()) + ".wav")
+        val out = File(dir, "tap_" + SimpleDateFormat("HHmmss", Locale.KOREA).format(Date()) + ".wav")
         sco.record(out, endMs(), { st -> stage(st) }) { f, err ->
             main.post {
                 if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err"); return@post }
-                log("💾 터치 질문 녹음: ${f.name}")
+                log("💾 3탭 질문 녹음: ${f.name}")
                 lastWav = f
                 if (autoAsk.isChecked) askLast()
             }

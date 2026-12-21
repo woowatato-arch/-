@@ -18,38 +18,49 @@ object Gemini {
     const val SYSTEM = "너는 스마트 이어폰에 들어 있는 음성 비서야. 사용자의 음성 질문에 한국어로 답해. " +
             "답은 귀로 듣기 좋게 1~3문장, 마크다운·별표·목록·이모지 없이 말하듯이 써. " +
             "사진이 함께 오면 그건 사용자가 지금 이어폰으로 보고 있는 장면이야. 질문과 관련 있을 때만 사진을 참고해. " +
-            "사진이 없으면 사용자 주변이나 눈앞의 모습을 절대 지어내지 마."
+            "사진이 없으면 사용자 주변이나 눈앞의 모습을 절대 지어내지 마. " +
+            "날씨·뉴스·가격·경기 결과처럼 지금 시점 정보는 검색 결과가 없으면 지어내지 말고 '지금 정보를 확인하지 못했어요'라고 말해."
+
+    /** 오늘 날짜를 알려 줘서 '오늘'·'내일' 질문을 틀리지 않게 */
+    fun today(): String = java.text.SimpleDateFormat("yyyy년 M월 d일 EEEE HH시 mm분", java.util.Locale.KOREA).format(java.util.Date())
 
     /** 1단계: 사진 없이 음성만 보고, 사진이 필요한 질문인지 AI가 판단한다 (STEP 14) */
     const val DECIDE = "음성 질문을 듣고 JSON 하나로만 답해: " +
             "{\"question\": 들은 질문을 한국어로 그대로 적은 것, " +
             "\"need_photo\": 사용자가 지금 보고 있는 것·눈앞·주변·이거·저거·글자 읽기·색깔처럼 이어폰 카메라로 봐야 답할 수 있으면 true 아니면 false, " +
-            "\"answer\": need_photo가 false일 때의 음성용 답(1~3문장), true면 빈 문자열}"
+            "\"realtime\": 날씨·뉴스·주가·환율·경기 결과·영업시간·최신 소식처럼 지금 시점의 정보를 찾아봐야 답할 수 있으면 true 아니면 false, " +
+            "\"answer\": need_photo와 realtime이 둘 다 false일 때의 음성용 답(1~3문장), 아니면 빈 문자열}"
 
-    class Decision(val question: String, val needPhoto: Boolean, val answer: String, val ms: Long)
+    class Decision(val question: String, val needPhoto: Boolean, val realtime: Boolean, val answer: String, val ms: Long)
 
     fun decide(key: String, model: String, wav: File): Decision {
         val t0 = System.currentTimeMillis()
         val raw = askRaw(key, model, DECIDE, wav, null, json = true)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
-        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optString("answer"), System.currentTimeMillis() - t0)
+        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optBoolean("realtime"), j.optString("answer"), System.currentTimeMillis() - t0)
     }
 
     class Answer(val text: String, val ms: Long)
 
-    fun ask(key: String, model: String, question: String?, wav: File?, jpg: File?): Answer {
+    fun ask(key: String, model: String, question: String?, wav: File?, jpg: File?, search: Boolean = false): Answer {
         val t0 = System.currentTimeMillis()
-        return Answer(askRaw(key, model, question, wav, jpg, json = false), System.currentTimeMillis() - t0)
+        return Answer(askRaw(key, model, question, wav, jpg, json = false, search = search), System.currentTimeMillis() - t0)
     }
 
-    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM): String {
+    /** 실시간 질문: 구글 검색 연결(grounding)로 찾아서 답한다 (결제 키 필요) */
+    fun askLive(key: String, model: String, question: String): Answer = ask(key, model,
+        "질문: $question\n구글 검색 결과를 근거로 답해. 지역이 필요한데 말하지 않았으면 지역을 지어내지 말고 '어느 지역인지 말해 주세요'라고 되물어.",
+        null, null, search = true)
+
+    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM, search: Boolean = false): String {
         val parts = JSONArray()
         if (wav != null) parts.put(inline("audio/wav", wav.readBytes()))
         if (jpg != null) parts.put(inline("image/jpeg", jpg.readBytes()))
         parts.put(JSONObject().put("text", question ?: "음성 질문에 답해 줘."))
         val body = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system + " 지금은 " + today() + "이야."))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+        if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
         if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
         val res = post("$BASE/models/$model:generateContent", key, body.toString())
         val json = JSONObject(res)
@@ -79,7 +90,8 @@ object Gemini {
 
     /** 사진 속 글자 읽고 한국어로 번역 */
     const val READ_TEXT = "지금 이어폰으로 보고 있는 장면이야. 사진 속 글자(간판·메뉴·안내문 등)를 읽고 한국어로 번역해서 말해 줘. " +
-        "외국어면 '원문 뜻은 ~예요'처럼 한국어로 자연스럽게, 이미 한국어면 그대로 읽어 줘. 글자가 없거나 너무 작아 안 보이면 '글자가 잘 안 보여요, 조금 더 가까이 가 주세요'라고 말해."
+        "외국어면 '원문 뜻은 ~예요'처럼 한국어로 자연스럽게, 이미 한국어면 그대로 읽어 줘. " +
+        "한자를 한국 한자음으로 읽지 말고 한국 사람이 실제로 쓰는 말로 옮겨 (예: 小吃 → 간식·길거리 음식, 米粉 → 쌀국수). 가게 이름은 뜻과 함께 짧게. 글자가 없거나 너무 작아 안 보이면 '글자가 잘 안 보여요, 조금 더 가까이 가 주세요'라고 말해."
 
     /** 이 키로 쓸 수 있는 Flash 계열 모델 이름 목록 */
     fun listModels(key: String): List<String> {
