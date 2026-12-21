@@ -1360,7 +1360,8 @@ class MainActivity : Activity() {
         if (msg?.contains("HTTP 401") == true || msg?.contains("HTTP 403") == true) {
             val k = key(); val typed = keyEdit.text.toString().trim()
             log("🔑 보낸 키: 길이 ${k.length}, 끝 …${k.takeLast(4)}" + (if (typed != k) " · 입력칸 글자가 저장된 키와 달라요([저장]을 눌러야 바뀜)" else ""))
-        } val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
+        }
+        val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
 
     private fun searchPkg(i: Int) = prefs.getString("search_pkg_$i", null)
 
