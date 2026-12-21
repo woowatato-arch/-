@@ -78,6 +78,7 @@ class MainActivity : Activity() {
     private var previewBusy = false
     private var previewCount = 0
     private var previewReq = 0
+    @Volatile private var aa15Count = 0
     private var previewTitle = "📷 미리보기"
     private var previewJpg: ByteArray? = null
     private var previewDlg: android.app.Dialog? = null
@@ -909,6 +910,7 @@ class MainActivity : Activity() {
     // ---------------- 받은 데이터 ----------------
     private fun onData(c: BluetoothGattCharacteristic, v: ByteArray) {
         val h = c.instanceId
+        if (c.uuid.toString().startsWith("0000aa15")) aa15Count++   // 사진 통로로 들어온 조각 수 (진단용)
         // 사진 (52 58 … 58 52)
         if (v.size >= 6 && v[0] == 0x52.toByte() && v[1] == 0x58.toByte()) { onPhoto(v); return }
 
@@ -1077,7 +1079,7 @@ class MainActivity : Activity() {
             log("📷 질문용 사진 요청")
             waitingPhotoFor = w
             requestAiPhoto()
-            main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
+            main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다 · ${photoMissing()}"); runAsk(ww, null) } }, 6000)
         } else decideThenAsk(w)
     }
 
@@ -1101,7 +1103,7 @@ class MainActivity : Activity() {
                         stage("📷 보고 있는 걸 찍는 중…")
                         waitingPhotoFor = w
                         requestAiPhoto()
-                        main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다"); runAsk(ww, null) } }, 6000)
+                        main.postDelayed({ waitingPhotoFor?.let { ww -> waitingPhotoFor = null; log("사진이 6초 안에 안 와서 음성만 보냅니다 · ${photoMissing()}"); runAsk(ww, null) } }, 6000)
                     } else { log("이어폰이 연결되지 않아 사진 없이 답합니다"); runAsk(w, null) }
                 }
             } catch (e: java.io.IOException) {
@@ -1131,7 +1133,7 @@ class MainActivity : Activity() {
         setQuestion(if (mode == 1) "보이는 글 번역해 줘" else "지금 보이는 것 설명해 줘"); main.post { answerView.text = "" }
         stage("📷 찍는 중…")
         requestAiPhoto()
-        main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요") ; stage("사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
+        main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요 · ${photoMissing()}") ; stage(if (aa15Count == 0) "사진이 오지 않아요 · GlassX 강제 중지 후 이어폰을 껐다 켜 주세요" else "사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
     }
 
     private fun runAsk(wav: File?, jpg: File?) {
@@ -1309,7 +1311,8 @@ class MainActivity : Activity() {
     }
 
     /** AI용 사진(22 31) 요청 — 이어서 오는 22 01을 '사용자 버튼'으로 착각하지 않게 표시 */
-    private fun requestAiPhoto() { shots.appRequested(); send(Protocol.AI_PHOTO, "AI 사진 22 31") }
+    private fun requestAiPhoto() { shots.appRequested(); aa15Count = 0; send(Protocol.AI_PHOTO, "AI 사진 22 31") }
+    private fun photoMissing() = "사진 통로(AA15)로 받은 조각 ${aa15Count}개" + (if (aa15Count == 0) " → 이어폰이 사진을 이 앱으로 보내지 않았어요. GlassX 강제 중지 후 이어폰을 껐다 켜 주세요" else "")
 
     // ---------------- 3탭(이전 곡)으로 AI 부르기 (v0.7) ----------------
     private fun startTapSession() {
@@ -1509,7 +1512,7 @@ class MainActivity : Activity() {
             preview.shot(now); previewBusy = true
             val my = ++previewReq
             requestAiPhoto()
-            main.postDelayed({ if (my == previewReq && previewBusy) { previewBusy = false; log("📷 미리보기 사진이 6초 안에 안 와서 다시 찍어요") } }, 6000)   // 이 요청이 아직 안 왔을 때만
+            main.postDelayed({ if (my == previewReq && previewBusy) { previewBusy = false; log("📷 미리보기 사진이 6초 안에 안 와서 다시 찍어요 · ${photoMissing()}") } }, 6000)   // 이 요청이 아직 안 왔을 때만
         }
         previewInfo?.text = "$previewTitle 중 · ${preview.leftSec(now)}초 뒤 자동으로 꺼짐"
         main.postDelayed(previewTick, 500)
