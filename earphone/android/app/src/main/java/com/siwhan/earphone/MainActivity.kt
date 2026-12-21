@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.3 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.2 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -453,8 +453,8 @@ class MainActivity : Activity() {
         aiResultView = text("", 15f, C_TEXT, true).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); visibility = View.GONE }
         aiCard.addView(aiResultView, lp(10))
         // v0.9.2: 통역·검색에 쓸 모델을 따로 고름 (통역 기본 Flash, 검색 기본 Lite)
-        choice(aiCard, "통역 방식", "정확 우선: 중국어를 정확히 알아들음(약 3초) · 속도 우선: 빠르고 비용이 적지만 받아쓰기가 자주 틀림", listOf("정확 우선", "속도 우선"), "interp_model", 0, perRow = 2)
-        choice(aiCard, "실시간 검색 방식", "속도 우선: 1.5~3초 · 정확 우선: 7~8초지만 답이 일정함", listOf("속도 우선", "정확 우선"), "search_model", 0, perRow = 2)
+        choice(aiCard, "통역 모델", "Flash: 중국어를 정확히 알아들음 · Lite: 빠르고 싸지만 받아쓰기가 자주 틀림", listOf("Flash", "Lite"), "interp_model", 0, perRow = 2)
+        choice(aiCard, "실시간 검색 모델", "Lite: 1.5~3초로 빠름 · Flash: 7~8초지만 답이 일정함", listOf("Lite", "Flash"), "search_model", 0, perRow = 2)
         aiCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(aiCard)
 
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
         }
         dev.addView(tools("연결" to { startScan() }, "해제" to { disconnect() }, "배터리" to { sendBattery() }, "초기화" to { sendInit() }))
         dev.addView(tools("▶ 녹음" to { playLast() }, "녹음 공유" to { shareWav() }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
-        dev.addView(tools("🔎 검색 비교 (답 내용·처리 속도)" to { openSearchCompare() }))
+        dev.addView(tools("🔎 검색앱 비교 (답 내용·처리 속도)" to { openSearchCompare() }))
         dev.addView(tools("1단계 진단 화면 (신호 원본·주변 찾기)" to { disconnect(); startActivity(Intent(this, DiagActivity::class.java)) }))
         logView = TextView(this).apply { textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(C_TEXT); setTextIsSelectable(true) }
         scroll = ScrollView(this).apply { background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(8), dp(8), dp(8), dp(8)); addView(logView) }
@@ -1174,10 +1174,10 @@ class MainActivity : Activity() {
             addView(text("‹ 닫기", 16f, C_PRIMARY, true).apply { setPadding(dp(4), dp(8), dp(12), dp(8)); isClickable = true; setOnClickListener { d.dismiss() } })
             addView(text("검색앱 비교", 20f, C_PRIMARY_DARK, true))
         })
-        col.addView(text("같은 질문을 속도 우선·정확 우선 검색에 동시에 보내 답 내용과 걸린 시간을 비교해요. 비교가 끝날 때까지 버튼은 잠겨요.", 13f, C_SUB).apply { setPadding(dp(4), dp(4), 0, dp(10)); setLineSpacing(0f, 1.3f) })
+        col.addView(text("같은 질문을 제미나이 Lite·Flash(구글 검색)에 동시에 보내 답 내용과 걸린 시간을 비교해요. 비교가 끝날 때까지 버튼은 잠겨요.", 13f, C_SUB).apply { setPadding(dp(4), dp(4), 0, dp(10)); setLineSpacing(0f, 1.3f) })
         val q = EditText(this).apply { setText(lastQuestion.ifBlank { "오늘 날씨 어때?" }); textSize = 16f; setTextColor(C_TEXT); background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(12), dp(10), dp(12), dp(10)) }
         col.addView(q)
-        val rows = listOf(CmpRow("속도 우선 검색"), CmpRow("정확 우선 검색"))
+        val rows = listOf(CmpRow("제미나이 Lite (검색)"), CmpRow("제미나이 Flash (검색)"))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun summary() {
             val done = rows.filter { it.ms >= 0 }.sortedBy { it.ms }
