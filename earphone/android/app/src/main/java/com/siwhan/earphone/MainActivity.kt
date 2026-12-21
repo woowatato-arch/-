@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.7 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v1.0 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -429,6 +429,13 @@ class MainActivity : Activity() {
         } }
         optCard.addView(View(this), LinearLayout.LayoutParams(1, dp(10)))
         set.addView(optCard)
+
+        set.addView(sectionTitle("사진·동영상 찍기"))
+        val camCard = card()
+        camCard.addView(text("\"Hi Luma, 사진 찍어\" · \"동영상 찍어\" · \"그만 찍어\"", 14f, C_SUB).apply { setPadding(0, dp(4), 0, 0) })
+        choice(camCard, "동영상 촬영 시간", "\"1분 동영상 찍어\"처럼 말하면 그 시간으로 찍어요", CameraCmd.NAMES, "video_len", 1, perRow = 4)
+        camCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
+        set.addView(camCard)
 
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
@@ -977,7 +984,10 @@ class MainActivity : Activity() {
             }
             0x42 -> {
                 extra = " → 사진 번호 ${f.data.lastOrNull()?.toInt()?.and(0xFF)}"
-                main.post { if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("버튼 1번", frontMode()) }, 300) } }
+                main.post {
+                    if (savePending) { savePending = false; log("📸 사진을 이어폰에 저장함"); stage("📸 사진을 이어폰에 저장했어요"); speak("사진을 찍었어요") }
+                    if (frontPending) { frontPending = false; main.postDelayed({ photoAndDescribe("버튼 1번", frontMode()) }, 300) }
+                }
             }
             0x53 -> { val b = f.data.lastOrNull()?.toInt()?.and(0xFF); extra = " → 값 $b"; if (b != null && b in 1..100) { batteryPct = b; updateHome() } }
         }
@@ -1107,6 +1117,7 @@ class MainActivity : Activity() {
                     log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
                     asking = false; return@Thread
                 }
+                if (d.action.isNotBlank()) { log("🎬 촬영 명령: ${d.action}" + (if (d.videoSec > 0) " ${d.videoSec}초" else "")); cameraCommand(d); return@Thread }
                 if (d.realtime) { askRealtime(d.question); return@Thread }
                 // v0.9.6: "여기가 어디야?"처럼 위치를 묻는 질문은 폰 위치(도시 이름만)를 함께 보냄
                 if (d.needPlace) {
@@ -1172,6 +1183,45 @@ class MainActivity : Activity() {
                 log("❌ Gemini 오류: ${e.message}"); fail(e.message)
             }
         }.start()
+    }
+
+    // ---------------- "Hi Luma" 사진·동영상 찍기 (v1.0) ----------------
+    private var savePending = false            // 22 30(이어폰에 저장) 뒤 42가 오면 "저장했어요"
+    private var videoRunning = false
+    private val videoStop = Runnable { stopVideo("시간이 다 돼서") }
+
+    private fun cameraCommand(d: Gemini.Decision) {
+        asking = false
+        main.post {
+            if (gatt == null || writeChar == null) { stage("이어폰을 먼저 연결해 주세요"); speak("이어폰이 연결되지 않았어요"); return@post }
+            when (d.action) {
+                "photo" -> {
+                    savePending = true
+                    shots.appRequested()                       // 이어 오는 22 01을 '버튼 1번'으로 착각하지 않게
+                    send(Protocol.cmd(0x22, 0x30), "사진 저장 22 30")
+                    stage("📸 사진 찍는 중…")
+                    main.postDelayed({ if (savePending) { savePending = false; log("📸 저장 확인(42)이 6초 안에 오지 않았어요"); stage("⚠ 사진 저장을 확인하지 못했어요") } }, 6000)
+                }
+                "video" -> {
+                    if (videoRunning) { speak("이미 동영상을 찍고 있어요"); return@post }
+                    val sec = CameraCmd.videoSeconds(d.videoSec, prefs.getInt("video_len", 1))
+                    videoRunning = true
+                    send(Protocol.cmd(0x34, 0x01), "동영상 시작 34 01")
+                    log("🎬 동영상 촬영 시작 · ${sec}초 뒤 자동으로 멈춤")
+                    stage("🎬 동영상 찍는 중 · ${CameraCmd.label(sec)}"); speak("동영상 촬영을 시작해요. ${CameraCmd.label(sec)}")
+                    main.removeCallbacks(videoStop); main.postDelayed(videoStop, sec * 1000L)
+                }
+                "video_stop" -> if (videoRunning) stopVideo("말로 멈춤") else speak("지금 찍고 있는 동영상이 없어요")
+            }
+        }
+    }
+
+    private fun stopVideo(why: String) {
+        if (!videoRunning) return
+        videoRunning = false; main.removeCallbacks(videoStop)
+        send(Protocol.cmd(0x34, 0x00), "동영상 끝 34 00")
+        log("🎬 동영상 촬영 끝 ($why)")
+        stage("🎬 동영상을 이어폰에 저장했어요"); speak("동영상 촬영을 마쳤어요")
     }
 
     // ---------------- 통역: Gemini Flash 고정 (v0.9) ----------------

@@ -39,6 +39,16 @@ class PreviewLoop(private val intervalMs: Long = 3000, val maxMs: Long = 60_000)
     fun shot(now: Long) { lastShot = now }
 }
 
+/** 사진·동영상 찍기 명령 (v1.0) */
+object CameraCmd {
+    val LENS = listOf(10, 30, 60, 180)
+    val NAMES = listOf("10초", "30초", "1분", "3분")
+    /** 말한 길이(초)가 있으면 그 길이(3초~10분), 없으면 설정값 */
+    fun videoSeconds(spoken: Int, settingIdx: Int): Int =
+        if (spoken > 0) spoken.coerceIn(3, 600) else LENS.getOrElse(settingIdx) { 30 }
+    fun label(sec: Int): String = if (sec >= 60 && sec % 60 == 0) "${sec / 60}분" else if (sec >= 60) "${sec / 60}분 ${sec % 60}초" else "${sec}초"
+}
+
 /** 오류 메시지를 사람이 알아듣는 이유로 (홈 화면 표시용) */
 object AiError {
     fun reason(msg: String?): String {

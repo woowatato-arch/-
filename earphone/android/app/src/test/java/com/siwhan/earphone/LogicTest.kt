@@ -317,4 +317,14 @@ class LogicTest {
         assertEquals(emptyList<String>(), o.complete(b, "둘"))
         assertEquals(listOf("둘"), o.complete(a, null))
     }
+
+    // v1.0: 동영상 길이
+    @Test fun videoLengthFromSettingOrSpeech() {
+        assertEquals(30, CameraCmd.videoSeconds(0, 1))     // 설정 기본 30초
+        assertEquals(180, CameraCmd.videoSeconds(0, 3))
+        assertEquals(60, CameraCmd.videoSeconds(60, 0))    // "1분 동영상 찍어"
+        assertEquals(600, CameraCmd.videoSeconds(3600, 1)) // 최대 10분
+        assertEquals(3, CameraCmd.videoSeconds(1, 1))
+        assertEquals("1분", CameraCmd.label(60)); assertEquals("1분 30초", CameraCmd.label(90)); assertEquals("30초", CameraCmd.label(30))
+    }
 }
