@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.9.4 (2026-12-21)"
+        const val VERSION = "v0.9.5 (2026-12-21)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -59,7 +59,7 @@ class ManualActivity : Activity() {
                 Item("켜기", "홈 [통역 모드]를 켜요"),
                 Item("\"Hi Luma\" = 계속 통역", "한 번 부르면 통역 모드를 끌 때까지 이어폰 마이크로 들리는 말을 10초씩 끊어 계속 통역 (TV·주변 말도 섞일 수 있음)"),
                 Item("통역 모델", "설정 › AI 연결 › 통역 모델: Flash(기본, 중국어를 정확히 알아들음, 말 끝난 뒤 약 3초) / Lite(빠르고 싸지만 받아쓰기가 자주 틀림)"),
-                Item("3탭 = 한 문장", "3번 톡톡 → 통화 마이크로 한 문장만 듣고 통역, 끝나면 마이크 꺼짐 (주변 소리가 덜 섞여 안정적)"),
+                Item("3탭", "통역 모드에서는 3탭을 쓰지 않아요 (일반 모드에서만 AI 부르기)"),
                 Item("방향", "한국어로 말하면 설정한 언어로, 다른 언어가 들리면 한국어로"),
                 Item("끝내기", "홈 [통역 모드]를 다시 눌러 끄기"),
             )),
@@ -76,6 +76,7 @@ class ManualActivity : Activity() {
             )),
             Section("버전 기록", listOf(
                 Item("v0.7.6 (2026-12-21)", "질문에는 [저장]한 키만 써요 (입력칸을 고치다 만 글자가 섞이지 않게). 키 오류 때 보낸 키의 길이·끝자리를 기록"),
+                Item("v0.9.5 (2026-12-21)", "통역 모드에서 3탭(한 문장 통역) 제외 — 통역은 \"Hi Luma\" 계속 통역만"),
                 Item("v0.9.4 (2026-12-21)", "v0.9.3의 설정 이름 변경을 되돌림 (통역 모델·실시간 검색 모델 = Flash / Lite 그대로)"),
                 Item("v0.9.2 (2026-12-21)", "설정 › AI 연결에서 통역 모델(Flash 기본/Lite)과 실시간 검색 모델(Lite 기본/Flash)을 따로 고르기"),
                 Item("v0.9.1 (2026-12-21)", "실시간 검색은 제미나이만 (피클·Claude Duet 삭제), 검색 비교는 제미나이 Lite·Flash만, 비교 중에는 버튼 잠금"),

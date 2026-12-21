@@ -89,7 +89,7 @@ class MainActivity : Activity() {
     private var interp = false                       // 실시간 통역 모드
     /** 통역 방식 (v0.7.9, 사용자 결정): "Hi Luma"(이어폰 마이크) = 끌 때까지 계속 통역, 3탭(통화 마이크) = 한 문장만 */
     private fun interpCont() = interp
-    private fun interpIdle() = "🌐 통역 모드 · \"Hi Luma\" = 계속 통역 · 3탭 = 한 문장"
+    private fun interpIdle() = "🌐 통역 모드 · \"Hi Luma\" 하면 끌 때까지 계속 통역해요"
     private var photoMode = 0                        // 0 장면 설명, 1 글자 번역
     private lateinit var interpBtn: LinearLayout
     private lateinit var boostBar: SeekBar
@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.4 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.5 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1233,7 +1233,7 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
-            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + "\n👉 \"Hi Luma\" = 끌 때까지 계속 통역 · 3탭 = 한 문장만")
+            stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + "\n👉 \"Hi Luma\" 하면 끌 때까지 계속 통역해요")
             speak("통역 모드입니다. 하이 루마 하고 말하세요")
             main.postDelayed({ if (interp && audioCount == 0) { stage("👉 \"Hi Luma\" 하고 말해 주세요 (아직 듣고 있지 않아요)"); speak("\"Hi Luma\" 하고 말해 주세요") } }, 12000)
         } else {
@@ -1575,7 +1575,7 @@ class MainActivity : Activity() {
 
     private fun startTapAsk() {
         if (sco.running || asking || audioCount > 0) return
-        if (interp && interpCont()) return            // 계속 듣기 통역 중에는 이어폰 마이크가 이미 켜져 있음
+        if (interp) { log("👆 통역 모드에서는 3탭을 쓰지 않아요 (\"Hi Luma\"로 통역)"); return }   // v0.9.5: 통역에서 3탭 제외
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2); return }
         if (key().isEmpty()) { stage("⚠ 설정 › AI 연결에서 Gemini 키를 먼저 넣어 주세요"); return }
         setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null
@@ -1587,7 +1587,7 @@ class MainActivity : Activity() {
                 if (f == null) { stage("⚠ " + (err ?: "녹음 실패")); log("통화 마이크: $err · ${sco.lastInfo}"); return@post }
                 log("💾 3탭 질문 녹음: ${f.name} · ${sco.lastInfo}")
                 lastWav = f
-                if (interp) translateVoice(f) else if (autoAsk.isChecked) askLast()
+                if (autoAsk.isChecked) askLast()
             }
         }
     }
