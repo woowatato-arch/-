@@ -35,16 +35,17 @@ object Gemini {
             "{\"question\": 들은 질문을 한국어로 그대로 적은 것, " +
             "\"need_photo\": 사용자가 지금 보고 있는 것·눈앞·주변·이거·저거·글자 읽기·색깔처럼 이어폰 카메라로 봐야 답할 수 있으면 true 아니면 false, " +
             "\"realtime\": 날씨·뉴스·주가·환율·경기 결과·영업시간·최신 소식처럼 지금 시점의 정보를 찾아봐야 답할 수 있으면 true 아니면 false, " +
-            "\"answer\": need_photo와 realtime이 둘 다 false일 때의 음성용 답(1~3문장), 아니면 빈 문자열}"
+            "\"need_place\": 여기가 어디야·지금 내 위치·이 근처처럼 사용자가 지금 있는 곳을 알아야 답할 수 있으면 true 아니면 false, " +
+            "\"answer\": need_photo·realtime·need_place가 모두 false일 때의 음성용 답(1~3문장), 아니면 빈 문자열}"
 
-    class Decision(val question: String, val needPhoto: Boolean, val realtime: Boolean, val answer: String, val ms: Long)
+    class Decision(val question: String, val needPhoto: Boolean, val realtime: Boolean, val answer: String, val ms: Long, val needPlace: Boolean = false)
 
     fun decide(key: String, model: String, wav: File): Decision {
         val t0 = System.currentTimeMillis()
         // 지시를 시스템 쪽에 두어 음성이 비었을 때 지시문을 그대로 '질문'으로 돌려주지 않게 (v0.7.1)
         val raw = askRaw(key, model, "첨부한 음성 질문을 듣고 지시대로 JSON으로만 답해.", wav, null, json = true, system = SYSTEM + " " + DECIDE)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
-        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optBoolean("realtime"), j.optString("answer"), System.currentTimeMillis() - t0)
+        return Decision(j.optString("question"), j.optBoolean("need_photo"), j.optBoolean("realtime"), j.optString("answer"), System.currentTimeMillis() - t0, j.optBoolean("need_place"))
     }
 
     class Answer(val text: String, val ms: Long)

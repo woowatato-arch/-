@@ -33,7 +33,7 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class DiagActivity : Activity() {
     companion object {
-        const val VERSION = "0.9.5"
+        const val VERSION = "0.9.6"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")

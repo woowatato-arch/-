@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.5 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.6 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1096,6 +1096,12 @@ class MainActivity : Activity() {
                     asking = false; return@Thread
                 }
                 if (d.realtime) { askRealtime(d.question); return@Thread }
+                // v0.9.6: "여기가 어디야?"처럼 위치를 묻는 질문은 폰 위치(도시 이름만)를 함께 보냄
+                if (d.needPlace) {
+                    askPlace = currentPlace()
+                    log(if (askPlace != null) "📍 위치 질문 → 지금 도시: $askPlace" else "📍 위치 질문인데 위치를 몰라요 (권한이 없거나 찾지 못함)")
+                    if (!d.needPhoto) { runAsk(w, null); return@Thread }
+                }
                 if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
                 main.post {
                     if (gatt != null && writeChar != null) {
@@ -1135,13 +1141,18 @@ class MainActivity : Activity() {
         main.postDelayed({ if (describeNextPhoto && id == photoReq) { describeNextPhoto = false; log("사진이 6초 안에 오지 않았어요 · ${photoMissing()}") ; stage(if (aa15Count == 0) "사진이 오지 않아요 · GlassX 강제 중지 후 이어폰을 껐다 켜 주세요" else "사진을 받지 못했어요. 다시 눌러 주세요") } }, 6000)
     }
 
+    @Volatile private var askPlace: String? = null   // 위치 질문일 때 함께 보낼 도시 이름 (v0.9.6)
+
     private fun runAsk(wav: File?, jpg: File?) {
         stage("🤖 생각하는 중…")
         askPhoto = jpg?.absolutePath
         log("🤖 Gemini에 질문 보냄 (${wav?.let { "음성 ${it.name}" } ?: "음성 없음"}${if (jpg != null) " + 사진" else ""}, 모델 ${model()})")
         Thread {
             try {
-                val q = if (wav == null) (if (photoMode == 1) Gemini.READ_TEXT else "지금 이어폰으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘.") else null
+                val place = askPlace; askPlace = null
+                val q = if (wav == null) (if (photoMode == 1) Gemini.READ_TEXT else "지금 이어폰으로 보고 있는 장면이야. 무엇이 보이는지 핵심만 말해 줘. 글자가 있으면 읽어 줘.")
+                    else if (place != null) "음성 질문에 답해 줘. 사용자는 지금 휴대폰 위치 기준으로 $place 에 있어. 사진이 있으면 함께 보고 어디인지 설명해 줘."
+                    else null
                 val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.ask(key(), model(), q, wav, jpg) }
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
