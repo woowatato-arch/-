@@ -75,7 +75,8 @@ class LogicTest {
         val l = LogBook(f)
         l.add("수신", "AA14", ByteArray(100) { 0x11 })
         assertFalse(f.readText().contains("…"))
-        assertEquals(100, Regex("11").findAll(f.readText()).count())
+        // 시각(예: 16:11)에 든 '11'은 빼고 헥스 부분만 센다
+        assertEquals(100, Regex("11").findAll(f.readText().substringAfter("| ").substringBefore(" |")).count())
         assertTrue(l.recent().last().contains("…(+36)"))
     }
 
