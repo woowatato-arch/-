@@ -340,7 +340,7 @@ class VaultActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
-            addView(tv("휴대폰 설정 › 연결 › 와이파이 › 저장된 네트워크 › DH-… 를 누르면 비밀번호를 볼 수 있어요 (제조사 앱으로 한 번 가져오기를 했으면 저장돼 있어요). 이 휴대폰 안에만 저장돼요.", 13f, C_SUB))
+            addView(tv("비밀번호를 알 때만 넣어 주세요 (모르면 [갤러리에서 가져오기]를 써요). 이 휴대폰 안에만 저장돼요.", 13f, C_SUB))
             addView(e) }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert).setTitle("이어폰 와이파이 비밀번호").setView(box)
             .setPositiveButton("저장") { _, _ ->
