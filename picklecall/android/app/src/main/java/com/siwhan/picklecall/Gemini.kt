@@ -15,7 +15,10 @@ import java.util.concurrent.TimeUnit
  * - 인터넷 끊김·횟수 초과·3초 넘으면 null → 휴대폰 엔진 결과로 대신 처리
  */
 object Gemini {
-    const val MODEL = "gemini-3.5-flash"
+    /** 무료 하루 약 500회 (3.5 플래시는 약 20회라 부족) — 카메라이어폰 앱과 같은 모델 */
+    const val MODEL = "gemini-3.5-flash-lite"
+    /** 이 모델이 생각 수준 설정을 거부하면(400) 기억해 두고 빼고 보낸다 */
+    @Volatile private var noThinking = false
     /** 답을 기다리는 최대 시간 (정확도 우선: 6초, 생각 '낮음') */
     private const val TIMEOUT_MS = 6000L
     /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
@@ -85,12 +88,20 @@ object Gemini {
                 .put(JSONObject().put("inline_data", JSONObject()
                     .put("mime_type", "audio/wav")
                     .put("data", Base64.encodeToString(wav(seg), Base64.NO_WRAP)))))))
-            .put("generationConfig", JSONObject()
-                .put("temperature", 0)
-                .put("maxOutputTokens", 1024)   // 생각에 쓰는 글자도 여기에 포함되므로 넉넉히
-                .put("responseMimeType", "application/json")
-                .put("responseSchema", schema)
-                .put("thinkingConfig", JSONObject().put("thinkingLevel", "low")))
+        val gc = JSONObject()
+            .put("temperature", 0)
+            .put("maxOutputTokens", 1024)   // 생각에 쓰는 글자도 여기에 포함되므로 넉넉히
+            .put("responseMimeType", "application/json")
+            .put("responseSchema", schema)
+        if (!noThinking) gc.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+        body.put("generationConfig", gc)
+        val first = post(p, key, body)
+        if (first == "RETRY_NO_THINKING") { gc.remove("thinkingConfig"); return parse(p, post(p, key, body)) }
+        return parse(p, first)
+    }
+
+    /** 보내고 받기. 성공하면 응답 글, 실패하면 null (생각 설정 거부면 "RETRY_NO_THINKING") */
+    private fun post(p: Prefs, key: String, body: JSONObject): String? {
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
             .openConnection() as HttpURLConnection
         try {
@@ -102,6 +113,7 @@ object Gemini {
             val code = c.responseCode
             if (code !in 200..299) {
                 val txt = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                if (code == 400 && !noThinking && txt.contains("thinking", true)) { noThinking = true; return "RETRY_NO_THINKING" }
                 lastError = when {
                     code == 429 -> "하루 무료 횟수 초과"
                     code == 400 && txt.contains("API key", true) -> "키가 맞지 않음"
@@ -110,7 +122,18 @@ object Gemini {
                 }
                 return null
             }
-            val txt = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: Exception) {
+            lastError = "연결 실패"
+            return null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun parse(p: Prefs, txt: String?): Res? {
+        if (txt == null || txt == "RETRY_NO_THINKING") return null
+        try {
             val out = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
                 .getJSONObject("content").getJSONArray("parts")
             val sb = StringBuilder()
@@ -121,10 +144,8 @@ object Gemini {
             val cmd = o.optString("cmd").takeIf { it in CMDS }
             return Res(o.optString("heard").trim(), o.optBoolean("name", false), cmd)
         } catch (e: Exception) {
-            if (lastError.isEmpty()) lastError = "응답을 읽지 못함"
+            lastError = "응답을 읽지 못함"
             return null
-        } finally {
-            c.disconnect()
         }
     }
 
@@ -154,8 +175,7 @@ object Gemini {
             c.setRequestProperty("x-goog-api-key", key.trim())
             val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts",
                 JSONArray().put(JSONObject().put("text", "'확인'이라고만 답하세요.")))))
-                .put("generationConfig", JSONObject().put("maxOutputTokens", 20)
-                    .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+                .put("generationConfig", JSONObject().put("maxOutputTokens", 200))
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             when (val code = c.responseCode) {
                 in 200..299 -> "ok"
