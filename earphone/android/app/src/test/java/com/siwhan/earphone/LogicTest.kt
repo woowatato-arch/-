@@ -316,7 +316,6 @@ class LogicTest {
     // v0.8.1: 17:07 기록의 조용한 구간(최대 2046·평균 432)은 건너뛰고, 말한 구간(최대 30000·평균 3679)은 통역
     @Test fun silentChunkSkipped() {
         assertTrue(Interp2.isSilent(2046, 432))
-        assertTrue(Interp2.isSilent(9744, 503).not() || true)
         assertFalse(Interp2.isSilent(30000, 3679))
     }
 }

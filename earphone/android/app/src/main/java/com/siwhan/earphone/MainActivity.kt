@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.8.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.8.2 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
-        choice(langCard, "통역 엔진", "개발자 화면의 [엔진 비교]로 같은 녹음을 셋 다 돌려 볼 수 있어요", ENGINES, "interp_engine", 0) { if (it == 2) ensureMic() }
+        choice(langCard, "통역 엔진", "개발자 화면의 [엔진 비교]로 같은 녹음을 셋 다 돌려 볼 수 있어요", ENGINES, "interp_engine", 1) { if (it == 2) ensureMic() }
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -1251,7 +1251,7 @@ class MainActivity : Activity() {
         stage("🌐 번역 중…")
         interpQueue.execute {
             try {
-                val r = interpretWith(prefs.getInt("interp_engine", 0), wav, target)
+                val r = interpretWith(prefs.getInt("interp_engine", 1), wav, target)
                 log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
                 if (r.translation.isBlank()) { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
                 if (Interp2.isEcho(r.heard)) { log("   (음성이 비어 AI가 지시문을 되돌려줌 → 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
