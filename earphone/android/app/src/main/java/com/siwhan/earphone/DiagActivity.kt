@@ -69,7 +69,7 @@ class DiagActivity : Activity() {
         keys = MediaKeys(this, log)
         classic = Classic(this, log)
         buildUi()
-        log.note("AI 이어폰 v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
+        log.note("카메라이어폰 AI v$VERSION 시작 · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}")
         log.note("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요. (두 앱이 동시에 연결하면 신호가 섞일 수 있어요)")
         // GlassX 기록 분석: 이어폰의 BLE는 등록 주소와 다른 'E12-xxxx' 기기. 고른 적 있으면 그 BLE로 바로 연결
         if (askPermission()) startup()
@@ -338,7 +338,7 @@ class DiagActivity : Activity() {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", logFile)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"; putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "AI 이어폰 기록 ${logFile.name}")
+            putExtra(Intent.EXTRA_SUBJECT, "카메라이어폰 AI 기록 ${logFile.name}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, "기록 공유"))
     }
