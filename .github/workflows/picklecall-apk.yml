@@ -54,7 +54,6 @@ jobs:
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > picklecall/android/app/fixed.jks; echo "고정 키 사용"; else echo "고정 키 없음"; fi
       - name: Build APK
         working-directory: picklecall/android
-        env: { PICKLECALL_KEY_PASS: '${{ secrets.PICKLECALL_KEY_PASS }}' }
         run: gradle assembleDebug --no-daemon
       - run: cp picklecall/android/app/build/outputs/apk/debug/app-debug.apk picklecall.apk && ls -la picklecall.apk
       # 개발 브랜치: 릴리즈 없이 빌드 결과만 보관

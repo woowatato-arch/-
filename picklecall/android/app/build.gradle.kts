@@ -20,9 +20,9 @@ android {
     signingConfigs {
         if (ks.exists()) create("fixed") {
             storeFile = ks
-            storePassword = System.getenv("PICKLECALL_KEY_PASS")
+            storePassword = System.getenv("PICKLECALL_KEY_PASS") ?: "android"
             keyAlias = "picklecall"
-            keyPassword = System.getenv("PICKLECALL_KEY_PASS")
+            keyPassword = System.getenv("PICKLECALL_KEY_PASS") ?: "android"
         }
     }
     buildTypes {
