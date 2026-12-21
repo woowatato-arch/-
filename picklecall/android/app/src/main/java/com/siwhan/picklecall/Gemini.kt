@@ -16,7 +16,10 @@ import java.util.concurrent.TimeUnit
  */
 object Gemini {
     const val MODEL = "gemini-3.5-flash"
-    private const val TIMEOUT_MS = 3000L
+    /** 답을 기다리는 최대 시간 (정확도 우선: 6초, 생각 '낮음') */
+    private const val TIMEOUT_MS = 6000L
+    /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
+    @Volatile var lastMs = 0L
     val CMDS = listOf("call", "micOn", "micOff", "hangup", "spkOn", "spkOff")
 
     /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
@@ -31,11 +34,12 @@ object Gemini {
     fun ask(p: Prefs, seg: FloatArray, wake: Boolean): Res? {
         val key = p.geminiKey.trim()
         if (key.isEmpty()) { lastError = "키 없음"; return null }
+        val t0 = System.currentTimeMillis()
         val f = pool.submit<Res?> { call(p, key, seg, wake) }
         return try {
-            f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS).also { lastMs = System.currentTimeMillis() - t0 }
         } catch (e: java.util.concurrent.TimeoutException) {
-            f.cancel(true); lastError = "3초 넘게 답이 없음"; null
+            f.cancel(true); lastError = "6초 넘게 답이 없음"; null
         } catch (e: Exception) {
             lastError = "연결 실패"; null
         }
@@ -83,15 +87,15 @@ object Gemini {
                     .put("data", Base64.encodeToString(wav(seg), Base64.NO_WRAP)))))))
             .put("generationConfig", JSONObject()
                 .put("temperature", 0)
-                .put("maxOutputTokens", 120)
+                .put("maxOutputTokens", 1024)   // 생각에 쓰는 글자도 여기에 포함되므로 넉넉히
                 .put("responseMimeType", "application/json")
                 .put("responseSchema", schema)
-                .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "low")))
         val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
             .openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
-            c.connectTimeout = 2000; c.readTimeout = 3000; c.doOutput = true
+            c.connectTimeout = 3000; c.readTimeout = 6000; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             c.setRequestProperty("x-goog-api-key", key)
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -124,8 +128,11 @@ object Gemini {
         }
     }
 
-    /** 16kHz 모노 16비트 WAV로 */
+    /** 16kHz 모노 16비트 WAV로. 카메라이어폰 앱처럼 작은 소리는 최대 6배까지 키워서 보낸다 */
     private fun wav(x: FloatArray): ByteArray {
+        var peak = 0f
+        for (v in x) peak = maxOf(peak, kotlin.math.abs(v))
+        val gain = if (peak > 1e-4f) minOf(6f, 0.9f / peak) else 1f
         val n = x.size; val data = n * 2
         val o = ByteArrayOutputStream(44 + data)
         fun i32(v: Int) { o.write(v and 255); o.write(v shr 8 and 255); o.write(v shr 16 and 255); o.write(v shr 24 and 255) }
@@ -133,7 +140,7 @@ object Gemini {
         o.write("RIFF".toByteArray()); i32(36 + data); o.write("WAVE".toByteArray())
         o.write("fmt ".toByteArray()); i32(16); i16(1); i16(1); i32(16000); i32(32000); i16(2); i16(16)
         o.write("data".toByteArray()); i32(data)
-        for (v in x) i16((v.coerceIn(-1f, 1f) * 32767).toInt())
+        for (v in x) i16(((v * gain).coerceIn(-1f, 1f) * 32767).toInt())
         return o.toByteArray()
     }
 

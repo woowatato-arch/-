@@ -268,6 +268,8 @@ class ListenService : Service() {
         val buf = ShortArray(1600)                 // 0.1초
         val pend = FloatArray(512); var pn = 0     // VAD 한 번에 0.032초
         val pre = ArrayDeque<FloatArray>()         // 쉬는 동안 직전 0.5초
+        // 말 앞부분 살리기: VAD에 넣은 소리를 2초 동안 기억해 두고, 말 구간 앞 0.3초를 붙인다 (첫소리 '짱' 잘림 방지)
+        val ring = FloatArray(32000); var fed = 0L
         var quietFrames = 0
         var strong = p.noiseStrong
         var comm = false                            // 통화 중이라 통화용 마이크(에코 제거)로 듣는 중
@@ -300,7 +302,7 @@ class ListenService : Service() {
                 ar = openMic(comm)
                 mySession = ar?.audioSessionId ?: 0
                 if (ar == null) { Thread.sleep(1500); continue }
-                vad.reset(); pn = 0; pre.clear(); quietFrames = 0
+                vad.reset(); pn = 0; pre.clear(); quietFrames = 0; fed = 0L
             }
             val n = ar.read(buf, 0, buf.size)
             if (n <= 0) continue
@@ -366,11 +368,18 @@ class ListenService : Service() {
             while (pre.isNotEmpty()) chunks.add(pre.removeFirst())
             chunks.add(f)
             for (c in chunks) for (x in c) {
+                ring[(fed % ring.size).toInt()] = x; fed++
                 pend[pn++] = x
                 if (pn == 512) { vad.acceptWaveform(pend.copyOf()); pn = 0 }
             }
             while (!vad.empty()) {
-                val seg = vad.front().samples
+                val sg = vad.front()
+                val st = sg.start.toLong()
+                val padN = minOf(4800L, st, maxOf(0L, st - (fed - ring.size))).toInt().coerceAtLeast(0)
+                val seg = if (padN > 0) FloatArray(padN + sg.samples.size).also { out ->
+                    for (k in 0 until padN) out[k] = ring[((st - padN + k) % ring.size).toInt()]
+                    System.arraycopy(sg.samples, 0, out, padN, sg.samples.size)
+                } else sg.samples
                 vad.pop()
                 try { handleSegment(seg) } catch (e: Throwable) {
                     emit(JSONObject().put("type", "error").put("msg", "인식 오류: ${e.message}"))
@@ -449,9 +458,9 @@ class ListenService : Service() {
                 if (ok && c != null) {
                     commandUntil = 0; pendingOpen = false
                     if (!voiceOk(seg, c, "✦ ${r.heard}", relaxed = !r.name)) return
-                    act(c, "✦ ${r.heard} · 제미나이"); return
+                    act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return
                 }
-                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”)", null, false)
+                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)", null, false)
                 emit(JSONObject().put("type", "log")); return
             }
             p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
@@ -469,10 +478,10 @@ class ListenService : Service() {
                 val r = Gemini.ask(p, seg, wake = true)
                 if (r != null) {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
-                    if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”)", lastScore); return }
+                    if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
                     val c = r.cmd
-                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이"); return }
-                    beginWait("✦ ${r.heard} · 제미나이"); return
+                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return }
+                    beginWait("✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return
                 }
                 p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
                 // 실패 → 아래 휴대폰 엔진(엄격한 기준)으로. 목소리는 이미 확인함
