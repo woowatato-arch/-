@@ -86,7 +86,6 @@ class MainActivity : Activity() {
     private var previewInfo: TextView? = null
     private val previewTick = object : Runnable { override fun run() { previewStep() } }
     private var directTry = false                       // 저장 주소로 바로 연결 시도 중
-    private lateinit var searchSub: TextView
     private var interp = false                       // 실시간 통역 모드
     /** 통역 방식 (v0.7.9, 사용자 결정): "Hi Luma"(이어폰 마이크) = 끌 때까지 계속 통역, 3탭(통화 마이크) = 한 문장만 */
     private fun interpCont() = interp
@@ -158,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.1 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -454,15 +453,6 @@ class MainActivity : Activity() {
         aiResultView = text("", 15f, C_TEXT, true).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); visibility = View.GONE }
         aiCard.addView(aiResultView, lp(10))
         set.addView(aiCard)
-
-        set.addView(sectionTitle("실시간 검색"))
-        val sCard = card()
-        choice(sCard, "실시간 검색 앱", "날씨·뉴스·가격처럼 지금 정보를 찾는 질문만 이 앱으로 보내요", SearchRoute.NAMES, "search_app", SearchRoute.GEMINI) { i ->
-            if (i != SearchRoute.GEMINI) pickSearchApp(i) else showSearchSub()
-        }
-        searchSub = text("", 13f, C_SUB).apply { setPadding(0, dp(8), 0, dp(10)) }
-        sCard.addView(searchSub); showSearchSub()
-        set.addView(sCard)
 
         set.addView(sectionTitle("더 보기"))
         val more = card().apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
@@ -1161,9 +1151,9 @@ class MainActivity : Activity() {
     private fun interpretWith(wav: File, target: String): Gemini.Interp = Gemini.interpret(key(), Gemini.FLASH_MODEL, wav, target)
 
     // ---------------- 검색앱 비교 (v0.9) ----------------
-    /** 행 하나: 제미나이는 자동 측정, 피클·Duet은 [보내기] → 답이 오면 돌아와 [답 받음] + 답 붙여넣기 */
+    /** 비교 행 하나 (제미나이 모델별 답·걸린 시간) */
     private class CmpRow(val name: String) {
-        var sentAt = 0L; var ms = -1L
+        var ms = -1L
         lateinit var time: TextView; lateinit var answer: EditText
     }
 
@@ -1176,48 +1166,31 @@ class MainActivity : Activity() {
             addView(text("‹ 닫기", 16f, C_PRIMARY, true).apply { setPadding(dp(4), dp(8), dp(12), dp(8)); isClickable = true; setOnClickListener { d.dismiss() } })
             addView(text("검색앱 비교", 20f, C_PRIMARY_DARK, true))
         })
-        col.addView(text("같은 질문을 보내 답 내용과 걸린 시간을 비교해요. 제미나이는 자동으로 재고, 피클·Claude Duet은 [보내기] 뒤 답이 오면 이 앱으로 돌아와 [답 받음]을 누르고 답을 붙여넣어요.", 13f, C_SUB).apply { setPadding(dp(4), dp(4), 0, dp(10)); setLineSpacing(0f, 1.3f) })
+        col.addView(text("같은 질문을 제미나이 Lite·Flash(구글 검색)에 동시에 보내 답 내용과 걸린 시간을 비교해요. 비교가 끝날 때까지 버튼은 잠겨요.", 13f, C_SUB).apply { setPadding(dp(4), dp(4), 0, dp(10)); setLineSpacing(0f, 1.3f) })
         val q = EditText(this).apply { setText(lastQuestion.ifBlank { "오늘 날씨 어때?" }); textSize = 16f; setTextColor(C_TEXT); background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(12), dp(10), dp(12), dp(10)) }
         col.addView(q)
-        val rows = listOf(CmpRow("제미나이 Lite (검색)"), CmpRow("제미나이 Flash (검색)"), CmpRow(SearchRoute.NAMES[1]), CmpRow(SearchRoute.NAMES[2]))
+        val rows = listOf(CmpRow("제미나이 Lite (검색)"), CmpRow("제미나이 Flash (검색)"))
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun summary() {
             val done = rows.filter { it.ms >= 0 }.sortedBy { it.ms }
             if (done.isEmpty()) return
             log("🔎 검색앱 비교 \"${q.text}\": " + done.joinToString(" · ") { "${it.name} ${"%.1f".format(it.ms / 1000.0)}초" })
         }
-        rows.forEachIndexed { i, r ->
+        rows.forEach { r ->
             val c = card().apply { background = rounded(Color.WHITE, 14, C_LINE) }
             val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             head.addView(text(r.name, 16f, C_TEXT, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             r.time = text("—", 15f, C_PRIMARY, true); head.addView(r.time)
             c.addView(head)
-            r.answer = EditText(this).apply { hint = if (i < 2) "자동으로 채워져요" else "받은 답을 붙여넣기"; textSize = 14f; setTextColor(C_TEXT); minLines = 2; isEnabled = i >= 2 }
+            r.answer = EditText(this).apply { hint = "자동으로 채워져요"; textSize = 14f; setTextColor(C_TEXT); minLines = 2; isEnabled = false }
             c.addView(r.answer)
-            if (i >= 2) {
-                val app = if (i == 2) SearchRoute.PICKLE else SearchRoute.DUET
-                val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-                btns.addView(pill("보내기", true, 14f) {
-                    val pkg = searchPkg(app)
-                    if (pkg == null) { pickSearchApp(app); toast("앱을 고른 뒤 다시 [보내기]를 눌러 주세요"); return@pill }
-                    r.sentAt = System.currentTimeMillis(); r.ms = -1; r.time.text = "⏱ 재는 중…"
-                    if (!handoff(pkg, q.text.toString())) { r.sentAt = 0; r.time.text = "앱을 열 수 없어요" }
-                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
-                btns.addView(pill("답 받음", false, 14f) {
-                    if (r.sentAt == 0L) { toast("먼저 [보내기]를 눌러 주세요"); return@pill }
-                    r.ms = System.currentTimeMillis() - r.sentAt; r.time.text = "%.1f초".format(r.ms / 1000.0); summary()
-                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
-                btns.addView(pill("붙여넣기", false, 14f) {
-                    val clip = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
-                    val t = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-                    if (t.isNullOrBlank()) toast("복사된 글이 없어요") else { r.answer.setText(t); log("🔎 ${r.name} 답: ${t.take(150)}") }
-                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
-                c.addView(btns)
-            }
             list.addView(c, lp(10))
         }
-        col.addView(pill("비교 시작 (제미나이 자동 측정)", true, 16f) {
+        var running = false
+        col.addView(pill("비교 시작", true, 16f) {
+            if (running) { toast("비교 중이에요. 끝날 때까지 기다려 주세요"); return@pill }
             val question = q.text.toString().trim().ifEmpty { return@pill }
+            running = true
             rows.take(2).forEach { it.ms = -1; it.time.text = "⏱ 재는 중…"; it.answer.setText("") }
             log("🔎 검색앱 비교 시작: \"$question\"")
             Thread {
@@ -1233,7 +1206,7 @@ class MainActivity : Activity() {
                         } catch (e: Exception) { main.post { r.time.text = "오류"; r.answer.setText(AiError.reason(e.message)) }; log("🔎 ${r.name} 오류: ${e.message}") }
                     }.apply { start() }
                 }.forEach { it.join() }
-                main.post { summary() }
+                main.post { summary(); running = false }
             }.start()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
         col.addView(list)
@@ -1467,47 +1440,8 @@ class MainActivity : Activity() {
         }
         val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
 
-    private fun searchPkg(i: Int) = prefs.getString("search_pkg_$i", null)
-
-    private fun showSearchSub() {
-        if (!::searchSub.isInitialized) return
-        val i = prefs.getInt("search_app", SearchRoute.GEMINI)
-        searchSub.text = if (i == SearchRoute.GEMINI) "지금: 제미나이가 구글 검색으로 찾아 답해요 (결제 키 필요)"
-            else { val pkg = searchPkg(i); if (pkg == null) "앱을 아직 고르지 않았어요 → 제미나이로 찾아요" else "지금: ${appLabel(pkg)} 앱으로 질문을 보내요 (누르면 다시 고르기)" }
-        searchSub.setOnClickListener { val k = prefs.getInt("search_app", 0); if (k != SearchRoute.GEMINI) pickSearchApp(k) }
-    }
-
-    private fun appLabel(pkg: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
-
-    /** 설치된 앱 목록에서 피클 / Claude Duet 앱을 고른다 */
-    private fun pickSearchApp(i: Int) {
-        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launch, 0)
-            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
-            .filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second }
-        val hint = if (i == SearchRoute.PICKLE) "피클" else "Claude"
-        val ordered = apps.filter { it.second.contains(hint, true) } + apps.filterNot { it.second.contains(hint, true) }
-        android.app.AlertDialog.Builder(this).setTitle("${SearchRoute.NAMES[i]} 앱 고르기")
-            .setItems(ordered.map { it.second }.toTypedArray()) { _, k ->
-                prefs.edit().putString("search_pkg_$i", ordered[k].first).apply(); showSearchSub()
-                log("실시간 검색 앱: ${ordered[k].second} (${ordered[k].first})")
-            }
-            .setOnCancelListener { if (searchPkg(i) == null) prefs.edit().putInt("search_app", SearchRoute.GEMINI).apply(); showSearchSub() }
-            .show()
-    }
-
-    /** 실시간 질문: 고른 앱으로 넘기거나 제미나이 구글 검색으로 답한다 */
-    private fun askRealtime(q: String) {
-        val app = prefs.getInt("search_app", SearchRoute.GEMINI); val pkg = searchPkg(app)
-        if (SearchRoute.route(true, app, pkg) == SearchRoute.Route.HANDOFF && pkg != null) {
-            main.post {
-                if (handoff(pkg, q)) { asking = false; stage("📤 ${appLabel(pkg)}에 질문을 보냈어요"); speak("${appLabel(pkg)}로 보냈어요") }
-                else { log("앱을 열 수 없어 제미나이 검색으로 답합니다"); Thread { liveGemini(q) }.start() }
-            }
-            return
-        }
-        liveGemini(q)
-    }
+    /** 실시간 질문: 제미나이 구글 검색으로만 답한다 (v0.9.1: 피클·Claude Duet 삭제) */
+    private fun askRealtime(q: String) = liveGemini(q)
 
     private fun liveGemini(q: String) {
         stage("🔎 구글 검색으로 찾는 중…")
@@ -1560,21 +1494,6 @@ class MainActivity : Activity() {
             val a = android.location.Geocoder(this, Locale.ENGLISH).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() ?: return null
             listOfNotNull(a.adminArea, a.locality ?: a.subAdminArea).distinct().joinToString(" ").ifBlank { a.countryName }
         } catch (e: Exception) { log("📍 위치 찾기 실패: ${e.message}"); null }
-    }
-
-    private fun handoff(pkg: String, q: String): Boolean {
-        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, q).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val launch = packageManager.getLaunchIntentForPackage(pkg)
-        return try {
-            when (Handoff.mode(share.resolveActivity(packageManager) != null, launch != null)) {
-                Handoff.Mode.SHARE -> { startActivity(share); log("📤 공유로 보냄: $pkg"); true }
-                Handoff.Mode.CLIPBOARD_LAUNCH -> {
-                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("질문", q))
-                    startActivity(launch!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); toast("질문을 복사했어요. 붙여넣기 해 주세요"); log("📋 복사 후 앱 실행: $pkg"); true
-                }
-                Handoff.Mode.NONE -> false
-            }
-        } catch (e: Exception) { log("앱 열기 실패: ${e.message}"); false }
     }
 
     // ---------------- 미리보기 모드 (v0.7) ----------------

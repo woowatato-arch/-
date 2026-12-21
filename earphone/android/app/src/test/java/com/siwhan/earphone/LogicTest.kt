@@ -177,28 +177,6 @@ class LogicTest {
     }
 
     // ---- v0.7 ----
-    @Test fun normalQuestionStaysInApp() {
-        assertEquals(SearchRoute.Route.GEMINI_PLAIN, SearchRoute.route(false, SearchRoute.PICKLE, "com.x"))
-    }
-
-    @Test fun realtimeUsesGeminiSearchByDefault() {
-        assertEquals(SearchRoute.Route.GEMINI_SEARCH, SearchRoute.route(true, SearchRoute.GEMINI, null))
-    }
-
-    @Test fun realtimeGoesToPickedApp() {
-        assertEquals(SearchRoute.Route.HANDOFF, SearchRoute.route(true, SearchRoute.DUET, "com.duet"))
-    }
-
-    @Test fun realtimeWithoutPickedAppFallsBackToGemini() {
-        assertEquals(SearchRoute.Route.GEMINI_SEARCH, SearchRoute.route(true, SearchRoute.PICKLE, ""))
-    }
-
-    @Test fun handoffPrefersShareThenClipboard() {
-        assertEquals(Handoff.Mode.SHARE, Handoff.mode(true, true))
-        assertEquals(Handoff.Mode.CLIPBOARD_LAUNCH, Handoff.mode(false, true))
-        assertEquals(Handoff.Mode.NONE, Handoff.mode(false, false))
-    }
-
     @Test fun netRetryWaitsForNetworkThenRetriesOnce() {
         var calls = 0; var waited = 0L; var onlineAfter = 3
         val r = NetRetry.run({ onlineAfter-- <= 0 }, { waited += it }, {}) {

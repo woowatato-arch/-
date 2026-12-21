@@ -2,27 +2,6 @@ package com.siwhan.earphone
 
 import java.io.IOException
 
-/** 실시간 검색이 필요한 질문을 어디로 보낼지 (v0.7) */
-object SearchRoute {
-    const val GEMINI = 0; const val PICKLE = 1; const val DUET = 2
-    val NAMES = listOf("제미나이", "피클", "Claude Duet")
-    enum class Route { GEMINI_PLAIN, GEMINI_SEARCH, HANDOFF }
-
-    /** 실시간 질문이 아니면 늘 앱 안 제미나이. 실시간이면 고른 앱(앱을 아직 안 골랐으면 제미나이 검색) */
-    fun route(realtime: Boolean, app: Int, pkg: String?): Route = when {
-        !realtime -> Route.GEMINI_PLAIN
-        app == GEMINI || pkg.isNullOrEmpty() -> Route.GEMINI_SEARCH
-        else -> Route.HANDOFF
-    }
-}
-
-/** 다른 앱으로 질문 넘기기: 공유로 받을 수 있으면 공유, 아니면 클립보드에 복사하고 앱만 켬 */
-object Handoff {
-    enum class Mode { SHARE, CLIPBOARD_LAUNCH, NONE }
-    fun mode(canShare: Boolean, canLaunch: Boolean): Mode =
-        if (canShare) Mode.SHARE else if (canLaunch) Mode.CLIPBOARD_LAUNCH else Mode.NONE
-}
-
 /** 인터넷이 잠깐 끊겨 실패하면 연결될 때까지(최대 maxWaitMs) 기다렸다가 딱 1번 다시 */
 object NetRetry {
     fun <T> run(isOnline: () -> Boolean, sleep: (Long) -> Unit, onWait: () -> Unit, maxWaitMs: Long = 10_000, block: () -> T): T {
