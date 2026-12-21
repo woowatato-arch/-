@@ -11,6 +11,7 @@ class VoiceGate(
     private val endSilenceMs: Int = 900,
     private val firstSpeechMs: Int = 5000,
     private val maxMs: Int = 30000,
+    private val minLoud: Double = 1200.0,   // 휴대폰 마이크는 소리가 작게 들어와 더 낮게 (v0.19)
 ) {
     enum class Result { CONTINUE, END_SPOKE, END_NO_SPEECH, END_MAX }
 
@@ -29,8 +30,14 @@ class VoiceGate(
     fun push(packet: ByteArray): Result {
         frames++
         val n = try { dec.decode(packet, 0, packet.size, pcm, 0, pcm.size, false) } catch (_: Exception) { 0 }
+        return pushPcm(pcm, n, counted = true)
+    }
+
+    /** 휴대폰 마이크용 (v0.19): 20ms(320개) PCM 조각을 바로 넣는다 */
+    fun pushPcm(buf: ShortArray, n: Int, counted: Boolean = false): Result {
+        if (!counted) frames++
         var sq = 0.0
-        for (i in 0 until n) sq += pcm[i].toDouble() * pcm[i]
+        for (i in 0 until n) sq += buf[i].toDouble() * buf[i]
         val rms = if (n > 0) Math.sqrt(sq / n) else 0.0
         smooth = if (frames == 1) rms else smooth * 0.6 + rms * 0.4
         if (rms.toInt() > peakRms) peakRms = rms.toInt()
@@ -41,7 +48,7 @@ class VoiceGate(
             smooth < noise -> noise * 0.9 + smooth * 0.1
             else -> noise * 0.995 + smooth * 0.005
         }
-        val threshold = maxOf(noise * 2.8, 1200.0)
+        val threshold = maxOf(noise * 2.8, minLoud)
         // 처음 0.3초(버튼 효과음)는 무시, 0.12초 넘게 계속 클 때만 말로 본다
         val loud = frames > 15 && smooth > threshold
         run = if (loud) run + 1 else 0

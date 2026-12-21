@@ -75,7 +75,18 @@ class MainActivity : Activity() {
     private lateinit var rateBar: SeekBar
     private var boostPlayer: android.media.MediaPlayer? = null
     private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
-    private val interpQueue = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val interpPool = java.util.concurrent.Executors.newFixedThreadPool(3)   // v0.19: 통역 조각 3개까지 동시에
+    private var interpSeq = 0
+    private var interpNext = 0
+    private val interpDone = HashMap<Int, Gemini.Interp?>()
+    @Volatile private var interpModel: String? = null
+    private val speakQueue = kotlin.collections.ArrayDeque<Pair<String, Locale>>()
+    private var speakingNow = false
+    private var phoneMic: PhoneMic? = null
+    private var preview = false
+    private var previewShot = false
+    private var previewStart = 0L
+    private lateinit var previewBtn: LinearLayout
     private val LANGS = listOf("영어", "중국어", "일본어", "베트남어", "태국어", "스페인어", "프랑스어", "독일어", "러시아어")
     private fun frontMode() = prefs.getInt("front_mode", 0)          // 0 장면 설명, 1 글자 번역, 2 사진 저장만
     private fun targetLang() = LANGS.getOrElse(prefs.getInt("lang", 1)) { "중국어" }
@@ -117,8 +128,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // v0.19: 화면 켜 둠 대신 '연결 유지' 알림 서비스로 화면을 꺼도 동작
         buildUi()
+        registerCallWatch()
         adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
         tts = android.speech.tts.TextToSpeech(this) { st ->
             if (st == android.speech.tts.TextToSpeech.SUCCESS) {
@@ -131,11 +143,11 @@ class MainActivity : Activity() {
             override fun onStart(id: String?) { if (id != "synth") stage("🔊 말하는 중") }
             override fun onDone(id: String?) {
                 if (id == "synth") { val f = pendingTts; if (f != null) main.post { playBoosted(f) } }
-                else stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요")
+                else { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요"); main.post { onSpeechDone() } }
             }
-            @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요") }
+            @Deprecated("old") override fun onError(id: String?) { stage("안경 뒤쪽 버튼을 누르고 말해 보세요"); main.post { onSpeechDone() } }
         })
-        log("AI 안경 v0.18 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 안경 v0.19 시작 · Android ${Build.VERSION.RELEASE}")
         log("Genimiro 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 안경 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -285,9 +297,11 @@ class MainActivity : Activity() {
         home.addView(twoUp(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼", 0) },
             bigAction(R.drawable.ic_translate, "보이는 글 번역", true) { photoAndDescribe("앱 버튼", 1) }), lp(14))
         home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
+        previewBtn = bigAction(R.drawable.ic_camera, "카메라 보기", false) { togglePreview() }
+        home.addView(twoUp(previewBtn, bigAction(R.drawable.ic_cloud, "안경 보관함", false) { startActivity(Intent(this, VaultActivity::class.java)) }), lp(12))
         val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
-        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 앞쪽 버튼 → 설정한 동작 (장면 설명 / 글자 번역)\n• 전화가 오면 안경 터치 영역 1번 = 받기, 2번 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        tips.addView(text("• 뒤쪽 버튼 → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• \"사진 찍어\" · \"오늘 날씨 어때?\" · \"여기가 어디야?\"도 돼요\n• 앞쪽 버튼 → 설정한 동작 (장면 설명 / 글자 번역)\n• 전화가 오면 안경 터치 영역 1번 = 받기, 2번 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
 
         // ===== 대화 기록 =====
@@ -300,6 +314,11 @@ class MainActivity : Activity() {
         // ===== 보관함 =====
         val (vaultScroll, vault) = page()
         vault.addView(text("서버 보관함", 20f, C_PRIMARY_DARK, true).apply { setPadding(dp(4), dp(4), 0, 0) })
+        val vb = card()
+        vb.addView(text("안경 보관함", 17f, C_TEXT, true))
+        vb.addView(text("제조사 앱으로 휴대폰에 받은 안경 사진·동영상을 날짜별로 모아 보고, 골라서 서버에 올려요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        vb.addView(bigAction(R.drawable.ic_camera, "안경 보관함 열기", true) { startActivity(Intent(this, VaultActivity::class.java)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
+        vault.addView(vb, lp(12))
         val vc = card()
         vc.addView(text("고른 것만 올라가요", 17f, C_TEXT, true))
         vc.addView(text("이 앱이 받은 사진·녹음, 폰 갤러리의 사진·동영상을 골라 메인서버(woowatato-main › glasses)에 올려요. 자동으로 올라가는 건 없어요.", 15f, C_SUB).apply { setPadding(0, dp(6), 0, dp(14)); setLineSpacing(0f, 1.3f) })
@@ -373,6 +392,18 @@ class MainActivity : Activity() {
         autoAsk = sw("말 끝나면 바로 질문", "끄면 '다시 질문'을 눌러야 보내요", "auto", true)
 
         withPhoto = sw("모든 질문에 사진 붙이기", "끄면 AI가 필요할 때만 찍어요 (추천)", "photo", false)
+        sw("위치 쓰기 (도시 이름만)", "\"여기가 어디야\"·날씨 질문에 지역을 알려 줘요", "place", true).setOnCheckedChangeListener { _, v ->
+            prefs.edit().putBoolean("place", v).apply()
+            if (v && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 2)
+        }
+        sw("전화 건 사람 이름 읽어 주기", "전화가 오면 \"○○ 님 전화예요\"라고 말해요", "caller", false).setOnCheckedChangeListener { _, v ->
+            prefs.edit().putBoolean("caller", v).apply()
+            if (v) {
+                val need = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)
+                    .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 2)
+            }
+        }
         fun choice(card: LinearLayout, title: String, sub: String?, opts: List<String>, key: String, def: Int, perRow: Int = 3) {
             card.addView(text(title, 16f).apply { setPadding(0, dp(12), 0, 0) })
             if (sub != null) card.addView(text(sub, 13f, C_SUB))
@@ -401,6 +432,7 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
+        choice(langCard, "통역할 소리를 듣는 곳", "텔레비전·영화는 휴대폰 마이크가 더 잘 들려요", listOf("안경 마이크", "휴대폰 마이크"), "interp_mic", 0, 2)
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -616,7 +648,17 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (hasPerms()) { log("권한 허용됨"); startScan() } else log("권한이 거부됐어요. '근처 기기' 권한을 허용해 주세요.")
+        if (requestCode == 3) { if (grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startPhoneMic() else { toast("마이크 권한이 있어야 휴대폰 마이크로 들을 수 있어요"); if (interp) toggleInterp() }; return }
+        if (requestCode != 1) return
+        if (hasPerms()) {
+            log("권한 허용됨"); startScan()
+            // 알림(연결 유지)·대략 위치는 처음 한 번만 물어본다
+            val extra = buildList {
+                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                if (prefs.getBoolean("place", true)) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (extra.isNotEmpty() && !prefs.getBoolean("asked_extra", false)) { prefs.edit().putBoolean("asked_extra", true).apply(); requestPermissions(extra.toTypedArray(), 2) }
+        } else log("권한이 거부됐어요. '근처 기기' 권한을 허용해 주세요.")
     }
 
     // ---------------- 검색·연결 ----------------
@@ -625,7 +667,7 @@ class MainActivity : Activity() {
         val a = adapter ?: run { log("이 폰에서 블루투스를 찾을 수 없어요"); return }
         if (!a.isEnabled) { log("블루투스가 꺼져 있어요. 켠 뒤 다시 눌러 주세요."); return }
         if (gatt != null) { log("이미 연결(시도) 중이에요"); return }
-        triedAuto = false
+        triedAuto = false; userOff = false
         // 안경은 이미 폰에 '등록된 기기'라서 검색 없이 바로 연결해 본다
         val bonded = a.bondedDevices.filter { (it.name ?: "").contains("M89", true) }
         log("등록된 기기 중 안경: " + (bonded.joinToString { "${it.name} (…${it.address.takeLast(5)}, 종류 ${typeName(it.type)})" }.ifEmpty { "없음" }))
@@ -685,14 +727,18 @@ class MainActivity : Activity() {
         gatt = dev.connectGatt(this, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
 
+    private var wasReady = false
+    private var userOff = false
+
     private fun disconnect() {
+        userOff = true; wasReady = false; KeepAliveService.stop(this)
         if (scanning) { scanning = false; try { scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) } } catch (_: Exception) {} ; log("검색 중지") }
         gatt?.let { it.disconnect(); it.close() }
         gatt = null; writeChar = null; queue.clear(); busy = false
         setStatus("연결 해제함"); log("연결 해제"); connectedNow = false; connectingNow = false; updateHome()
     }
 
-    override fun onDestroy() { disconnect(); tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { phoneMic?.stop(); runCatching { callRx?.let { unregisterReceiver(it) } }; disconnect(); tts?.shutdown(); super.onDestroy() }
 
     // ---------------- 작업 줄 세우기 ----------------
     private fun enqueue(op: () -> Unit) { main.post { queue.addLast(op); if (!busy) next() } }
@@ -723,6 +769,13 @@ class MainActivity : Activity() {
                     main.postDelayed({ gatt = dev.connectGatt(this@MainActivity, true, this, BluetoothDevice.TRANSPORT_LE) }, 500)
                 }
                 writeChar = null; main.post { queue.clear(); busy = false }
+                // v0.19 자동 재연결: 쓰다가 끊기면(안경 꺼짐·멀어짐) 안경이 다시 보이는 대로 붙는다
+                if (wasReady && !userOff) {
+                    wasReady = false
+                    log("🔄 연결이 끊겨 자동으로 다시 연결을 기다려요 (안경을 켜거나 가까이 가면 붙어요)")
+                    connectingNow = true; updateHome(); KeepAliveService.start(this@MainActivity, "안경 연결이 끊겨 다시 연결을 기다리는 중")
+                    main.postDelayed({ if (gatt == null && !userOff) { triedAuto = true; gatt = dev.connectGatt(this@MainActivity, true, this, BluetoothDevice.TRANSPORT_LE) } }, 1500)
+                }
             }
         }
 
@@ -760,7 +813,8 @@ class MainActivity : Activity() {
             for (c in notifyTargets) enqueue { subscribe(g, c) }
             enqueue {
                 log("✅ 준비 완료. 이제 안경 뒤쪽 버튼을 눌러 보세요.")
-                connectedNow = true; connectingNow = false; updateHome()
+                connectedNow = true; connectingNow = false; wasReady = true; updateHome()
+                KeepAliveService.start(this@MainActivity)
                 main.postDelayed({ sendBattery() }, 300)
                 setStatus("준비 완료 · 버튼을 눌러 보세요")
                 done()
@@ -846,8 +900,9 @@ class MainActivity : Activity() {
         if (f.cmd == 0x46) {          // 음성: 마이크 켜짐(97)~꺼짐(51) 또는 말 끝 감지까지 한 덩어리
             main.post {
                 if (suppressAudio) { ignored++; return@post }
+                if (interp && interpMic() == 1) return@post        // 휴대폰 마이크로 통역 중이면 안경 소리는 쓰지 않음
                 if (audioCount == 0) {
-                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 20000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
+                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 10000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
                     if (interp) stage("🌐 통역 중 · 듣고 있어요") else { stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null }
                 }
                 audioCount++
@@ -909,8 +964,12 @@ class MainActivity : Activity() {
     }
 
     private fun finishAudio() {
-        main.removeCallbacks(audioEnd); gate = null
+        main.removeCallbacks(audioEnd)
+        val spoken = gate?.speechFrames ?: -1
+        gate = null
         if (audioCount == 0) return
+        // v0.19 계속 통역: 말소리 없는 10초 조각(배경음·조용함)은 보내지 않는다
+        if (interp && spoken in 0..7) { log("🌐 말소리 없는 조각이라 건너뜀 (${audioCount}개)"); audioCount = 0; audioPackets.clear(); return }
         val ms = System.currentTimeMillis() - audioStart
         log("🎤 음성 데이터 끝: ${audioCount}개 조각 (소리 길이 약 ${"%.1f".format(audioCount * 0.02)}초, 받은 시간 ${"%.1f".format(ms / 1000.0)}초)")
         val toc = audioPackets.groupingBy { "%02X".format(it.firstOrNull()?.toInt()?.and(0xFF) ?: 0) }.eachCount()
@@ -983,7 +1042,7 @@ class MainActivity : Activity() {
 
     private fun askLast() {
         if (asking) { log("⏳ 앞 질문을 처리 중이라 이번 음성은 질문하지 않았어요 (▶로 들어 볼 수 있어요)"); return }
-        if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요"); return }
+        if (!online()) { waitOnline { askLast() }; return }
         asking = true
         main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
         val w = lastWav ?: run { log("먼저 뒤쪽 버튼으로 질문을 녹음해 주세요"); return }
@@ -1003,12 +1062,14 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val d = Gemini.decide(key(), model(), w)
-                log("🤖 들은 질문: \"${d.question}\" · 사진 필요: ${if (d.needPhoto) "예" else "아니오"} (${d.ms}ms)")
+                log("🤖 들은 질문: \"${d.question}\" · 사진 ${yn(d.needPhoto)} · 검색 ${yn(d.realtime)} · 위치 ${yn(d.needPlace)} · 명령 '${d.action}' (${d.ms}ms)")
                 if (d.question.isNotBlank() && !d.question.contains("JSON")) setQuestion(d.question)
                 if (d.question.isBlank() || d.question.contains("JSON") || d.question.contains("need_photo")) {
                     log("🤷 말소리를 알아듣지 못했어요 → 질문하지 않음"); main.post { stage("잘 못 들었어요. 다시 말해 주세요"); speak("잘 못 들었어요") }
                     asking = false; return@Thread
                 }
+                if (d.action.isNotBlank()) { main.post { doAction(d.action) }; return@Thread }
+                if (!d.needPhoto && (d.realtime || d.needPlace)) { askLiveNow(d); return@Thread }
                 if (!d.needPhoto && d.answer.isNotBlank()) { showAnswer(d.answer, d.ms); return@Thread }
                 main.post {
                     if (gatt != null && writeChar != null) {
@@ -1019,7 +1080,11 @@ class MainActivity : Activity() {
                     } else { log("안경이 연결되지 않아 사진 없이 답합니다"); runAsk(w, null) }
                 }
             } catch (e: Exception) {
-                log("❌ 판단 단계 오류: ${e.message} → 사진 없이 바로 질문")
+                val m = e.message ?: ""
+                if (Regex("HTTP (401|403|429)").containsMatchIn(m) || m.contains("API key", true)) {   // 키·한도 오류는 다시 보내지 않음
+                    asking = false; log("❌ 판단 단계 오류: $m"); val why = Gemini.why(m); main.post { stage("⚠ $why"); speak(why) }; return@Thread
+                }
+                log("❌ 판단 단계 오류: $m → 사진 없이 바로 질문")
                 runAsk(w, null)
             }
         }.start()
@@ -1051,7 +1116,8 @@ class MainActivity : Activity() {
                 showAnswer(a.text, a.ms)
             } catch (e: Exception) {
                 asking = false
-                log("❌ Gemini 오류: ${e.message}"); stage("⚠ 대답을 받지 못했어요 (설정 › 개발자 화면에서 원인 확인)")
+                val why = Gemini.why(e.message ?: "")
+                log("❌ Gemini 오류: ${e.message}"); stage("⚠ 대답을 받지 못했어요 · $why"); main.post { speak(why) }
             }
         }.start()
     }
@@ -1067,10 +1133,15 @@ class MainActivity : Activity() {
             rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
+            interpDone.clear(); interpNext = interpSeq; speakQueue.clear()
+            if (interpMic() == 1) { startPhoneMic(); speak("통역 모드입니다. 휴대폰 마이크로 들어요") }
+            else {
             stage("🌐 통역 모드 (한국어 ↔ ${targetLang()})\n👉 안경 뒤쪽 버튼을 한 번 눌러야 듣기 시작해요")
             speak("통역 모드입니다. 안경 뒤쪽 버튼을 한 번 누르고 말하세요")
-            main.postDelayed({ if (interp && audioCount == 0) { stage("👉 안경 뒤쪽 버튼을 한 번 눌러 주세요 (아직 듣고 있지 않아요)"); speak("안경 뒤쪽 버튼을 한 번 눌러 주세요") } }, 12000)
+            }
+            main.postDelayed({ if (interp && interpMic() == 0 && audioCount == 0) { stage("👉 안경 뒤쪽 버튼을 한 번 눌러 주세요 (아직 듣고 있지 않아요)"); speak("안경 뒤쪽 버튼을 한 번 눌러 주세요") } }, 12000)
         } else {
+            phoneMic?.stop(); phoneMic = null; speakQueue.clear()
             if (audioCount > 0) finishAudio()
             if (gatt != null && writeChar != null) stopGlassesMic()
             stage("안경 뒤쪽 버튼을 누르고 말해 보세요")
@@ -1078,25 +1149,144 @@ class MainActivity : Activity() {
         log(if (on) "🌐 통역 모드 켬 (${targetLang()})" else "🌐 통역 모드 끔")
     }
 
-    /** 통역: 한마디씩 순서대로 번역해서 화면에 크게 보여 주고 읽어 준다 */
+    /** 통역 (v0.19): 조각을 최대 3개까지 동시에 보내고, 말한 순서대로 보여 주고 읽는다 */
     private fun translateVoice(wav: File) {
+        if (!interp) return
         if (!online()) { stage("📵 인터넷 연결이 없어요"); return }
         val target = targetLang()
-        stage("🌐 번역 중…")
-        interpQueue.execute {
-            try {
-                val r = Gemini.interpret(key(), model(), wav, target)
-                log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
-                if (r.translation.isBlank()) { stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
-                addHistory("🌐 " + r.heard, r.translation, null)
-                main.post {
-                    qView.text = r.heard; qView.visibility = View.VISIBLE
-                    answerView.text = r.translation
-                    answerView.textSize = 24f
-                    speak(r.translation, if (r.toKorean) Locale.KOREAN else localeOf(target))
+        val id = interpSeq++
+        stage("🌐 번역 중… (${interpSeq - interpNext}개 처리 중)")
+        interpPool.execute {
+            val r = try {
+                val m = interpModel ?: Gemini.FLASH_MODEL
+                try { Gemini.interpret(key(), m, wav, target) }
+                catch (e: RuntimeException) {
+                    if (m != model() && e.message?.contains("HTTP 404") == true) { interpModel = model(); log("🌐 통역 모델 ${m}을 쓸 수 없어 ${model()}로 바꿔요"); Gemini.interpret(key(), model(), wav, target) } else throw e
                 }
-            } catch (e: Exception) { log("❌ 통역 오류: ${e.message}"); stage("⚠ 번역을 받지 못했어요") }
+            } catch (e: Exception) { log("❌ 통역 오류: ${e.message}"); stage("⚠ 번역을 받지 못했어요 · " + Gemini.why(e.message ?: "")); null }
+            main.post { interpDone[id] = r; flushInterp(target) }
         }
+    }
+
+    private fun flushInterp(target: String) {
+        while (interpDone.containsKey(interpNext)) {
+            val r = interpDone.remove(interpNext); interpNext++
+            if (r == null) continue
+            log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
+            // 빈 음성에 지시문이 그대로 돌아오는 경우 막기
+            if (r.translation.isBlank() || r.heard.isBlank() || r.heard.contains("JSON") || r.heard.contains("통역해")) { if (interp) stage("🌐 통역 중 · 듣고 있어요"); continue }
+            addHistory("🌐 " + r.heard, r.translation, null)
+            qView.text = r.heard; qView.visibility = View.VISIBLE
+            answerView.text = r.translation; answerView.textSize = 24f
+            speakQueue.addLast(r.translation to (if (r.toKorean) Locale.KOREAN else localeOf(target)))
+        }
+        if (!speakingNow) onSpeechDone()
+    }
+
+    /** 말하기가 끝나면 통역 대기열의 다음 문장을 읽는다 */
+    private fun onSpeechDone() {
+        speakingNow = false
+        val n = speakQueue.removeFirstOrNull() ?: return
+        speak(n.first, n.second)
+    }
+
+    private fun interpMic() = prefs.getInt("interp_mic", 0)
+
+    private fun startPhoneMic() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3); return }
+        val dir = File(getExternalFilesDir(null), "voice").apply { mkdirs() }
+        phoneMic?.stop()
+        phoneMic = PhoneMic(dir, endMs(), { f, sec -> lastWav = f; log("📱 조각 ${"%.1f".format(sec)}초"); main.post { translateVoice(f) } }, { log(it) }).also { it.start() }
+        stage("🌐 통역 중 · 휴대폰 마이크로 듣고 있어요 (한국어 ↔ ${targetLang()})")
+    }
+
+    // ---------------- v0.19: 음성 명령·실시간 질문·카메라 보기·전화 ----------------
+    private fun yn(b: Boolean) = if (b) "예" else "아니오"
+
+    /** 인터넷이 잠깐 끊겼을 때 최대 8초 기다렸다가 다시 보낸다 */
+    private fun waitOnline(then: () -> Unit) {
+        stage("📶 인터넷을 기다리는 중… (최대 8초)"); log("📵 인터넷 연결이 없어 최대 8초 기다려요")
+        Thread {
+            val t0 = System.currentTimeMillis()
+            while (!online() && System.currentTimeMillis() - t0 < 8000) Thread.sleep(500)
+            main.post {
+                if (online()) { log("📶 인터넷이 돌아와서 이어서 보내요"); then() }
+                else { stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요") }
+            }
+        }.start()
+    }
+
+    /** "사진 찍어 / 동영상 찍어 / 그만 찍어" */
+    private fun doAction(a: String) {
+        if (gatt == null || writeChar == null) { showAnswer("안경이 연결돼 있지 않아요", 0); return }
+        when (a) {
+            "photo" -> { send(Protocol.cmd(0x22, 0x01), "사진 찍기 22 01"); showAnswer("사진을 찍었어요. 안경에 저장돼요", 0) }
+            // 동영상 명령은 카메라이어폰에서 확인한 34 01 / 34 00을 안경에 시험 [미확인]
+            "video" -> { send(Protocol.cmd(0x34, 0x01), "동영상 시작 34 01 [미확인]"); showAnswer("동영상 촬영을 시작해요. 멈추려면 그만 찍어라고 말하세요", 0) }
+            "video_stop" -> { send(Protocol.cmd(0x34, 0x00), "동영상 멈춤 34 00 [미확인]"); showAnswer("동영상 촬영을 멈췄어요", 0) }
+            else -> { asking = false; log("모르는 명령: $a") }
+        }
+    }
+
+    /** 날씨·뉴스 같은 실시간 질문, "여기가 어디야" 같은 위치 질문: 구글 검색으로 답 */
+    private fun askLiveNow(d: Gemini.Decision) {
+        stage("🔎 찾아보는 중…")
+        val place = if (prefs.getBoolean("place", true)) Place.name(this) else null
+        log("🔎 구글 검색으로 답하기 · 위치 ${place ?: "모름"}")
+        if (d.needPlace && place == null) {
+            showAnswer("지금 위치를 알 수 없어요. 설정에서 위치 쓰기를 켜고 위치 권한을 허용해 주세요", d.ms); return
+        }
+        try {
+            val a = try { Gemini.askLive(key(), model(), d.question, place) }
+                    catch (e: Exception) { if (d.needPlace && !d.realtime && place != null) Gemini.Answer("지금 $place 근처에 있어요.", 0) else throw e }
+            if (Gemini.lastSearch.isNotBlank()) log("🔎 검색한 말: ${Gemini.lastSearch}")
+            showAnswer(a.text, d.ms + a.ms)
+        } catch (e: Exception) {
+            asking = false
+            val why = Gemini.why(e.message ?: ""); log("❌ 검색 답변 오류: ${e.message}")
+            main.post { stage("⚠ 대답을 받지 못했어요 · $why"); speak(why) }
+        }
+    }
+
+    /** 카메라 보기: 3초마다 안경으로 작은 사진을 받아 보여 준다 (방향 맞추기용, 1분 뒤 자동으로 꺼짐) */
+    private fun togglePreview() {
+        if (!preview && (gatt == null || writeChar == null)) { toast("안경을 먼저 연결해 주세요"); return }
+        preview = !preview
+        (previewBtn.getChildAt(1) as TextView).text = if (preview) "카메라 끄기" else "카메라 보기"
+        if (preview) { log("📷 카메라 보기 켬 (3초마다)"); previewStart = System.currentTimeMillis(); main.post(previewTick) }
+        else { log("📷 카메라 보기 끔"); main.removeCallbacks(previewTick) }
+    }
+    private val previewTick: Runnable = object : Runnable {
+        override fun run() {
+            if (!preview) return
+            if (System.currentTimeMillis() - previewStart > 60000 || gatt == null) { togglePreview(); return }
+            if (!asking && waitingPhotoFor == null && !describeNextPhoto) { previewShot = true; send(Protocol.AI_PHOTO, "미리보기 22 31") }
+            main.postDelayed(this, 3000)
+        }
+    }
+
+    /** 전화가 오면 건 사람 이름 읽어 주기 */
+    private var callRx: android.content.BroadcastReceiver? = null
+    private var lastRing = 0L
+    private fun registerCallWatch() {
+        callRx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: Intent) {
+                if (!prefs.getBoolean("caller", false)) return
+                if (i.getStringExtra(android.telephony.TelephonyManager.EXTRA_STATE) != android.telephony.TelephonyManager.EXTRA_STATE_RINGING) return
+                @Suppress("DEPRECATION") val num = i.getStringExtra(android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER) ?: return
+                if (System.currentTimeMillis() - lastRing < 5000) return
+                lastRing = System.currentTimeMillis()
+                val name = try {
+                    if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) null
+                    else contentResolver.query(android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(num)),
+                        arrayOf(android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                } catch (_: Exception) { null }
+                log("📞 전화 옴 (${if (name != null) "연락처에 있음" else "저장 안 된 번호"})")
+                main.postDelayed({ speak(if (name != null) "$name 님 전화예요" else "저장 안 된 번호로 전화가 왔어요") }, 700)
+            }
+        }
+        val f = android.content.IntentFilter(android.telephony.TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(callRx, f, android.content.Context.RECEIVER_EXPORTED) else registerReceiver(callRx, f)
     }
 
     private fun showAnswer(text: String, ms: Long) {
@@ -1123,6 +1313,7 @@ class MainActivity : Activity() {
     /** 답변 읽기. '소리 키우기'가 켜져 있으면 음성을 파일로 만든 뒤 LoudnessEnhancer로 키워서 재생한다 */
     private fun speak(text: String, locale: Locale = Locale.KOREAN) {
         if (!ttsReady) { log("TTS 준비 안 됨"); return }
+        speakingNow = true
         applyVolume()
         val t = tts ?: return
         val lr = t.setLanguage(locale)
@@ -1155,10 +1346,10 @@ class MainActivity : Activity() {
             mp.setDataSource(f.absolutePath); mp.prepare()
             try { enhancer?.release() } catch (_: Exception) {}
             enhancer = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(gain * 100); enabled = true }
-            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요"); it.release(); f.delete() }
+            mp.setOnCompletionListener { stage(if (interp) "🌐 통역 중 · 듣고 있어요" else "안경 뒤쪽 버튼을 누르고 말해 보세요"); it.release(); f.delete(); onSpeechDone() }
             stage("🔊 말하는 중")
             mp.start(); boostPlayer = mp
-        } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}") }
+        } catch (e: Exception) { log("소리 키우기 재생 실패: ${e.message}"); onSpeechDone() }
     }
 
     private fun playLast() {
@@ -1201,6 +1392,12 @@ class MainActivity : Activity() {
                 val all = photoBuf.toByteArray()
                 val jpg = if (photoSize in 1..all.size) all.copyOf(photoSize) else all
                 log("📷 사진 전송 끝: 조각 ${photoChunks}개, ${jpg.size}바이트, 시작표시 ${Protocol.hex(jpg.copyOf(minOf(3, jpg.size)))}")
+                val isPreview = previewShot && waitingPhotoFor == null && !describeNextPhoto
+                previewShot = false
+                if (isPreview) {   // 카메라 보기: 저장하지 않고 화면에만
+                    BitmapFactory.decodeByteArray(jpg, 0, jpg.size)?.let { b -> main.post { photo.setImageBitmap(b); photo.visibility = View.VISIBLE } }
+                    return
+                }
                 try {
                     val f = File(getExternalFilesDir(null), "photo_${System.currentTimeMillis()}.jpg"); f.writeBytes(jpg)
                     log("📷 저장: ${f.name}")

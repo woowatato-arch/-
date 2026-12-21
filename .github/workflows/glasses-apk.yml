@@ -15,8 +15,14 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      # 고정 서명 열쇠 (저장소 Settings › Secrets › GLASSES_KEYSTORE, GLASSES_KEYSTORE_PASS). 없으면 임시 서명
+      - name: Prepare signing key
+        env: { KS: '${{ secrets.GLASSES_KEYSTORE }}' }
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/glasses.jks; echo "GLASSES_KEYSTORE_PATH=$RUNNER_TEMP/glasses.jks" >> $GITHUB_ENV; echo "고정 서명 사용"; else echo "임시 서명 (비밀값 없음)"; fi
       - name: Build APK
         working-directory: glasses/android
+        env: { GLASSES_KEYSTORE_PASS: '${{ secrets.GLASSES_KEYSTORE_PASS }}' }
         run: gradle assembleDebug --no-daemon
       - run: cp glasses/android/app/build/outputs/apk/debug/app-debug.apk glasses.apk && ls -la glasses.apk
       # 개발 브랜치: 릴리즈 없이 빌드 결과만 보관

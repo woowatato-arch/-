@@ -9,8 +9,14 @@ android {
         applicationId = "com.siwhan.glasses"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "0.18"
+        versionCode = 19
+        versionName = "0.19"
+    }
+    // v0.19 고정 서명: GitHub 비밀값 GLASSES_KEYSTORE가 있으면 그 열쇠로 서명 (없으면 예전처럼 임시 서명)
+    val ks = file(System.getenv("GLASSES_KEYSTORE_PATH") ?: "none")
+    if (ks.exists()) {
+        signingConfigs { create("fixed") { storeFile = ks; storePassword = System.getenv("GLASSES_KEYSTORE_PASS"); keyAlias = "glasses"; keyPassword = System.getenv("GLASSES_KEYSTORE_PASS") } }
+        buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("fixed") } }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
