@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.9.6 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9.7 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1069,7 +1069,19 @@ class MainActivity : Activity() {
 
     private fun askLast() {
         if (asking) { log("⏳ 앞 질문을 처리 중이라 이번 음성은 질문하지 않았어요 (▶로 들어 볼 수 있어요)"); return }
-        if (!online()) { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요"); return }
+        if (!online()) {
+            // v0.9.7: 인터넷이 잠깐 끊긴 순간이면 버리지 않고 최대 8초 기다렸다가 다시 보냄
+            log("📶 인터넷이 잠깐 끊겼어요 → 최대 8초 기다렸다가 보냅니다"); stage("📶 인터넷 연결을 기다리는 중…")
+            Thread {
+                var waited = 0
+                while (!online() && waited < 8000) { Thread.sleep(500); waited += 500 }
+                main.post {
+                    if (online()) { log("📶 인터넷이 다시 연결됨 (${waited}ms) → 질문 보냄"); askLast() }
+                    else { log("📵 인터넷 연결이 없어요 (비행기 모드나 기내라면 Wi-Fi 확인)"); stage("📵 인터넷 연결이 없어요"); speak("인터넷 연결이 없어요") }
+                }
+            }.start()
+            return
+        }
         asking = true
         main.postDelayed({ asking = false }, 25000)   // 혹시 멈춰도 25초 뒤 풀림
         val w = lastWav ?: run { log("먼저 \"Hi Luma\"로 질문해 주세요"); return }
@@ -1491,17 +1503,31 @@ class MainActivity : Activity() {
      * 권한이 없으면 이번엔 위치 없이 답하고 권한을 요청한다. 작업 스레드에서 호출.
      */
     @SuppressLint("MissingPermission")
+    @Volatile private var lastPlace: String? = null
+    @Volatile private var lastPlaceAt = 0L
+
     private fun currentPlace(): String? {
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             main.post { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 3) }; return null
         }
+        // v0.9.7: 10분 안에 찾은 도시는 다시 찾지 않음 (첫 위치 찾기에 4초 넘게 걸리던 문제)
+        if (lastPlace != null && System.currentTimeMillis() - lastPlaceAt < 10 * 60_000) return lastPlace
+        val found = findPlace()
+        if (found != null) { lastPlace = found; lastPlaceAt = System.currentTimeMillis() }
+        return found
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findPlace(): String? {
         return try {
             val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
             var loc: android.location.Location? = null
             val providers = listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
                 .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
             if (providers.isEmpty()) { log("📍 폰 위치 기능이 꺼져 있어요"); return null }
-            if (Build.VERSION.SDK_INT >= 30) {
+            // 10분 안의 마지막 위치가 있으면 바로 씀
+            loc = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.takeIf { System.currentTimeMillis() - it.time < 10 * 60_000 }
+            if (loc == null && Build.VERSION.SDK_INT >= 30) {
                 val latch = java.util.concurrent.CountDownLatch(1)
                 val cancel = android.os.CancellationSignal()
                 lm.getCurrentLocation(providers[0], cancel, mainExecutor) { l -> loc = l; latch.countDown() }
