@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <!-- 실시간 질문의 기본 지역(도시)용, 대략 위치만 (v0.7.4) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <!-- 실시간 검색 앱(피클·Claude Duet) 고르기·질문 공유 (v0.7) -->
     <queries>

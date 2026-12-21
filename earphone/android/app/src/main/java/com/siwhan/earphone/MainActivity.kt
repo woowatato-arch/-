@@ -153,7 +153,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.3 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.4 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -654,6 +654,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 3) {   // 위치 권한 (실시간 질문의 지역)
+            log(if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) "📍 위치 권한 허용됨 → 다음 실시간 질문부터 지금 도시로 찾아요" else "📍 위치 권한이 없어 지역을 말해야 해요")
+            return
+        }
         if (requestCode == 2) {   // 마이크 권한 (3탭 질문)
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { log("🎤 마이크 권한 허용됨 → 다시 3탭 해 주세요"); stage("마이크 허용됨 · 다시 3탭 해 주세요") }
             else log("🎤 마이크 권한이 없어 3탭 질문을 할 수 없어요")
@@ -1398,7 +1402,9 @@ class MainActivity : Activity() {
         log("🔎 실시간 질문 → 제미나이 구글 검색: \"$q\"")
         try {
             Gemini.lastSearch = ""
-            val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q) }
+            val place = currentPlace()
+            log(if (place != null) "📍 지금 위치(도시): $place" else "📍 위치를 몰라요 (권한이 없거나 찾지 못함)")
+            val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q, place) }
             log(if (Gemini.lastSearch.isNotEmpty()) "🔎 구글 검색어: ${Gemini.lastSearch}" else "🔎 이번 답에는 구글 검색을 쓰지 않았어요")
             showAnswer(a.text, a.ms)
         } catch (e: Exception) {
@@ -1407,6 +1413,35 @@ class MainActivity : Activity() {
                 main.post { val r = "지금 정보를 확인하지 못했어요. 검색 연결은 결제 키에서만 돼요"; stage("⚠ $r"); speak("지금 정보를 확인하지 못했어요") }
             } else fail(e.message)
         }
+    }
+
+    /**
+     * 폰의 대략 위치 → 도시 이름 (v0.7.4). 정확한 좌표는 밖으로 보내지 않고 도시 이름만 쓴다.
+     * 권한이 없으면 이번엔 위치 없이 답하고 권한을 요청한다. 작업 스레드에서 호출.
+     */
+    @SuppressLint("MissingPermission")
+    private fun currentPlace(): String? {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            main.post { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 3) }; return null
+        }
+        return try {
+            val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
+            var loc: android.location.Location? = null
+            val providers = listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.GPS_PROVIDER)
+                .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            if (providers.isEmpty()) { log("📍 폰 위치 기능이 꺼져 있어요"); return null }
+            if (Build.VERSION.SDK_INT >= 30) {
+                val latch = java.util.concurrent.CountDownLatch(1)
+                val cancel = android.os.CancellationSignal()
+                lm.getCurrentLocation(providers[0], cancel, mainExecutor) { l -> loc = l; latch.countDown() }
+                if (!latch.await(4, java.util.concurrent.TimeUnit.SECONDS)) cancel.cancel()
+            }
+            if (loc == null) loc = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            val l = loc ?: return null
+            @Suppress("DEPRECATION")
+            val a = android.location.Geocoder(this, Locale.KOREAN).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() ?: return null
+            listOfNotNull(a.adminArea, a.locality ?: a.subAdminArea).distinct().joinToString(" ").ifBlank { a.countryName }
+        } catch (e: Exception) { log("📍 위치 찾기 실패: ${e.message}"); null }
     }
 
     private fun handoff(pkg: String, q: String): Boolean {

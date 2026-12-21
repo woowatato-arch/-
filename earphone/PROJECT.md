@@ -181,3 +181,4 @@
 - 미리보기: 앞 요청의 6초 시간 초과가 다음 요청 중에 previewBusy를 풀어 사진이 겹쳐 홈에 저장됨 → 요청 번호로 구분.
 - 시작 연결: 저장 주소 직접 연결이 147 없이 그냥 안 붙어 8초 대기 → 4초로 단축.
 - 실시간 검색: 실제 구글 검색 여부를 groundingMetadata.webSearchQueries로 기록.
+- v0.7.4: 기본 지역 = 폰 위치(사용자 결정 'GPS 사용'). ACCESS_COARSE_LOCATION, getCurrentLocation 4초 → 마지막 위치 → Geocoder로 도시 이름. 운영헌장(동선 외부 공개 금지)에 맞춰 Gemini에는 좌표 없이 도시 이름만 보냄.
