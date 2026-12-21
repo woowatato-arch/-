@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private val preview = PreviewLoop()                 // 미리보기 모드 (v0.7)
     private var previewBusy = false
     private var previewCount = 0
+    private var previewReq = 0
     private var previewTitle = "📷 미리보기"
     private var previewJpg: ByteArray? = null
     private var previewDlg: android.app.Dialog? = null
@@ -152,7 +153,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.2 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.3 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -678,7 +679,7 @@ class MainActivity : Activity() {
             val dev = if (Build.VERSION.SDK_INT >= 33) a.getRemoteLeDevice(saved, BluetoothDevice.ADDRESS_TYPE_RANDOM) else a.getRemoteDevice(saved)
             directTry = true
             connect(dev, prefs.getString("ble_name", "이어폰") ?: "이어폰")
-            main.removeCallbacks(rescan); main.postDelayed(rescan, 8_000)
+            main.removeCallbacks(rescan); main.postDelayed(rescan, 4_000)
             return
         }
         val scanner = a.bluetoothLeScanner ?: run { log("BLE 검색기를 열 수 없어요"); return }
@@ -1173,7 +1174,8 @@ class MainActivity : Activity() {
             try {
                 val r = Gemini.interpret(key(), model(), wav, target)
                 log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
-                if (r.translation.isBlank()) { stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
+                if (r.translation.isBlank()) { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
+                if (Interp2.onlyWakeWord(r.heard)) { log("   (부르는 말만 있어 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
                 addHistory("🌐 " + r.heard, r.translation, null)
                 main.post {
                     qView.text = r.heard; qView.visibility = View.VISIBLE
@@ -1395,7 +1397,9 @@ class MainActivity : Activity() {
         stage("🔎 구글 검색으로 찾는 중…")
         log("🔎 실시간 질문 → 제미나이 구글 검색: \"$q\"")
         try {
+            Gemini.lastSearch = ""
             val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q) }
+            log(if (Gemini.lastSearch.isNotEmpty()) "🔎 구글 검색어: ${Gemini.lastSearch}" else "🔎 이번 답에는 구글 검색을 쓰지 않았어요")
             showAnswer(a.text, a.ms)
         } catch (e: Exception) {
             asking = false; log("❌ 검색 답변 오류: ${e.message}")
@@ -1460,8 +1464,9 @@ class MainActivity : Activity() {
         val idle = !asking && waitingPhotoFor == null && !describeNextPhoto
         if (preview.shouldShoot(now, previewBusy || !idle)) {
             preview.shot(now); previewBusy = true
+            val my = ++previewReq
             requestAiPhoto()
-            main.postDelayed({ previewBusy = false }, 6000)   // 사진이 안 오면 6초 뒤 다시
+            main.postDelayed({ if (my == previewReq && previewBusy) { previewBusy = false; log("📷 미리보기 사진이 6초 안에 안 와서 다시 찍어요") } }, 6000)   // 이 요청이 아직 안 왔을 때만
         }
         previewInfo?.text = "$previewTitle 중 · ${preview.leftSec(now)}초 뒤 자동으로 꺼짐"
         main.postDelayed(previewTick, 500)

@@ -103,3 +103,16 @@ class SpeechDetector(endMs: Int, private val loud: Double = 700.0) {
         }
     }
 }
+
+/** 통역 도우미 (v0.7.3) */
+object Interp2 {
+    /** 한글 글자가 절반 이상이면 한국어 문장 */
+    fun isKorean(s: String): Boolean {
+        val letters = s.filter { it.isLetter() }
+        if (letters.isEmpty()) return false
+        return letters.count { it in '\uAC00'..'\uD7A3' || it in '\u3131'..'\u318E' } * 2 >= letters.length
+    }
+    /** 부르는 말(Hi Luma)만 있는 문장은 통역하지 않음 */
+    fun onlyWakeWord(heard: String): Boolean =
+        heard.replace(Regex("(?i)hi\\s*luma|하이\\s*루마|哈啰|嗨鲁马|[\\s.,!?。，！？]"), "").isEmpty()
+}

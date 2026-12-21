@@ -12,6 +12,9 @@ import java.net.URL
  */
 object Gemini {
 
+    /** 마지막 검색 답변에서 구글에 검색한 말 (비어 있으면 검색 안 함) */
+    @Volatile var lastSearch = ""
+
     const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
     private const val BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -71,22 +74,30 @@ object Gemini {
             val ps = cands.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
             if (ps != null) for (i in 0 until ps.length()) sb.append(ps.getJSONObject(i).optString("text"))
         }
+        if (search) {   // 실제로 구글 검색을 썼는지 (기록용)
+            val gm = cands?.optJSONObject(0)?.optJSONObject("groundingMetadata")
+            lastSearch = gm?.optJSONArray("webSearchQueries")?.let { q -> (0 until q.length()).joinToString(" / ") { q.optString(it) } } ?: ""
+        }
         if (sb.isEmpty()) throw RuntimeException("답변이 비어 있어요: " + res.take(300))
         return sb.toString().trim()
     }
 
     /** 실시간 통역: 한국어면 target 언어로, 다른 언어면 한국어로 */
-    class Interp(val heard: String, val translation: String, val toKorean: Boolean, val ms: Long)
+    class Interp(val heard: String, val translation: String, val toKorean: Boolean, val ms: Long, val raw: String = "")
 
     fun interpret(key: String, model: String, wav: File, target: String): Interp {
         val t0 = System.currentTimeMillis()
-        val prompt = "너는 동시통역사야. 이 음성을 듣고 JSON 하나로만 답해: " +
-            "{\"heard\": 들은 말을 원래 언어 그대로 적은 것, \"is_korean\": 들은 말이 한국어면 true, " +
-            "\"translation\": 한국어면 $target 로, 한국어가 아니면 자연스러운 한국어로 번역한 문장}. " +
-            "말소리가 없거나 알아들을 수 없으면 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
-        val raw = askRaw(key, model, prompt, wav, null, json = true, system = "너는 정확하고 자연스러운 동시통역사야.")
+        // 지시는 시스템 쪽에 (v0.7.3). 'Hi Luma'는 이어폰 부르는 말이라 빼고 통역.
+        val sys = "너는 한국어와 $target 사이의 정확하고 자연스러운 동시통역사야. 첨부한 음성을 듣고 JSON 하나로만 답해: " +
+            "{\"heard\": 들은 말을 원래 언어 그대로 적은 것, " +
+            "\"translation\": 들은 말이 한국어면 $target 로, $target 등 다른 언어면 자연스러운 한국어로 번역한 문장}. " +
+            "'Hi Luma'·'하이루마'라는 부르는 말은 빼고 나머지만 통역해. 말이 조금이라도 들리면 최대한 통역하고, " +
+            "사람 말소리가 전혀 없을 때만 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
+        val raw = askRaw(key, model, "이 음성을 통역해.", wav, null, json = true, system = sys)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
-        return Interp(j.optString("heard"), j.optString("translation"), j.optBoolean("is_korean"), System.currentTimeMillis() - t0)
+        val tr = j.optString("translation")
+        // 방향은 AI 표시 대신 번역문에 한글이 있는지로 정한다 (v0.7.2 기록: 한국어를 듣고도 '→한국어'로 표시돼 중국어를 한국어 목소리로 읽음)
+        return Interp(j.optString("heard"), tr, Interp2.isKorean(tr), System.currentTimeMillis() - t0, raw.take(200))
     }
 
     /** 사진 속 글자 읽고 한국어로 번역 */

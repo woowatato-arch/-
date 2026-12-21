@@ -293,4 +293,17 @@ class LogicTest {
         repeat(300) { st = d.push(100.0) }
         assertEquals(SpeechDetector.State.NO_SPEECH, st)
     }
+
+    // v0.7.3 통역: 방향을 번역문의 글자로 판단
+    @Test fun interpDirectionFromTranslationText() {
+        assertFalse(Interp2.isKorean("我今天星期天"))       // 한국어를 들었으면 번역문은 중국어 → 중국어 목소리
+        assertTrue(Interp2.isKorean("왜 이렇게 됐어요?"))
+        assertFalse(Interp2.isKorean(""))
+    }
+
+    @Test fun wakeWordAloneIsNotTranslated() {
+        assertTrue(Interp2.onlyWakeWord("하이루마."))
+        assertTrue(Interp2.onlyWakeWord("Hi Luma"))
+        assertFalse(Interp2.onlyWakeWord("하이루마 지금 몇 시야"))
+    }
 }
