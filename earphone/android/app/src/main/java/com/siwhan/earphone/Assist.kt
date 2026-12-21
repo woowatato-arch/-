@@ -112,6 +112,9 @@ object Interp2 {
         if (letters.isEmpty()) return false
         return letters.count { it in '\uAC00'..'\uD7A3' || it in '\u3131'..'\u318E' } * 2 >= letters.length
     }
+    /** 음성이 비었을 때 AI가 지시문('이 음성을 통역해')을 그대로 돌려준 경우 */
+    fun isEcho(heard: String): Boolean = heard.replace(" ", "").contains("이음성을통역")
+
     /** 부르는 말(Hi Luma)만 있는 문장은 통역하지 않음 */
     fun onlyWakeWord(heard: String): Boolean =
         heard.replace(Regex("(?i)hi\\s*luma|하이\\s*루마|哈啰|嗨鲁马|[\\s.,!?。，！？]"), "").isEmpty()

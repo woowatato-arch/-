@@ -307,4 +307,9 @@ class LogicTest {
         assertTrue(Interp2.onlyWakeWord("Hi Luma"))
         assertFalse(Interp2.onlyWakeWord("하이루마 지금 몇 시야"))
     }
+
+    @Test fun echoedPromptIsIgnored() {
+        assertTrue(Interp2.isEcho("이 음성을 통역해"))
+        assertFalse(Interp2.isEcho("서문시장 보러 가니?"))
+    }
 }

@@ -52,8 +52,8 @@ object Gemini {
     }
 
     /** 실시간 질문: 구글 검색 연결(grounding)로 찾아서 답한다 (결제 키 필요) */
-    fun askLive(key: String, model: String, question: String, place: String? = null): Answer = ask(key, model,
-        "질문: $question\n구글 검색 결과를 근거로 답해. " +
+    fun askLive(key: String, model: String, question: String, place: String? = null, force: Boolean = false): Answer = ask(key, model,
+        "질문: $question\n" + (if (force) "반드시 먼저 구글 검색을 하고, 검색 결과에 있는 내용만으로 답해. " else "구글 검색 결과를 근거로 답해. ") +
             (if (!place.isNullOrBlank()) "사용자는 지금 $place 에 있어. 질문에 지역이 없으면 이 지역 기준으로 답하고, 답에 지역 이름을 한 번 말해."
              else "지역이 필요한데 말하지 않았으면 지역을 지어내지 말고 '어느 지역인지 말해 주세요'라고 되물어."),
         null, null, search = true)

@@ -154,7 +154,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.6 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.7 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -921,7 +921,7 @@ class MainActivity : Activity() {
             main.post {
                 if (suppressAudio) { ignored++; return@post }
                 if (audioCount == 0) {
-                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 20000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
+                    audioStart = System.currentTimeMillis(); gate = VoiceGate(endSilenceMs = endMs(), firstSpeechMs = if (interp) 600000 else 5000, maxMs = if (interp) 10000 else 30000); log("🎤 음성 데이터 시작 (Opus)")
                     if (interp) stage("🌐 통역 중 · 듣고 있어요") else { stage("🎤 듣고 있어요… 말을 멈추면 자동으로 끝나요"); setQuestion(""); answerView.text = ""; photo.visibility = View.GONE; askPhoto = null }
                 }
                 audioCount++
@@ -1184,6 +1184,7 @@ class MainActivity : Activity() {
                 val r = Gemini.interpret(key(), model(), wav, target)
                 log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
                 if (r.translation.isBlank()) { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
+                if (Interp2.isEcho(r.heard)) { log("   (음성이 비어 AI가 지시문을 되돌려줌 → 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
                 if (Interp2.onlyWakeWord(r.heard)) { log("   (부르는 말만 있어 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
                 addHistory("🌐 " + r.heard, r.translation, null)
                 main.post {
@@ -1416,8 +1417,14 @@ class MainActivity : Activity() {
             val place = currentPlace()
             log(if (place != null) "📍 지금 위치(도시): $place" else "📍 위치를 몰라요 (권한이 없거나 찾지 못함)")
             val a = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q, place) }
-            log(if (Gemini.lastSearch.isNotEmpty()) "🔎 구글 검색어: ${Gemini.lastSearch}" else "🔎 이번 답에는 구글 검색을 쓰지 않았어요")
-            showAnswer(a.text, a.ms)
+            var ans = a
+            if (Gemini.lastSearch.isEmpty()) {
+                // 검색 없이 답하면 지어낸 정보일 수 있어 '반드시 검색'으로 1번 다시 (v0.7.7)
+                log("🔎 검색 없이 답해서 '반드시 검색'으로 다시 물어요")
+                ans = NetRetry.run(::online, { Thread.sleep(it) }, ::netWait) { Gemini.askLive(key(), model(), q, place, force = true) }
+            }
+            log(if (Gemini.lastSearch.isNotEmpty()) "🔎 구글 검색어: ${Gemini.lastSearch}" else "🔎 다시 물어도 구글 검색을 쓰지 않았어요")
+            showAnswer(ans.text, ans.ms)
         } catch (e: Exception) {
             asking = false; log("❌ 검색 답변 오류: ${e.message}")
             if (e.message?.contains("HTTP 4") == true && e.message?.contains("429") != true) {
@@ -1450,7 +1457,7 @@ class MainActivity : Activity() {
             if (loc == null) loc = providers.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
             val l = loc ?: return null
             @Suppress("DEPRECATION")
-            val a = android.location.Geocoder(this, Locale.KOREAN).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() ?: return null
+            val a = android.location.Geocoder(this, Locale.ENGLISH).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull() ?: return null
             listOfNotNull(a.adminArea, a.locality ?: a.subAdminArea).distinct().joinToString(" ").ifBlank { a.countryName }
         } catch (e: Exception) { log("📍 위치 찾기 실패: ${e.message}"); null }
     }
