@@ -158,7 +158,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.8.5 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.9 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -434,7 +434,6 @@ class MainActivity : Activity() {
         set.addView(sectionTitle("통역 언어"))
         val langCard = card()
         choice(langCard, "상대방 언어", "한국어 ↔ 이 언어로 통역해요", LANGS, "lang", 1)
-        choice(langCard, "통역 엔진", "Flash(기본)가 중국어를 가장 정확히 알아들어요", ENGINES, "interp_engine", 1) { if (it == 2) ensureMic() }
         langCard.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         set.addView(langCard)
 
@@ -502,6 +501,7 @@ class MainActivity : Activity() {
         }
         dev.addView(tools("연결" to { startScan() }, "해제" to { disconnect() }, "배터리" to { sendBattery() }, "초기화" to { sendInit() }))
         dev.addView(tools("▶ 녹음" to { playLast() }, "녹음 공유" to { shareWav() }, "로그 복사" to { copyLog() }, "로그 공유" to { shareLog() }))
+        dev.addView(tools("🔎 검색앱 비교 (답 내용·처리 속도)" to { openSearchCompare() }))
         dev.addView(tools("1단계 진단 화면 (신호 원본·주변 찾기)" to { disconnect(); startActivity(Intent(this, DiagActivity::class.java)) }))
         logView = TextView(this).apply { textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(C_TEXT); setTextIsSelectable(true) }
         scroll = ScrollView(this).apply { background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(8), dp(8), dp(8), dp(8)); addView(logView) }
@@ -1157,35 +1157,88 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // ---------------- 통역 엔진 (v0.8) ----------------
-    private val ENGINES = listOf("Gemini Lite", "Gemini Flash", "폰 음성인식")
-    private val stt by lazy { PhoneStt(this) }
-    private fun sttLang(target: String) = when (target) {
-        "영어" -> "en-US"; "중국어" -> "zh-CN"; "일본어" -> "ja-JP"; "베트남어" -> "vi-VN"; "태국어" -> "th-TH"
-        "스페인어" -> "es-ES"; "프랑스어" -> "fr-FR"; "독일어" -> "de-DE"; "러시아어" -> "ru-RU"; else -> "en-US"
+    // ---------------- 통역: Gemini Flash 고정 (v0.9) ----------------
+    private fun interpretWith(wav: File, target: String): Gemini.Interp = Gemini.interpret(key(), Gemini.FLASH_MODEL, wav, target)
+
+    // ---------------- 검색앱 비교 (v0.9) ----------------
+    /** 행 하나: 제미나이는 자동 측정, 피클·Duet은 [보내기] → 답이 오면 돌아와 [답 받음] + 답 붙여넣기 */
+    private class CmpRow(val name: String) {
+        var sentAt = 0L; var ms = -1L
+        lateinit var time: TextView; lateinit var answer: EditText
     }
 
-    /** 0 Lite(설정 모델) 한 번에 · 1 Flash 한 번에(안 되면 설정 모델) · 2 폰 음성인식 받아쓰기 → Gemini 번역 */
-    private fun interpretWith(engine: Int, wav: File, target: String): Gemini.Interp = when (engine) {
-        1 -> try { Gemini.interpret(key(), Gemini.FLASH_MODEL, wav, target) }
-             catch (e: Exception) {
-                 if (e.message?.contains("HTTP 404") == true || e.message?.contains("HTTP 400") == true) { log("   (${Gemini.FLASH_MODEL}을 쓸 수 없어 ${model()}로 통역: ${e.message?.take(60)})"); Gemini.interpret(key(), model(), wav, target) }
-                 else throw e
-             }
-        2 -> {
-            if (!stt.available()) throw RuntimeException("이 폰에서 음성인식을 쓸 수 없어요 (Android 13 이상 + Google 음성인식 필요)")
-            val t0 = System.currentTimeMillis()
-            val ko = stt.recognize(wav, "ko-KR"); val ot = stt.recognize(wav, sttLang(target))
-            log("   📱 받아쓰기 한국어: \"${ko.text}\"${ko.error?.let { " ($it)" } ?: ""} · ${target}: \"${ot.text}\"${ot.error?.let { " ($it)" } ?: ""} (${System.currentTimeMillis() - t0}ms)")
-            if (ko.text.isBlank() && ot.text.isBlank()) Gemini.Interp("", "", false, System.currentTimeMillis() - t0, "받아쓰기 결과 없음")
-            else Gemini.translateCandidates(key(), model(), ko.text, ot.text, target)
+    private fun openSearchCompare() {
+        if (key().isEmpty()) { toast("설정 › AI 연결에서 키를 먼저 저장해 주세요"); return }
+        val d = android.app.Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); setBackgroundColor(C_BG) }
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text("‹ 닫기", 16f, C_PRIMARY, true).apply { setPadding(dp(4), dp(8), dp(12), dp(8)); isClickable = true; setOnClickListener { d.dismiss() } })
+            addView(text("검색앱 비교", 20f, C_PRIMARY_DARK, true))
+        })
+        col.addView(text("같은 질문을 보내 답 내용과 걸린 시간을 비교해요. 제미나이는 자동으로 재고, 피클·Claude Duet은 [보내기] 뒤 답이 오면 이 앱으로 돌아와 [답 받음]을 누르고 답을 붙여넣어요.", 13f, C_SUB).apply { setPadding(dp(4), dp(4), 0, dp(10)); setLineSpacing(0f, 1.3f) })
+        val q = EditText(this).apply { setText(lastQuestion.ifBlank { "오늘 날씨 어때?" }); textSize = 16f; setTextColor(C_TEXT); background = rounded(Color.WHITE, 12, C_LINE); setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        col.addView(q)
+        val rows = listOf(CmpRow("제미나이 Lite (검색)"), CmpRow("제미나이 Flash (검색)"), CmpRow(SearchRoute.NAMES[1]), CmpRow(SearchRoute.NAMES[2]))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun summary() {
+            val done = rows.filter { it.ms >= 0 }.sortedBy { it.ms }
+            if (done.isEmpty()) return
+            log("🔎 검색앱 비교 \"${q.text}\": " + done.joinToString(" · ") { "${it.name} ${"%.1f".format(it.ms / 1000.0)}초" })
         }
-        else -> Gemini.interpret(key(), model(), wav, target)
-    }
-
-    /** 폰 음성인식은 마이크 권한이 있어야 함 (오류 9) */
-    private fun ensureMic() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        rows.forEachIndexed { i, r ->
+            val c = card().apply { background = rounded(Color.WHITE, 14, C_LINE) }
+            val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            head.addView(text(r.name, 16f, C_TEXT, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            r.time = text("—", 15f, C_PRIMARY, true); head.addView(r.time)
+            c.addView(head)
+            r.answer = EditText(this).apply { hint = if (i < 2) "자동으로 채워져요" else "받은 답을 붙여넣기"; textSize = 14f; setTextColor(C_TEXT); minLines = 2; isEnabled = i >= 2 }
+            c.addView(r.answer)
+            if (i >= 2) {
+                val app = if (i == 2) SearchRoute.PICKLE else SearchRoute.DUET
+                val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+                btns.addView(pill("보내기", true, 14f) {
+                    val pkg = searchPkg(app)
+                    if (pkg == null) { pickSearchApp(app); toast("앱을 고른 뒤 다시 [보내기]를 눌러 주세요"); return@pill }
+                    r.sentAt = System.currentTimeMillis(); r.ms = -1; r.time.text = "⏱ 재는 중…"
+                    if (!handoff(pkg, q.text.toString())) { r.sentAt = 0; r.time.text = "앱을 열 수 없어요" }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+                btns.addView(pill("답 받음", false, 14f) {
+                    if (r.sentAt == 0L) { toast("먼저 [보내기]를 눌러 주세요"); return@pill }
+                    r.ms = System.currentTimeMillis() - r.sentAt; r.time.text = "%.1f초".format(r.ms / 1000.0); summary()
+                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+                btns.addView(pill("붙여넣기", false, 14f) {
+                    val clip = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+                    val t = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+                    if (t.isNullOrBlank()) toast("복사된 글이 없어요") else { r.answer.setText(t); log("🔎 ${r.name} 답: ${t.take(150)}") }
+                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
+                c.addView(btns)
+            }
+            list.addView(c, lp(10))
+        }
+        col.addView(pill("비교 시작 (제미나이 자동 측정)", true, 16f) {
+            val question = q.text.toString().trim().ifEmpty { return@pill }
+            rows.take(2).forEach { it.ms = -1; it.time.text = "⏱ 재는 중…"; it.answer.setText("") }
+            log("🔎 검색앱 비교 시작: \"$question\"")
+            Thread {
+                val place = currentPlace()
+                listOf(model() to rows[0], Gemini.FLASH_MODEL to rows[1]).map { (m, r) ->
+                    Thread {
+                        val t0 = System.currentTimeMillis()
+                        try {
+                            val a = Gemini.askLive(key(), m, question, place, force = true)
+                            r.ms = System.currentTimeMillis() - t0
+                            main.post { r.time.text = "%.1f초".format(r.ms / 1000.0); r.answer.setText(a.text) }
+                            log("🔎 ${r.name} (${m}) ${r.ms}ms: ${a.text.take(150)}")
+                        } catch (e: Exception) { main.post { r.time.text = "오류"; r.answer.setText(AiError.reason(e.message)) }; log("🔎 ${r.name} 오류: ${e.message}") }
+                    }.apply { start() }
+                }.forEach { it.join() }
+                main.post { summary() }
+            }.start()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
+        col.addView(list)
+        d.setContentView(ScrollView(this).apply { addView(col) })
+        d.show()
     }
 
     private fun toggleInterp() {
@@ -1220,7 +1273,7 @@ class MainActivity : Activity() {
         interpQueue.execute {
             var res: Pair<Gemini.Interp, String>? = null
             try {
-                val r = interpretWith(prefs.getInt("interp_engine", 1), wav, target)
+                val r = interpretWith(wav, target)
                 log("🌐 통역 #$seq (AI ${r.ms}ms · 말 끝난 뒤 ${System.currentTimeMillis() - t0}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
                 when {
                     r.translation.isBlank() -> { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요") }

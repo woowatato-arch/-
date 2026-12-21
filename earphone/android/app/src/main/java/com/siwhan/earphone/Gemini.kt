@@ -120,18 +120,6 @@ object Gemini {
         "heard는 원래 언어 글자로만 적어: 한국어는 한글, 중국어는 반드시 한자, 일본어는 일본 글자. 외국어를 한글 소리로 받아적지 마. " +
         "'Hi Luma'·'하이루마'라는 부르는 말은 빼. 말이 또렷하지 않아 무슨 말인지 확실하지 않으면 지어내지 말고 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
 
-    /** 엔진 3: 휴대폰이 받아쓴 후보(한국어·상대 언어)를 보고 맞는 쪽을 골라 번역 (글만 보냄) */
-    fun translateCandidates(key: String, model: String, ko: String, other: String, target: String): Interp {
-        val t0 = System.currentTimeMillis()
-        val sys = "너는 한국어와 $target 사이의 통역사야. 휴대폰 음성인식이 같은 음성을 두 언어로 받아쓴 후보를 줄게. " +
-            "말이 되는 쪽을 골라 JSON 하나로만 답해: {\"heard\": 고른 받아쓰기 그대로, \"translation\": 한국어면 $target 로, $target 이면 한국어로 번역}. " +
-            "둘 다 말이 안 되면 둘 다 빈 문자열로. 설명은 붙이지 마."
-        val raw = askRaw(key, model, "한국어로 받아쓴 것: \"$ko\"\n$target 로 받아쓴 것: \"$other\"", null, null, json = true, system = sys, fast = true)
-        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
-        val tr = j.optString("translation")
-        return Interp(j.optString("heard"), tr, Interp2.isKorean(tr), System.currentTimeMillis() - t0, raw.take(200))
-    }
-
     const val FLASH_MODEL = "gemini-3.5-flash"
 
     /** 사진 속 글자 읽고 한국어로 번역 */
