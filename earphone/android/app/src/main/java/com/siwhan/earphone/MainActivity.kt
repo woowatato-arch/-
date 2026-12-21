@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private val preview = PreviewLoop()                 // 미리보기 모드 (v0.7)
     private var previewBusy = false
     private var previewCount = 0
+    private var previewTitle = "📷 미리보기"
     private var previewJpg: ByteArray? = null
     private var previewDlg: android.app.Dialog? = null
     private var previewImg: ImageView? = null
@@ -151,7 +152,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.2 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -301,13 +302,14 @@ class MainActivity : Activity() {
             addView(b, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginStart = dp(6) })
         }
         interpBtn = bigAction(R.drawable.ic_chat, "통역 모드", false) { toggleInterp() }
-        home.addView(bigAction(R.drawable.ic_camera, "카메라 켜기 · 화면 확인", false) { openPreview() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(84)).apply { topMargin = dp(14) })
+        home.addView(twoUp(bigAction(R.drawable.ic_camera, "카메라 켜기", false) { openPreview(false) },
+            bigAction(R.drawable.ic_target, "카메라 위치 조정", false) { openPreview(true) }), lp(14))
         home.addView(twoUp(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼", 0) },
             bigAction(R.drawable.ic_translate, "보이는 글 번역", true) { photoAndDescribe("앱 버튼", 1) }), lp(14))
         home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
         val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
-        tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 터치 영역 3번 톡톡(이전 곡) → 통화 마이크로 질문\n• [카메라 켜기]로 방향을 맞춘 뒤 번역·설명\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
+        tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 터치 영역 3번 톡톡(이전 곡) → 통화 마이크로 질문\n• [카메라 위치 조정]으로 촬영 방향 확인\n• [카메라 켜기]로 방향을 맞춘 뒤 번역·설명\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
 
         // ===== 대화 기록 =====
@@ -1419,28 +1421,35 @@ class MainActivity : Activity() {
     }
 
     // ---------------- 미리보기 모드 (v0.7) ----------------
-    private fun openPreview() {
+    /** adjust=true: 카메라 위치 조정 (가운데 십자·격자, AI 버튼 없음) */
+    private fun openPreview(adjust: Boolean) {
         if (gatt == null || writeChar == null) { toast("이어폰을 먼저 연결해 주세요"); return }
         if (preview.running) return
         val d = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(dp(16), dp(24), dp(16), dp(24)); gravity = Gravity.CENTER_HORIZONTAL }
+        previewTitle = if (adjust) "🎯 위치 조정" else "📷 미리보기"
         previewInfo = text("📷 카메라 켜는 중…", 16f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
         col.addView(previewInfo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        col.addView(text("이어폰 카메라가 보는 화면이에요. 약 3초마다 바뀌어요", 13f, Color.parseColor("#BBBBBB")).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) },
+        col.addView(text(if (adjust) "보고 싶은 곳이 가운데 십자에 오도록 이어폰 각도를 맞춰 보세요. 약 3초마다 바뀌어요" else "이어폰 카메라가 보는 화면이에요. 약 3초마다 바뀌어요", 13f, Color.parseColor("#BBBBBB")).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         previewImg = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(Color.parseColor("#111111")) }
-        col.addView(previewImg, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(16), 0, 0) }
-        row.addView(pill("글자 번역", true, 17f) { sendPreview(1) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginEnd = dp(6) })
-        row.addView(pill("장면 설명", true, 17f) { sendPreview(0) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginStart = dp(6) })
-        col.addView(row)
-        col.addView(pill("끄기", false, 16f) { closePreview("끔") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
+        val imgBox = FrameLayout(this)
+        imgBox.addView(previewImg, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (adjust) imgBox.addView(AimOverlay(this), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        col.addView(imgBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (!adjust) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(16), 0, 0) }
+            row.addView(pill("글자 번역", true, 17f) { sendPreview(1) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginEnd = dp(6) })
+            row.addView(pill("장면 설명", true, 17f) { sendPreview(0) }, LinearLayout.LayoutParams(0, dp(60), 1f).apply { marginStart = dp(6) })
+            col.addView(row)
+        }
+        col.addView(pill(if (adjust) "다 맞췄어요" else "끄기", !adjust, 16f) { closePreview(if (adjust) "위치 조정 끝" else "끔") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) })
         d.setContentView(col)
         d.setOnCancelListener { closePreview("뒤로") }
         d.show(); previewDlg = d
         previewJpg = null; previewBusy = false; previewCount = 0
         preview.start(System.currentTimeMillis())
-        log("📷 미리보기 켬 (1분 뒤 자동으로 꺼짐)")
+        log("$previewTitle 켬 (1분 뒤 자동으로 꺼짐)")
         main.post(previewTick)
     }
 
@@ -1454,7 +1463,7 @@ class MainActivity : Activity() {
             requestAiPhoto()
             main.postDelayed({ previewBusy = false }, 6000)   // 사진이 안 오면 6초 뒤 다시
         }
-        previewInfo?.text = "📷 미리보기 중 · ${preview.leftSec(now)}초 뒤 자동으로 꺼짐"
+        previewInfo?.text = "$previewTitle 중 · ${preview.leftSec(now)}초 뒤 자동으로 꺼짐"
         main.postDelayed(previewTick, 500)
     }
 
@@ -1463,7 +1472,7 @@ class MainActivity : Activity() {
         preview.stop(); main.removeCallbacks(previewTick); previewBusy = false
         previewDlg?.let { d -> previewDlg = null; try { d.dismiss() } catch (_: Exception) {} }
         previewImg = null; previewInfo = null
-        log("📷 미리보기 끝 ($why)")
+        log("$previewTitle 끝 ($why)")
     }
 
     /** 미리보기에 보이는 사진을 그대로 AI에 보낸다 (mode 1 글자 번역, 0 장면 설명) */
