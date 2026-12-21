@@ -104,6 +104,24 @@ class SpeechDetector(endMs: Int, private val loud: Double = 700.0) {
     }
 }
 
+/**
+ * 통역 결과를 순서대로 내보내기 (v0.8.4): 여러 구간을 동시에 AI에 보내도
+ * 말한 순서대로 화면·소리로 나오게 한다. 실패·빈 결과는 null로 끝내 다음 차례를 막지 않는다.
+ */
+class InOrder<T> {
+    private var nextSeq = 0
+    private var issued = 0
+    private val done = HashMap<Int, T?>()
+    @Synchronized fun take(): Int = issued++
+    /** seq 결과가 나오면, 지금 순서대로 내보낼 수 있는 결과들을 돌려준다 */
+    @Synchronized fun complete(seq: Int, value: T?): List<T> {
+        done[seq] = value
+        val out = ArrayList<T>()
+        while (done.containsKey(nextSeq)) { done.remove(nextSeq)?.let { out += it }; nextSeq++ }
+        return out
+    }
+}
+
 /** 통역 도우미 (v0.7.3) */
 object Interp2 {
     /** 한글 글자가 절반 이상이면 한국어 문장 */

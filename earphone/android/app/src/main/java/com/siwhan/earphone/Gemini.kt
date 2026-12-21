@@ -12,6 +12,9 @@ import java.net.URL
  */
 object Gemini {
 
+    /** thinkingConfig를 받지 않는 모델 (한 번 400이 나면 기억) */
+    private val noThinkingCfg = java.util.Collections.synchronizedSet(HashSet<String>())
+
     /** 마지막 검색 답변에서 구글에 검색한 말 (비어 있으면 검색 안 함) */
     @Volatile var lastSearch = ""
 
@@ -58,7 +61,7 @@ object Gemini {
              else "지역이 필요한데 말하지 않았으면 지역을 지어내지 말고 '어느 지역인지 말해 주세요'라고 되물어."),
         null, null, search = true)
 
-    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM, search: Boolean = false): String {
+    private fun askRaw(key: String, model: String, question: String?, wav: File?, jpg: File?, json: Boolean, system: String = SYSTEM, search: Boolean = false, fast: Boolean = false): String {
         val parts = JSONArray()
         if (wav != null) parts.put(inline("audio/wav", wav.readBytes()))
         if (jpg != null) parts.put(inline("image/jpeg", jpg.readBytes()))
@@ -67,8 +70,20 @@ object Gemini {
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system + " 지금은 " + today() + "이야."))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
         if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-        if (json) body.put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-        val res = post("$BASE/models/$model:generateContent", key, body.toString())
+        val gc = JSONObject()
+        if (json) gc.put("responseMimeType", "application/json")
+        // 통역 속도 (v0.8.4): 생각(thinking)을 줄여 답을 빨리 받는다. 이 모델이 설정을 모르면(400) 빼고 다시.
+        val useFast = fast && !noThinkingCfg.contains(model)
+        if (useFast) gc.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+        if (gc.length() > 0) body.put("generationConfig", gc)
+        val res = try { post("$BASE/models/$model:generateContent", key, body.toString()) }
+            catch (e: RuntimeException) {
+                if (useFast && e.message?.startsWith("HTTP 400") == true) {
+                    noThinkingCfg.add(model); gc.remove("thinkingConfig")
+                    if (gc.length() > 0) body.put("generationConfig", gc) else body.remove("generationConfig")
+                    post("$BASE/models/$model:generateContent", key, body.toString())
+                } else throw e
+            }
         val json = JSONObject(res)
         val sb = StringBuilder()
         val cands = json.optJSONArray("candidates")
@@ -93,7 +108,7 @@ object Gemini {
         val sys = "너는 한국어와 $target 사이의 정확하고 자연스러운 동시통역사야. 첨부한 음성을 듣고 JSON 하나로만 답해: " +
             "{\"heard\": 들은 말을 원래 언어의 글자 그대로 적은 것, " +
             "\"translation\": 들은 말이 한국어면 $target 로, $target 이면 자연스러운 한국어로 번역한 문장}. " + RULES(target)
-        val raw = askRaw(key, model, "이 음성을 통역해.", wav, null, json = true, system = sys)
+        val raw = askRaw(key, model, "이 음성을 통역해.", wav, null, json = true, system = sys, fast = true)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
         val tr = j.optString("translation")
         // 방향은 AI 표시 대신 번역문에 한글이 있는지로 정한다 (v0.7.2 기록: 한국어를 듣고도 '→한국어'로 표시돼 중국어를 한국어 목소리로 읽음)
@@ -111,7 +126,7 @@ object Gemini {
         val sys = "너는 한국어와 $target 사이의 통역사야. 휴대폰 음성인식이 같은 음성을 두 언어로 받아쓴 후보를 줄게. " +
             "말이 되는 쪽을 골라 JSON 하나로만 답해: {\"heard\": 고른 받아쓰기 그대로, \"translation\": 한국어면 $target 로, $target 이면 한국어로 번역}. " +
             "둘 다 말이 안 되면 둘 다 빈 문자열로. 설명은 붙이지 마."
-        val raw = askRaw(key, model, "한국어로 받아쓴 것: \"$ko\"\n$target 로 받아쓴 것: \"$other\"", null, null, json = true, system = sys)
+        val raw = askRaw(key, model, "한국어로 받아쓴 것: \"$ko\"\n$target 로 받아쓴 것: \"$other\"", null, null, json = true, system = sys, fast = true)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
         val tr = j.optString("translation")
         return Interp(j.optString("heard"), tr, Interp2.isKorean(tr), System.currentTimeMillis() - t0, raw.take(200))

@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.8.3 (2026-12-21)"
+        const val VERSION = "v0.8.4 (2026-12-21)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -75,6 +75,7 @@ class ManualActivity : Activity() {
             )),
             Section("버전 기록", listOf(
                 Item("v0.7.6 (2026-12-21)", "질문에는 [저장]한 키만 써요 (입력칸을 고치다 만 글자가 섞이지 않게). 키 오류 때 보낸 키의 길이·끝자리를 기록"),
+                Item("v0.8.4 (2026-12-21)", "통역 속도: 여러 구간을 동시에(최대 3개) AI에 보내고 말한 순서대로 보여 줌, AI 생각 단계를 줄여 빨리 답 받기, 통역 목소리는 앞 문장을 끊지 않고 이어서 읽기"),
                 Item("v0.8.3 (2026-12-21)", "계속 통역: 10초 중 짧게 한마디만 한 구간도 건너뛰지 않고 통역"),
                 Item("v0.8.2 (2026-12-21)", "통역 기본 엔진을 Gemini Flash로 (엔진 비교: 你想吃什么를 Flash만 정확히 받아씀)"),
                 Item("v0.8.1 (2026-12-21)", "계속 통역에서 조용한 구간은 보내지 않음, 엔진 비교 때 최근 녹음 목록에서 '말소리 있음' 녹음을 고르기, 폰 음성인식에 마이크 권한 요청"),

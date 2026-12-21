@@ -323,4 +323,20 @@ class LogicTest {
         assertFalse(Interp2.isSilent(30000, 476))   // 17:25 voice_172504: 짧은 한마디
         assertTrue(Interp2.isSilent(6660, 420))     // 17:24 voice_172354: 잡음
     }
+
+    // v0.8.4: 동시에 보낸 통역이 늦게 와도 말한 순서대로
+    @Test fun inOrderWaitsForEarlierResult() {
+        val o = InOrder<String>()
+        val a = o.take(); val b = o.take(); val c = o.take()
+        assertEquals(emptyList<String>(), o.complete(b, "둘"))
+        assertEquals(emptyList<String>(), o.complete(c, "셋"))
+        assertEquals(listOf("하나", "둘", "셋"), o.complete(a, "하나"))
+    }
+
+    @Test fun inOrderSkipsFailedResult() {
+        val o = InOrder<String>()
+        val a = o.take(); val b = o.take()
+        assertEquals(emptyList<String>(), o.complete(b, "둘"))
+        assertEquals(listOf("둘"), o.complete(a, null))
+    }
 }

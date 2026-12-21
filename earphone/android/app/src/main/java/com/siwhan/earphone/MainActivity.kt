@@ -97,7 +97,8 @@ class MainActivity : Activity() {
     private lateinit var rateBar: SeekBar
     private var boostPlayer: android.media.MediaPlayer? = null
     private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
-    private val interpQueue = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val interpQueue = java.util.concurrent.Executors.newFixedThreadPool(3)   // v0.8.4: 최대 3구간 동시 통역
+    private val interpOrder = InOrder<Pair<Gemini.Interp, String>>()
     private val LANGS = listOf("영어", "중국어", "일본어", "베트남어", "태국어", "스페인어", "프랑스어", "독일어", "러시아어")
     private fun frontMode() = prefs.getInt("front_mode", 0)          // 0 장면 설명, 1 글자 번역, 2 사진 저장만
     private fun targetLang() = LANGS.getOrElse(prefs.getInt("lang", 1)) { "중국어" }
@@ -157,7 +158,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.8.3 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.8.4 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1249,23 +1250,33 @@ class MainActivity : Activity() {
         if (!online()) { stage("📵 인터넷 연결이 없어요"); return }
         val target = targetLang()
         stage("🌐 번역 중…")
+        val seq = interpOrder.take()
+        val t0 = System.currentTimeMillis()
         interpQueue.execute {
+            var res: Pair<Gemini.Interp, String>? = null
             try {
                 val r = interpretWith(prefs.getInt("interp_engine", 1), wav, target)
-                log("🌐 통역 (${r.ms}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
-                if (r.translation.isBlank()) { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요"); return@execute }
-                if (Interp2.isEcho(r.heard)) { log("   (음성이 비어 AI가 지시문을 되돌려줌 → 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
-                if (Interp2.onlyWakeWord(r.heard)) { log("   (부르는 말만 있어 통역 안 함)"); stage("🌐 통역 중 · 듣고 있어요"); return@execute }
+                log("🌐 통역 #$seq (AI ${r.ms}ms · 말 끝난 뒤 ${System.currentTimeMillis() - t0}ms) [${if (r.toKorean) "→한국어" else "한국어→$target"}] ${r.heard} ⇒ ${r.translation}")
+                when {
+                    r.translation.isBlank() -> { log("   (빈 통역 · AI 원문: ${r.raw.replace('\n', ' ')})"); stage("🌐 통역 중 · 잘 못 들었어요") }
+                    Interp2.isEcho(r.heard) -> log("   (음성이 비어 AI가 지시문을 되돌려줌 → 통역 안 함)")
+                    Interp2.onlyWakeWord(r.heard) -> log("   (부르는 말만 있어 통역 안 함)")
+                    else -> res = r to target
+                }
+            } catch (e: Exception) { log("❌ 통역 #$seq 오류: ${e.message}"); stage("⚠ 번역을 받지 못했어요") }
+            // 말한 순서대로 보여 주고 읽는다 (앞 구간이 아직이면 기다렸다가 함께)
+            for ((r, tg) in interpOrder.complete(seq, res)) {
                 addHistory("🌐 " + r.heard, r.translation, null)
                 main.post {
                     qView.text = r.heard; qView.visibility = View.VISIBLE
                     answerView.text = r.translation
                     answerView.textSize = 24f
-                    speak(r.translation, if (r.toKorean) Locale.KOREAN else localeOf(target))
+                    speak(r.translation, if (r.toKorean) Locale.KOREAN else localeOf(tg), queue = true)
                 }
-            } catch (e: Exception) { log("❌ 통역 오류: ${e.message}"); stage("⚠ 번역을 받지 못했어요") }
+            }
         }
     }
+
 
     private fun showAnswer(text: String, ms: Long) {
         main.post { answerView.textSize = 17f }
@@ -1289,7 +1300,8 @@ class MainActivity : Activity() {
     }
 
     /** 답변 읽기. '소리 키우기'가 켜져 있으면 음성을 파일로 만든 뒤 LoudnessEnhancer로 키워서 재생한다 */
-    private fun speak(text: String, locale: Locale = Locale.KOREAN) {
+    /** queue=true(통역): 앞 문장을 끊지 않고 이어서 읽음 */
+    private fun speak(text: String, locale: Locale = Locale.KOREAN, queue: Boolean = false) {
         if (!ttsReady) { log("TTS 준비 안 됨"); return }
         applyVolume()
         val t = tts ?: return
@@ -1303,7 +1315,7 @@ class MainActivity : Activity() {
                 putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
                 putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
             }
-            t.speak(Gemini.forSpeech(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "answer")
+            t.speak(Gemini.forSpeech(text), if (queue) android.speech.tts.TextToSpeech.QUEUE_ADD else android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "answer")
             return
         }
         t.stop()
