@@ -153,7 +153,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("AI 이어폰 v0.7.5 시작 · Android ${Build.VERSION.RELEASE}")
+        log("AI 이어폰 v0.7.6 시작 · Android ${Build.VERSION.RELEASE}")
         log("GlassX 앱이 켜져 있으면 '강제 중지'해 주세요.")
         // 앱을 켜면 자동으로 이어폰 연결
         if (hasPerms()) main.postDelayed({ startScan() }, 400) else requestPermissions(needed(), 1)
@@ -1022,7 +1022,8 @@ class MainActivity : Activity() {
         val k = keyEdit.text.toString().trim()
         log("키 저장됨 (" + (if (k.length > 4) "…" + k.takeLast(4) else "비어 있음") + "), 모델 ${modelEdit.text}")
     }
-    private fun key() = keyEdit.text.toString().trim()
+    /** 질문에는 '저장된' 키만 쓴다 — 입력칸을 고치다 만 글자가 섞여 401이 나는 일을 막음 (v0.7.6) */
+    private fun key() = (prefs.getString("api_key", "") ?: "").trim()
     private fun model() = modelEdit.text.toString().trim().ifEmpty { Gemini.DEFAULT_MODEL }
 
     /** 연결 테스트 결과는 설정 화면의 AI 카드 바로 아래에 크게 보여 준다 */
@@ -1033,7 +1034,7 @@ class MainActivity : Activity() {
     }
 
     private fun testGemini() {
-        if (key().isEmpty()) { aiResult(2, "❌ API 키를 먼저 붙여넣어 주세요"); return }
+        if (keyEdit.text.toString().trim().isEmpty()) { aiResult(2, "❌ API 키를 먼저 붙여넣어 주세요"); return }
         if (!online()) { aiResult(2, "❌ 인터넷 연결이 없어요. Wi-Fi나 데이터를 확인해 주세요"); return }
         saveKey(); log("Gemini 연결 테스트 중… (모델 ${model()})")
         aiResult(0, "⏳ 확인 중… (모델 ${model()})")
@@ -1355,7 +1356,11 @@ class MainActivity : Activity() {
     // ---------------- 실시간 검색 (v0.7) ----------------
     private fun netWait() { log("📶 인터넷이 끊겼어요 → 연결되면 1번 다시 보냅니다"); stage("📶 인터넷 연결을 기다리는 중…") }
 
-    private fun fail(msg: String?) = main.post { val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
+    private fun fail(msg: String?) = main.post {
+        if (msg?.contains("HTTP 401") == true || msg?.contains("HTTP 403") == true) {
+            val k = key(); val typed = keyEdit.text.toString().trim()
+            log("🔑 보낸 키: 길이 ${k.length}, 끝 …${k.takeLast(4)}" + (if (typed != k) " · 입력칸 글자가 저장된 키와 달라요([저장]을 눌러야 바뀜)" else ""))
+        } val r = AiError.reason(msg); stage("⚠ $r"); speak(r.substringBefore(".")) }
 
     private fun searchPkg(i: Int) = prefs.getString("search_pkg_$i", null)
 
