@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.9.2 (2026-12-21)"
+        const val VERSION = "v0.9.4 (2026-12-21)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -76,6 +76,7 @@ class ManualActivity : Activity() {
             )),
             Section("버전 기록", listOf(
                 Item("v0.7.6 (2026-12-21)", "질문에는 [저장]한 키만 써요 (입력칸을 고치다 만 글자가 섞이지 않게). 키 오류 때 보낸 키의 길이·끝자리를 기록"),
+                Item("v0.9.4 (2026-12-21)", "v0.9.3의 설정 이름 변경을 되돌림 (통역 모델·실시간 검색 모델 = Flash / Lite 그대로)"),
                 Item("v0.9.2 (2026-12-21)", "설정 › AI 연결에서 통역 모델(Flash 기본/Lite)과 실시간 검색 모델(Lite 기본/Flash)을 따로 고르기"),
                 Item("v0.9.1 (2026-12-21)", "실시간 검색은 제미나이만 (피클·Claude Duet 삭제), 검색 비교는 제미나이 Lite·Flash만, 비교 중에는 버튼 잠금"),
                 Item("v0.9 (2026-12-21)", "통역은 Gemini Flash로 고정(Lite·폰 음성인식 제외), 검색앱 비교(답 내용·처리 속도) 추가"),
