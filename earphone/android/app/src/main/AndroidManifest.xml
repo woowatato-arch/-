@@ -18,6 +18,8 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent>
+        <!-- 통역 엔진 3: 휴대폰 음성인식 (v0.8) -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application
         android:label="@string/app_name"

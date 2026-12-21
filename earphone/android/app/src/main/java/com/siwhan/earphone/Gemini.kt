@@ -89,18 +89,35 @@ object Gemini {
 
     fun interpret(key: String, model: String, wav: File, target: String): Interp {
         val t0 = System.currentTimeMillis()
-        // 지시는 시스템 쪽에 (v0.7.3). 'Hi Luma'는 이어폰 부르는 말이라 빼고 통역.
+        // 받아쓰기 규칙 (v0.8): 언어는 한국어·상대 언어 둘뿐, 원래 글자로, 확실하지 않으면 통역 안 함
         val sys = "너는 한국어와 $target 사이의 정확하고 자연스러운 동시통역사야. 첨부한 음성을 듣고 JSON 하나로만 답해: " +
-            "{\"heard\": 들은 말을 원래 언어 그대로 적은 것, " +
-            "\"translation\": 들은 말이 한국어면 $target 로, $target 등 다른 언어면 자연스러운 한국어로 번역한 문장}. " +
-            "'Hi Luma'·'하이루마'라는 부르는 말은 빼고 나머지만 통역해. 말이 조금이라도 들리면 최대한 통역하고, " +
-            "사람 말소리가 전혀 없을 때만 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
+            "{\"heard\": 들은 말을 원래 언어의 글자 그대로 적은 것, " +
+            "\"translation\": 들은 말이 한국어면 $target 로, $target 이면 자연스러운 한국어로 번역한 문장}. " + RULES(target)
         val raw = askRaw(key, model, "이 음성을 통역해.", wav, null, json = true, system = sys)
         val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
         val tr = j.optString("translation")
         // 방향은 AI 표시 대신 번역문에 한글이 있는지로 정한다 (v0.7.2 기록: 한국어를 듣고도 '→한국어'로 표시돼 중국어를 한국어 목소리로 읽음)
         return Interp(j.optString("heard"), tr, Interp2.isKorean(tr), System.currentTimeMillis() - t0, raw.take(200))
     }
+
+    /** 받아쓰기 규칙: 엔진 셋 모두에 적용 (v0.8) */
+    fun RULES(target: String) = "들리는 말은 한국어 아니면 $target 둘 중 하나야. " +
+        "heard는 원래 언어 글자로만 적어: 한국어는 한글, 중국어는 반드시 한자, 일본어는 일본 글자. 외국어를 한글 소리로 받아적지 마. " +
+        "'Hi Luma'·'하이루마'라는 부르는 말은 빼. 말이 또렷하지 않아 무슨 말인지 확실하지 않으면 지어내지 말고 heard와 translation을 빈 문자열로. 설명은 붙이지 마."
+
+    /** 엔진 3: 휴대폰이 받아쓴 후보(한국어·상대 언어)를 보고 맞는 쪽을 골라 번역 (글만 보냄) */
+    fun translateCandidates(key: String, model: String, ko: String, other: String, target: String): Interp {
+        val t0 = System.currentTimeMillis()
+        val sys = "너는 한국어와 $target 사이의 통역사야. 휴대폰 음성인식이 같은 음성을 두 언어로 받아쓴 후보를 줄게. " +
+            "말이 되는 쪽을 골라 JSON 하나로만 답해: {\"heard\": 고른 받아쓰기 그대로, \"translation\": 한국어면 $target 로, $target 이면 한국어로 번역}. " +
+            "둘 다 말이 안 되면 둘 다 빈 문자열로. 설명은 붙이지 마."
+        val raw = askRaw(key, model, "한국어로 받아쓴 것: \"$ko\"\n$target 로 받아쓴 것: \"$other\"", null, null, json = true, system = sys)
+        val j = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+        val tr = j.optString("translation")
+        return Interp(j.optString("heard"), tr, Interp2.isKorean(tr), System.currentTimeMillis() - t0, raw.take(200))
+    }
+
+    const val FLASH_MODEL = "gemini-3.5-flash"
 
     /** 사진 속 글자 읽고 한국어로 번역 */
     const val READ_TEXT = "지금 이어폰으로 보고 있는 장면이야. 사진 속 글자(간판·메뉴·안내문 등)를 읽고 한국어로 번역해서 말해 줘. " +
