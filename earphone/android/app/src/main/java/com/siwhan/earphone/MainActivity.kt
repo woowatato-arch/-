@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("카메라이어폰 AI 비서앱 v1.1 시작 · Android ${Build.VERSION.RELEASE}")
+        log("카메라이어폰 AI 비서앱 v1.3 시작 · Android ${Build.VERSION.RELEASE}")
         // v1.1: 보관함 화면이 블루투스 명령을 보내고 응답을 받을 수 있게
         EarBridge.sender = { b, l -> if (gatt == null || writeChar == null) false else { send(b, l); true } }
         EarBridge.isLinked = { gatt != null && writeChar != null }

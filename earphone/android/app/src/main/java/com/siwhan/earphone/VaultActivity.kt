@@ -96,11 +96,15 @@ class VaultActivity : Activity() {
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
         head.addView(tv("이어폰으로 찍은 사진·동영상만 모아요. 검색용 사진은 들어오지 않아요.", 14f, C_SUB))
-        importBtn = pill("⬇  이어폰에서 가져오기", true) { startImport() }
-        // v1.2: 비밀번호를 모를 때 — 제조사 앱으로 갤러리에 받은 이어폰 파일(DH-…)을 담기
-        head.addView(pill("🖼  갤러리에서 가져오기 (제조사 앱으로 받은 것)", true) { startGallery() },
+        importBtn = pill("⬇  이어폰에서 바로 가져오기 (비밀번호 필요)", false) { startImport() }
+        // v1.3: 제조사 앱을 열어 다운로드 → 돌아오면 자동으로 갤러리에서 담기
+        head.addView(pill("📲  제조사 앱에서 받아 오기", true) { openGlassX() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(10) })
-        head.addView(importBtn.apply { background = round(C_TINT); setTextColor(C_DARK) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        head.addView(tv("제조사 앱 › 스마트 › 앨범 › ✏ › 전체 선택 › 다운로드 → 이 앱으로 돌아오면 자동으로 담겨요", 13f, C_SUB).apply { setPadding(dp(2), dp(6), 0, 0) })
+        // v1.2: 비밀번호를 모를 때 — 제조사 앱으로 갤러리에 받은 이어폰 파일(DH-…)을 담기
+        head.addView(pill("🖼  갤러리에서 가져오기", false) { startGallery() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        head.addView(importBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
         status = tv("", 14f).apply { setPadding(dp(2), dp(8), 0, 0) }
         head.addView(status)
         root.addView(head)
@@ -122,6 +126,36 @@ class VaultActivity : Activity() {
     }
 
     override fun onDestroy() { pool.shutdownNow(); super.onDestroy() }
+
+    // ---------------- 제조사 앱에서 받아 오기 (v1.3) ----------------
+    private val GLASSX = "com.glassx.app"
+    private var autoGallery = false
+
+    private fun openGlassX() {
+        val i = packageManager.getLaunchIntentForPackage(GLASSX)
+        if (i == null) { say("⚠ 제조사 앱(GlassX)을 찾지 못했어요 · 설치돼 있는지 확인해 주세요"); return }
+        autoGallery = true
+        log("제조사 앱 열기 → 돌아오면 자동으로 갤러리에서 담기")
+        startActivity(i)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (autoGallery) {
+            autoGallery = false
+            main.postDelayed({ startGallery(afterGlassX = true) }, 600)
+        }
+    }
+
+    /** 제조사 앱이 이어폰 블루투스를 계속 잡고 있으면 우리 앱이 못 붙음 → 강제 중지 화면을 연다 */
+    private fun offerStopGlassX() = main.post {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle("제조사 앱을 꺼 둘까요?")
+            .setMessage("제조사 앱이 켜져 있으면 이어폰을 붙잡고 있어서 이 앱의 \"Hi Luma\"·사진 질문이 안 될 수 있어요. 다음 화면에서 [강제 중지]를 눌러 주세요.")
+            .setPositiveButton("강제 중지 화면 열기") { _, _ ->
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$GLASSX"))) }
+            }.setNegativeButton("나중에", null).show()
+    }
 
     // ---------------- 격자 ----------------
     private fun files(): List<File> = (dir(this).listFiles { f -> f.isFile && !f.name.endsWith(".part") } ?: emptyArray())
@@ -264,8 +298,9 @@ class VaultActivity : Activity() {
         else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
 
-    private fun startGallery() {
+    private fun startGallery(afterGlassX: Boolean = false) {
         if (busy) return
+        if (afterGlassX) pendingStopOffer = true
         val granted = mediaPerms().any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         if (!granted) { requestPermissions(mediaPerms(), 8); return }
         busy = true
@@ -276,7 +311,13 @@ class VaultActivity : Activity() {
         }.start()
     }
 
+    @Volatile private var pendingStopOffer = false
+
     private fun runGallery() {
+        try { runGalleryInner() } finally { if (pendingStopOffer) { pendingStopOffer = false; offerStopGlassX() } }
+    }
+
+    private fun runGalleryInner() {
         val removed = prefs.getStringSet(PREF_REMOVED, emptySet()) ?: emptySet()
         val found = ArrayList<Pair<android.net.Uri, String>>()     // (주소, 보관함 이름)
         val sources = listOf(
