@@ -155,16 +155,79 @@ class WakeActivity : Activity() {
         }
         if (opened) return
         opened = true
-        val p = Prefs(this)
-        // 잠금 푸는 데 걸린 시간만큼 '통화하기' 누르기 대기 시간을 다시 잰다
-        if (intent.getBooleanExtra("call", false)) TapService.restartClock()
-        val li = packageManager.getLaunchIntentForPackage(p.targetPkg)
-        if (li != null) {
-            li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-            try { startActivity(li) } catch (_: Exception) {}
+        // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
+        // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
+        if (folded()) {
+            launchTarget()
+            msg.text = "📱 휴대폰을 펼치면 바로 ${Prefs(this).targetLabel.ifEmpty { "앱" }}이(가) 열려요"
+            retry.visibility = android.view.View.GONE
+            vibrate()
+            waitUnfold()
+            return
         }
+        launchTarget()
         finish()
     }
 
-    override fun onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy() }
+    private fun launchTarget() {
+        val p = Prefs(this)
+        // 잠금 푸는 데 걸린 시간만큼 '통화하기' 누르기 대기 시간을 다시 잰다
+        if (intent.getBooleanExtra("call", false)) TapService.restartClock()
+        val li = packageManager.getLaunchIntentForPackage(p.targetPkg) ?: return
+        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        try {
+            // 안쪽 큰 화면(기본 화면)에 열기
+            val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+            startActivity(li, opts.toBundle())
+        } catch (_: Exception) {
+            try { startActivity(li) } catch (_: Exception) {}
+        }
+    }
+
+    /** 플립이 접혀 있는지: 기본(안쪽) 화면이 꺼져 있거나, 이 화면이 커버 화면에 떠 있으면 접힌 것 */
+    private fun folded(): Boolean = try {
+        val dm = getSystemService(android.hardware.display.DisplayManager::class.java)
+        val main = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        val myId = if (Build.VERSION.SDK_INT >= 30) display?.displayId ?: 0 else 0
+        dm.displays.size > 1 && (main == null || main.state != android.view.Display.STATE_ON || myId != android.view.Display.DEFAULT_DISPLAY)
+    } catch (_: Exception) { false }
+
+    private var dl: android.hardware.display.DisplayManager.DisplayListener? = null
+
+    /** 펼쳐서 안쪽 화면이 켜지는 순간 피클을 연다 */
+    private fun waitUnfold() {
+        val dm = getSystemService(android.hardware.display.DisplayManager::class.java) ?: run { finish(); return }
+        val l = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) {}
+            override fun onDisplayRemoved(id: Int) {}
+            override fun onDisplayChanged(id: Int) {
+                if (!folded()) {
+                    h.postDelayed({ launchTarget(); finish() }, 300)
+                    dm.unregisterDisplayListener(this); dl = null
+                }
+            }
+        }
+        dl = l
+        dm.registerDisplayListener(l, h)
+        h.postDelayed({
+            if (dl != null) {
+                dm.unregisterDisplayListener(l); dl = null
+                Prefs(this).log("open", "접힌 상태라 60초 동안 펼치기를 기다렸지만 펼치지 않았어요", null, false)
+                finish()
+            }
+        }, 60000)
+    }
+
+    private fun vibrate() {
+        try {
+            @Suppress("DEPRECATION")
+            getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 60, 80, 60), -1))
+        } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        h.removeCallbacksAndMessages(null)
+        dl?.let { try { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it) } catch (_: Exception) {} }
+        super.onDestroy()
+    }
 }
