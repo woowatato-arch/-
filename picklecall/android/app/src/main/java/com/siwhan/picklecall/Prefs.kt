@@ -76,6 +76,10 @@ class Prefs(ctx: Context) {
     var faceTestResult: String
         get() = sp.getString("faceTest", "") ?: ""
         set(v) = sp.edit().putString("faceTest", v).apply()
+    /** 얼굴 인식 때 화면을 흰 조명처럼 밝히기 */
+    var faceLight: Boolean
+        get() = sp.getBoolean("faceLight", true)
+        set(v) = sp.edit().putBoolean("faceLight", v).apply()
     var hangupListen: Boolean
         get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()

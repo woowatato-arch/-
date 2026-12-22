@@ -49,7 +49,7 @@ class WakeActivity : Activity() {
             h.postDelayed({ if (!opened) testDone(false, 15.0, "15초 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 15000)
         } else h.postDelayed({ if (!opened) finish() }, 30000)
         // 얼굴 인식: 화면이 켜지고 인식이 시작될 틈을 준 뒤 요청 / 그냥 해제: 바로 요청
-        h.postDelayed({ unlockAndGo() }, if (Prefs(this).unlockMode == "face") 350L else 0L)
+        h.postDelayed({ if (Prefs(this).unlockMode == "face") cue(); unlockAndGo() }, if (Prefs(this).unlockMode == "face") 350L else 0L)
         watchUnlock()
     }
 
@@ -65,7 +65,7 @@ class WakeActivity : Activity() {
         }, 250)
     }
 
-    private var retried = false
+    private var retries = 0
 
     private fun buildUi() {
         val p = Prefs(this)
@@ -101,7 +101,10 @@ class WakeActivity : Activity() {
             setOnClickListener { finish() }
         }
         card.addView(title); card.addView(msg); card.addView(retry); card.addView(close)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#B30E1A14")) }
+        // 얼굴 인식: 어두운 곳에서도 얼굴이 잘 보이도록 화면 전체를 흰 조명처럼 밝힌다 (셀카 앞면 조명 방식)
+        val light = Prefs(this).unlockMode == "face" && Prefs(this).faceLight
+        val root = FrameLayout(this).apply { setBackgroundColor(if (light) Color.WHITE else Color.parseColor("#B30E1A14")) }
+        if (light) window.attributes = window.attributes.apply { screenBrightness = 1f }
         root.addView(card, FrameLayout.LayoutParams((300 * dp).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
     }
@@ -122,7 +125,8 @@ class WakeActivity : Activity() {
                     if (opened) return
                     if (!km.isKeyguardLocked) { go(); return }
                     // 얼굴 인식이 늦게 잡히면 한 번은 저절로 다시 요청
-                    if (!retried) { retried = true; h.postDelayed({ if (!opened) unlockAndGo() }, 700); return }
+                    // 얼굴이 늦게 잡히면 최대 3번까지 저절로 다시 요청 (그때마다 짧은 진동으로 '화면을 보세요')
+                    if (retries < 3) { retries++; h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 700); return }
                     if (faceTest) { testDone(false, (System.currentTimeMillis() - t0) / 1000.0, "잠금 해제가 취소됐어요 · 얼굴이 잡히지 않았어요"); return }
                     msg.text = "잠금 해제가 취소됐어요"
                     retry.visibility = android.view.View.VISIBLE
@@ -233,6 +237,14 @@ class WakeActivity : Activity() {
                 finish()
             }
         }, 60000)
+    }
+
+    /** '화면을 봐 주세요' 신호: 짧은 진동 한 번 */
+    private fun cue() {
+        try {
+            @Suppress("DEPRECATION")
+            getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(90, 200))
+        } catch (_: Exception) {}
     }
 
     private fun vibrate() {

@@ -119,7 +119,7 @@ class MainActivity : Activity() {
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
-                .put("unlockMode", p.unlockMode)
+                .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight)
                 .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })
                 .put("bioReady", try {
                     if (android.os.Build.VERSION.SDK_INT >= 30) getSystemService(android.hardware.biometrics.BiometricManager::class.java)
@@ -154,6 +154,7 @@ class MainActivity : Activity() {
             if (o.has("beepBoost")) p.beepBoost = o.getInt("beepBoost")
             if (o.has("hangupListen")) p.hangupListen = o.getBoolean("hangupListen")
             if (o.has("unlockMode")) p.unlockMode = o.getString("unlockMode")
+            if (o.has("faceLight")) p.faceLight = o.getBoolean("faceLight")
             if (o.has("geminiOn")) p.geminiOn = o.getBoolean("geminiOn")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
             if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
