@@ -46,12 +46,16 @@ class WakeActivity : Activity() {
                 testDone(false, 0.0, "잠금이 걸려 있지 않아 테스트할 수 없어요 · 전원 버튼으로 화면을 끄면 바로 잠기게(‘전원 버튼으로 즉시 잠금’) 해 두고 다시 해 보세요")
                 return
             }
-            h.postDelayed({ if (!opened) testDone(false, 25.0, "시간 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 25000)
+            h.postDelayed({ if (!opened) testDone(false, 25.0,
+                if (folded()) "시간 안에 잠금이 풀리지 않았어요 · 접힌 상태에서는 휴대폰 얼굴 인식이 안 될 수 있어요. 측면 버튼 지문으로 풀거나 펼쳐 주세요"
+                else "시간 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 25000)
         } else h.postDelayed({ if (!opened) finish() }, 30000)
         val km1 = getSystemService(KeyguardManager::class.java)
         if (Prefs(this).unlockMode == "face" && km1 != null && km1.isKeyguardLocked && km1.isDeviceSecure) {
             // 얼굴 인식: 먼저 카메라를 켜서 내 얼굴이 보이는지 확인 → 카메라를 놓고 → 휴대폰 얼굴 인식으로 잠금 해제
-            check = FaceCheck(this, camBox, msg, folded()) { _ ->
+            val fd = folded()
+            Prefs(this).log("open", "얼굴 확인 시작 · ${if (fd) "접힘(바깥 카메라)" else "펼침(앞면 카메라)"}", null, true)
+            check = FaceCheck(this, camBox, msg, fd) { _ ->
                 t0 = System.currentTimeMillis()   // 테스트: 잠금 푸는 시간은 확인 뒤부터 잰다
                 h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 300)
             }
@@ -83,6 +87,12 @@ class WakeActivity : Activity() {
         val p = Prefs(this)
         val call = intent.getBooleanExtra("call", false)
         val dp = resources.displayMetrics.density
+        // 커버 화면처럼 작은 화면이면 카드와 카메라 미리보기를 줄인다
+        val sw = resources.displayMetrics.widthPixels / dp
+        val sh = resources.displayMetrics.heightPixels / dp
+        val small = sw < 380 || sh < 560
+        val cardW = minOf(300f, sw - 16f)
+        val camW = if (small) minOf(150f, cardW - 40f) else 220f
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -114,7 +124,7 @@ class WakeActivity : Activity() {
         }
         // 얼굴 확인용 카메라 미리보기 (얼굴 인식 때만 잠깐 보임)
         camBox = FrameLayout(this).apply { visibility = android.view.View.GONE }
-        card.addView(camBox, LinearLayout.LayoutParams((220 * dp).toInt(), (293 * dp).toInt()).apply { bottomMargin = (12 * dp).toInt() })
+        card.addView(camBox, LinearLayout.LayoutParams((camW * dp).toInt(), (camW * 4 / 3 * dp).toInt()).apply { bottomMargin = (12 * dp).toInt() })
         card.addView(title); card.addView(msg); card.addView(retry); card.addView(close)
         // 얼굴 인식: 어두운 곳에서도 얼굴이 잘 보이도록 화면 전체를 흰 조명처럼 밝힌다 (셀카 앞면 조명 방식)
         val light = Prefs(this).unlockMode == "face" && Prefs(this).faceLight
@@ -123,11 +133,12 @@ class WakeActivity : Activity() {
             window.attributes = window.attributes.apply { screenBrightness = 1f }
             // 카메라 위치 표시 (펼친 화면 기준 위쪽 가운데)
             root.addView(TextView(this).apply {
-                text = "▲ 카메라를 봐 주세요"; textSize = 15f; setTextColor(Color.parseColor("#1F9D62")); gravity = Gravity.CENTER
+                text = if (folded()) "커버 화면 옆 바깥 카메라를 봐 주세요" else "▲ 카메라를 봐 주세요"; textSize = 15f; setTextColor(Color.parseColor("#1F9D62")); gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = (40 * dp).toInt() })
         }
-        root.addView(card, FrameLayout.LayoutParams((300 * dp).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        if (small) { title.textSize = 17f; msg.textSize = 13f; card.setPadding((14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt()) }
+        root.addView(card, FrameLayout.LayoutParams((cardW * dp).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
     }
 

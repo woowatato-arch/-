@@ -93,6 +93,7 @@ class ListenService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
+        Fold.start(this)
         super.onCreate()
         p = Prefs(this)
         val nm = getSystemService(NotificationManager::class.java)

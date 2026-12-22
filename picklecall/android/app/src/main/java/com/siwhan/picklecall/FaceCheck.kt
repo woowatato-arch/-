@@ -45,7 +45,7 @@ class FaceCheck(
     private var everSaw = false
 
     fun start() {
-        if (act.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { finish(false); return }
+        if (act.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { fail("카메라 권한이 없어요"); return }
         val dp = act.resources.displayMetrics.density
         tv.surfaceTextureListener = this
         if (folded) tv.scaleX = -1f   // 바깥 카메라도 거울처럼 보이게
@@ -57,6 +57,8 @@ class FaceCheck(
         msg.text = if (folded) "커버 화면 옆 카메라로 얼굴을 확인할게요" else "▲ 화면 위쪽 카메라로 얼굴을 확인할게요"
         h.postDelayed({ if (!finished) finish(everSaw) }, maxMs)
         h.postDelayed(watchdog, 1500)
+        // 2.5초 안에 미리보기 판이 안 생기면 이 화면이 실제로 보이지 않는 것 (예: 접힌 상태에서 안쪽 화면에 뜸)
+        h.postDelayed({ if (!finished && cam == null) fail("카메라 미리보기가 만들어지지 않았어요 (호출 화면이 보이지 않는 화면에 떴어요)") }, 2500)
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, hh: Int) { open(st) }
@@ -71,7 +73,7 @@ class FaceCheck(
             val want = if (folded) Camera.CameraInfo.CAMERA_FACING_BACK else Camera.CameraInfo.CAMERA_FACING_FRONT
             var id = -1
             for (i in 0 until Camera.getNumberOfCameras()) { Camera.getCameraInfo(i, info); if (info.facing == want) { id = i; break } }
-            if (id < 0) { finish(false); return }
+            if (id < 0) { fail("${if (folded) "바깥" else "앞면"} 카메라를 찾지 못했어요"); return }
             Camera.getCameraInfo(id, info)
             val rot = when (act.windowManager.defaultDisplay.rotation) {
                 Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
@@ -96,7 +98,13 @@ class FaceCheck(
             c.startPreview()
             cam = c
             if (c.parameters.maxNumDetectedFaces > 0) c.startFaceDetection() else finish(false)
-        } catch (_: Exception) { finish(false) }
+        } catch (e: Exception) { fail("카메라를 켜지 못했어요 (${e.javaClass.simpleName}: ${e.message ?: ""})") }
+    }
+
+    private fun fail(why: String) {
+        Prefs(act).log("error", "얼굴 확인: $why", null, false)
+        ListenService.emit(org.json.JSONObject().put("type", "log"))
+        finish(false)
     }
 
     private val watchdog = object : Runnable {

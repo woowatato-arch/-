@@ -65,6 +65,27 @@ object Actions {
             .setTimeoutAfter(15000)
             .build()
         try { ctx.getSystemService(NotificationManager::class.java).notify(NOTI_ID, n) } catch (_: Exception) {}
+        // 플립이 접혀 있으면 안쪽 화면은 꺼져 있어 호출 화면(카메라)이 보이지 않는다 → 커버 화면에 띄운다
+        Fold.start(ctx)
+        val cover = Fold.coverId(ctx)
+        if (cover == null) { startWake(ctx, wake, null); return }
+        // 경첩 각도를 모르면 화면이 켜질 때까지 잠깐 기다렸다가 어느 화면이 켜졌는지 보고 정한다
+        val delay = if (Fold.angle >= 0f) 0L else 400L
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            startWake(ctx, wake, if (Fold.folded(ctx)) cover else null)
+        }, delay)
+    }
+
+    private fun startWake(ctx: Context, wake: Intent, display: Int?) {
+        if (display != null) {
+            Prefs(ctx).log("open", "접힌 상태 → 커버 화면에 호출 화면을 띄워요", null, true)
+            try {
+                val o = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
+                ctx.startActivity(wake, o.toBundle()); return
+            } catch (e: Exception) {
+                Prefs(ctx).log("error", "커버 화면에 띄우지 못했어요 (${e.javaClass.simpleName}) · 굿락 멀티스타 → 런처 위젯에 ‘피클 호출’도 켜 주세요", null, false)
+            }
+        }
         try { ctx.startActivity(wake) } catch (_: Exception) {}
     }
 

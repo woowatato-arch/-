@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
+        Fold.start(applicationContext)
         super.onResume()
         // 설정 화면(접근성 등)에서 돌아오면 상태를 새로 그린다
         if (::web.isInitialized) push(JSONObject().put("type", "refresh"))
