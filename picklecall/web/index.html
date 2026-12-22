@@ -152,9 +152,10 @@ details[open] summary::after{content:"접기"}
 .intro .blob{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55;z-index:0}
 .intro .b1{width:260px;height:260px;background:#BDEFCF;top:-60px;right:-80px}
 .intro .b2{width:220px;height:220px;background:#FBD3DE;bottom:110px;left:-90px;opacity:.45}
-.intro>*{position:relative;z-index:1}
+.intro>*{position:relative;z-index:1;flex:none}
+.intro{overflow-y:auto}
 .intro .badge{font-size:12.5px;font-weight:700;color:var(--g2);background:#fff;border:1px solid #D6F0E0;padding:6px 12px;border-radius:99px;letter-spacing:-.1px;box-shadow:0 2px 10px rgba(34,165,91,.08)}
-.intro .duo{position:relative;width:250px;height:236px;margin:26px 0 8px}
+.intro .duo{position:relative;width:250px;height:250px;margin:22px 0 4px}
 .intro .duo img{position:absolute;filter:drop-shadow(0 18px 26px rgba(25,60,40,.18))}
 .intro .duo .gr{width:196px;left:46px;top:12px;animation:flo 3.6s ease-in-out infinite;z-index:2}
 .intro .duo .pk{width:112px;left:-4px;top:118px;transform:rotate(-12deg);animation:flo2 4.2s ease-in-out infinite;z-index:1;opacity:.96}
@@ -162,10 +163,10 @@ details[open] summary::after{content:"접기"}
 @keyframes flo{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @keyframes flo2{0%,100%{transform:rotate(-12deg) translateY(0)}50%{transform:rotate(-8deg) translateY(-6px)}}
 @keyframes shd{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.86);opacity:.7}}
-.intro h1{font-size:34px;font-weight:800;letter-spacing:-1px;margin:22px 0 6px;color:var(--ink)}
-.intro h1 em{font-style:normal;color:var(--g)}
-.intro .tag{font-size:15.5px;color:var(--sub);text-align:center;line-height:1.5;margin:0}
-.intro .feat{width:100%;max-width:360px;margin:26px 0 0;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);border:1px solid #EEF2EF;border-radius:22px;padding:6px 16px;box-shadow:0 8px 30px rgba(25,60,40,.06)}
+.intro h1{font-size:36px;font-weight:900;letter-spacing:-1.2px;margin:28px 0 8px;color:#111820;text-shadow:0 1px 0 #fff,0 0 18px rgba(255,255,255,.9)}
+.intro h1 em{font-style:normal;color:#0E7A3E}
+.intro .tag{font-size:15.5px;color:#4E5968;text-align:center;line-height:1.5;margin:0}
+.intro .feat{width:100%;max-width:360px;margin:26px 0 20px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);border:1px solid #EEF2EF;border-radius:22px;padding:6px 16px;box-shadow:0 8px 30px rgba(25,60,40,.06)}
 .intro .feat div{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:14.5px;color:var(--ink);letter-spacing:-.2px}
 .intro .feat div+div{border-top:1px solid #F1F3F2}
 .intro .feat i{font-style:normal;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:16px;flex:none}
