@@ -32,9 +32,6 @@
         </activity>
 
         <!-- 이름을 부르면 잠깐 떠서 화면을 켜고 대상 앱(피클)을 연다 -->
-        <activity android:name=".FacePracticeActivity" android:exported="false"
-            android:resizeableActivity="true"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|keyboardHidden|density" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <activity android:name=".WakeActivity" android:exported="false"
             android:showWhenLocked="true"
             android:turnScreenOn="true"

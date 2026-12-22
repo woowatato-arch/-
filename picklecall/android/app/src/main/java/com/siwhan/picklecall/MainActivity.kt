@@ -121,6 +121,7 @@ class MainActivity : Activity() {
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("beepRoute", p.beepRoute).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
                 .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight)
+                .put("cameraOk", has(Manifest.permission.CAMERA))
                 .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })
                 .put("bioReady", try {
                     if (android.os.Build.VERSION.SDK_INT >= 30) getSystemService(android.hardware.biometrics.BiometricManager::class.java)
@@ -202,9 +203,9 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
         }
-        /** 얼굴 위치 연습 화면 */
-        @JavascriptInterface fun openFacePractice() = runOnUiThread {
-            startActivity(Intent(this@MainActivity, FacePracticeActivity::class.java))
+        /** 호출 때 얼굴 확인용 카메라 권한 */
+        @JavascriptInterface fun requestCamera() = runOnUiThread {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 31)
         }
         /** 얼굴 인식 설정 (보안 설정 화면) */
         @JavascriptInterface fun openFaceSettings() = runOnUiThread {

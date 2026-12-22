@@ -46,10 +46,20 @@ class WakeActivity : Activity() {
                 testDone(false, 0.0, "잠금이 걸려 있지 않아 테스트할 수 없어요 · 전원 버튼으로 화면을 끄면 바로 잠기게(‘전원 버튼으로 즉시 잠금’) 해 두고 다시 해 보세요")
                 return
             }
-            h.postDelayed({ if (!opened) testDone(false, 15.0, "15초 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 15000)
+            h.postDelayed({ if (!opened) testDone(false, 25.0, "시간 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 25000)
         } else h.postDelayed({ if (!opened) finish() }, 30000)
-        // 얼굴 인식: 화면이 켜지고 인식이 시작될 틈을 준 뒤 요청 / 그냥 해제: 바로 요청
-        h.postDelayed({ if (Prefs(this).unlockMode == "face") cue(); unlockAndGo() }, if (Prefs(this).unlockMode == "face") 350L else 0L)
+        val km1 = getSystemService(KeyguardManager::class.java)
+        if (Prefs(this).unlockMode == "face" && km1 != null && km1.isKeyguardLocked && km1.isDeviceSecure) {
+            // 얼굴 인식: 먼저 카메라를 켜서 내 얼굴이 보이는지 확인 → 카메라를 놓고 → 휴대폰 얼굴 인식으로 잠금 해제
+            check = FaceCheck(this, camBox, msg, folded()) { _ ->
+                t0 = System.currentTimeMillis()   // 테스트: 잠금 푸는 시간은 확인 뒤부터 잰다
+                h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 300)
+            }
+            check?.start()
+        } else {
+            // 그냥 해제: 바로 요청
+            h.postDelayed({ unlockAndGo() }, 0L)
+        }
         watchUnlock()
     }
 
@@ -66,6 +76,8 @@ class WakeActivity : Activity() {
     }
 
     private var retries = 0
+    private var check: FaceCheck? = null
+    private lateinit var camBox: FrameLayout
 
     private fun buildUi() {
         val p = Prefs(this)
@@ -100,6 +112,9 @@ class WakeActivity : Activity() {
             setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), 0)
             setOnClickListener { finish() }
         }
+        // 얼굴 확인용 카메라 미리보기 (얼굴 인식 때만 잠깐 보임)
+        camBox = FrameLayout(this).apply { visibility = android.view.View.GONE }
+        card.addView(camBox, LinearLayout.LayoutParams((220 * dp).toInt(), (293 * dp).toInt()).apply { bottomMargin = (12 * dp).toInt() })
         card.addView(title); card.addView(msg); card.addView(retry); card.addView(close)
         // 얼굴 인식: 어두운 곳에서도 얼굴이 잘 보이도록 화면 전체를 흰 조명처럼 밝힌다 (셀카 앞면 조명 방식)
         val light = Prefs(this).unlockMode == "face" && Prefs(this).faceLight
@@ -266,6 +281,7 @@ class WakeActivity : Activity() {
     }
 
     override fun onDestroy() {
+        check?.cancel()
         h.removeCallbacksAndMessages(null)
         dl?.let { try { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it) } catch (_: Exception) {} }
         super.onDestroy()
