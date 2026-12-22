@@ -88,16 +88,16 @@ object Match {
         val t = norm(raw)
         if (t.isEmpty()) return null to -1
         val keys = mutableListOf<Pair<String, String>>()
-        (listOf(callWord, "연락해", "연락해줘", "연락", "전화줘", "전화해", "전화") + callVars)
+        (listOf(callWord, "전화해", "전화해줘", "전화줘", "전화") + callVars)
             .forEach { keys += "call" to norm(it) }
-        // 녹음 켜/꺼·끊어·스피커온/오프 명령은 사용자 요청으로 뺐다 (2026-12-21) — '연락해'만 남김
+        // 녹음 켜/꺼·끊어·스피커온/오프 명령은 사용자 요청으로 뺐다 (2026-12-21) — 통화('전화해')만 남김
         var bestK: String? = null; var bestS = 0f; var bestE = -1
         for ((k, key) in keys.filter { it.second.isNotEmpty() }) {
             val (sc, e) = best(t, key)
             if (sc > bestS + 0.001f) { bestS = sc; bestK = k; bestE = e }
         }
         if (bestS >= (if (loose) 0.7f else 0.75f)) return bestK to bestE
-        val (lc, le) = best(t, "연락")
+        val (lc, le) = best(t, "전화")
         if (lc >= (if (loose) 0.7f else 0.8f)) return "call" to le
         return null to -1
     }

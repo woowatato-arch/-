@@ -50,7 +50,7 @@ object Gemini {
 
     private fun prompt(p: Prefs, wake: Boolean): String {
         val cmds = """
-            - call: "${p.callWord}" (연락해, 연락해줘, 전화해, 전화줘)
+            - call: "${p.callWord}" (전화해, 전화해줘, 전화줘, 전화 걸어)
         """.trimIndent()
         return if (wake) """
             짧은 한국어 음성입니다. 휴대폰 음성 비서를 부르는 소리인지 판단하세요.

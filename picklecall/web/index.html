@@ -158,10 +158,10 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="cmd">
       <div class="ic">📞</div>
-      <div><div class="say" id="say2">짱구야 연락해</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
+      <div><div class="say" id="say2">하이피클 전화해</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
       <button class="ghost" data-test="call">테스트</button>
     </div>
-    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b>연락해</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b id="cwTxt">전화해</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
     <div class="cmd">
       <div class="ic">🌙</div>
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
@@ -201,7 +201,7 @@ details[open] summary::after{content:"접기"}
 
   <section class="card">
     <h2>✦ 제미나이로 더 정확하게 <small id="gemChip">꺼짐</small></h2>
-    <div class="row"><div><b>제미나이로 알아듣기</b><div class="d">‘짱구야’와 비슷하게 들리면 내 목소리인지 확인한 뒤 제미나이 3.5 플래시 라이트가 한 번 더 듣고, 띵동 뒤 명령도 알아들어요</div></div>
+    <div class="row"><div><b>제미나이로 알아듣기</b><div class="d">호출 이름과 비슷하게 들리면 내 목소리인지 확인한 뒤 제미나이 3.5 플래시 라이트가 한 번 더 듣고, 띵동 뒤 명령도 알아들어요</div></div>
       <label class="sw"><input type="checkbox" id="gemOn"><span></span></label></div>
     <div style="display:flex;gap:8px;margin-top:4px">
       <input type="password" id="gemKey" autocomplete="off" placeholder="제미나이 키 붙여 넣기">
@@ -241,7 +241,7 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="row" style="display:block">
       <div style="display:flex;justify-content:space-between"><b>명령 기다리는 시간</b><span class="val" id="waitV">5초</span></div>
-      <div class="d" style="margin-bottom:8px">‘띵동’ 뒤 명령(연락해)을 이만큼 기다려요. 말이 없으면 피클만 열어요.</div>
+      <div class="d" style="margin-bottom:8px">‘띵동’ 뒤 명령(전화해)을 이만큼 기다려요. 말이 없으면 피클만 열어요.</div>
       <input type="range" id="wait" min="1" max="20" step="1">
       <div class="scale"><span>1초</span><span>10초</span><span>20초</span></div>
     </div>
@@ -318,7 +318,7 @@ details[open] summary::after{content:"접기"}
   <h3>호출 이름 바꾸기</h3>
   <p class="d">인식이 잘 되는 순서로 보여 드려요. ‘시험’을 누르고 3번 말하면 내 목소리로 실제 인식률을 재요.</p>
   <div style="display:flex;gap:8px;align-items:center">
-    <input type="text" id="nameIn" maxlength="10" placeholder="직접 입력 (예: 짱구야)">
+    <input type="text" id="nameIn" maxlength="10" placeholder="직접 입력 (예: 하이피클)">
     <span class="val" id="nameSc" style="flex:none;min-width:64px;text-align:right"></span>
   </div>
   <div id="trialBox" class="prompt" style="display:none;margin-top:12px">
@@ -362,7 +362,7 @@ details[open] summary::after{content:"접기"}
 <!-- 접근성 켜기 안내 -->
 <div class="sheet" id="shAccess">
   <h3>버튼 자동 누르기 켜기</h3>
-  <p class="d">‘짱구야 연락해’ 때 통화 버튼을 대신 누르려면 접근성 권한이 필요해요.</p>
+  <p class="d">‘하이피클 전화해’ 때 통화 버튼을 대신 누르려면 접근성 권한이 필요해요.</p>
   <ol style="margin:0 0 6px;padding-left:20px;line-height:1.7;font-size:14.5px">
     <li><b>접근성 열기</b> › 설치된 앱 › <b>피클 호출 - 버튼 자동 누르기</b> 켜기</li>
     <li>맨 위 <b>‘사용 안 함’ 스위치</b>를 켜세요 (‘바로가기’ 스위치 말고)</li>
@@ -380,7 +380,7 @@ details[open] summary::after{content:"접기"}
 const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
-  const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
+  const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
     threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',earName:'',unlockMode:'face',faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
@@ -420,7 +420,7 @@ if (!native) {
       [[1318.5,0,.2],[1046.5,.2,.34]].forEach(([f,t,d])=>{const o=a.createOscillator(),e=a.createGain();o.frequency.value=f;
         e.gain.setValueAtTime(1,a.currentTime+t);e.gain.exponentialRampToValueAtTime(.01,a.currentTime+t+d);
         o.connect(e).connect(g);o.start(a.currentTime+t);o.stop(a.currentTime+t+d)})}catch(e){}},
-    nameCandidates:()=>JSON.stringify(['짱구야','하이추추','피클아','헤이피클','자비스','비서야','도우미야','친구야','오케이짱구','똘똘아','반디야','코코야'].map(n=>({name:n,score:PK.nameScore(n),trial:''}))),
+    nameCandidates:()=>JSON.stringify(['하이피클','짱구야','하이추추','피클아','헤이피클','자비스','비서야','도우미야','친구야','오케이짱구','똘똘아','반디야','코코야'].map(n=>({name:n,score:PK.nameScore(n),trial:''}))),
     nameScore:(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%997;return n.length<2?20:60+(h%35)},
     trialBegin:(n)=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i++>=3){clearInterval(t);return}fake({type:'trial',name:n,text:n,ok:Math.random()>.3})},1200);return true},
     trialEnd:()=>{}
@@ -460,7 +460,7 @@ function render(){
   $('mainBtn').textContent = on ? '듣기 멈추기' : '듣기 시작';
   $('mainBtn').className = 'big' + (on?' stop':'');
   $('say1').textContent = S.name;
-  $('say2').textContent = `${S.name} ${S.callWord}`;
+  $('say2').textContent = `${S.name} ${S.callWord}`; $('cwTxt').textContent = S.callWord;
   drawPlaces();
   { const f=S.faceTest||{}; let h;
     if (!S.deviceSecure) h='휴대폰에 잠금이 없어서 테스트할 필요 없이 바로 열려요';

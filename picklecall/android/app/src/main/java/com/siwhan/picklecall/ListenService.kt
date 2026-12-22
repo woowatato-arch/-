@@ -317,7 +317,7 @@ class ListenService : Service() {
                     if (silencedSince == 0L) silencedSince = tNow
                     if (!silWarned && tNow - silencedSince > 5000) {
                         silWarned = true; micBlocked = true
-                        p.log("cmd", "⚠ 다른 앱이 마이크를 쓰는 중이라 이 앱에는 소리가 안 들어와요 (${modeName(am.mode)}) · 그동안은 ‘짱구야’를 못 들어요", null, false)
+                        p.log("cmd", "⚠ 다른 앱이 마이크를 쓰는 중이라 이 앱에는 소리가 안 들어와요 (${modeName(am.mode)}) · 그동안은 ‘${p.name}’를 못 들어요", null, false)
                         emit(JSONObject().put("type", "log")); emit(JSONObject().put("type", "status"))
                     }
                 } else if (silencedSince != 0L) {

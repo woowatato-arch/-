@@ -24,16 +24,28 @@ class Prefs(ctx: Context) {
     val geminiToday: Int get() = if (sp.getString("gemDay", "") == today()) sp.getInt("gemCount", 0) else 0
     fun countGemini() { sp.edit().putString("gemDay", today()).putInt("gemCount", geminiToday + 1).apply() }
 
+    init {
+        // 2026-12-22: 호출 이름 '짱구야' → '하이피클', 명령 '연락해' → '전화해' (한 번만)
+        if (!sp.getBoolean("mig20261222", false)) {
+            val e = sp.edit().putBoolean("mig20261222", true)
+            val n = sp.getString("name", null)
+            if (n == null || n == "짱구야") e.putString("name", "하이피클").remove("nameVariants2")
+            val c = sp.getString("callWord2", null)
+            if (c == null || c == "연락줘" || c == "연락해") e.putString("callWord2", "전화해").remove("callVariants2")
+            e.apply()
+        }
+    }
+
     var name: String
-        get() = sp.getString("name", "짱구야") ?: "짱구야"
+        get() = sp.getString("name", "하이피클") ?: "하이피클"
         set(v) = sp.edit().putString("name", v).apply()
     /** 등록할 때 인식기가 들은 '이름'의 다른 표기들 (예: 피클 → 피 클, 비클) */
     var nameVariants: List<String>
         get() = strList("nameVariants2")
         set(v) = putList("nameVariants2", v)
-    /** 연락 명령어. 예전 기본값 '연락줘'는 '연락해'로 바꿔 준다 */
+    /** 통화 명령어. 예전 '연락줘'·'연락해'는 '전화해'로 바꿔 준다 (2026-12-22) */
     var callWord: String
-        get() = (sp.getString("callWord2", "연락해") ?: "연락해").let { if (it == "연락줘") "연락해" else it }
+        get() = (sp.getString("callWord2", "전화해") ?: "전화해").let { if (it == "연락줘" || it == "연락해") "전화해" else it }
         set(v) = sp.edit().putString("callWord2", v).apply()
     var callVariants: List<String>
         get() = strList("callVariants2")
