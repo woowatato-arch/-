@@ -71,6 +71,17 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    /** 뒤로 가기: 하위 화면이면 첫 화면으로, 첫 화면이면 앱 닫기 */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        web.evaluateJavascript("(window.goBack&&goBack())?'1':'0'") { r ->
+            if (r?.contains("1") != true) {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
+        }
+    }
+
     override fun onRequestPermissionsResult(rc: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(rc, perms, res)
         push(JSONObject().put("type", "refresh"))
