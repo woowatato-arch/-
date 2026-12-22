@@ -200,6 +200,10 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
         }
+        /** 얼굴 위치 연습 화면 */
+        @JavascriptInterface fun openFacePractice() = runOnUiThread {
+            startActivity(Intent(this@MainActivity, FacePracticeActivity::class.java))
+        }
         /** 얼굴 인식 설정 (보안 설정 화면) */
         @JavascriptInterface fun openFaceSettings() = runOnUiThread {
             try { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }

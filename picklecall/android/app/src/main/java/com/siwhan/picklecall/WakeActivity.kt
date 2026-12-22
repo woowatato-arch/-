@@ -104,7 +104,14 @@ class WakeActivity : Activity() {
         // 얼굴 인식: 어두운 곳에서도 얼굴이 잘 보이도록 화면 전체를 흰 조명처럼 밝힌다 (셀카 앞면 조명 방식)
         val light = Prefs(this).unlockMode == "face" && Prefs(this).faceLight
         val root = FrameLayout(this).apply { setBackgroundColor(if (light) Color.WHITE else Color.parseColor("#B30E1A14")) }
-        if (light) window.attributes = window.attributes.apply { screenBrightness = 1f }
+        if (light) {
+            window.attributes = window.attributes.apply { screenBrightness = 1f }
+            // 카메라 위치 표시 (펼친 화면 기준 위쪽 가운데)
+            root.addView(TextView(this).apply {
+                text = "▲ 카메라를 봐 주세요"; textSize = 15f; setTextColor(Color.parseColor("#1F9D62")); gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = (40 * dp).toInt() })
+        }
         root.addView(card, FrameLayout.LayoutParams((300 * dp).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
     }
@@ -126,7 +133,11 @@ class WakeActivity : Activity() {
                     if (!km.isKeyguardLocked) { go(); return }
                     // 얼굴 인식이 늦게 잡히면 한 번은 저절로 다시 요청
                     // 얼굴이 늦게 잡히면 최대 3번까지 저절로 다시 요청 (그때마다 짧은 진동으로 '화면을 보세요')
-                    if (retries < 3) { retries++; h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 700); return }
+                    if (retries < 3) {
+                        retries++
+                        msg.text = "얼굴이 안 잡혀요 · 화면 위쪽 가운데 ▲ 카메라를 정면으로, 30cm쯤 떨어져서 봐 주세요"
+                        h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 900); return
+                    }
                     if (faceTest) { testDone(false, (System.currentTimeMillis() - t0) / 1000.0, "잠금 해제가 취소됐어요 · 얼굴이 잡히지 않았어요"); return }
                     msg.text = "잠금 해제가 취소됐어요"
                     retry.visibility = android.view.View.VISIBLE

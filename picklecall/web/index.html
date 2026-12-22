@@ -188,6 +188,11 @@ details[open] summary::after{content:"접기"}
         허용하지 않았으면 커버 화면에 ‘펼치면 바로 열려요’가 뜨고, 펼치는 순간 열려요.</div></div>
     </div>
     <div class="cmd">
+      <div class="ic">🎯</div>
+      <div style="flex:1"><div class="tt" style="font-weight:800">얼굴 위치 연습</div><div class="d">앞면 카메라로 얼굴을 보며 ‘조금 위로·왼쪽으로·더 가까이’ 같은 안내를 실시간으로 받아요. 초록색이 되는 위치를 기억해 두세요</div></div>
+      <button class="ghost" id="fpBtn">열기</button>
+    </div>
+    <div class="cmd">
       <div class="ic">🧪</div>
       <div style="flex:1"><div class="tt" style="font-weight:800">얼굴 인식 테스트</div><div class="d" id="ftD">누르고 화면을 끄면 10초 뒤 화면이 켜져요. 얼굴만 보여 주면 풀리는 시간을 재서 알려 줘요</div></div>
       <button class="ghost" id="ftBtn">시작</button>
@@ -626,6 +631,7 @@ $('ftBtn').onclick = ()=>{
   PK.faceTest(); load(); toast('지금 화면을 끄세요. 10초 뒤 화면이 켜지면 얼굴을 보여 주세요');
 };
 $('faceLight').onchange = e=>save({faceLight:e.target.checked});
+$('fpBtn').onclick = ()=>{ if (PK.openFacePractice) PK.openFacePractice(); else toast('앱에서만 열려요'); };
 $('faceSet').onclick = ()=>{ if (PK.openFaceSettings) PK.openFaceSettings(); else toast('앱에서만 열려요'); };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
