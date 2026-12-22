@@ -37,8 +37,24 @@ class WakeActivity : Activity() {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
         h.postDelayed({ if (!opened) finish() }, 30000)
-        unlockAndGo()
+        // 화면이 켜지고 얼굴 인식이 시작될 틈을 준 뒤 잠금 해제를 요청한다
+        h.postDelayed({ unlockAndGo() }, 350)
+        watchUnlock()
     }
+
+    /** 얼굴 인식 등으로 잠금이 풀리는 순간을 0.25초마다 확인해서 바로 연다 (해제 요청 결과를 기다리지 않음) */
+    private fun watchUnlock() {
+        val km = getSystemService(KeyguardManager::class.java) ?: return
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                if (opened) return
+                if (!km.isKeyguardLocked) { go(); return }
+                h.postDelayed(this, 250)
+            }
+        }, 250)
+    }
+
+    private var retried = false
 
     private fun buildUi() {
         val p = Prefs(this)
@@ -83,10 +99,14 @@ class WakeActivity : Activity() {
         retry.visibility = android.view.View.GONE
         val km = getSystemService(KeyguardManager::class.java)
         if (km != null && km.isKeyguardLocked) {
-            msg.text = "잠금을 풀면 바로 열려요"
+            msg.text = "얼굴을 보여 주세요 · 잠금이 풀리면 바로 열려요"
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = go()
                 override fun onDismissCancelled() {
+                    if (opened) return
+                    if (!km.isKeyguardLocked) { go(); return }
+                    // 얼굴 인식이 늦게 잡히면 한 번은 저절로 다시 요청
+                    if (!retried) { retried = true; h.postDelayed({ if (!opened) unlockAndGo() }, 700); return }
                     msg.text = "잠금 해제가 취소됐어요"
                     retry.visibility = android.view.View.VISIBLE
                 }

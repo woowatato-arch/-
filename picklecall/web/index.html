@@ -167,6 +167,11 @@ details[open] summary::after{content:"접기"}
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
       <button class="ghost" id="offTest">시작</button>
     </div>
+    <div class="cmd">
+      <div class="ic">🙂</div>
+      <div><div class="tt" style="font-weight:800">꺼진 화면에서 바로 열기</div><div class="d">휴대폰 설정 → 보안(생체 인식) → 얼굴 인식에서 ‘잠금 화면 유지’를 끄면, 얼굴이 확인되는 즉시 밀지 않아도 피클이 열려요</div></div>
+      <button class="ghost" id="faceSet">설정 열기</button>
+    </div>
   </section>
 
   <section class="card">
@@ -581,6 +586,7 @@ function onCalib(o){
 }
 $('caSave').onclick = ()=>{ closeSheets(); toast(`‘${calib.place}’ 값을 저장하고 적용했어요. 다음엔 테스트 없이 바로 바뀌어요`); };
 
+$('faceSet').onclick = ()=>{ if (PK.openFaceSettings) PK.openFaceSettings(); else toast('앱에서만 열려요'); };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   PK.testLater('open', 10);
