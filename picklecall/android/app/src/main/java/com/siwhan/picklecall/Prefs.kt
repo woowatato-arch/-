@@ -80,6 +80,10 @@ class Prefs(ctx: Context) {
     var faceLight: Boolean
         get() = sp.getBoolean("faceLight", true)
         set(v) = sp.edit().putBoolean("faceLight", v).apply()
+    /** 호출음 나오는 곳: "auto"(이어폰 있으면 이어폰) / "phone"(휴대폰 스피커만) / "ear"(이어폰만, 없으면 휴대폰) */
+    var beepRoute: String
+        get() = sp.getString("beepRoute", "auto") ?: "auto"
+        set(v) = sp.edit().putString("beepRoute", if (v == "phone" || v == "ear") v else "auto").apply()
     var hangupListen: Boolean
         get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()

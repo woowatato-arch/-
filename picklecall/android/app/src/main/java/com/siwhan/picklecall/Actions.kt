@@ -77,6 +77,21 @@ object Actions {
         TapService.arm(ctx, Prefs(ctx).targetPkg, "spk", "", spkWant = on)
     }
 
+    private val EAR_TYPES = setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* BLE_HEADSET */)
+
+    /** 연결된 이어폰(블루투스·유선) — 없으면 null */
+    fun earDevice(ctx: Context): AudioDeviceInfo? = try {
+        ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type in EAR_TYPES }
+    } catch (_: Exception) { null }
+
+    private fun speakerDevice(ctx: Context): AudioDeviceInfo? = try {
+        ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+    } catch (_: Exception) { null }
+
     /** '띵동' 길이(ms). 이 시간 동안은 마이크가 자기 소리를 듣지 않게 한다 */
     const val WAKE_MS = 560L
 
@@ -140,6 +155,11 @@ object Actions {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(pcm.size * 2).build()
                 track.write(pcm, 0, pcm.size)
+                // 호출음 나오는 곳 고르기
+                when (p.beepRoute) {
+                    "phone" -> speakerDevice(ctx)?.let { track.setPreferredDevice(it) }
+                    "ear" -> (earDevice(ctx) ?: speakerDevice(ctx))?.let { track.setPreferredDevice(it) }
+                }
                 if (boostDb > 0) try {
                     le = LoudnessEnhancer(track.audioSessionId).apply {
                         setTargetGain(boostDb * 100); enabled = true }

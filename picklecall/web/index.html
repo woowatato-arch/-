@@ -279,6 +279,13 @@ details[open] summary::after{content:"접기"}
       <div class="d" style="margin-bottom:8px">미디어 음량을 최대로 해도 작을 때 더 키워요. 높을수록 크고 날카로워져요.</div>
       <input type="range" id="boost" min="0" max="15" step="3">
       <div class="scale"><span>끔</span><span>2배</span><span>최대 (약 5배)</span></div>
+      <div style="margin-top:14px"><b>호출음 나오는 곳</b></div>
+      <div style="display:flex;gap:6px;margin:8px 0 4px">
+        <button class="ghost" style="margin:0;flex:1" data-route="auto">🔄 자동</button>
+        <button class="ghost" style="margin:0;flex:1" data-route="phone">📱 휴대폰</button>
+        <button class="ghost" style="margin:0;flex:1" data-route="ear">🎧 이어폰</button>
+      </div>
+      <div class="d" id="routeD"></div>
       <button class="ghost" id="beepTest" style="margin-top:10px;width:100%">🔔 띵동 들어보기</button>
     </div>
     <div class="row"><div><b>절전 듣기</b><div class="d">조용할 때는 인식을 쉬어 배터리를 아껴요</div></div>
@@ -374,7 +381,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,unlockMode:'face',faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',earName:'',unlockMode:'face',faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -463,6 +470,9 @@ function render(){
     else h='누르고 화면을 끄면 10초 뒤 화면이 켜져요. 얼굴만 보여 주면 풀리는 시간을 재서 알려 줘요 (피클은 열지 않아요)';
     $('ftD').innerHTML=h; }
   $('faceLight').checked = S.faceLight; $('faceLightRow').style.display = S.unlockMode==='face' ? '' : 'none';
+  document.querySelectorAll('[data-route]').forEach(b=>b.className = b.dataset.route===S.beepRoute ? 'pri' : 'ghost');
+  const ear = S.earName ? `지금 연결된 이어폰: ${esc(S.earName)}` : '지금 연결된 이어폰 없음';
+  $('routeD').innerHTML = ({auto:'이어폰이 연결돼 있으면 이어폰, 없으면 휴대폰에서 나와요', phone:'이어폰을 끼고 있어도 휴대폰 스피커에서만 나와요', ear:'이어폰에서만 나와요 · 이어폰이 없으면 휴대폰에서 나와요'}[S.beepRoute]||'') + ` <span style="color:var(--mute)">(${ear})</span>`;
   document.querySelectorAll('[data-unlock]').forEach(b=>b.className = b.dataset.unlock===S.unlockMode ? 'pri' : 'ghost');
   $('unlockD').innerHTML = S.unlockMode==='face'
     ? '얼굴이 확인되는 즉시 피클이 열려요. 휴대폰 설정 → 보안(생체 인식) → 얼굴 인식에서 ‘잠금 화면 유지’를 끄면 밀지 않아도 돼요.'
@@ -632,6 +642,7 @@ $('ftBtn').onclick = ()=>{
 };
 $('faceLight').onchange = e=>save({faceLight:e.target.checked});
 $('fpBtn').onclick = ()=>{ if (PK.openFacePractice) PK.openFacePractice(); else toast('앱에서만 열려요'); };
+document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{ save({beepRoute:b.dataset.route}); PK.testBeep && PK.testBeep(); });
 $('faceSet').onclick = ()=>{ if (PK.openFaceSettings) PK.openFaceSettings(); else toast('앱에서만 열려요'); };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
