@@ -37,8 +37,8 @@ class WakeActivity : Activity() {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
         h.postDelayed({ if (!opened) finish() }, 30000)
-        // 화면이 켜지고 얼굴 인식이 시작될 틈을 준 뒤 잠금 해제를 요청한다
-        h.postDelayed({ unlockAndGo() }, 350)
+        // 얼굴 인식: 화면이 켜지고 인식이 시작될 틈을 준 뒤 요청 / 그냥 해제: 바로 요청
+        h.postDelayed({ unlockAndGo() }, if (Prefs(this).unlockMode == "face") 350L else 0L)
         watchUnlock()
     }
 
@@ -99,7 +99,11 @@ class WakeActivity : Activity() {
         retry.visibility = android.view.View.GONE
         val km = getSystemService(KeyguardManager::class.java)
         if (km != null && km.isKeyguardLocked) {
-            msg.text = "얼굴을 보여 주세요 · 잠금이 풀리면 바로 열려요"
+            msg.text = when {
+                Prefs(this).unlockMode == "face" -> "얼굴을 보여 주세요 · 잠금이 풀리면 바로 열려요"
+                km.isDeviceSecure -> "비밀번호·패턴 잠금이 걸려 있어 ‘그냥 해제’는 안 돼요 · 잠금을 풀면 바로 열려요"
+                else -> "잠금을 푸는 중…"
+            }
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = go()
                 override fun onDismissCancelled() {

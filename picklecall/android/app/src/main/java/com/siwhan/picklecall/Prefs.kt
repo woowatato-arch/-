@@ -68,6 +68,10 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("beepBoost", 9)
         set(v) = sp.edit().putInt("beepBoost", v.coerceIn(0, 15)).apply()
     /** 통화 중에도 '이름 + 끊어'를 듣고, 화면에 📵 끊기 버튼을 띄운다 */
+    /** 꺼진 화면에서 열 때 잠금 처리: "face"(얼굴 인식으로 풀리면 바로) / "plain"(그냥 해제 — 휴대폰 잠금이 '밀기/없음'일 때만) */
+    var unlockMode: String
+        get() = sp.getString("unlockMode", "face") ?: "face"
+        set(v) = sp.edit().putString("unlockMode", if (v == "plain") "plain" else "face").apply()
     var hangupListen: Boolean
         get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()

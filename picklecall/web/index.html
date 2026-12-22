@@ -169,9 +169,14 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="cmd">
       <div class="ic">🙂</div>
-      <div><div class="tt" style="font-weight:800">꺼진 화면에서 바로 열기</div><div class="d">휴대폰 설정 → 보안(생체 인식) → 얼굴 인식에서 ‘잠금 화면 유지’를 끄면, 얼굴이 확인되는 즉시 밀지 않아도 피클이 열려요</div></div>
-      <button class="ghost" id="faceSet">설정 열기</button>
+      <div style="flex:1"><div class="tt" style="font-weight:800">꺼진 화면에서 바로 열기</div>
+        <div style="display:flex;gap:6px;margin:8px 0 6px">
+          <button class="ghost" style="margin:0;flex:1" data-unlock="face">🙂 얼굴 인식</button>
+          <button class="ghost" style="margin:0;flex:1" data-unlock="plain">👆 그냥 해제</button>
+        </div>
+        <div class="d" id="unlockD"></div></div>
     </div>
+    <div style="display:flex;justify-content:flex-end;margin:-4px 0 8px"><button class="ghost" id="faceSet" style="margin:0">휴대폰 잠금 설정 열기</button></div>
   </section>
 
   <section class="card">
@@ -349,7 +354,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'짱구야',callWord:'연락해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,unlockMode:'face',deviceSecure:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
@@ -429,6 +434,10 @@ function render(){
   $('say1').textContent = S.name;
   $('say2').textContent = `${S.name} ${S.callWord}`;
   drawPlaces();
+  document.querySelectorAll('[data-unlock]').forEach(b=>b.className = b.dataset.unlock===S.unlockMode ? 'pri' : 'ghost');
+  $('unlockD').innerHTML = S.unlockMode==='face'
+    ? '얼굴이 확인되는 즉시 피클이 열려요. 휴대폰 설정 → 보안(생체 인식) → 얼굴 인식에서 ‘잠금 화면 유지’를 끄면 밀지 않아도 돼요.'
+    : (S.deviceSecure ? '<span style="color:var(--bad)">지금 휴대폰에 비밀번호·패턴 같은 잠금이 걸려 있어서 ‘그냥 해제’는 안 돼요.</span> 안드로이드가 막아서, 잠금을 ‘밀기/없음’으로 바꿔야만 그냥 열려요 (휴대폰 전체에 적용).' : '호출하면 잠금 화면 없이 바로 피클이 열려요.');
   const gReady = S.geminiOn && S.geminiHasKey;
   $('gemOn').checked = S.geminiOn;
   $('gemChip').textContent = gReady ? '켜짐' : S.geminiHasKey ? '꺼짐' : '키 없음';
@@ -586,6 +595,7 @@ function onCalib(o){
 }
 $('caSave').onclick = ()=>{ closeSheets(); toast(`‘${calib.place}’ 값을 저장하고 적용했어요. 다음엔 테스트 없이 바로 바뀌어요`); };
 
+document.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>{ save({unlockMode:b.dataset.unlock}); });
 $('faceSet').onclick = ()=>{ if (PK.openFaceSettings) PK.openFaceSettings(); else toast('앱에서만 열려요'); };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
