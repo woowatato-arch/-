@@ -158,7 +158,9 @@ class WakeActivity : Activity() {
         // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
         // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
         if (folded()) {
-            launchTarget()
+            // 굿락 멀티스타 '런처 위젯'에 피클을 넣어 두면 커버 화면에서 바로 열린다 → 지금 화면(커버)에 연다
+            coverTry = System.currentTimeMillis()
+            launchTarget(onCover = true)
             msg.text = "📱 휴대폰을 펼치면 바로 ${Prefs(this).targetLabel.ifEmpty { "앱" }}이(가) 열려요"
             retry.visibility = android.view.View.GONE
             vibrate()
@@ -169,15 +171,30 @@ class WakeActivity : Activity() {
         finish()
     }
 
-    private fun launchTarget() {
+    /** 커버 화면에 피클을 띄워 본 시각. 곧바로 이 화면이 가려지면(onPause) 커버 화면에서 열린 것 */
+    private var coverTry = 0L
+
+    override fun onPause() {
+        super.onPause()
+        if (coverTry > 0 && System.currentTimeMillis() - coverTry < 3000 && dl != null) {
+            // 피클이 커버 화면 위로 떴다 → 펼치기 기다릴 필요 없음
+            dl?.let { try { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it) } catch (_: Exception) {} }
+            dl = null
+            finish()
+        }
+    }
+
+    private fun launchTarget(onCover: Boolean = false) {
         val p = Prefs(this)
         // 잠금 푸는 데 걸린 시간만큼 '통화하기' 누르기 대기 시간을 다시 잰다
         if (intent.getBooleanExtra("call", false)) TapService.restartClock()
         val li = packageManager.getLaunchIntentForPackage(p.targetPkg) ?: return
         li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         try {
-            // 안쪽 큰 화면(기본 화면)에 열기
-            val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
+            // 펼친 상태: 안쪽 큰 화면 / 접힌 상태: 커버 화면(굿락으로 허용했을 때만 보임)
+            val target = if (onCover && Build.VERSION.SDK_INT >= 30) display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+                         else android.view.Display.DEFAULT_DISPLAY
+            val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target)
             startActivity(li, opts.toBundle())
         } catch (_: Exception) {
             try { startActivity(li) } catch (_: Exception) {}
