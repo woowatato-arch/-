@@ -284,13 +284,9 @@ class MainActivity : Activity() {
         }
         /** 얼굴 인식 테스트: 화면을 끄면 10초 뒤 화면을 켜고, 얼굴로 잠금이 풀리기까지 걸린 시간을 잰다 */
         @JavascriptInterface fun faceTest() {
-            val wl = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "picklecall:facetest")
-            wl.acquire(20000)
             p.faceTestResult = JSONObject().put("pending", true).put("t", System.currentTimeMillis()).toString()
-            android.os.Handler(mainLooper).postDelayed({
-                Actions.fire(applicationContext, "open", faceTest = true)
-            }, 10000)
+            // 휴대폰 시스템 알람으로 10초 뒤 깨운다 (화면이 꺼져 앱이 잠들어도 울림)
+            FaceTestAlarm.schedule(applicationContext, 10)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
 

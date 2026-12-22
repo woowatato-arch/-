@@ -599,7 +599,8 @@ function render(){
   { const f=S.faceTest||{}; let h;
     if (!S.deviceSecure) h='휴대폰에 잠금이 없어서 테스트할 필요 없이 바로 열려요';
     else if (!S.bioReady) h='<span style="color:var(--bad)">휴대폰에 얼굴(또는 지문)이 등록돼 있지 않아요.</span> 휴대폰 잠금 설정에서 먼저 등록해 주세요';
-    else if (f.pending && Date.now()-f.t<40000) h='테스트 중… 화면을 끄고 10초 기다린 뒤, 화면이 켜지면 얼굴을 보여 주세요';
+    else if (f.pending && Date.now()-f.t<45000) h='테스트 중… 화면을 끄고 10초 기다린 뒤, 화면이 켜지면 얼굴을 보여 주세요';
+    else if (f.pending) h='<b style="color:var(--bad)">✗ 테스트 화면이 뜨지 않았어요</b> · 기타 → 최근 기록에 이유가 남아요. 다시 시작해 보세요';
     else if (f.msg) h=`<b style="color:${f.ok?'var(--g)':'var(--bad)'}">${f.ok?'✓ 합격':'✗ 불합격'}</b> · ${esc(f.msg)} <span style="color:var(--mute)">(${new Date(f.t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})})</span>`;
     else h='누르고 화면을 끄면 10초 뒤 화면이 켜져요. 얼굴만 보여 주면 풀리는 시간을 재서 알려 줘요 (피클은 열지 않아요)';
     $('ftD').innerHTML=h; }
@@ -790,6 +791,9 @@ $('ftBtn').onclick = ()=>{
   if (!S.deviceSecure) { toast('잠금이 없어서 바로 열려요. 테스트가 필요 없어요'); return; }
   if (!S.bioReady) { toast('먼저 휴대폰에 얼굴을 등록해 주세요'); PK.openFaceSettings && PK.openFaceSettings(); return; }
   PK.faceTest(); load(); toast('지금 화면을 끄세요. 10초 뒤 화면이 켜지면 얼굴을 보여 주세요');
+  // 결과가 올 때까지 화면을 주기적으로 새로 고침 (최대 1분)
+  clearInterval(window._ftTimer); let n=0;
+  window._ftTimer = setInterval(()=>{ load(); if (!(S.faceTest||{}).pending || ++n>20) clearInterval(window._ftTimer); }, 3000);
 };
 $('camBtn').onclick = ()=>{ if (PK.requestCamera) PK.requestCamera(); else { st.cameraOk=true; load(); } };
 $('reEnroll').onclick = ()=>openEnroll();
