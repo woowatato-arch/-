@@ -201,7 +201,7 @@ class Prefs(ctx: Context) {
             .put("x", text).put("ok", ok)
         if (score != null) o.put("s", score.toDouble())
         val out = JSONArray().put(o)
-        for (i in 0 until minOf(arr.length(), 39)) out.put(arr.get(i))
+        for (i in 0 until minOf(arr.length(), 199)) out.put(arr.get(i))   // 개발자 화면에서 200개까지 봄
         sp.edit().putString("log", out.toString()).apply()
     }
     fun logJson(): JSONArray = JSONArray(sp.getString("log", "[]"))

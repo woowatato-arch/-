@@ -83,6 +83,40 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 개발자 화면 잠금이 풀린 상태인지 (앱을 나가면 다시 잠김) */
+    @Volatile private var devOpen = false
+
+    /** 설정 화면·공유 창에 잠깐 다녀오는 건 괜찮고, 앱을 1분 넘게 떠나 있었으면 다시 잠근다 */
+    private var stoppedAt = 0L
+    override fun onStop() { super.onStop(); stoppedAt = System.currentTimeMillis() }
+    override fun onStart() {
+        super.onStart()
+        if (devOpen && stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > 60_000) {
+            devOpen = false
+            if (::web.isInitialized) push(JSONObject().put("type", "devLocked"))
+        }
+    }
+
+    /** 지문으로 개발자 화면 열기 */
+    private fun askFinger() {
+        if (Build.VERSION.SDK_INT < 28) { push(JSONObject().put("type", "devAuth").put("ok", false).put("msg", "이 휴대폰은 지문 확인을 지원하지 않아요")); return }
+        val ex = mainExecutor
+        val b = android.hardware.biometrics.BiometricPrompt.Builder(this)
+            .setTitle("개발자 화면").setSubtitle("지문으로 확인해 주세요")
+            .setNegativeButton("비밀번호로", ex) { _, _ -> push(JSONObject().put("type", "devAuth").put("ok", false).put("msg", "")) }
+        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        b.build().authenticate(android.os.CancellationSignal(), ex, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                devOpen = true; push(JSONObject().put("type", "devAuth").put("ok", true))
+            }
+            override fun onAuthenticationError(code: Int, msg: CharSequence?) {
+                if (code == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                    code == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED) return
+                push(JSONObject().put("type", "devAuth").put("ok", false).put("msg", msg?.toString() ?: "지문 확인 실패"))
+            }
+        })
+    }
+
     override fun onRequestPermissionsResult(rc: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(rc, perms, res)
         push(JSONObject().put("type", "refresh"))
@@ -289,6 +323,62 @@ class MainActivity : Activity() {
             FaceTestAlarm.schedule(applicationContext, 10)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
+
+        // ---------- 개발자 화면 (앱 전용 비밀번호 또는 지문) ----------
+        @JavascriptInterface fun devHasPin(): Boolean = DevLock.hasPin(this@MainActivity)
+        /** 비밀번호 만들기·바꾸기: 처음이거나, 이미 잠금을 푼 개발자 화면 안에서만 부른다 */
+        @JavascriptInterface fun devSetPin(pin: String): Boolean {
+            if (DevLock.hasPin(this@MainActivity) && !devOpen) return false
+            return DevLock.setPin(this@MainActivity, pin).also { if (it) devOpen = true }
+        }
+        @JavascriptInterface fun devCheckPin(pin: String): String {
+            val (ok, wait, left) = DevLock.check(this@MainActivity, pin)
+            if (ok) devOpen = true
+            return JSONObject().put("ok", ok).put("wait", wait).put("left", left).toString()
+        }
+        @JavascriptInterface fun devLock() { devOpen = false }
+        /** 지문을 쓸 수 있는지 (지문이 등록돼 있어야 함) */
+        @JavascriptInterface fun devFingerAvail(): Boolean = try {
+            if (Build.VERSION.SDK_INT >= 30) getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                .canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+                android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+            else if (Build.VERSION.SDK_INT >= 29) @Suppress("DEPRECATION") getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                .canAuthenticate() == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+            else false
+        } catch (_: Exception) { false }
+        @JavascriptInterface fun devFinger() = runOnUiThread { askFinger() }
+        /** 점검용 기기 상태 (일련번호 같은 개인 식별 정보는 넣지 않는다) */
+        @JavascriptInterface fun devInfo(): String {
+            if (!devOpen) return "{}"
+            val am = getSystemService(android.media.AudioManager::class.java)
+            val mode = when (am.mode) { android.media.AudioManager.MODE_IN_CALL -> "전화 통화"; android.media.AudioManager.MODE_IN_COMMUNICATION -> "통화 모드(앱)"; else -> "일반" }
+            val alarm = Build.VERSION.SDK_INT < 31 || getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+            val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "?" }
+            return JSONObject()
+                .put("앱 버전", ver).put("안드로이드", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})").put("기종", Build.MODEL)
+                .put("듣기", if (ListenService.alive && p.wantRunning) "켜짐" else "꺼짐").put("소리 모드", mode)
+                .put("피클 통화 화면", when (TapService.targetInCall(p.targetPkg)) { true -> "예"; false -> "아니요"; null -> "알 수 없음(자동 누르기 꺼짐)" })
+                .put("마이크 막힘", if (ListenService.micBlocked) "예" else "아니요")
+                .put("경첩 각도", if (Fold.angle >= 0) "${Fold.angle.toInt()}°" else "알 수 없음")
+                .put("접힘", if (Fold.folded(this@MainActivity)) "접힘" else "펼침").put("커버 화면 번호", Fold.coverId(this@MainActivity)?.toString() ?: "없음")
+                .put("버튼 자동 누르기", if (TapService.enabled(this@MainActivity)) "켜짐" else "꺼짐")
+                .put("정확한 알람", if (alarm) "허용" else "막힘")
+                .put("다른 앱 위에 표시", if (Settings.canDrawOverlays(this@MainActivity)) "허용" else "막힘")
+                .put("카메라", if (has(Manifest.permission.CAMERA)) "허용" else "막힘")
+                .put("대상 앱", p.targetPkg.ifEmpty { "없음" })
+                .put("제미나이", "${Gemini.MODEL} · 오늘 ${p.geminiToday}회 · ${if (p.geminiOn && p.geminiKey.isNotEmpty()) "켜짐" else "꺼짐"}")
+                .toString()
+        }
+        @JavascriptInterface fun devCopyLog(text: String) = runOnUiThread {
+            if (!devOpen) return@runOnUiThread
+            getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("피클 호출 로그", text))
+        }
+        @JavascriptInterface fun devShareLog(text: String) = runOnUiThread {
+            if (!devOpen) return@runOnUiThread
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "피클 호출 로그").putExtra(Intent.EXTRA_TEXT, text), "로그 보내기"))
+        }
 
         /** 이름 후보: 예상 점수와 직접 시험 결과 */
         @JavascriptInterface fun nameCandidates(): String {
