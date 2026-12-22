@@ -120,6 +120,12 @@ class MainActivity : Activity() {
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("unlockMode", p.unlockMode)
+                .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })
+                .put("bioReady", try {
+                    if (android.os.Build.VERSION.SDK_INT >= 30) getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                        .canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
+                    else true
+                } catch (_: Throwable) { true })
                 .put("deviceSecure", getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true)
                 .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
                 .put("geminiToday", p.geminiToday).put("geminiError", Gemini.lastError).put("geminiModel", Gemini.MODEL)
@@ -255,6 +261,16 @@ class MainActivity : Activity() {
                 p.log(kind, "꺼진 화면 테스트", null, true)
                 Actions.fire(applicationContext, kind)
             }, sec * 1000L)
+        }
+        /** 얼굴 인식 테스트: 화면을 끄면 10초 뒤 화면을 켜고, 얼굴로 잠금이 풀리기까지 걸린 시간을 잰다 */
+        @JavascriptInterface fun faceTest() {
+            val wl = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "picklecall:facetest")
+            wl.acquire(20000)
+            p.faceTestResult = JSONObject().put("pending", true).put("t", System.currentTimeMillis()).toString()
+            android.os.Handler(mainLooper).postDelayed({
+                Actions.fire(applicationContext, "open", faceTest = true)
+            }, 10000)
         }
         @JavascriptInterface fun clearLog() { p.clearLog() }
 

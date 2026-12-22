@@ -72,6 +72,10 @@ class Prefs(ctx: Context) {
     var unlockMode: String
         get() = sp.getString("unlockMode", "face") ?: "face"
         set(v) = sp.edit().putString("unlockMode", if (v == "plain") "plain" else "face").apply()
+    /** 마지막 얼굴 인식 테스트 결과 {ok, sec, msg, t} */
+    var faceTestResult: String
+        get() = sp.getString("faceTest", "") ?: ""
+        set(v) = sp.edit().putString("faceTest", v).apply()
     var hangupListen: Boolean
         get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()

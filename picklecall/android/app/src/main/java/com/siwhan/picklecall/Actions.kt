@@ -21,7 +21,8 @@ object Actions {
     const val NOTI_ID = 7
 
     /** kind: "open"(앱 열기) / "call"(📞) / "micOn"·"micOff"(🎤) / "hangup"(📵 끊기) */
-    fun fire(ctx: Context, kind: String) {
+    /** faceTest: 얼굴 인식 테스트 (피클은 열지 않고 잠금이 풀리는 시간만 잰다) */
+    fun fire(ctx: Context, kind: String, faceTest: Boolean = false) {
         val call = kind == "call"
         val p = Prefs(ctx)
         if (p.beep) feedback(ctx)
@@ -48,7 +49,7 @@ object Actions {
 
         val wake = Intent(ctx, WakeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra("call", kind != "open").putExtra("kind", kind)
+            .putExtra("call", kind != "open").putExtra("kind", kind).putExtra("faceTest", faceTest)
         // 보조 통로: 바로 열지 못하는 기기에서는 알림(전체 화면)으로 연다
         val pi = PendingIntent.getActivity(ctx, 3, wake,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

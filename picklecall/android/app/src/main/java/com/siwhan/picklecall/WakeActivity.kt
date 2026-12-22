@@ -26,6 +26,9 @@ class WakeActivity : Activity() {
     private lateinit var retry: Button
     private val h = Handler(Looper.getMainLooper())
     private var opened = false
+    /** 얼굴 인식 테스트: 피클은 열지 않고 잠금이 풀리기까지 걸린 시간만 잰다 */
+    private val faceTest get() = intent.getBooleanExtra("faceTest", false)
+    private var t0 = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,7 +39,15 @@ class WakeActivity : Activity() {
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
-        h.postDelayed({ if (!opened) finish() }, 30000)
+        t0 = System.currentTimeMillis()
+        if (faceTest) {
+            val km0 = getSystemService(KeyguardManager::class.java)
+            if (km0 == null || !km0.isKeyguardLocked) {
+                testDone(false, 0.0, "잠금이 걸려 있지 않아 테스트할 수 없어요 · 전원 버튼으로 화면을 끄면 바로 잠기게(‘전원 버튼으로 즉시 잠금’) 해 두고 다시 해 보세요")
+                return
+            }
+            h.postDelayed({ if (!opened) testDone(false, 15.0, "15초 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 15000)
+        } else h.postDelayed({ if (!opened) finish() }, 30000)
         // 얼굴 인식: 화면이 켜지고 인식이 시작될 틈을 준 뒤 요청 / 그냥 해제: 바로 요청
         h.postDelayed({ unlockAndGo() }, if (Prefs(this).unlockMode == "face") 350L else 0L)
         watchUnlock()
@@ -67,7 +78,7 @@ class WakeActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 26 * dp }
         }
         val title = TextView(this).apply {
-            text = "${p.targetLabel.ifEmpty { "앱" }} " + when (intent.getStringExtra("kind")) {
+            text = if (intent.getBooleanExtra("faceTest", false)) "얼굴 인식 테스트" else "${p.targetLabel.ifEmpty { "앱" }} " + when (intent.getStringExtra("kind")) {
                 "hangup" -> "통화 끊기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"
                 else -> if (call) "통화하기" else "여는 중" }
             textSize = 21f; setTextColor(Color.parseColor("#17211B")); gravity = Gravity.CENTER
@@ -100,6 +111,7 @@ class WakeActivity : Activity() {
         val km = getSystemService(KeyguardManager::class.java)
         if (km != null && km.isKeyguardLocked) {
             msg.text = when {
+                faceTest -> "얼굴을 보여 주세요 · 풀리는 시간을 재고 있어요"
                 Prefs(this).unlockMode == "face" -> "얼굴을 보여 주세요 · 잠금이 풀리면 바로 열려요"
                 km.isDeviceSecure -> "비밀번호·패턴 잠금이 걸려 있어 ‘그냥 해제’는 안 돼요 · 잠금을 풀면 바로 열려요"
                 else -> "잠금을 푸는 중…"
@@ -111,6 +123,7 @@ class WakeActivity : Activity() {
                     if (!km.isKeyguardLocked) { go(); return }
                     // 얼굴 인식이 늦게 잡히면 한 번은 저절로 다시 요청
                     if (!retried) { retried = true; h.postDelayed({ if (!opened) unlockAndGo() }, 700); return }
+                    if (faceTest) { testDone(false, (System.currentTimeMillis() - t0) / 1000.0, "잠금 해제가 취소됐어요 · 얼굴이 잡히지 않았어요"); return }
                     msg.text = "잠금 해제가 취소됐어요"
                     retry.visibility = android.view.View.VISIBLE
                 }
@@ -119,7 +132,27 @@ class WakeActivity : Activity() {
         } else go()
     }
 
+    /** 테스트 결과 저장·표시 */
+    private fun testDone(ok: Boolean, sec: Double, text: String) {
+        if (opened) return
+        opened = true
+        val p = Prefs(this)
+        val r = org.json.JSONObject().put("ok", ok).put("sec", sec).put("msg", text).put("t", System.currentTimeMillis())
+        p.faceTestResult = r.toString()
+        p.log("open", "얼굴 인식 테스트: ${if (ok) "합격" else "불합격"} · $text", null, ok)
+        ListenService.emit(org.json.JSONObject().put("type", "status"))
+        msg.text = (if (ok) "✓ 합격\n" else "✗ 불합격\n") + text
+        h.postDelayed({ finish() }, 4000)
+    }
+
     private fun go() {
+        if (faceTest) {
+            val sec = Math.round((System.currentTimeMillis() - t0) / 100.0) / 10.0
+            // 얼굴로 풀리면 보통 3초 안에 끝난다. 더 걸렸으면 비밀번호·패턴으로 푼 것으로 본다 (추정)
+            if (sec <= 3.5) testDone(true, sec, "얼굴로 ${sec}초 만에 잠금이 풀렸어요 · 실제 호출 때도 이렇게 바로 피클이 열려요")
+            else testDone(false, sec, "${sec}초 걸렸어요 · 얼굴이 바로 안 잡혀 비밀번호·패턴으로 푼 것 같아요 (밝은 곳에서 화면을 정면으로 보세요)")
+            return
+        }
         if (opened) return
         opened = true
         val p = Prefs(this)
