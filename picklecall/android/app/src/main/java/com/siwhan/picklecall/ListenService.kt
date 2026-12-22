@@ -277,8 +277,33 @@ class ListenService : Service() {
         var callZero = 0; var callWarned = false
         var lastSilCheck = 0L; var silencedSince = 0L; var silWarned = false
 
+        var lastCallCheck = 0L; var pickleCall = true; var lastCallLog: Boolean? = null
         while (!quit && my == gen) {
-            val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
+            // 일반 전화 통화 중이면 멈춘다.
+            // 통화 모드(MODE_IN_COMMUNICATION)는 피클이 켜져만 있어도 잡고 있을 수 있다 →
+            // 피클 화면에 통화 끊기 버튼이 보일 때(실제 피클 통화)만 멈추고, 아니면 계속 듣는다
+            val inCall = when (am.mode) {
+                AudioManager.MODE_IN_CALL -> true
+                AudioManager.MODE_IN_COMMUNICATION -> {
+                    val now = System.currentTimeMillis()
+                    if (now - lastCallCheck > 1000) {
+                        lastCallCheck = now
+                        val r = TapService.targetInCall(p.targetPkg)
+                        pickleCall = r ?: true      // 알 수 없으면 예전처럼 통화로 본다
+                        if (r != lastCallLog) {
+                            lastCallLog = r
+                            p.log("open", when (r) {
+                                true -> "피클 통화 중 → 통화가 끝날 때까지 호출을 듣지 않아요"
+                                false -> "피클이 켜져 있지만 통화 중은 아니에요 → 계속 들어요"
+                                null -> "통화 모드인데 버튼 자동 누르기가 꺼져 있어 피클 통화인지 알 수 없어 잠시 멈춰요"
+                            }, null, r != null)
+                            emit(JSONObject().put("type", "log"))
+                        }
+                    }
+                    pickleCall
+                }
+                else -> { lastCallLog = null; false }
+            }
             val busy = enrolling || trialName != null || calibrating
             // 통화 중에도 '끊어'를 듣는다 (끄면 예전처럼 통화 중엔 마이크를 내려놓음)
             val nowCall = !busy && inCall && p.hangupListen

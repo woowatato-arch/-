@@ -44,6 +44,24 @@ class TapService : AccessibilityService() {
         private var appCtx: Context? = null
         @Volatile private var teachPkg: String? = null
         @Volatile private var teachWhich = "call"
+        /** 통화 화면에만 있는 버튼 글자 (채팅 화면의 '나가기' 같은 건 빼고 좁게) */
+        private val CALL_UI_KW = Regex("통화\\s*종료|통화\\s*끊기|끊기|통화\\s*끝|끝내기|hang\\s*up|end\\s*call", RegexOption.IGNORE_CASE)
+
+        /**
+         * 대상 앱(피클)이 지금 통화 화면인지: 화면에 통화 끊기·종료 버튼이 보이면 true
+         * 버튼 자동 누르기(접근성)가 꺼져 있어 알 수 없으면 null
+         */
+        fun targetInCall(target: String): Boolean? {
+            val s = inst ?: return null
+            return try {
+                s.roots(target).any { r ->
+                    var hit = false
+                    s.walk(r) { n -> if (!hit && n.isVisibleToUser && CALL_UI_KW.containsMatchIn(s.info(n))) hit = true }
+                    hit
+                }
+            } catch (_: Exception) { null }
+        }
+
         /** 끊기 버튼 알려주기: 먼저 통화를 건 뒤, 통화 화면에서 안내를 띄운다 */
         @Volatile private var teachEndAfterCall = false
         @Volatile private var teachAfterWhich = "end"
