@@ -27,14 +27,14 @@ class ManualActivity : Activity() {
         const val VERSION = "v0.20 (2026-12-24)"
 
         val SECTIONS = listOf(
-            Section("그림 번호", listOf(
+            Section("사진 번호", listOf(
                 Item("카메라", "안경 앞 모서리. AI용 사진은 320×180 크기", "1"),
                 Item("터치 영역", "음악·전화 받기/끊기, AI 답변 중단 (손가락 3개로)", "2"),
                 Item("앞쪽 버튼", "1번: 사진 + 설정한 동작 · 2번: 볼륨+ · 3초: 전원", "3"),
                 Item("뒤쪽 버튼", "1번: AI에게 말 걸기 · 2번: 볼륨- · 길게: 동영상", "4"),
                 Item("충전 단자", "USB-C", "5"),
                 Item("스피커", "AI 답변과 통역이 여기서 나와요", "6"),
-                Item("LED 표시등", "", "7"),
+                Item("LED 표시등", "안경 앞 반대쪽 모서리", "7"),
             )),
             Section("처음 한 번 준비", listOf(
                 Item("Genimiro 앱 강제 중지", "설정 → 애플리케이션 → Genimiro → 강제 중지. 두 앱이 같이 켜져 있으면 결과가 섞여요"),
@@ -105,7 +105,7 @@ class ManualActivity : Activity() {
                 Item("v0.14~0.16", "화면 전면 개편, 연결 테스트·연결 상태 표시"),
                 Item("v0.17", "실시간 통역, 보이는 글 번역, 소리 키우기·말하기 속도, 말 끝 기다림 0.9초, 설명서·그림 새로 그림"),
                 Item("v0.18", "배터리 100%가 ':0%'로 보이던 문제 수정, 통역 모드에서 뒤쪽 버튼 안내"),
-                Item("v0.20", "새 아이콘(안경 사진), 화면 색을 사진에 맞춰 하늘색·검정·파랑으로 새로 디자인, 홈 맨 위에 안경 사진 카드"),
+                Item("v0.20", "새 아이콘(안경 사진), 화면 색을 사진에 맞춰 하늘색·검정·파랑으로 새로 디자인, 홈 맨 위에 안경 사진 카드, 설명서 그림을 안경 사진 위 번호 표시로 바꿈"),
                 Item("v0.19", "카메라이어폰 앱 장점 옮김: 계속 통역·휴대폰 마이크 통역·동시 3개, 검색·날짜·위치 답변, 말로 찍기, 카메라 보기, 안경 보관함, 자동 다시 연결, 화면 꺼도 동작, 전화 건 사람 이름"),
             )),
         )
@@ -138,12 +138,9 @@ class ManualActivity : Activity() {
         top.addView(tcol)
         col.addView(top)
 
-        // v0.20: 맨 위에 새 아이콘의 안경 사진
-        col.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.hero_glasses); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            background = round(Color.parseColor("#DDEEFB"), 20); clipToOutline = true },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(170)).apply { topMargin = px(16) })
-        col.addView(GlassesDiagram(this).apply { background = round(Color.WHITE, 18, LINE) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(230)).apply { topMargin = px(16) })
+        // v0.20: 그린 그림 대신 안경 사진 위에 부품 번호를 바로 표시
+        col.addView(PhotoDiagram(this).apply { background = round(Color.parseColor("#DDEEFB"), 20); clipToOutline = true },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(16) })
 
         for (sec in SECTIONS) {
             col.addView(tv(sec.title, 18f, PD, true).apply { setPadding(px(4), px(24), 0, px(8)) })
@@ -172,55 +169,52 @@ class ManualActivity : Activity() {
     }
 }
 
-/** 안경 옆모습 + 부품 번호. 번호에서 부품까지는 곧은 세로선 */
-class GlassesDiagram(ctx: Context) : View(ctx) {
+/**
+ * 안경 사진(앱 아이콘과 같은 사진) 위에 부품 번호를 표시한다 (v0.20).
+ * 점 위치는 사진 속 안경 기준 비율 (0~1). 번호 동그라미는 위·아래 빈 하늘색 부분에 둔다.
+ */
+class PhotoDiagram(ctx: Context) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
-    private val PD = Color.parseColor("#0B2A4A"); private val P = Color.parseColor("#1F7AE0")
-    private val AMBER = Color.parseColor("#EF9F27")
+    private val P = Color.parseColor("#1F7AE0"); private val PD = Color.parseColor("#0B2A4A")
+    private val photo = BitmapFactory.decodeResource(ctx.resources, R.drawable.hero_glasses)
+    private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#9CC8F2"); strokeWidth = 1.5f * d }
-    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PD; textSize = 12 * d; typeface = Typeface.DEFAULT_BOLD }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = P; strokeWidth = 2f * d }
+    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = P; strokeWidth = 1.5f * d }
+    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 13 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PD; textSize = 13 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
 
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat(); val y = h * 0.44f
-        val lens = RectF(w * 0.05f, h * 0.30f, w * 0.25f, h * 0.72f)
-        fill.color = Color.parseColor("#E6F1FB"); c.drawRoundRect(lens, 34 * d, 34 * d, fill)
-        stroke.color = PD; stroke.strokeWidth = 5 * d; c.drawRoundRect(lens, 34 * d, 34 * d, stroke)
-        fill.color = PD; c.drawRoundRect(RectF(w * 0.23f, y - 6 * d, w * 0.84f, y + 6 * d), 6 * d, 6 * d, fill)
-        stroke.strokeWidth = 12 * d
-        c.drawPath(Path().apply { moveTo(w * 0.83f, y); quadTo(w * 0.93f, y, w * 0.96f, h * 0.70f) }, stroke)
-        val led = PointF(w * 0.09f, h * 0.33f); val cam = PointF(w * 0.27f, y); val touch = PointF(w * 0.41f, y)
-        val front = PointF(w * 0.52f, y); val rear = PointF(w * 0.59f, y); val port = PointF(w * 0.68f, y); val spk = PointF(w * 0.80f, y)
-        fill.color = Color.parseColor("#1D9E75"); c.drawCircle(led.x, led.y, 5 * d, fill)
-        fill.color = Color.parseColor("#111111"); c.drawCircle(cam.x, cam.y, 7 * d, fill)
-        stroke.color = AMBER; stroke.strokeWidth = 2 * d; c.drawCircle(cam.x, cam.y, 7 * d, stroke)
-        fill.color = Color.parseColor("#1F7AE0"); c.drawRoundRect(RectF(touch.x - 20 * d, y - 4 * d, touch.x + 20 * d, y + 4 * d), 4 * d, 4 * d, fill)
-        fill.color = AMBER
-        for (p in listOf(front, rear)) c.drawRoundRect(RectF(p.x - 6 * d, y - 3 * d, p.x + 6 * d, y + 3 * d), 3 * d, 3 * d, fill)
-        fill.color = Color.parseColor("#9CC8F2"); c.drawRoundRect(RectF(port.x - 8 * d, y - 2.5f * d, port.x + 8 * d, y + 2.5f * d), 2 * d, 2 * d, fill)
-        fill.color = Color.parseColor("#CFE4F8"); for (i in 0..3) c.drawCircle(spk.x - 9 * d + i * 6 * d, y, 1.3f * d, fill)
-        badge(c, led, h * 0.15f, "7", "LED", 0)
-        badge(c, cam, h * 0.15f, "1", "카메라", 0)
-        badge(c, touch, h * 0.15f, "2", "터치", 0)
-        badge(c, spk, h * 0.15f, "6", "스피커", 0)
-        badge(c, front, h * 0.66f, "3", "앞쪽", 1)
-        badge(c, port, h * 0.66f, "5", "충전", 1)
-        badge(c, rear, h * 0.87f, "4", "뒤쪽", 2)
+    /** 번호, 이름, 사진 속 위치(x,y), 번호 동그라미 위치(화면 비율 x,y) */
+    private data class Pt(val n: String, val t: String, val fx: Float, val fy: Float, val bx: Float, val by: Float)
+    private val pts = listOf(
+        Pt("7", "LED", 0.121f, 0.401f, 0.10f, 0.14f),
+        Pt("1", "카메라", 0.572f, 0.557f, 0.48f, 0.86f),
+        Pt("2", "터치", 0.670f, 0.489f, 0.58f, 0.14f),
+        Pt("3", "앞쪽", 0.722f, 0.454f, 0.66f, 0.86f),
+        Pt("4", "뒤쪽", 0.749f, 0.437f, 0.75f, 0.14f),
+        Pt("5", "충전", 0.784f, 0.416f, 0.83f, 0.86f),
+        Pt("6", "스피커", 0.830f, 0.388f, 0.92f, 0.14f),
+    )
+
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val w = MeasureSpec.getSize(wSpec)
+        setMeasuredDimension(w, (w * 0.6f).toInt())
     }
 
-    /** where: 0 = 글자 위, 1 = 글자 아래, 2 = 글자 오른쪽 */
-    private fun badge(c: Canvas, p: PointF, by: Float, n: String, t: String, where: Int) {
-        val r = 11 * d
-        c.drawLine(p.x, p.y, p.x, by, lead)
-        fill.color = P; c.drawCircle(p.x, by, r, fill)
-        c.drawText(n, p.x, by + 4.3f * d, num)
-        val tw = label.measureText(t)
-        when (where) {
-            0 -> c.drawText(t, p.x - tw / 2, by - r - 5 * d, label)
-            1 -> c.drawText(t, p.x - tw / 2, by + r + 15 * d, label)
-            else -> c.drawText(t, p.x + r + 5 * d, by + 4.3f * d, label)
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val s = maxOf(w / photo.width, h / photo.height)
+        val ox = (photo.width * s - w) / 2; val oy = (photo.height * s - h) / 2
+        c.drawBitmap(photo, null, RectF(-ox, -oy, photo.width * s - ox, photo.height * s - oy), bmpPaint)
+        val r = 12 * d
+        for (p in pts) {
+            val px = p.fx * photo.width * s - ox; val py = p.fy * photo.height * s - oy
+            val bx = p.bx * w; val by = p.by * h
+            c.drawLine(px, py, bx, by, lead)
+            fill.color = Color.WHITE; c.drawCircle(px, py, 4 * d, fill); c.drawCircle(px, py, 4 * d, ring)
+            fill.color = P; c.drawCircle(bx, by, r, fill)
+            c.drawText(p.n, bx, by + 4.6f * d, num)
+            if (p.by < 0.5f) c.drawText(p.t, bx, by - r - 6 * d, label) else c.drawText(p.t, bx, by + r + 16 * d, label)
         }
     }
 }
