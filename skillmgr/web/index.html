@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F6">
+<title>스킬 관리</title>
+<meta name="claude:search" content="보유한 Claude 스킬 목록과 업데이트 여부, 매주 인기 스킬 10개 추천을 보여 주는 개인용 관리 앱이에요. 스킬을 누르면 상세정보가 나오고 받기·업데이트 요청을 남길 수 있어요. 밝고 단순한 카드형 목록과 하단 탭으로 된 모바일 화면이에요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+ --bg:#F2F4F6;--card:#FFFFFF;--ink:#191F28;--sub:#4E5968;--mute:#6B7684;--line:#E5E8EB;
+ --pri:#3182F6;--pri-d:#1B64DA;--pri-bg:#E8F3FF;
+ --ok:#0E9F5A;--ok-bg:#E5F7EE;--up:#E5484D;--up-bg:#FEECEC;--wait:#C26A00;--wait-bg:#FFF4E0;
+ --own:#6D4AFF;--own-bg:#F0ECFF;--auto:#4E5968;--auto-bg:#F2F4F6;
+ --r:18px;--sh:0 1px 2px rgba(0,23,51,.04),0 2px 8px rgba(0,23,51,.04);
+ --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5;word-break:keep-all}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #9CC6FF;outline-offset:2px;border-radius:10px}
+input{font:inherit}
+.hide{display:none!important}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding:0 16px calc(92px + var(--safe-b))}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:18px 4px 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+header.top h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0}
+header.top .meta{font-size:13px;color:var(--mute);margin-top:2px}
+.iconbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--sub)}
+.iconbtn:active{background:#E5E8EB}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh)}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
+.sum{padding:14px 12px;text-align:left;border-radius:16px;background:var(--card);box-shadow:var(--sh)}
+.sum b{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.sum span{font-size:13px;color:var(--mute);font-weight:600}
+.sum.alert b{color:var(--up)}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:0 14px;height:48px;box-shadow:var(--sh);color:var(--mute)}
+.search input{flex:1;border:0;outline:0;height:100%;font-size:16px;background:transparent;color:var(--ink)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:19px;background:var(--card);color:var(--sub);font-size:15px;font-weight:600;box-shadow:var(--sh)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+.sec{font-size:14px;font-weight:700;color:var(--mute);margin:18px 6px 8px}
+.list{display:flex;flex-direction:column;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:16px;min-height:72px;text-align:left;width:100%}
+.row+.row{border-top:1px solid #F2F4F6}
+.row:active{background:#F9FAFB}
+.ava{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.row .tx{flex:1;min-width:0}
+.row .nm{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ds{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;font-size:13px;font-weight:700;padding:5px 10px;border-radius:10px;white-space:nowrap}
+.b-latest{background:var(--ok-bg);color:var(--ok)}.b-update{background:var(--up-bg);color:var(--up)}
+.b-own{background:var(--own-bg);color:var(--own)}.b-auto{background:var(--auto-bg);color:var(--auto)}
+.b-fail,.b-waiting{background:var(--wait-bg);color:var(--wait)}.b-sent{background:var(--pri-bg);color:var(--pri-d)}
+.b-done{background:var(--ok-bg);color:var(--ok)}.b-cancelled,.b-failed{background:var(--auto-bg);color:var(--auto)}
+.hero{padding:20px;margin-bottom:12px}
+.hero h2{margin:0 0 4px;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.hero p{margin:0;color:var(--sub);font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:#E5E8EB;border-radius:14px;padding:4px;gap:4px;margin:12px 0}
+.seg button{height:40px;border-radius:11px;font-size:15px;font-weight:700;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+.pick{padding:16px;display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%}
+.pick+.pick{border-top:1px solid #F2F4F6}
+.rank{width:40px;flex:none;text-align:center;font-size:24px;font-weight:800;color:var(--pri);line-height:1.2}
+.rank small{display:block;font-size:11px;font-weight:700;color:var(--mute)}
+.pick .tx{flex:1;min-width:0}
+.pick .nm{font-weight:700;font-size:16px}
+.pick .ds{font-size:14px;color:var(--sub);margin:2px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;font-weight:700;padding:4px 8px;border-radius:8px;background:#F2F4F6;color:var(--sub)}
+.tag.hl{background:var(--pri-bg);color:var(--pri-d)}
+.reqbtn{flex:none;height:38px;padding:0 14px;border-radius:12px;background:var(--pri);color:#fff;font-weight:700;font-size:14px;align-self:center}
+.reqbtn:active{background:var(--pri-d)}
+.reqbtn[disabled]{background:#E5E8EB;color:var(--mute);cursor:default}
+.bars{padding:16px}
+.bar{display:grid;grid-template-columns:118px 1fr 34px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.bar .tr{height:10px;border-radius:5px;background:#F2F4F6;overflow:hidden}
+.bar .fi{height:100%;border-radius:5px;background:var(--pri)}
+.bar b{text-align:right;font-size:14px}
+.note{font-size:13px;color:var(--mute);padding:4px 6px}
+.empty{padding:36px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.btn{height:52px;border-radius:16px;font-weight:700;font-size:16px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--pri);color:#fff}.btn.pri:active{background:var(--pri-d)}
+.btn.sec2{background:#F2F4F6;color:var(--ink)}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.5}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs button{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#B0B8C1;font-size:12px;font-weight:700;position:relative}
+nav.tabs button[aria-selected="true"]{color:var(--ink)}
+nav.tabs .dot{position:absolute;top:10px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--up);color:#fff;font-size:11px;line-height:18px}
+#scrim{position:fixed;inset:0;background:rgba(0,12,30,.45);z-index:20;opacity:0;transition:opacity .2s}
+#scrim.on{opacity:1}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:560px;margin:0 auto;background:#fff;border-radius:24px 24px 0 0;max-height:88vh;overflow:auto;padding:8px 20px calc(24px + var(--safe-b));transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+#sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:#D1D6DB;margin:6px auto 14px}
+#sheet h3{margin:0 0 4px;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;font-size:15px;margin:14px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;word-break:break-all}
+.box{background:#F9FAFB;border-radius:14px;padding:14px 16px;margin:10px 0}
+.box h4{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:700}
+.box p{margin:0;font-size:15px}
+.copyrow{display:flex;gap:8px;align-items:center}
+.copyrow code{flex:1;font-family:inherit;font-weight:600;font-size:15px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.field{margin:12px 0}.field label{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.field input{width:100%;height:52px;border-radius:14px;border:1px solid var(--line);padding:0 14px;font-size:16px;background:#F9FAFB}
+.field input:focus{border-color:var(--pri);background:#fff;outline:0}
+.err{color:var(--up);font-size:14px;min-height:20px;font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:30;background:rgba(25,31,40,.92);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;max-width:calc(100% - 32px)}
+.menu .row{min-height:60px}
+.menu .row .nm{font-weight:600}
+.chev{color:#C4CAD1}
+.pin{display:flex;gap:12px;justify-content:center;margin:18px 0}
+.pin i{width:14px;height:14px;border-radius:50%;background:#E5E8EB}
+.pin i.on{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{height:56px;border-radius:14px;font-size:22px;font-weight:700;background:#F9FAFB}
+.pad button:active{background:#E5E8EB}
+.dev .stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dev .stat div{background:#F9FAFB;border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mute)}
+.dev .stat b{display:block;color:var(--ink);font-size:15px}
+.dev .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.dev .tools button{height:48px;border-radius:12px;background:#F2F4F6;font-weight:700;font-size:14px}
+.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#191F28;color:#E5E8EB;border-radius:12px;padding:12px;max-height:240px;overflow:auto;white-space:pre-wrap}
+.loading{display:inline-block;width:18px;height:18px;border:2.5px solid #D1D6DB;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <header class="top">
+  <div><h1 id="title">보유 스킬</h1><div class="meta" id="meta">불러오는 중…</div></div>
+  <button class="iconbtn" id="reload" aria-label="새로 불러오기"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+ </header>
+ <main id="view"></main>
+</div>
+<nav class="tabs" aria-label="화면 이동"><div class="in" role="tablist" id="tabs"></div></nav>
+<div id="scrim" class="hide"></div>
+<div id="sheet" class="hide" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetB"></div></div>
+<div id="toast" class="hide" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const VERSION='v0.1 (2026-12-23)';
+const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
+const N=window.SM||null; // 안드로이드 앱 연결
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let MCP=null; // Claude 안에서 열면 슈퍼베이스 커넥터로 읽음
+const S={tab:'own',filter:'all',q:'',sort:'my',ses:ls.get('sm_session',null),d:ls.get('sm_cache',{owned:[],picks:[],scores:[],reqs:[],runs:[]}),busy:false};
+
+/* ── 앱 기록 (개발자 화면) ── */
+const LOG=ls.get('sm_log',[]);
+function log(m){const t=new Date();const p=x=>String(x).padStart(2,'0');LOG.push(`${p(t.getMonth()+1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())} ${m}`);while(LOG.length>300)LOG.shift();ls.set('sm_log',LOG)}
+window.addEventListener('error',e=>log('오류: '+e.message));
+window.addEventListener('unhandledrejection',e=>log('오류: '+(e.reason&&e.reason.message||e.reason)));
+
+let toastT;function toast(m,ms=2400){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),ms)}
+const I={
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+ star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+ chev:'<path d="m9 6 6 6-6 6"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+ book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'
+};
+const ic=(k,a='')=>`<svg class="i" viewBox="0 0 24 24" ${a}>${I[k]}</svg>`;
+const fmtN=n=>{if(n==null)return '—';if(n>=1e8)return (n/1e8).toFixed(1).replace(/\.0$/,'')+'억';if(n>=1e6)return Math.round(n/1e4).toLocaleString('ko-KR')+'만';if(n>=1e4)return (n/1e4).toFixed(1).replace(/\.0$/,'')+'만';return n.toLocaleString('ko-KR')};
+const fmtD=s=>{if(!s)return '—';const d=new Date(s.length<=10?s+'T00:00:00':s);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`};
+const STAT={latest:'최신',update:'업데이트 있음',own:'자체 스킬',auto:'자동 갱신',fail:'확인 실패'};
+const CATN={own:'앱 개발',external:'외부 스킬',builtin:'기본 제공'};
+const CATC={own:['var(--own-bg)','var(--own)'],external:['var(--pri-bg)','var(--pri-d)'],builtin:['#F2F4F6','var(--sub)']};
+const RQS={waiting:'대기 중',sent:'파일 보냄',done:'설치 완료',cancelled:'취소됨',failed:'실패'};
+const initials=n=>{const p=String(n).split(/[-_ ]/).filter(Boolean);return ((p[0]||'?')[0]+(p[1]?p[1][0]:(p[0]||'')[1]||'')).toUpperCase()};
+
+/* ── 서버 (메인서버 skills 파티션) ── */
+async function authReq(path,body){const r=await fetch(SB+'/auth/v1/'+path,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('오류 '+r.status));e.code=j.error_code||j.error;e.status=r.status;throw e}return j}
+function setSes(j){S.ses={at:j.access_token,rt:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-90)*1000,uid:j.user.id,email:j.user.email};ls.set('sm_session',S.ses)}
+async function tok(){if(!S.ses)throw Object.assign(new Error('로그인이 필요해요'),{status:401});if(Date.now()>S.ses.exp){try{setSes(await authReq('token?grant_type=refresh_token',{refresh_token:S.ses.rt}));log('로그인 연장')}catch(e){if(e.status&&e.status<500){logout(true);throw new Error('로그인이 만료됐어요. 다시 로그인해 주세요')}throw e}}return S.ses.at}
+async function rest(method,path,body){const t0=performance.now();const r=await fetch(SB+'/rest/v1/'+path,{method,headers:{apikey:KEY,Authorization:'Bearer '+await tok(),'Accept-Profile':SCHEMA,'Content-Profile':SCHEMA,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});const ms=Math.round(performance.now()-t0);if(!r.ok){const t=await r.text();log(`${method} ${path.split('?')[0]} 실패 ${r.status} (${ms}ms)`);const e=new Error('서버 오류 '+r.status);e.status=r.status;e.detail=t.slice(0,200);throw e}log(`${method} ${path.split('?')[0]} 성공 (${ms}ms)`);const t=await r.text();return t?JSON.parse(t):null}
+
+const isMcp=()=>!!MCP;
+const signedIn=()=>!!S.ses||isMcp();
+const sq=v=>v==null?'null':"'"+String(v).replace(/'/g,"''")+"'";
+async function sql(q){const t0=performance.now();const r=await MCP.callTool('Supabase','execute_sql',{project_id:'mzhratkvmopaeoimprcv',query:q});const ms=Math.round(performance.now()-t0);
+ let txt=r&&r.payload;if(txt&&typeof txt==='object')txt=txt.result??JSON.stringify(txt);if(!txt&&r&&r.result&&r.result.content)txt=(r.result.content.find(c=>c.type==='text')||{}).text;
+ txt=String(txt||'');const m=txt.match(/<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/);const body=m?m[1]:txt;const st=body.indexOf('[');
+ if(st<0){log('커넥터 응답 형식 이상 ('+ms+'ms)');throw new Error('서버 응답을 읽지 못했어요')}const rows=JSON.parse(body.slice(st,body.lastIndexOf(']')+1));log('커넥터 질의 성공 ('+ms+'ms)');return rows}
+async function loadMcp(){
+ const r=await sql(`select json_build_object(
+  'owned',(select coalesce(json_agg(o order by category,name),'[]') from skills.owned o),
+  'picks',(select coalesce(json_agg(p order by my_rank),'[]') from skills.weekly_picks p where week=(select max(week) from skills.weekly_picks)),
+  'scores',(select coalesce(json_agg(s order by score desc),'[]') from skills.profile_scores s where week=(select max(week) from skills.profile_scores)),
+  'reqs',(select coalesce(json_agg(q order by created_at desc),'[]') from (select * from skills.requests order by created_at desc limit 50) q),
+  'runs',(select coalesce(json_agg(u order by ran_at desc),'[]') from (select * from skills.runs order by ran_at desc limit 30) u)) j`);
+ return r[0].j}
+async function load(quiet){
+ if(!signedIn()){render();return}
+ if(S.busy)return;S.busy=true;if(!quiet)$('meta').innerHTML='<span class="loading"></span> 불러오는 중';
+ try{
+  if(isMcp()){S.d=Object.assign(await loadMcp(),{at:Date.now()});ls.set('sm_cache',S.d);return}
+  const [owned,picks,scores,reqs,runs]=await Promise.all([
+   rest('GET','owned?select=*&order=category.asc,name.asc'),
+   rest('GET','weekly_picks?select=*&order=week.desc,my_rank.asc&limit=30'),
+   rest('GET','profile_scores?select=*&order=week.desc,score.desc&limit=30'),
+   rest('GET','requests?select=*&order=created_at.desc&limit=50'),
+   rest('GET','runs?select=*&order=ran_at.desc&limit=30')]);
+  const wk=picks[0]&&picks[0].week;const sw=scores[0]&&scores[0].week;
+  S.d={owned,picks:picks.filter(p=>p.week===wk),scores:scores.filter(s=>s.week===sw),reqs,runs,at:Date.now()};
+  ls.set('sm_cache',S.d);
+ }catch(e){log('불러오기 실패: '+(e.message||e));toast(e.status||isMcp()?(e.message||'불러오지 못했어요'):'인터넷 연결을 확인해 주세요');}
+ finally{S.busy=false;render()}
+}
+
+/* ── 화면 ── */
+const TABS=[['own','보유','box'],['picks','이번 주 추천','star'],['reqs','요청','inbox'],['set','설정','gear']];
+function drawTabs(){const w=S.d.reqs.filter(r=>r.status==='waiting').length;$('tabs').innerHTML=TABS.map(([k,n,i])=>`<button role="tab" aria-selected="${S.tab===k}" data-t="${k}">${ic(i)}${n}${k==='reqs'&&w?`<span class="dot">${w}</span>`:''}</button>`).join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;window.scrollTo(0,0);render()})}
+function lastCheck(){const t=S.d.owned.reduce((m,o)=>o.checked_at>m?o.checked_at:m,'');return t}
+function render(){
+ drawTabs();
+ const v=$('view');
+ const titles={own:'보유 스킬',picks:'이번 주 추천',reqs:'요청',set:'설정'};$('title').textContent=titles[S.tab];
+ if(!signedIn()&&S.tab!=='set'){ $('meta').textContent='로그인하면 내 스킬이 보여요';v.innerHTML=`<div class="card empty"><b>로그인이 필요해요</b>스킬 목록과 추천은 본인 계정에서만 볼 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goLogin">이메일로 로그인</button></div></div>`;$('goLogin').onclick=()=>loginSheet();return}
+ const lc=lastCheck();$('meta').textContent=lc?`검색일 ${fmtD(lc)} · 매주 일요일 저녁 갱신`:'아직 확인 기록이 없어요';
+ if(S.tab==='own')renderOwn(v);else if(S.tab==='picks')renderPicks(v);else if(S.tab==='reqs')renderReqs(v);else renderSet(v);
+}
+function renderOwn(v){
+ const o=S.d.owned;const up=o.filter(x=>x.status==='update').length;
+ const F=[['all','전체'],['update','업데이트 있음'],['own','앱 개발'],['external','외부 스킬'],['builtin','기본 제공']];
+ let list=o.filter(x=>S.filter==='all'||(S.filter==='update'?x.status==='update':x.category===S.filter));
+ if(S.q){const q=S.q.toLowerCase();list=list.filter(x=>(x.name+' '+x.description).toLowerCase().includes(q))}
+ const order=['own','external','builtin'];
+ v.innerHTML=`<div class="summary">
+   <button class="sum" data-f="all"><b>${o.length}</b><span>보유</span></button>
+   <button class="sum ${up?'alert':''}" data-f="update"><b>${up}</b><span>업데이트 있음</span></button>
+   <button class="sum" data-f="own"><b>${o.filter(x=>x.category==='own').length}</b><span>앱 개발</span></button></div>
+  <label class="search">${ic('search')}<input id="q" type="search" placeholder="스킬 이름이나 설명으로 찾기" value="${esc(S.q)}" aria-label="스킬 찾기"></label>
+  <div class="chips" role="group" aria-label="분류">${F.map(([k,n])=>`<button class="chip" aria-pressed="${S.filter===k}" data-f="${k}">${n}</button>`).join('')}</div>
+  ${list.length?order.filter(c=>list.some(x=>x.category===c)).map(c=>`<div class="sec">${CATN[c]} ${list.filter(x=>x.category===c).length}</div><div class="card list">${list.filter(x=>x.category===c).sort((a,b)=>(a.status==='update'?-1:0)-(b.status==='update'?-1:0)||a.name.localeCompare(b.name)).map(rowOwned).join('')}</div>`).join(''):`<div class="card empty"><b>찾는 스킬이 없어요</b>다른 이름으로 찾아보세요</div>`}`;
+ v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderOwn(v)});
+ const q=$('q');q.oninput=()=>{S.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{renderOwn(v);const n=$('q');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
+ v.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>ownDetail(b.dataset.n));
+}
+function rowOwned(x){const[bg,fg]=CATC[x.category];return `<button class="row" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span><span class="badge b-${x.status}">${STAT[x.status]}</span></button>`}
+function waitingFor(name){return S.d.reqs.find(r=>r.name===name&&(r.status==='waiting'||r.status==='sent'))}
+function ownDetail(name){
+ const x=S.d.owned.find(o=>o.name===name);if(!x)return;
+ const rq=waitingFor(name);
+ openSheet(`<span class="badge b-${x.status}">${STAT[x.status]}</span><h3 style="margin-top:10px">${esc(x.name)}</h3><p style="margin:0;color:var(--sub)">${esc(x.description)}</p>
+ <div class="box"><h4>기본 정보</h4><dl class="kv" style="margin:6px 0 0">
+  <dt>분류</dt><dd>${CATN[x.category]}</dd><dt>설치일</dt><dd>${fmtD(x.installed_at)}</dd>
+  ${x.category==='external'?`<dt>원본 변경일</dt><dd>${x.upstream_changed_at?fmtD(x.upstream_changed_at):(x.status==='latest'?'설치 후 변경 없음':'—')}</dd>`:''}
+  <dt>출처</dt><dd>${esc(x.repo||'—')}</dd>${x.license?`<dt>라이선스</dt><dd>${esc(x.license)}</dd>`:''}
+  ${x.installs!=null?`<dt>설치 수</dt><dd>${fmtN(x.installs)}회</dd>`:''}${x.stars!=null?`<dt>별 수</dt><dd>${fmtN(x.stars)}개 (저장소)</dd>`:''}
+  <dt>마지막 확인</dt><dd>${fmtD(x.checked_at)}</dd></dl></div>
+ ${x.update_summary?`<div class="box"><h4>업데이트 내용</h4><p>${esc(x.update_summary)}</p></div>`:''}
+ ${x.usage_example?`<div class="box"><h4>이렇게 부르세요</h4><div class="copyrow"><code>${esc(x.usage_example)}</code><button class="iconbtn" data-copy="${esc(x.usage_example)}" aria-label="문장 복사">${ic('copy')}</button></div></div>`:''}
+ ${x.project_fit?`<div class="box"><h4>내 프로젝트에 쓸 곳</h4><p>${esc(x.project_fit)}</p></div>`:''}
+ ${x.category==='external'?`<button class="btn ${x.status==='update'?'pri':'sec2'} full" id="rq" ${rq?'disabled':''} style="margin-top:8px">${rq?'요청함 · '+RQS[rq.status]:x.status==='update'?'업데이트 요청':'다시 받기 요청'}</button><p class="note" style="text-align:center">누르면 요청이 저장되고, Claude가 파일을 보내면 '저장'만 누르면 돼요</p>`:x.category==='builtin'?`<p class="note">기본 제공 스킬은 Anthropic이 자동으로 갱신해요</p>`:`<p class="note">직접 만든 스킬이에요. 고칠 점은 Claude에게 말해 주세요</p>`}`);
+ bindCopy();const b=$('rq');if(b&&!rq)b.onclick=()=>makeReq(x.name,x.repo,x.status==='update'?'update':'install',b);
+}
+function bindCopy(){$('sheetB').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy))}
+async function copy(t){try{if(N&&N.copy){N.copy(t)}else await navigator.clipboard.writeText(t);toast('복사했어요. Claude에게 붙여 넣으세요')}catch(e){toast('복사하지 못했어요')}}
+async function makeReq(name,repo,kind,btn){
+ if(waitingFor(name)){toast('이미 요청했어요');return}
+ if(btn)btn.disabled=true;
+ try{const r=isMcp()?await sql(`insert into skills.requests (user_id,name,repo,kind) select user_id,${sq(name)},${sq(repo||null)},${sq(kind)} from skills.owned limit 1 returning *`):await rest('POST','requests',{name,repo:repo||null,kind});S.d.reqs.unshift(r[0]);ls.set('sm_cache',S.d);log(`요청 저장: ${name} (${kind})`);toast(kind==='update'?'업데이트를 요청했어요':'받기를 요청했어요');closeSheet();render()}
+ catch(e){if(btn)btn.disabled=false;toast(e.status?e.message:'인터넷 연결을 확인해 주세요')}
+}
+function renderPicks(v){
+ const p=[...S.d.picks];const wk=p[0]&&p[0].week;
+ const key={my:'my_rank',install:'install_rank',star:'star_rank'}[S.sort];
+ p.sort((a,b)=>(a[key]??99)-(b[key]??99)||a.my_rank-b.my_rank);
+ const sc=S.d.scores;
+ v.innerHTML=`<div class="card hero"><h2>${wk?fmtD(wk)+' 주 인기 스킬 10':'아직 추천이 없어요'}</h2><p>내 활동 성향에 맞춰 순서를 바꿨어요. 이미 가진 스킬은 뺐어요.</p></div>
+ <div class="seg" role="group" aria-label="순서">${[['my','내 순위'],['install','설치 순위'],['star','추천 순위']].map(([k,n])=>`<button aria-pressed="${S.sort===k}" data-s="${k}">${n}</button>`).join('')}</div>
+ ${p.length?`<div class="card list">${p.map(x=>{const rq=waitingFor(x.name);const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button><button class="reqbtn" data-r="${esc(x.name)}" ${rq||own?'disabled':''}>${own?'보유 중':rq?RQS[rq.status]:'받기'}</button></div>`}).join('')}</div>
+ <p class="note">설치 순위는 스킬 순위 사이트의 전체 설치 수, 추천 순위는 깃허브 저장소 별 수 기준이에요. 같은 저장소의 스킬은 별 수가 같아 공동 순위예요.</p>`:`<div class="card empty"><b>추천이 아직 없어요</b>일요일 저녁에 새로 채워져요</div>`}
+ ${sc.length?`<div class="sec">내 활동 성향 점수</div><div class="card bars">${sc.map(s=>`<div class="bar" title="${esc(s.evidence||'')}"><span>${esc(s.area)}</span><span class="tr"><span class="fi" style="width:${s.score}%;display:block"></span></span><b>${s.score}</b></div>`).join('')}<p class="note" style="margin-top:8px;padding:0">프로젝트 기록과 최근 대화로 매주 다시 계산해요</p></div>`:''}`;
+ v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sort=b.dataset.s;renderPicks(v)});
+ v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pickDetail(b.dataset.p));
+ v.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const x=S.d.picks.find(p=>p.name===b.dataset.r);confirmReq(x)});
+}
+function pickDetail(name){
+ const x=S.d.picks.find(p=>p.name===name);if(!x)return;const rq=waitingFor(name);
+ openSheet(`<span class="badge" style="background:var(--pri-bg);color:var(--pri-d)">내 순위 ${x.my_rank}위</span><h3 style="margin-top:10px">${esc(x.name)}</h3><p style="margin:0;color:var(--sub)">${esc(x.description)}</p>
+ <div class="box"><h4>기본 정보</h4><dl class="kv" style="margin:6px 0 0"><dt>출처</dt><dd>${esc(x.repo)}</dd><dt>라이선스</dt><dd>${esc(x.license||'—')}</dd>
+ <dt>설치 순위</dt><dd>${x.install_rank}위 · ${fmtN(x.installs)}회</dd><dt>추천 순위</dt><dd>${x.star_rank}위 · 별 ${fmtN(x.stars)}개</dd><dt>내 점수</dt><dd>${x.my_score??'—'}점</dd></dl></div>
+ ${x.reason?`<div class="box"><h4>나에게 맞는 이유</h4><p>${esc(x.reason)}</p></div>`:''}
+ ${x.usage_example?`<div class="box"><h4>이렇게 부르세요</h4><div class="copyrow"><code>${esc(x.usage_example)}</code><button class="iconbtn" data-copy="${esc(x.usage_example)}" aria-label="문장 복사">${ic('copy')}</button></div></div>`:''}
+ ${x.project_fit?`<div class="box"><h4>내 프로젝트에 쓸 곳</h4><p>${esc(x.project_fit)}</p></div>`:''}
+ <button class="btn pri full" id="rq" ${rq?'disabled':''} style="margin-top:8px">${rq?'요청함 · '+RQS[rq.status]:'받기 요청'}</button>
+ <p class="note" style="text-align:center">받을지 말지는 직접 정해요. 요청해도 저장을 누르기 전에는 설치되지 않아요</p>`);
+ bindCopy();const b=$('rq');if(b&&!rq)b.onclick=()=>makeReq(x.name,x.repo,'install',b);
+}
+function confirmReq(x){
+ openSheet(`<h3>${esc(x.name)} 받을까요?</h3><p style="color:var(--sub);margin:4px 0 16px">요청을 저장하면 일요일 저녁 정리 때나 Claude에게 "스킬 받아줘"라고 말할 때 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요.</p>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" id="no">다음에</button><button class="btn pri" id="yes">받기 요청</button></div>`);
+ $('no').onclick=closeSheet;$('yes').onclick=()=>makeReq(x.name,x.repo,'install',$('yes'));
+}
+function renderReqs(v){
+ const r=S.d.reqs;
+ v.innerHTML=`<div class="card hero"><h2>요청은 이렇게 처리돼요</h2><p>① 앱에서 받기·업데이트 요청 → ② Claude가 파일을 보내요 (일요일 저녁, 또는 "스킬 받아줘"라고 말하면 바로) → ③ 파일 카드에서 '저장'</p>
+ <div class="copyrow" style="margin-top:12px"><code>스킬 받아줘</code><button class="iconbtn" data-copy="스킬 받아줘" aria-label="문장 복사">${ic('copy')}</button></div></div>
+ ${r.length?`<div class="card list">${r.map(x=>`<div class="row" style="cursor:default"><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${x.kind==='update'?'업데이트':'받기'} · ${fmtD(x.created_at)}${x.note?' · '+esc(x.note):''}</span></span><span class="badge b-${x.status}">${RQS[x.status]}</span>${x.status==='waiting'?`<button class="reqbtn" style="background:#F2F4F6;color:var(--sub)" data-c="${x.id}">취소</button>`:''}</div>`).join('')}</div>`:`<div class="card empty"><b>요청이 없어요</b>보유 또는 추천 화면에서 요청할 수 있어요</div>`}`;
+ v.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy));
+ v.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(isMcp())await sql(`delete from skills.requests where id=${sq(b.dataset.c)} and status='waiting' returning id`);else await rest('DELETE','requests?id=eq.'+b.dataset.c);S.d.reqs=S.d.reqs.filter(x=>x.id!==b.dataset.c);ls.set('sm_cache',S.d);toast('요청을 취소했어요');render()}catch(e){b.disabled=false;toast(e.status?e.message:'인터넷 연결을 확인해 주세요')}});
+}
+function renderSet(v){
+ $('meta').textContent=VERSION;
+ v.innerHTML=`<div class="sec">계정</div><div class="card list menu">${isMcp()?`<div class="row" style="cursor:default"><span class="ava" style="background:var(--ok-bg);color:var(--ok)">${ic('user')}</span><span class="tx"><span class="nm" style="display:block">Claude 연결로 보는 중</span><span class="ds" style="display:block">내 슈퍼베이스 커넥터로 메인서버를 읽어요</span></span></div>`:S.ses?`<div class="row" style="cursor:default"><span class="ava" style="background:var(--pri-bg);color:var(--pri-d)">${ic('user')}</span><span class="tx"><span class="nm" style="display:block">${esc(S.ses.email)}</span><span class="ds" style="display:block">메인서버 스킬 보관함 · 나만 볼 수 있어요</span></span></div><button class="row" id="out"><span class="tx"><span class="nm">로그아웃</span></span></button>`:`<button class="row" id="in"><span class="ava" style="background:var(--pri-bg);color:var(--pri-d)">${ic('user')}</span><span class="tx"><span class="nm" style="display:block">로그인</span><span class="ds" style="display:block">이메일과 비밀번호</span></span><span class="chev">${ic('chev')}</span></button>`}</div>
+ <div class="sec">도움말</div><div class="card list menu"><button class="row" id="man"><span class="ava" style="background:#F2F4F6;color:var(--sub)">${ic('book')}</span><span class="tx"><span class="nm">기능 설명서</span></span><span class="chev">${ic('chev')}</span></button></div>
+ <div class="sec">개발자</div><div class="card list menu"><button class="row" id="dev"><span class="ava" style="background:#191F28;color:#fff">${ic('tool')}</span><span class="tx"><span class="nm" style="display:block">개발자 화면</span><span class="ds" style="display:block">${N&&N.canBio&&N.canBio()?'지문 또는 비밀번호':'비밀번호'}로 열려요</span></span><span class="chev">${ic('lock')}</span></button></div>
+ <p class="note" style="text-align:center;margin-top:16px">스킬 관리 ${VERSION}</p>`;
+ const o=$('out');if(o)o.onclick=()=>logout();const i=$('in');if(i)i.onclick=()=>loginSheet();
+ $('man').onclick=manual;$('dev').onclick=devGate;
+}
+function manual(){openSheet(`<h3>기능 설명서</h3><p class="note" style="padding:0">${VERSION}</p>
+ <div class="box"><h4>보유</h4><p>내가 가진 스킬 전체예요. 위 숫자를 누르면 걸러 보여요. 빨간 '업데이트 있음'은 원본이 바뀐 스킬이에요. 스킬을 누르면 상세정보(기본 정보·업데이트 내용·이렇게 부르세요·내 프로젝트에 쓸 곳)가 나와요.</p></div>
+ <div class="box"><h4>이번 주 추천</h4><p>매주 인기 스킬 10개예요. '내 순위'는 내 활동 성향으로 바꾼 순서, '설치 순위'는 전체 설치 수, '추천 순위'는 깃허브 별 수예요. 받을지는 직접 정해요.</p></div>
+ <div class="box"><h4>요청</h4><p>받기·업데이트를 누르면 요청이 저장돼요. Claude에게 "스킬 받아줘"라고 말하면 바로, 아니면 일요일 저녁에 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요. 대기 중인 요청은 취소할 수 있어요.</p></div>
+ <div class="box"><h4>개발자 화면</h4><p>설정 맨 아래에 있어요. 처음 들어갈 때 숫자 비밀번호(4~6자리)를 정해요. 휴대폰 앱에서는 지문으로도 열려요. 5번 틀리면 잠시 잠겨요.</p></div>
+ <div class="box"><h4>갱신</h4><p>매주 일요일 저녁 Claude가 보유 스킬을 확인하고 추천을 새로 채워요. 오른쪽 위 둥근 화살표로 언제든 새로 불러올 수 있어요.</p></div>`)}
+const KMSG={invalid_credentials:'이메일이나 비밀번호가 맞지 않아요',email_not_confirmed:'메일함에서 가입 확인 메일의 링크를 먼저 눌러 주세요',over_request_rate_limit:'시도가 너무 많아요. 잠시 뒤 다시 해 주세요'};
+function loginSheet(){
+ openSheet(`<div style="text-align:center;margin-bottom:8px"><div class="ava" style="margin:0 auto 10px;width:52px;height:52px;border-radius:16px;background:var(--pri-bg);color:var(--pri-d)">${ic('lock')}</div><h3>로그인</h3><p style="margin:4px 0 0;color:var(--sub);font-size:15px">다른 앱들과 같은 메인서버 계정이에요</p></div>
+ <div class="field"><label for="le">이메일</label><input id="le" type="email" autocomplete="email" inputmode="email" value="${esc(ls.get('sm_last_email',''))}"></div>
+ <div class="field"><label for="lp">비밀번호</label><input id="lp" type="password" autocomplete="current-password"></div>
+ <div class="err" id="lerr"></div><button class="btn pri full" id="lgo">로그인</button>
+ <button id="lrs" style="display:block;margin:12px auto 0;color:var(--mute);font-size:14px;font-weight:600;padding:8px">비밀번호를 잊었어요</button>`);
+ const go=async()=>{const em=$('le').value.trim(),pw=$('lp').value,er=$('lerr');er.textContent='';if(!/^\S+@\S+\.\S+$/.test(em)){er.textContent='이메일을 확인해 주세요';return}if(pw.length<6){er.textContent='비밀번호는 6자 이상이에요';return}
+  const b=$('lgo');b.disabled=true;ls.set('sm_last_email',em);
+  try{setSes(await authReq('token?grant_type=password',{email:em,password:pw}));log('로그인 성공');closeSheet();toast('로그인했어요');load()}
+  catch(e){b.disabled=false;log('로그인 실패 '+(e.code||e.status||''));er.textContent=KMSG[e.code]||(!e.status?'인터넷 연결을 확인해 주세요':e.message)}};
+ $('lgo').onclick=go;[$('le'),$('lp')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')go()});
+ $('lrs').onclick=async()=>{const em=$('le').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){$('lerr').textContent='이메일을 먼저 적어 주세요';return}try{await authReq('recover',{email:em});toast('재설정 메일을 보냈어요',3500)}catch(e){$('lerr').textContent=KMSG[e.code]||e.message}};
+}
+function logout(silent){S.ses=null;S.d={owned:[],picks:[],scores:[],reqs:[],runs:[]};ls.del('sm_session');ls.del('sm_cache');log('로그아웃');render();if(!silent)toast('로그아웃했어요')}
+
+/* ── 개발자 화면 잠금: 지문(안드로이드) 또는 숫자 비밀번호 ── */
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinHash(salt,pin){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256))}
+function devGate(){
+ if(N&&N.canBio&&N.canBio()){window.onDevAuth=ok=>{if(ok){log('개발자 화면: 지문 통과');devScreen()}else pinSheet()};N.authBio();return}
+ pinSheet();
+}
+function pinSheet(){
+ const lk=ls.get('sm_dev',null);const setting=!lk||!lk.h;let pin='',first='';
+ const draw=(msg)=>{openSheet(`<h3 style="text-align:center">${setting?(first?'한 번 더 눌러 주세요':'개발자 비밀번호 만들기'):'개발자 비밀번호'}</h3><p style="text-align:center;color:var(--sub);margin:4px 0 0">${msg||(setting?'숫자 4~6자리':'숫자를 눌러 주세요')}</p>
+  <div class="pin">${[0,1,2,3,4,5].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9,'지움',0,'확인'].map(k=>`<button data-k="${k}" aria-label="${k}">${k}</button>`).join('')}</div>`);
+  $('sheetB').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k))};
+ const press=async k=>{
+  if(k==='지움'){pin=pin.slice(0,-1);draw();return}
+  if(k!=='확인'){if(pin.length<6)pin+=k;draw();return}
+  if(pin.length<4){draw('4자리 이상 눌러 주세요');return}
+  if(setting){if(!first){first=pin;pin='';draw();return}if(first!==pin){first='';pin='';draw('두 번 누른 숫자가 달라요. 다시 정해 주세요');return}
+   const s=hex(crypto.getRandomValues(new Uint8Array(16)));ls.set('sm_dev',{s,h:await pinHash(s,pin),f:0,u:0,r:0});log('개발자 비밀번호 만듦');devScreen();return}
+  const L=ls.get('sm_dev');const now=Date.now();if(now<L.u){pin='';draw(`잠겨 있어요. ${Math.ceil((L.u-now)/1000)}초 뒤에 다시 해 주세요`);return}
+  if(await pinHash(L.s,pin)===L.h){L.f=0;L.r=0;ls.set('sm_dev',L);log('개발자 화면: 비밀번호 통과');devScreen();return}
+  L.f=(L.f||0)+1;let m;if(L.f>=5){const sec=Math.min(30*2**(L.r||0),1800);L.u=now+sec*1000;L.f=0;L.r=(L.r||0)+1;m=`5번 틀렸어요. ${sec}초 동안 잠겨요`}else m=`틀렸어요. ${5-L.f}번 남았어요`;ls.set('sm_dev',L);log('개발자 비밀번호 틀림');pin='';draw(m)};
+ draw();
+}
+function devScreen(){
+ const d=S.d;const lr=d.runs[0];
+ openSheet(`<div class="dev"><h3>개발자 화면</h3><p class="note" style="padding:0">${VERSION} · ${N?'안드로이드 앱':'웹앱'}</p>
+ <div class="sec" style="margin-left:0">상태</div><div class="stat">
+  <div>연결 방식<b>${isMcp()?'Claude 커넥터':S.ses?esc(S.ses.email):'안 됨'}</b></div><div>로그인 만료<b>${S.ses?new Date(S.ses.exp).toLocaleTimeString('ko-KR'):'—'}</b></div>
+  <div>서버 파티션<b>${SCHEMA}</b></div><div>마지막 불러오기<b>${d.at?new Date(d.at).toLocaleString('ko-KR'):'—'}</b></div>
+  <div>보유 / 추천<b>${d.owned.length} / ${d.picks.length}</b></div><div>대기 요청<b>${d.reqs.filter(r=>r.status==='waiting').length}</b></div>
+  <div style="grid-column:1/-1">마지막 서버 갱신<b>${lr?fmtD(lr.ran_at)+' · '+esc(lr.kind)+' · '+(lr.ok?'성공':'실패'):'기록 없음'}</b>${lr&&lr.summary?esc(lr.summary):''}</div></div>
+ <div class="sec" style="margin-left:0">점검</div><div class="tools">
+  <button data-t="ping">서버 연결 확인</button><button data-t="read">표 읽기 시험</button>
+  <button data-t="tok">로그인 연장 시험</button><button data-t="store">기기 저장소 시험</button>
+  <button data-t="clear">임시 저장 지우기</button><button data-t="pin">비밀번호 다시 정하기</button></div>
+ <div id="tres" class="note" style="padding:0 0 8px"></div>
+ <div class="sec" style="margin-left:0">서버 실행 기록</div><div class="log">${d.runs.length?d.runs.map(r=>`${fmtD(r.ran_at)} ${new Date(r.ran_at).toLocaleTimeString('ko-KR')} [${r.ok?'성공':'실패'}] ${r.kind} — ${r.summary||''}`).map(esc).join('\n'):'기록 없음'}</div>
+ <div class="sec" style="margin-left:0;display:flex;justify-content:space-between;align-items:center">앱 기록 <button class="chip" id="cplog" style="height:32px">${ic('copy','style="width:16px;height:16px;vertical-align:-3px"')} 복사</button></div><div class="log" id="alog">${esc(LOG.slice(-120).reverse().join('\n'))||'기록 없음'}</div></div>`);
+ const out=m=>{$('tres').textContent=m;log('점검: '+m)};
+ $('sheetB').querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{const t=b.dataset.t;b.disabled=true;try{
+  if(t==='ping'&&isMcp()){const t0=performance.now();await sql('select 1 as ok');out(`커넥터 연결 정상 · ${Math.round(performance.now()-t0)}ms`)}
+  else if(t==='ping'){const t0=performance.now();const r=await fetch(SB+'/auth/v1/health',{headers:{apikey:KEY}});out(`서버 응답 ${r.status} · ${Math.round(performance.now()-t0)}ms`)}
+  else if(t==='read'){const t0=performance.now();const r=isMcp()?await sql('select name from skills.owned limit 1'):await rest('GET','owned?select=name&limit=1');out(`표 읽기 성공 · ${r.length}줄 · ${Math.round(performance.now()-t0)}ms`)}
+  else if(t==='tok'){if(isMcp())throw new Error('Claude 연결에서는 필요 없어요');if(!S.ses)throw new Error('로그인 안 됨');setSes(await authReq('token?grant_type=refresh_token',{refresh_token:S.ses.rt}));out('로그인 연장 성공 · 만료 '+new Date(S.ses.exp).toLocaleTimeString('ko-KR'))}
+  else if(t==='store'){const ok=ls.set('sm_probe',Date.now())&&ls.get('sm_probe',0)>0;ls.del('sm_probe');out(ok?'기기 저장소 정상':'기기 저장소를 쓸 수 없어요')}
+  else if(t==='clear'){ls.del('sm_cache');out('임시 저장을 지웠어요. 새로 불러옵니다');load(true)}
+  else if(t==='pin'){ls.del('sm_dev');closeSheet();toast('새 비밀번호를 정해 주세요');setTimeout(pinSheet,300)}
+ }catch(e){out('실패: '+(e.message||e))}finally{b.disabled=false}});
+ $('cplog').onclick=()=>copy(LOG.join('\n'));
+}
+
+/* ── 아래에서 올라오는 창 ── */
+let sheetOpen=false;
+function openSheet(html){$('sheetB').innerHTML=html;const s=$('sheet'),c=$('scrim');s.classList.remove('hide');c.classList.remove('hide');s.scrollTop=0;requestAnimationFrame(()=>{s.classList.add('on');c.classList.add('on')});if(!sheetOpen){sheetOpen=true;try{history.pushState({sheet:1},'')}catch(e){}}const f=s.querySelector('input,button');if(f&&f.tagName==='INPUT')setTimeout(()=>f.focus(),250)}
+function closeSheet(fromPop){if(!sheetOpen)return;sheetOpen=false;const s=$('sheet'),c=$('scrim');s.classList.remove('on');c.classList.remove('on');setTimeout(()=>{s.classList.add('hide');c.classList.add('hide')},220);if(!fromPop){try{history.back()}catch(e){}}}
+$('scrim').onclick=()=>closeSheet();
+window.addEventListener('popstate',()=>{if(sheetOpen)closeSheet(true)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+// 안드로이드 뒤로 가기: 창이 열려 있으면 닫고 true
+window.smBack=()=>{if(sheetOpen){closeSheet();return true}if(S.tab!=='own'){S.tab='own';render();return true}return false};
+
+$('reload').onclick=()=>{if(!signedIn()){loginSheet();return}load()};
+log('앱 시작 '+VERSION+(N?' (안드로이드)':' (웹)'));
+render();if(S.ses)load(true);
+// Claude 안(아티팩트)에서는 이메일 로그인 대신 슈퍼베이스 커넥터를 쓴다
+if(!N&&window.claude&&window.claude.use){window.claude.use('mcp').then(m=>{if(!m)return;MCP=m;log('Claude 커넥터 연결');load(true)}).catch(e=>log('커넥터 없음: '+(e.message||e)))}
+</script>
+</body>
+</html>
