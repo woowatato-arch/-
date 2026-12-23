@@ -241,27 +241,28 @@ class TapService : AccessibilityService() {
     private fun top(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
     /** 통화 화면의 소리 버튼 글자: '종료'와 같은 줄에 있는 것 (고르는 창의 글자와 구별) */
     private fun routeButton(): AccessibilityNodeInfo? {
-        var endY = -1
-        for (r in roots(Prefs(this).targetPkg)) walk(r) { n -> if (n.isVisibleToUser && label(n) == "종료") endY = top(n).centerY() }
-        val (_, sh) = screen()
-        return routeLabels().firstOrNull { endY >= 0 && Math.abs(top(it).centerY() - endY) < sh * 0.05f }
+        var end: AccessibilityNodeInfo? = null
+        for (r in roots(Prefs(this).targetPkg)) walk(r) { n -> if (end == null && n.isVisibleToUser && label(n) == "종료") end = n }
+        val e = end ?: return null
+        val d = displayOf(e); val dp = metrics(d).density
+        return routeLabels().firstOrNull { displayOf(it) == d && Math.abs(top(it).centerY() - top(e).centerY()) < 48 * dp }
     }
     /** 글자 바로 위의 동그란 버튼을 누른다 (글자 자체가 버튼이면 그대로) */
     private fun pressRoute(n: AccessibilityNodeInfo): Boolean {
         var c: AccessibilityNodeInfo? = n
         while (c != null && !c.isClickable) c = c.parent
-        val (sw, sh) = screen()
+        val d0 = displayOf(n); val sw = screen(d0).first; val dp = metrics(d0).density
         if (c != null && top(c).width() < sw * 0.5f && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val lb = top(n)
         var best: AccessibilityNodeInfo? = null; var gap = Int.MAX_VALUE
         for (r in roots(Prefs(this).targetPkg)) walk(r) { x ->
             if (x.isClickable && x.isVisibleToUser) {
                 val b = top(x); val d = lb.centerY() - b.centerY()
-                if (b.width() < sw * 0.5f && Math.abs(b.centerX() - lb.centerX()) < sw * 0.08f && d in 0..(sh * 0.12f).toInt() && d < gap) { best = x; gap = d }
+                if (b.width() < sw * 0.5f && Math.abs(b.centerX() - lb.centerX()) < 32 * dp && d in 0..(115 * dp).toInt() && d < gap) { best = x; gap = d }
             }
         }
         if (best?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
-        return tapAt(lb.exactCenterX(), lb.exactCenterY() - sh * 0.064f)
+        return tapAt(lb.exactCenterX(), lb.exactCenterY() - 62 * dp, d0)
     }
 
     /** 피클 통화 화면의 스피커 버튼 찾기 (알려 준 버튼 → 이름으로 찾기) */
@@ -347,10 +348,37 @@ class TapService : AccessibilityService() {
             rootInActiveWindow?.let { if (it.packageName?.toString() != packageName && out.none { o -> o == it }) out.add(it) }
             return out
         }
-        try { windows?.forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
+        try { allWindows().forEach { w -> w.root?.let { if (it.packageName?.toString() == target) out.add(it) } } } catch (_: Exception) {}
         rootInActiveWindow?.let { if (it.packageName?.toString() == target && out.none { o -> o == it }) out.add(it) }
-        return out
+        // 켜져 있는 화면에 피클이 있으면, 꺼진 화면에 남아 있는 창은 보지 않는다
+        return out.filter { lit(displayOf(it)) }.ifEmpty { out }
     }
+
+    // 플립은 안쪽 화면(0)과 커버 화면이 따로다. 기본 windows 는 안쪽 화면만 알려 주므로 모든 화면에서 찾는다
+    private fun allWindows(): List<android.view.accessibility.AccessibilityWindowInfo> {
+        if (android.os.Build.VERSION.SDK_INT >= 30) try {
+            val m = windowsOnAllDisplays
+            val out = (0 until m.size()).flatMap { m.valueAt(it) }
+            if (out.isNotEmpty()) return out
+        } catch (_: Exception) {}
+        return windows ?: emptyList()
+    }
+    /** 이 버튼이 있는 화면 번호 */
+    private fun displayOf(n: AccessibilityNodeInfo): Int =
+        try { if (android.os.Build.VERSION.SDK_INT >= 30) n.window?.displayId ?: 0 else 0 } catch (_: Exception) { 0 }
+    private fun displayAt(d: Int): android.view.Display? =
+        try { getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(d) } catch (_: Exception) { null }
+    private fun lit(d: Int) = displayAt(d)?.state == android.view.Display.STATE_ON
+    private fun metrics(d: Int): android.util.DisplayMetrics {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        displayAt(d)?.getRealMetrics(m)
+        return if (m.widthPixels > 0) m else resources.displayMetrics
+    }
+    private fun screen(d: Int): Pair<Int, Int> = if (d == 0) screen() else metrics(d).let { it.widthPixels to it.heightPixels }
+    /** 커버 화면처럼 납작한 화면인지 (안쪽 화면에서 배운 자리를 그대로 쓸 수 없다) */
+    private fun flat(d: Int) = screen(d).let { (w, h) -> h < w * 1.5f }
+    private fun where(d: Int) = "${if (flat(d)) "커버" else "안쪽"} 화면 $d${if (lit(d)) "" else "(꺼짐)"}"
 
     private fun screen(): Pair<Int, Int> {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -399,14 +427,37 @@ class TapService : AccessibilityService() {
     }
 
     /** 직접 알려 준 버튼: ID → 설명 → 같은 자리 */
+    /** 방금 어떤 방법으로 어느 화면을 눌렀는지 (기록용) */
+    private var tapHow = ""
+    /** 통화 버튼을 누른 뒤 실제로 통화가 시작됐는지 확인해서 기록한다 */
+    private fun verifyCall(how: String) {
+        val p = Prefs(this); val target = p.targetPkg
+        h.postDelayed({
+            if (pkg != null) return@postDelayed
+            if (spkMode() || targetInCall(target) == true) return@postDelayed
+            p.log("tap", "통화 버튼을 눌렀지만 통화가 시작되지 않았어요 ($how) · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
+            ListenService.emit(JSONObject().put("type", "log"))
+        }, 5000)
+    }
     private fun learnedTap(root: AccessibilityNodeInfo, w: String, now: Long): Boolean {
         val b = Prefs(this).btn(w)
         if (!b.learned) return false
-        if (b.id.isNotEmpty()) root.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
-        if (b.desc.isNotEmpty()) root.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) return true }
+        if (b.id.isNotEmpty()) root.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) { tapHow = "이름표로 · ${where(displayOf(root))}"; return true } }
+        if (b.desc.isNotEmpty()) root.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) { tapHow = "이름으로 · ${where(displayOf(root))}"; return true } }
+        val d = displayOf(root)
+        if (flat(d)) {
+            // 커버 화면: 안쪽 화면에서 배운 자리는 맞지 않는다 → 버튼을 다시 찾고, 없으면 오른쪽 아래에서부터의 거리로 누른다
+            if (shownAt == 0L || now - shownAt < 1500) return false
+            autoFind(root, w)?.let { if (press(it)) { tapHow = "자동 찾기로 · ${where(d)}"; return true } }
+            if (b.fx < 0f || now - shownAt < 4000) return false
+            val (sw, sh) = screen(d); val dp = metrics(d).density
+            tapHow = "오른쪽 아래에서의 거리로 · ${where(d)}"
+            return tapAt((sw - (1 - b.fx) * 411 * dp).coerceIn(1f, sw - 1f), (sh - (1 - b.fy) * 1005 * dp).coerceIn(1f, sh - 1f), d)
+        }
         if (b.fx >= 0f && shownAt > 0 && now - shownAt > 2500) {
-            val (sw, sh) = screen()
-            return tapAt(b.fx * sw, b.fy * sh)
+            val (sw, sh) = screen(d)
+            tapHow = "배운 자리로 · ${where(d)}"
+            return tapAt(b.fx * sw, b.fy * sh, d)
         }
         return false
     }
@@ -440,7 +491,7 @@ class TapService : AccessibilityService() {
         if (last) {
             // 1) 직접 알려 준 버튼
             if (Prefs(this).btn(which).learned) {
-                for (r in rs) if (learnedTap(r, which, now)) { finish(now, "알려 준 $label 을(를) 눌렀어요"); return }
+                for (r in rs) if (learnedTap(r, which, now)) { val how = tapHow; val call = which == "call"; finish(now, "알려 준 $label 을(를) 눌렀어요 · $how"); if (call) verifyCall(how); return }
                 return
             }
             // 2) 자동 찾기 (앱이 다 뜨도록 2초 뒤)
@@ -489,15 +540,14 @@ class TapService : AccessibilityService() {
 
     /** 진단용: 화면 아래쪽 누를 수 있는 것들 (설명·위치) */
     private fun bottomButtons(target: String): String {
-        val (sw, sh) = screen()
         val out = mutableListOf<String>()
-        for (r in roots(target)) walk(r) { n ->
+        for (r in roots(target)) { val d = displayOf(r); val (sw, sh) = screen(d); out += "[${where(d)}]"; walk(r) { n ->
             val b = Rect(); n.getBoundsInScreen(b)
             if (n.isVisibleToUser && (n.isClickable || n.className?.toString()?.contains("EditText") == true) && b.centerY() > sh / 2) {
                 val name = info(n).trim().ifEmpty { n.className?.toString()?.substringAfterLast('.') ?: "?" }.take(14)
                 out += "$name(${b.centerX() * 100 / sw},${b.centerY() * 100 / sh})"
             }
-        }
+        } }
         return if (out.isEmpty()) "없음(피클 화면이 안 보임)" else out.take(10).joinToString(" ")
     }
 
@@ -509,12 +559,12 @@ class TapService : AccessibilityService() {
         if (n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
         val r = Rect(); node.getBoundsInScreen(r)
         if (r.isEmpty) return false
-        return tapAt(r.exactCenterX(), r.exactCenterY())
+        return tapAt(r.exactCenterX(), r.exactCenterY(), displayOf(node))
     }
 
-    private fun tapAt(x: Float, y: Float): Boolean {
+    private fun tapAt(x: Float, y: Float, d: Int = 0): Boolean {
         val path = Path().apply { moveTo(x, y) }
-        return dispatchGesture(GestureDescription.Builder()
+        return dispatchGesture(GestureDescription.Builder().apply { if (android.os.Build.VERSION.SDK_INT >= 30) setDisplayId(d) }
             .addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(), null, null)
     }
 

@@ -290,8 +290,8 @@ class WakeActivity : Activity() {
         li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         try {
             // 펼친 상태: 안쪽 큰 화면 / 접힌 상태: 커버 화면(굿락으로 허용했을 때만 보임)
-            val target = if (onCover && Build.VERSION.SDK_INT >= 30) display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
-                         else android.view.Display.DEFAULT_DISPLAY
+            val target = if (onCover) coverDisplay() else android.view.Display.DEFAULT_DISPLAY
+            if (onCover) p.log("open", "접힌 상태 · 호출 화면 ${if (Build.VERSION.SDK_INT >= 30) display?.displayId else "?"}번 · 앱을 띄운 화면 ${target}번 · 켜진 화면 ${litDisplays()}", null, true)
             val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target)
             startActivity(li, opts.toBundle())
         } catch (_: Exception) {
@@ -299,6 +299,17 @@ class WakeActivity : Activity() {
                 if (isNav) p.log("nav", "내비를 열지 못했어요 (${e.javaClass.simpleName})", null, false)
             }
         }
+    }
+
+    private fun litDisplays(): List<Int> = try {
+        getSystemService(android.hardware.display.DisplayManager::class.java).displays
+            .filter { it.state == android.view.Display.STATE_ON }.map { it.displayId }
+    } catch (_: Exception) { emptyList() }
+    /** 접힌 상태에서 앱을 띄울 화면: 이 화면이 안쪽(꺼진) 화면으로 잡혀 있으면, 실제로 켜져 있는 다른 화면을 쓴다 */
+    private fun coverDisplay(): Int {
+        val mine = if (Build.VERSION.SDK_INT >= 30) display?.displayId ?: 0 else 0
+        val lit = litDisplays()
+        return if (mine != 0 || 0 in lit) mine else lit.firstOrNull() ?: Fold.coverId(this) ?: 0
     }
 
     private fun navIntent(p: Prefs): android.content.Intent? {
