@@ -93,6 +93,12 @@ class ListenService : Service() {
     private var navTries = 0
     private var navFound: Place? = null
 
+    // 명령·목적지를 기다리는 동안 마이크가 막혔는지
+    private var zeroRun = 0
+    private var micRetried = false
+    private var sawSilenced = false
+    private var reopenMic = false
+
     private var worker: Thread? = null
     @Volatile private var quit = false
     @Volatile private var gen = 0
@@ -338,7 +344,8 @@ class ListenService : Service() {
                 emit(JSONObject().put("type", "status"))
             }
             val paused = !busy && ((inCall && !p.hangupListen) || System.currentTimeMillis() < pausedUntil)
-            if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn))) {
+            if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn || reopenMic))) {
+                reopenMic = false
                 // 통화 중이거나 방금 실행했으면 마이크를 내려놓는다 (피클 통화와 겹치지 않게)
                 ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; ar = null
                 releaseFx()
@@ -389,13 +396,26 @@ class ListenService : Service() {
                     emit(JSONObject().put("type", "log"))
                 }
             }
+            // 명령이나 목적지를 기다리는데 소리가 0.8초 동안 전혀 안 들어오면 마이크를 한 번 다시 연다
+            // (안드로이드는 나중에 녹음을 시작한 앱에 마이크를 주는 경우가 많아, 다시 열면 되찾을 수 있다)
+            if (pendingOpen || (navStage > 0 && navUntil != Long.MAX_VALUE)) {
+                zeroRun = if (level < 1.0) zeroRun + 1 else 0
+                if (zeroRun == 8 && !micRetried) {
+                    micRetried = true; reopenMic = true
+                    val sil = mySilenced(); sawSilenced = sawSilenced || sil
+                    if (pendingOpen) commandUntil += 1500 else navUntil += 1500
+                    p.log("cmd", "마이크 소리가 끊겨 다시 열었어요 (${if (sil) "휴대폰이 다른 앱에 마이크를 줌" else "다른 앱 때문은 아님"} · ${modeName(am.mode)})", null, false)
+                    emit(JSONObject().put("type", "log"))
+                    continue
+                }
+            } else { zeroRun = 0; micRetried = false; sawSilenced = false }
             if (pendingOpen) {
                 if (level < 1.0) cmdZeroFrames++
                 if (level > cmdLoudest) cmdLoudest = level
                 if (audioNow > commandUntil && (!vad.isSpeechDetected() || audioNow > commandUntil + 6000)) {   // 말하는 중이면 끝까지 듣는다
                     pendingOpen = false
                     if (cmdZeroFrames > 20) {
-                        p.log("cmd", "명령을 기다리는 동안 마이크 소리가 막혀 있었어요 (다른 앱이 마이크 사용 중)", null, false)
+                        p.log("cmd", "명령을 기다리는 동안 마이크 소리가 안 들어왔어요 (${cmdZeroFrames / 10.0}초${if (sawSilenced || mySilenced()) " · 다른 앱이 마이크 사용 중" else ""})", null, false)
                     }
                     act("open", "(명령 없음 · 앱 열기)")
                 }
