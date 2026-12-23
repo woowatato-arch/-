@@ -33,11 +33,11 @@ import java.util.Locale
 @SuppressLint("MissingPermission", "SetTextI18n")
 class DiagActivity : Activity() {
     companion object {
-        const val VERSION = "1.0"
+        const val VERSION = "1.4"
         // 색 구성: 어두운 바탕 + 청록 강조 (GlassX·Apple 건강 앱처럼 차분한 대비)
         val BG = Color.parseColor("#0F1115"); val CARD = Color.parseColor("#1A1D24")
         val TEXT = Color.parseColor("#F2F4F7"); val SUB = Color.parseColor("#9AA3B2")
-        val ACCENT = Color.parseColor("#2EC4B6"); val WARN = Color.parseColor("#FF9F43")
+        val ACCENT = Color.parseColor("#5B8CFF")   // v1.4 렌즈 파랑 (개발자 화면은 어두운 그대로); val WARN = Color.parseColor("#FF9F43")
     }
 
     private val main = Handler(Looper.getMainLooper())

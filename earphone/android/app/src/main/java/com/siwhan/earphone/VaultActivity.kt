@@ -57,13 +57,13 @@ class VaultActivity : Activity() {
     private var selecting = false
     @Volatile private var busy = false
 
-    private val C_PRIMARY = Color.parseColor("#534AB7")
-    private val C_DARK = Color.parseColor("#26215C")
-    private val C_TINT = Color.parseColor("#EEEDFE")
-    private val C_BG = Color.parseColor("#F6F5FB")
-    private val C_TEXT = Color.parseColor("#1F2430")
-    private val C_SUB = Color.parseColor("#6B6880")
-    private val C_WARN = Color.parseColor("#D85A30")
+    private val C_PRIMARY = Color.parseColor("#2F6BFF")   // v1.4 렌즈 파랑
+    private val C_DARK = Color.parseColor("#12151C")      // 그래파이트
+    private val C_TINT = Color.parseColor("#E8EFFF")
+    private val C_BG = Color.parseColor("#F3F7FB")        // 얼음빛
+    private val C_TEXT = Color.parseColor("#12151C")
+    private val C_SUB = Color.parseColor("#5B6472")
+    private val C_WARN = Color.parseColor("#D9483B")
 
     private lateinit var status: TextView
     private lateinit var grid: LinearLayout
@@ -78,7 +78,7 @@ class VaultActivity : Activity() {
     }
     private fun pill(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = t; textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); maxLines = 1
-        setTextColor(if (primary) Color.WHITE else C_DARK); background = round(if (primary) C_PRIMARY else C_TINT)
+        setTextColor(if (primary) Color.WHITE else C_PRIMARY); background = round(if (primary) C_DARK else C_TINT)
         isClickable = true; setOnClickListener { onClick() }
     }
     private fun log(s: String) = EarBridge.log("📁 $s")
@@ -90,7 +90,7 @@ class VaultActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 23) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(C_BG) }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(10), dp(12), dp(4)) }
-        top.addView(tv("‹", 30f, C_PRIMARY, true).apply { setPadding(dp(10), 0, dp(12), 0); isClickable = true; setOnClickListener { finish() } })
+        top.addView(tv("‹", 30f, C_DARK, true).apply { setPadding(dp(10), 0, dp(12), 0); isClickable = true; setOnClickListener { finish() } })
         top.addView(tv("이어폰 보관함", 22f, C_DARK, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(top)
 
@@ -185,7 +185,7 @@ class VaultActivity : Activity() {
 
     private fun cell(f: File, uploaded: Boolean): View {
         val isVideo = f.name.endsWith(".mp4", true) || f.name.endsWith(".mov", true)
-        val box = FrameLayout(this).apply { background = round(Color.parseColor("#DDDAEE"), 10); clipToOutline = true }
+        val box = FrameLayout(this).apply { background = round(Color.parseColor("#E3EAF2"), 12); clipToOutline = true }
         val img = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         box.addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         thumbs.get(f.name)?.let { img.setImageBitmap(it) } ?: pool.execute {
@@ -200,7 +200,7 @@ class VaultActivity : Activity() {
         if (selecting) box.addView(tv(if (f.name in chosen) "☑" else "☐", 22f, if (f.name in chosen) C_PRIMARY else Color.WHITE, true).apply {
             if (f.name in chosen) background = round(Color.WHITE, 6)
         }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(4), dp(6), 0) })
-        if (f.name in chosen) box.foreground = round(Color.parseColor("#55534AB7"), 10)
+        if (f.name in chosen) box.foreground = round(Color.parseColor("#552F6BFF"), 12)
         box.isClickable = true
         box.setOnClickListener { if (selecting) toggle(f) else open(f, isVideo) }
         box.setOnLongClickListener { if (!selecting) { selecting = true; selBar.visibility = View.VISIBLE }; toggle(f); true }

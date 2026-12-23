@@ -38,21 +38,22 @@ class UploadActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#3B2A8C")
+        window.statusBarColor = Color.parseColor("#F3F7FB")   // v1.4 얼음빛
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         cloud = Cloud(this)
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(14), px(14), px(14)); setBackgroundColor(Color.parseColor("#F4F2FB")) }
-        col.addView(TextView(this).apply { text = "☁️ 서버 보관함 올리기"; textSize = 21f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#2A1F7A")) })
-        col.addView(TextView(this).apply { text = "메인서버 › earphone 보관함 · 고른 파일만 올라가요 (파일당 50MB까지)"; textSize = 12.5f; setTextColor(Color.GRAY) })
-        status = TextView(this).apply { textSize = 14f; setPadding(0, px(8), 0, px(4)); setTextColor(Color.parseColor("#1F2430")) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(14), px(14), px(14)); setBackgroundColor(Color.parseColor("#F3F7FB")) }
+        col.addView(TextView(this).apply { text = "서버 보관함 올리기"; textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#12151C")) })
+        col.addView(TextView(this).apply { text = "메인서버 › earphone 보관함 · 고른 파일만 올라가요 (파일당 50MB까지)"; textSize = 13f; setTextColor(Color.parseColor("#5B6472")) })
+        status = TextView(this).apply { textSize = 14f; setPadding(0, px(8), 0, px(4)); setTextColor(Color.parseColor("#12151C")) }
         col.addView(status)
 
         // 로그인
         loginBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // v1.1: 어두운 기본 테마 때문에 입력 글씨가 흰색이라 안 보이던 문제 → 진한 글씨·회색 안내
         val em = EditText(this).apply { hint = "이메일"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; setText(cloud.email ?: "")
-            setTextColor(Color.parseColor("#1F2430")); setHintTextColor(Color.parseColor("#8A879C")) }
+            setTextColor(Color.parseColor("#12151C")); setHintTextColor(Color.parseColor("#8A93A3")) }
         val pw = EditText(this).apply { hint = "비밀번호"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setTextColor(Color.parseColor("#1F2430")); setHintTextColor(Color.parseColor("#8A879C")) }
+            setTextColor(Color.parseColor("#12151C")); setHintTextColor(Color.parseColor("#8A93A3")) }
         loginBox.addView(em); loginBox.addView(pw)
         loginBox.addView(row("로그인" to { if (em.text.isBlank() || pw.text.isEmpty()) { status.text = "이메일과 비밀번호를 넣어 주세요" } else bg("로그인 중…") { cloud.login(em.text.toString().trim(), pw.text.toString()); "로그인 완료" } },
             "처음이면 가입" to { if (em.text.isBlank() || pw.text.isEmpty()) { status.text = "이메일과 비밀번호를 넣어 주세요" } else bg("가입 중…") { cloud.signup(em.text.toString().trim(), pw.text.toString()) } }))
@@ -69,7 +70,12 @@ class UploadActivity : Activity() {
 
     private fun row(vararg items: Pair<String, () -> Unit>): LinearLayout {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(4), 0, 0) }
-        items.forEach { (t, a) -> r.addView(Button(this).apply { text = t; isAllCaps = false; textSize = 14f; setOnClickListener { a() } },
+        items.forEach { (t, a) -> r.addView(TextView(this).apply {   // v1.4: 그래파이트 둥근 단추
+                text = t; textSize = 14f; gravity = android.view.Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+                minHeight = px(46); setPadding(px(8), px(10), px(8), px(10))
+                background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF")),
+                    android.graphics.drawable.GradientDrawable().apply { setColor(Color.parseColor("#12151C")); cornerRadius = px(14).toFloat() }, null)
+                isClickable = true; setOnClickListener { a() } },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = px(4) }) }
         return r
     }
@@ -107,13 +113,13 @@ class UploadActivity : Activity() {
     private fun addRow(it: Item, thumb: File?, label: String, on: Boolean) {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(6), px(6), px(6), px(6))
-            setBackgroundColor(Color.parseColor(if (on) "#DCD6FA" else "#FFFFFF"))
+            setBackgroundColor(Color.parseColor(if (on) "#E8EFFF" else "#FFFFFF"))
             setOnClickListener { _ -> if (chosen.remove(it.key) == null) chosen[it.key] = it; refresh() }
         }
         if (thumb != null) r.addView(ImageView(this).apply {
             setImageBitmap(BitmapFactory.decodeFile(thumb.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 }))
         }, LinearLayout.LayoutParams(px(80), px(45)).apply { marginEnd = px(8) })
-        r.addView(TextView(this).apply { text = (if (on) "☑ " else "☐ ") + label; textSize = 14f; setTextColor(Color.parseColor("#1F2430")) })
+        r.addView(TextView(this).apply { text = (if (on) "☑ " else "☐ ") + label; textSize = 14f; setTextColor(Color.parseColor("#12151C")) })
         list.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(3) })
     }
 

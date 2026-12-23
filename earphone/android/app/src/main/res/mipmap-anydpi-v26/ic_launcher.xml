@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- v1.4: 제품 사진(무광 검정 넥밴드 이어폰)으로 아이콘 교체. 배경은 사진의 얼음빛 하늘색 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_bg"/>
-    <foreground android:drawable="@drawable/ic_fg"/>
+    <background android:drawable="@drawable/ic_launcher_bg"/>
+    <foreground android:drawable="@drawable/ic_launcher_fg"/>
 </adaptive-icon>

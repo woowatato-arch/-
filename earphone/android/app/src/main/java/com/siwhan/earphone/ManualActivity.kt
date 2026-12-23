@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v1.3 (2026-12-21)"
+        const val VERSION = "v1.4 (2026-12-24)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -92,6 +92,7 @@ class ManualActivity : Activity() {
                 Item("개인정보", "API 키는 폰 안에만 저장돼요. 로그에는 블루투스 신호만 남아요"),
             )),
             Section("버전 기록", listOf(
+                Item("v1.4 (2026-12-24)", "디자인 새로: 앱 아이콘을 제품 사진으로, 얼음빛 하늘 배경 · 그래파이트 단추 · 렌즈 파랑 강조, 홈 첫 카드에 이어폰 사진과 배터리·음량·현재 위치"),
                 Item("v1.3 (2026-12-21)", "이어폰 보관함에 [제조사 앱에서 받아 오기]: 제조사 앱을 열고, 다운로드 후 돌아오면 자동으로 담기 + 제조사 앱 끄기 안내. 보관함 동영상 길이를 반올림으로 표시"),
                 Item("v1.2 (2026-12-21)", "이어폰 보관함에 [갤러리에서 가져오기]: 제조사 앱으로 받은 이어폰 사진·동영상(DH-…)만 찾아 담기 (와이파이 비밀번호를 몰라도 됨)"),
                 Item("v1.1 (2026-12-21)", "앱 이름을 '카메라이어폰 AI'(앱 안 제목 '카메라이어폰 AI 비서앱')로 바꿈. 이어폰 보관함: 이어폰 와이파이로 사진·동영상 가져오기, 이어폰에서 지우기(허락 후), 사진첩 화면·크게 보기·재생·지우기·서버 올리기. 촬영하면 대화 기록에 카드. 서버 로그인 칸 글씨가 안 보이던 문제 수정"),
@@ -133,16 +134,19 @@ class ManualActivity : Activity() {
         )
     }
 
-    private val ACCENT = DiagActivity.ACCENT
-    private val BG = DiagActivity.BG
-    private val CARD = DiagActivity.CARD
-    private val LINE = Color.parseColor("#2A2F3A")
-    private val TEXT = DiagActivity.TEXT
-    private val SUB = DiagActivity.SUB
+    // v1.4: 앱과 같은 얼음빛 밝은 화면 (그림만 그래파이트 카드 위에)
+    private val ACCENT = Color.parseColor("#2F6BFF")
+    private val BG = Color.parseColor("#F3F7FB")
+    private val CARD = Color.WHITE
+    private val LINE = Color.parseColor("#E6ECF3")
+    private val TEXT = Color.parseColor("#12151C")
+    private val SUB = Color.parseColor("#5B6472")
+    private val GRAPHITE = Color.parseColor("#12151C")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = BG
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         val d = resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         fun round(c: Int, r: Int) = GradientDrawable().apply { setColor(c); cornerRadius = px(r).toFloat() }
@@ -152,23 +156,23 @@ class ManualActivity : Activity() {
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(12), px(18), px(28)); setBackgroundColor(BG) }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(tv("‹", 30f, ACCENT, true).apply { setPadding(0, 0, px(14), px(4)); setOnClickListener { finish() } })
+        top.addView(tv("‹", 30f, TEXT, true).apply { setPadding(0, 0, px(14), px(4)); setOnClickListener { finish() } })
         val tcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tcol.addView(tv("기능 설명서", 24f, TEXT, true))
         tcol.addView(tv("카메라이어폰 AI 비서앱 · $VERSION", 13f, SUB))
         top.addView(tcol)
         col.addView(top)
 
-        col.addView(EarphoneDiagram(this).apply { background = round(CARD, 18) },
+        col.addView(EarphoneDiagram(this).apply { background = round(GRAPHITE, 22) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(250)).apply { topMargin = px(16) })
 
         for (sec in SECTIONS) {
             col.addView(tv(sec.title, 18f, TEXT, true).apply { setPadding(px(4), px(24), 0, px(8)) })
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(CARD, 16); setPadding(px(16), px(6), px(16), px(6)) }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = GradientDrawable().apply { setColor(CARD); cornerRadius = px(20).toFloat(); setStroke(px(1), Color.parseColor("#DCE4EE")) }; setPadding(px(16), px(6), px(16), px(6)) }
             sec.items.forEachIndexed { i, it ->
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(10), 0, px(10)) }
                 if (it.num != null) row.addView(TextView(this).apply {
-                    text = it.num; textSize = 13f; setTextColor(BG); gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
+                    text = it.num; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
                     background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ACCENT) }
                 }, LinearLayout.LayoutParams(px(24), px(24)).apply { marginEnd = px(12); topMargin = px(1) })
                 else row.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ACCENT) } },
@@ -182,8 +186,8 @@ class ManualActivity : Activity() {
             }
             col.addView(card)
         }
-        col.addView(tv("닫기", 16f, BG, true).apply {
-            gravity = Gravity.CENTER; background = round(ACCENT, 14); setPadding(0, px(14), 0, px(14)); setOnClickListener { finish() }
+        col.addView(tv("닫기", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = round(GRAPHITE, 16); setPadding(0, px(14), 0, px(14)); setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(24) })
         setContentView(ScrollView(this).apply { setBackgroundColor(BG); addView(col) })
     }

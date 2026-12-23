@@ -157,7 +157,9 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("카메라이어폰 AI 비서앱 v1.3 시작 · Android ${Build.VERSION.RELEASE}")
+        log("카메라이어폰 AI 비서앱 v1.4 시작 · Android ${Build.VERSION.RELEASE}")
+        // 홈 '현재 위치' 칸: 위치 권한이 이미 있으면 조용히 도시 이름을 찾아 둠 (권한을 새로 묻지는 않음)
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) Thread { currentPlace() }.start()
         // v1.1: 보관함 화면이 블루투스 명령을 보내고 응답을 받을 수 있게
         EarBridge.sender = { b, l -> if (gatt == null || writeChar == null) false else { send(b, l); true } }
         EarBridge.isLinked = { gatt != null && writeChar != null }
@@ -171,21 +173,29 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); if (tapSession != null) playSilence() }
 
     // ---------------- 화면 (v0.14: 홈 / 대화 기록 / 보관함 / 설정 + 개발자 화면) ----------------
-    private val C_PRIMARY = Color.parseColor("#534AB7")
-    private val C_PRIMARY_DARK = Color.parseColor("#26215C")
-    private val C_TINT = Color.parseColor("#EEEDFE")
-    private val C_BG = Color.parseColor("#F6F5FB")
-    private val C_LINE = Color.parseColor("#E4E1F4")
-    private val C_TEXT = Color.parseColor("#1F2430")
-    private val C_SUB = Color.parseColor("#6B6880")
-    private val C_OK = Color.parseColor("#1D9E75")
-    private val C_WARN = Color.parseColor("#D85A30")
+    // v1.4 디자인: 제품 사진에서 뽑은 색 — 얼음빛 하늘 배경 · 무광 그래파이트 · 렌즈 파랑 · 은색 링 선
+    private val C_PRIMARY = Color.parseColor("#2F6BFF")       // 렌즈 파랑 (강조·선택)
+    private val C_PRIMARY_DARK = Color.parseColor("#12151C")  // 그래파이트 (주요 단추·제목)
+    private val C_TINT = Color.parseColor("#E8EFFF")          // 연한 파랑 (아이콘 바탕·보조 단추)
+    private val C_BG = Color.parseColor("#F3F7FB")            // 얼음빛 배경
+    private val C_BG_TOP = Color.parseColor("#E6EFF8")        // 배경 위쪽 (사진 배경색)
+    private val C_LINE = Color.parseColor("#DCE4EE")          // 은색 링 느낌의 테두리
+    private val C_TEXT = Color.parseColor("#12151C")
+    private val C_SUB = Color.parseColor("#5B6472")
+    private val C_TILE = Color.parseColor("#F1F5FA")          // 숫자 칸 바탕
+    private val C_OK = Color.parseColor("#1F9D6B")
+    private val C_WARN = Color.parseColor("#D9483B")
 
     private lateinit var pages: List<View>
     private lateinit var navItems: List<Pair<ImageView, TextView>>
     private lateinit var homeTitle: TextView
     private lateinit var homeSub: TextView
     private lateinit var homeDot: View
+    private lateinit var heroChip: TextView
+    private lateinit var statBattery: TextView
+    private lateinit var statVolume: TextView
+    private lateinit var statPlace: TextView
+    private var volumeLevel: Int? = null
     private lateinit var stageView: TextView
     private lateinit var qView: TextView
     private lateinit var historyList: LinearLayout
@@ -211,20 +221,36 @@ class MainActivity : Activity() {
         text = t; textSize = size; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD); setLineSpacing(0f, 1.15f)
     }
     private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; background = rounded(Color.WHITE, 16, C_LINE); setPadding(dp(16), dp(14), dp(16), dp(14))
+        orientation = LinearLayout.VERTICAL; background = rounded(Color.WHITE, 22, C_LINE); setPadding(dp(18), dp(16), dp(18), dp(16))
     }
     private fun lp(top: Int = 12) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
     private fun sectionTitle(t: String) = text(t, 13f, C_SUB, true).apply { setPadding(dp(4), dp(18), 0, dp(6)) }
 
-    /** 큰 버튼: 아이콘 + 이름 (세로) */
+    /** 큰 버튼 (v1.4): 왼쪽 위 아이콘 칸 + 왼쪽 아래 이름. 주요 = 그래파이트, 보조 = 흰 바탕 + 은색 테두리 */
     private fun bigAction(res: Int, label: String, primary: Boolean, onClick: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = dp(96)
-        val fg = if (primary) Color.WHITE else C_PRIMARY_DARK
-        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
-            rounded(if (primary) C_PRIMARY else C_TINT, 18), null)
-        addView(icon(res, fg, 28))
-        addView(text(label, 16f, fg, true).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.START or Gravity.BOTTOM; minimumHeight = dp(96)
+        setPadding(dp(16), dp(14), dp(14), dp(14)); contentDescription = label
+        val fg = if (primary) Color.WHITE else C_TEXT
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor(if (primary) "#33FFFFFF" else "#1A2F6BFF")),
+            rounded(if (primary) C_PRIMARY_DARK else Color.WHITE, 22, if (primary) null else C_LINE), null)
+        elevation = if (primary) dp(2).toFloat() else 0f
+        addView(FrameLayout(this@MainActivity).apply {
+            background = rounded(if (primary) C_PRIMARY else C_TINT, 11)
+            addView(icon(res, if (primary) Color.WHITE else C_PRIMARY, 20).apply { layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER) })
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+        addView(text(label, 15.5f, fg, true).apply { setPadding(0, dp(10), 0, 0); maxLines = 2 })
         isClickable = true; setOnClickListener { onClick() }
+    }
+
+    /** 홈 숫자 칸 (배터리·음량·위치) */
+    private fun statTile(label: String): Pair<LinearLayout, TextView> {
+        val v = text("—", 18f, C_TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(C_TILE, 14); setPadding(dp(12), dp(10), dp(10), dp(10))
+            addView(v); addView(text(label, 12f, C_SUB))
+        }
+        return box to v
     }
 
     /** 설정 화면의 한 줄 (아이콘 + 글 + 오른쪽 화살표) */
@@ -248,19 +274,23 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        window.statusBarColor = C_BG
-        if (Build.VERSION.SDK_INT >= 23) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(C_BG) }
+        window.statusBarColor = C_BG_TOP
+        window.navigationBarColor = Color.WHITE
+        if (Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(C_BG_TOP, C_BG, C_BG))
+        }
 
         // 상단 바
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(14), dp(12), dp(6)) }
-        top.addView(text("카메라이어폰 AI 비서앱", 21f, C_PRIMARY_DARK, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(text("카메라이어폰 AI", 23f, C_PRIMARY_DARK, true).apply { letterSpacing = -0.02f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(FrameLayout(this).apply {
-            addView(icon(R.drawable.ic_help, C_SUB, 26).apply { layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER) })
+            addView(icon(R.drawable.ic_help, C_TEXT, 22).apply { layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER) })
             isClickable = true; contentDescription = "기능 설명서"
-            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(C_TINT), null, null)
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(C_TINT), rounded(Color.WHITE, 14, C_LINE), null)
             setOnClickListener { startActivity(Intent(this@MainActivity, ManualActivity::class.java)) }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
         root.addView(top)
 
         val frame = FrameLayout(this)
@@ -268,38 +298,54 @@ class MainActivity : Activity() {
 
         // ===== 홈 =====
         val (homeScroll, home) = page()
+        // v1.4 홈 첫 카드: 연결 상태 + 제품 사진 + 배터리·음량·위치
         val statusCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = rounded(C_TINT, 18); setPadding(dp(16), dp(16), dp(16), dp(16))
-            isClickable = true; setOnClickListener { if (!connectedNow) startScan() else showPage(3) }
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); elevation = dp(3).toFloat()
+            background = android.graphics.drawable.LayerDrawable(arrayOf(
+                android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Color.WHITE, Color.parseColor("#EDF3FA"))).apply { cornerRadius = dp(26).toFloat() },
+                android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), C_LINE); setColor(Color.TRANSPARENT) }))
+            isClickable = true; contentDescription = "이어폰 연결 상태"; setOnClickListener { if (!connectedNow) startScan() else showPage(3) }
         }
-        statusCard.addView(FrameLayout(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C_PRIMARY) }
-            addView(icon(R.drawable.ic_earphone, Color.WHITE, 28).apply { layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER) })
-        }, LinearLayout.LayoutParams(dp(52), dp(52)))
-        val sc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
-        homeTitle = text("이어폰 연결 중…", 18f, C_PRIMARY_DARK, true); homeSub = text("잠시만 기다려 주세요", 14f, C_PRIMARY)
-        sc.addView(homeTitle); sc.addView(homeSub)
-        statusCard.addView(sc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val heroTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         homeDot = View(this).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C_SUB) } }
-        statusCard.addView(homeDot, LinearLayout.LayoutParams(dp(14), dp(14)))
+        heroTop.addView(homeDot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) })
+        val sc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        homeTitle = text("이어폰 연결 중…", 16f, C_TEXT, true); homeSub = text("잠시만 기다려 주세요", 13f, C_SUB)
+        sc.addView(homeTitle); sc.addView(homeSub)
+        heroTop.addView(sc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        heroChip = text("Hi Luma 대기", 12.5f, C_PRIMARY, true).apply { background = rounded(C_TINT, 20); setPadding(dp(11), dp(6), dp(11), dp(6)) }
+        heroTop.addView(heroChip)
+        statusCard.addView(heroTop)
+        statusCard.addView(ImageView(this).apply {
+            setImageResource(R.drawable.earphone_hero); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "카메라 이어폰"
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val (b1, v1) = statTile("배터리"); val (b2, v2) = statTile("음량"); val (b3, v3) = statTile("현재 위치")
+        statBattery = v1; statVolume = v2; statPlace = v3
+        stats.addView(b1, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
+        stats.addView(b2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+        stats.addView(b3, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f).apply { marginStart = dp(4) })
+        statusCard.addView(stats)
         home.addView(statusCard, lp(4))
 
         // 대화 카드
         val talk = card()
-        stageView = text("\"Hi Luma\" 하고 말해 보세요", 14f, C_PRIMARY, true)
+        stageView = text("\"Hi Luma\" 하고 말해 보세요", 13.5f, C_PRIMARY, true)
         talk.addView(stageView)
         qView = text("", 17f, C_TEXT, true).apply { setPadding(0, dp(8), 0, 0); visibility = View.GONE }
         talk.addView(qView)
         photo = ImageView(this).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
-            clipToOutline = true; background = rounded(C_BG, 12) }
+            clipToOutline = true; background = rounded(C_TILE, 16) }
         talk.addView(photo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)).apply { topMargin = dp(10) })
         answerView = text("", 17f, C_TEXT).apply { setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.3f) }
         talk.addView(answerView)
         val replay = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = rounded(Color.parseColor("#E1F5EE"), 20)
-            setPadding(dp(14), dp(8), dp(16), dp(8)); isClickable = true
-            addView(icon(R.drawable.ic_volume, Color.parseColor("#085041"), 18))
-            addView(text("다시 듣기", 14f, Color.parseColor("#085041"), true).apply { setPadding(dp(6), 0, 0, 0) })
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#262F6BFF")), rounded(C_TINT, 20), null)
+            setPadding(dp(14), dp(9), dp(16), dp(9)); isClickable = true; contentDescription = "다시 듣기"
+            addView(icon(R.drawable.ic_volume, C_PRIMARY, 18))
+            addView(text("다시 듣기", 14f, C_PRIMARY, true).apply { setPadding(dp(6), 0, 0, 0) })
             setOnClickListener { if (answerView.text.isNotBlank()) speak(answerView.text.toString()) }
         }
         talk.addView(replay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
@@ -307,16 +353,16 @@ class MainActivity : Activity() {
 
         fun twoUp(a: View, b: View) = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(a, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginEnd = dp(6) })
-            addView(b, LinearLayout.LayoutParams(0, dp(100), 1f).apply { marginStart = dp(6) })
+            addView(a, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginEnd = dp(5) })
+            addView(b, LinearLayout.LayoutParams(0, dp(104), 1f).apply { marginStart = dp(5) })
         }
         interpBtn = bigAction(R.drawable.ic_chat, "통역 모드", false) { toggleInterp() }
-        home.addView(twoUp(bigAction(R.drawable.ic_camera, "카메라 켜기", false) { openPreview(false) },
-            bigAction(R.drawable.ic_target, "카메라 위치 조정", false) { openPreview(true) }), lp(14))
         home.addView(twoUp(bigAction(R.drawable.ic_camera, "보이는 것 설명", true) { photoAndDescribe("앱 버튼", 0) },
             bigAction(R.drawable.ic_translate, "보이는 글 번역", true) { photoAndDescribe("앱 버튼", 1) }), lp(14))
-        home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(12))
-        val tips = card().apply { background = rounded(Color.WHITE, 16, C_LINE) }
+        home.addView(twoUp(interpBtn, bigAction(R.drawable.ic_replay, "다시 질문", false) { askLast() }), lp(10))
+        home.addView(twoUp(bigAction(R.drawable.ic_camera, "카메라 켜기", false) { openPreview(false) },
+            bigAction(R.drawable.ic_target, "카메라 위치 조정", false) { openPreview(true) }), lp(10))
+        val tips = card()
         tips.addView(text("이렇게 써요", 14f, C_SUB, true))
         tips.addView(text("• \"Hi Luma\" → 말하기 → 잠깐 멈추면 AI가 대답\n• \"내 앞에 뭐가 있어?\"처럼 물으면 알아서 사진을 찍어요\n• 버튼 1번(사진) → 설정한 동작 (장면 설명 / 글자 번역)\n• 터치 영역 3번 톡톡(이전 곡) → 통화 마이크로 질문\n• [카메라 위치 조정]으로 촬영 방향 확인\n• [카메라 켜기]로 방향을 맞춘 뒤 번역·설명\n• 전화: 오른쪽 버튼 짧게 = 받기·끊기, 2초 = 거절", 15f, C_TEXT).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.35f) })
         home.addView(tips, lp(14))
@@ -360,7 +406,7 @@ class MainActivity : Activity() {
             }) }
         fun stepBtn(t: String, d: Int) = TextView(this).apply {
             text = t; textSize = 22f; gravity = Gravity.CENTER; setTextColor(C_PRIMARY_DARK); setTypeface(null, Typeface.BOLD)
-            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33534AB7")), rounded(C_TINT, 14), null)
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#262F6BFF")), rounded(C_TINT, 14), null)
             isClickable = true; contentDescription = if (d > 0) "음량 올리기" else "음량 내리기"
             setOnClickListener { volBar.progress = (volBar.progress + d).coerceIn(0, 100); applyVolume(); speak("음량 ${volBar.progress}") }
         }
@@ -396,8 +442,8 @@ class MainActivity : Activity() {
             row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val s = Switch(this).apply {
                 isChecked = prefs.getBoolean(key, def)
-                thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(C_PRIMARY, Color.parseColor("#BDBACB")))
-                trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.parseColor("#AFA9EC"), Color.parseColor("#E1DFEA")))
+                thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(C_PRIMARY, Color.parseColor("#C3CBD6")))
+                trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.parseColor("#A9C1FF"), Color.parseColor("#E3E8EF")))
                 setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
             }
             row.addView(s)
@@ -414,7 +460,7 @@ class MainActivity : Activity() {
             if (sub != null) card.addView(text(sub, 13f, C_SUB))
             val pills = ArrayList<TextView>()
             fun paint() { val sel = prefs.getInt(key, def); pills.forEachIndexed { i, t ->
-                t.setTextColor(if (i == sel) Color.WHITE else C_PRIMARY_DARK); t.background = rounded(if (i == sel) C_PRIMARY else C_TINT, 12) } }
+                t.setTextColor(if (i == sel) Color.WHITE else C_TEXT); t.background = rounded(if (i == sel) C_PRIMARY_DARK else C_TILE, 12, if (i == sel) null else C_LINE) } }
             opts.chunked(perRow).forEachIndexed { r, chunk ->
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
                 chunk.forEachIndexed { c, o ->
@@ -527,7 +573,8 @@ class MainActivity : Activity() {
 
         // 아래 탭
         val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE); setPadding(0, dp(6), 0, dp(8)); elevation = dp(8).toFloat()
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(8)); elevation = dp(10).toFloat()
+            background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(C_LINE), android.graphics.drawable.ColorDrawable(Color.WHITE))).apply { setLayerInset(1, 0, dp(1), 0, 0) }
         }
         val items = mutableListOf<Pair<ImageView, TextView>>()
         listOf(R.drawable.ic_home to "홈", R.drawable.ic_chat to "대화 기록", R.drawable.ic_cloud to "보관함", R.drawable.ic_settings to "설정").forEachIndexed { i, (res, label) ->
@@ -551,9 +598,13 @@ class MainActivity : Activity() {
         text = label; textSize = size; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else C_PRIMARY_DARK); maxLines = 1
         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
-            rounded(if (primary) C_PRIMARY else C_TINT, 14), null)
+            rounded(if (primary) C_PRIMARY_DARK else C_TINT, 14), null)
         isClickable = true; setOnClickListener { onClick() }
     }
+
+    /** 홈 위치 칸용 짧은 이름: "Yun Nan Sheng Xi Shuang Ban Na …" → 성(省) 다음 지역 이름만 */
+    private fun placeShort(p: String): String =
+        p.split(" Sheng ", " Shi ", " Province ").map { it.trim() }.lastOrNull { it.isNotEmpty() } ?: p
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
@@ -561,7 +612,7 @@ class MainActivity : Activity() {
         pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
         val navSel = if (i == 4) 3 else i
         navItems.forEachIndexed { k, (iv, tv) ->
-            val c = if (k == navSel) C_PRIMARY else C_SUB
+            val c = if (k == navSel) C_PRIMARY_DARK else Color.parseColor("#8A93A3")
             iv.imageTintList = android.content.res.ColorStateList.valueOf(c); tv.setTextColor(c)
             tv.setTypeface(null, if (k == navSel) Typeface.BOLD else Typeface.NORMAL)
         }
@@ -575,6 +626,11 @@ class MainActivity : Activity() {
         homeSub.text = if (connectedNow) "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 자동 연결" else "눌러서 다시 연결"
         if (connectingNow && !connectedNow) { homeTitle.text = "이어폰 연결 중…"; homeSub.text = "잠시만 기다려 주세요" }
         (homeDot.background as android.graphics.drawable.GradientDrawable).setColor(if (connectedNow) C_OK else if (connectingNow) C_SUB else C_WARN)
+        statBattery.text = if (connectedNow) (batteryPct?.let { "$it%" } ?: "…") else "—"
+        statVolume.text = if (connectedNow) (volumeLevel?.toString() ?: "—") else "—"
+        statPlace.text = lastPlace?.let { placeShort(it) } ?: "—"
+        heroChip.text = when { !connectedNow -> "연결 안 됨"; interp -> "통역 중"; asking -> "답하는 중"; else -> "Hi Luma 대기" }
+        heroChip.setTextColor(if (connectedNow) C_PRIMARY else C_SUB); heroChip.background = rounded(if (connectedNow) C_TINT else C_TILE, 20)
         if (::glassRowIcon.isInitialized) {
             val (bg, fg, title, sub) = when {
                 connectedNow -> listOf(Color.parseColor("#E1F5EE"), C_OK, "이어폰 연결됨", "배터리 " + (batteryPct?.let { "$it%" } ?: "확인 중") + " · 누르면 다시 연결")
@@ -623,16 +679,16 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 버튼 모양: primary = 보라 바탕 흰 글씨, 아니면 연보라 바탕 진한 글씨 */
+    /** 버튼 모양 (v1.4): primary = 그래파이트 바탕 흰 글씨, 아니면 연한 파랑 바탕 진한 글씨 */
     private fun styled(b: Button, label: String, primary: Boolean): Button = b.apply {
         val dp = resources.displayMetrics.density
         text = label; isAllCaps = false; textSize = 14f; stateListAnimator = null
-        setTextColor(if (primary) Color.WHITE else Color.parseColor("#2A1F7A"))
+        setTextColor(if (primary) Color.WHITE else C_TEXT)
         setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), 0)
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF")),
             android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor(if (primary) "#5B4BD6" else "#E3E0F5")); cornerRadius = 12 * dp
+                setColor(if (primary) C_PRIMARY_DARK else C_TINT); cornerRadius = 14 * dp
             }, null)
     }
 
@@ -983,7 +1039,7 @@ class MainActivity : Activity() {
                 }
             }
             0x97 -> main.post { rearCount++; button.text = "🔵 Hi Luma! (${rearCount}회)" }
-            0x69 -> extra = " → 음량 ${f.data.firstOrNull()?.toInt()?.and(0xFF)}"
+            0x69 -> { val v = f.data.firstOrNull()?.toInt()?.and(0xFF); extra = " → 음량 $v"; if (v != null && v != volumeLevel) { volumeLevel = v; updateHome() } }
             0x45 -> if (f.data.size > 7) extra = if (f.data[7].toInt() != 0) " → 재생 중" else " → 멈춤"
             0xF8 -> {
                 val front = f.data.isNotEmpty() && f.data[0].toInt() == 0
@@ -1331,12 +1387,16 @@ class MainActivity : Activity() {
     private fun toggleInterp() {
         interp = !interp
         val on = interp
-        (interpBtn.getChildAt(1) as TextView).text = if (on) "통역 중 · 끄기" else "통역 모드"
-        val fg = if (on) Color.WHITE else C_PRIMARY_DARK
-        (interpBtn.getChildAt(1) as TextView).setTextColor(fg)
-        (interpBtn.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(fg)
-        interpBtn.background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33000000")),
-            rounded(if (on) Color.parseColor("#1D9E75") else C_TINT, 18), null)
+        // v1.4 큰 버튼 구조: [0] 아이콘 칸 · [1] 빈칸 · [2] 이름
+        val label = interpBtn.getChildAt(2) as TextView
+        val box = interpBtn.getChildAt(0) as FrameLayout
+        label.text = if (on) "통역 중 · 끄기" else "통역 모드"
+        label.setTextColor(if (on) Color.WHITE else C_TEXT)
+        box.background = rounded(if (on) Color.parseColor("#33FFFFFF") else C_TINT, 11)
+        (box.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(if (on) Color.WHITE else C_PRIMARY)
+        interpBtn.background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF")),
+            rounded(if (on) C_PRIMARY else Color.WHITE, 22, if (on) null else C_LINE), null)
+        updateHome()
         if (on) {
             setQuestion(""); answerView.text = ""; photo.visibility = View.GONE
             stage("🌐 통역 모드 (한국어 ↔ ${targetLang()}) · " + "\n👉 \"Hi Luma\" 하면 끌 때까지 계속 통역해요")
@@ -1596,7 +1656,7 @@ class MainActivity : Activity() {
         // v0.9.7: 10분 안에 찾은 도시는 다시 찾지 않음 (첫 위치 찾기에 4초 넘게 걸리던 문제)
         if (lastPlace != null && System.currentTimeMillis() - lastPlaceAt < 10 * 60_000) return lastPlace
         val found = findPlace()
-        if (found != null) { lastPlace = found; lastPlaceAt = System.currentTimeMillis() }
+        if (found != null) { lastPlace = found; lastPlaceAt = System.currentTimeMillis(); updateHome() }
         return found
     }
 
