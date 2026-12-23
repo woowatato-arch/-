@@ -23,7 +23,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFFF4F7F3.toInt()
+        window.statusBarColor = 0xFFF3F5F4.toInt()
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         p = Prefs(this)
         autoPickTarget()

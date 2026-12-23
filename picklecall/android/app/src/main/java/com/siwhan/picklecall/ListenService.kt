@@ -95,7 +95,11 @@ class ListenService : Service() {
 
     // 명령·목적지를 기다리는 동안 마이크가 막혔는지
     private var zeroRun = 0
-    private var micRetried = false
+    private var micTries = 0
+    /** 다시 열어도 소리가 없으면 다른 방식의 마이크로 연다 */
+    private var altMic = false
+    /** 못 알아들은 뒤 한 번 더 말할 시간을 줬는지 (기다림마다 한 번) */
+    private var moreGiven = false
     private var sawSilenced = false
     private var reopenMic = false
 
@@ -240,7 +244,8 @@ class ListenService : Service() {
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             // 강하게: 통화용 마이크 처리(휴대폰 자체 소음 제거·에코 제거)를 쓴다
             // 통화 중: 에코 제거가 되는 통화용 마이크 → 스피커로 나오는 피클 목소리는 덜 듣는다
-            val src = if (p.noiseStrong || comm) MediaRecorder.AudioSource.VOICE_COMMUNICATION
+            val src = if (altMic) MediaRecorder.AudioSource.MIC
+                      else if (p.noiseStrong || comm) MediaRecorder.AudioSource.VOICE_COMMUNICATION
                       else MediaRecorder.AudioSource.VOICE_RECOGNITION
             // 제미나이 답을 기다리는 동안 한 말도 놓치지 않게 12초까지 담아 둔다
             var ar = AudioRecord(src, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2 * 12))
@@ -396,19 +401,23 @@ class ListenService : Service() {
                     emit(JSONObject().put("type", "log"))
                 }
             }
-            // 명령이나 목적지를 기다리는데 소리가 0.8초 동안 전혀 안 들어오면 마이크를 한 번 다시 연다
+            // 명령이나 목적지를 기다리는데 소리가 전혀 안 들어오면 마이크를 다시 연다 (3번까지, 두 번째는 다른 방식으로)
             // (안드로이드는 나중에 녹음을 시작한 앱에 마이크를 주는 경우가 많아, 다시 열면 되찾을 수 있다)
             if (pendingOpen || (navStage > 0 && navUntil != Long.MAX_VALUE)) {
                 zeroRun = if (level < 1.0) zeroRun + 1 else 0
-                if (zeroRun == 8 && !micRetried) {
-                    micRetried = true; reopenMic = true
+                if (zeroRun >= (if (micTries == 0) 5 else 8) && micTries < 3) {
+                    val lost = zeroRun * 100L + 300
+                    micTries++; zeroRun = 0; reopenMic = true; altMic = micTries == 2
                     val sil = mySilenced(); sawSilenced = sawSilenced || sil
-                    if (pendingOpen) commandUntil += 1500 else navUntil += 1500
-                    p.log("cmd", "마이크 소리가 끊겨 다시 열었어요 (${if (sil) "휴대폰이 다른 앱에 마이크를 줌" else "다른 앱 때문은 아님"} · ${modeName(am.mode)})", null, false)
+                    if (pendingOpen) commandUntil += lost else navUntil += lost
+                    p.log("cmd", "마이크 소리가 끊겨 다시 열었어요 (${micTries}번째 · ${if (sil) "휴대폰이 다른 앱에 마이크를 줌" else "다른 앱 때문은 아님"} · ${modeName(am.mode)})", null, false)
                     emit(JSONObject().put("type", "log"))
                     continue
                 }
-            } else { zeroRun = 0; micRetried = false; sawSilenced = false }
+            } else {
+                zeroRun = 0; micTries = 0; sawSilenced = false
+                if (altMic) { altMic = false; reopenMic = true }   // 평소 마이크 방식으로 되돌린다
+            }
             if (pendingOpen) {
                 if (level < 1.0) cmdZeroFrames++
                 if (level > cmdLoudest) cmdLoudest = level
@@ -460,7 +469,14 @@ class ListenService : Service() {
                     System.arraycopy(sg.samples, 0, out, padN, sg.samples.size)
                 } else sg.samples
                 vad.pop()
-                try { handleSegment(seg) } catch (e: Throwable) {
+                // 이 말이 실제로 녹음된 시각. 말이 끝난 것은 0.6초 뒤에야 알 수 있으므로 지금 시각으로 판단하면 안 된다
+                // (예전에는 띵동 소리가 그대로 명령으로 넘어갔다)
+                val segStart = audioNow - (fed - (st - padN)) * 1000 / RATE
+                val segEnd = audioNow - (fed - (st + sg.samples.size)) * 1000 / RATE
+                val cut = Match.cutBeep(segStart, segEnd, ignoreFrom, ignoreUntil)
+                if (cut < 0) continue
+                val use = if (cut > 0) seg.copyOfRange((cut * RATE / 1000).toInt().coerceIn(0, seg.size), seg.size) else seg
+                try { handleSegment(use) } catch (e: Throwable) {
                     emit(JSONObject().put("type", "error").put("msg", "인식 오류: ${e.message}"))
                 }
             }
@@ -472,7 +488,6 @@ class ListenService : Service() {
 
     /** 말소리 구간 하나를 처리 */
     private fun handleSegment(seg: FloatArray) {
-        if (audioNow >= ignoreFrom && audioNow < ignoreUntil) return
         val dur = seg.size / RATE.toFloat()
         if (dur < 0.25f) return
         // 가장 큰 0.1초 구간의 크기 (가까이서 말할수록 크다)
@@ -526,6 +541,15 @@ class ListenService : Service() {
         if (p.startOnly && dur > 4.5f) return
 
         val cmdMode = pendingOpen || audioNow < commandUntil
+        // 명령을 기다릴 때 내 목소리가 아닌 소리(잡음·TV)는 제미나이에 보내지 않고 계속 기다린다
+        // (보내면 답이 올 때까지 2~6초 동안 진짜 명령 처리가 밀린다. 기준은 명령 확인 때와 같다)
+        if (pendingOpen && p.threshold > 0f && p.voiceVecs.isNotEmpty()) {
+            val s = Engine.embed(seg)?.let { v -> p.voiceVecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat() }
+            if (s == null || s < p.threshold - 0.1f) {
+                p.log("cmd", "내 목소리가 아닌 소리라 건너뛰고 계속 들어요 (${Math.round(dur * 10) / 10.0}초)", s, false)
+                emit(JSONObject().put("type", "log")); return
+            }
+        }
         val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
         val gem = p.geminiReady
         // 빠른 길을 못 탄 까닭을 알 수 있게, 휴대폰 엔진이 들은 말과 길이를 기록에 붙인다
@@ -558,6 +582,7 @@ class ListenService : Service() {
                 // 이름만 한 번 더 불렀으면 피클을 열지 않고 명령을 다시 기다린다
                 if (r.name && voiceOk(seg, "open", "✦ ${r.heard}", relaxed = true)) { beginWait("✦ ${r.heard} · 다시 부름"); return }
                 p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)", null, false)
+                giveMore()
                 emit(JSONObject().put("type", "log")); return
             }
             p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
@@ -606,7 +631,7 @@ class ListenService : Service() {
             return
         }
         if (text.isEmpty()) {
-            if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
+            if (cmdMode) { giveMore(); p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
             return
         }
         lastHeard = text
@@ -629,7 +654,7 @@ class ListenService : Service() {
         val hit = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
         emit(JSONObject().put("type", "heard").put("text", text).put("hit", hit.nameFound))
         if (!hit.nameFound) {
-            if (cmdMode) { p.log("cmd", "명령을 못 알아들었어요: “$text”", null, false); emit(JSONObject().put("type", "log")) }
+            if (cmdMode) { giveMore(); p.log("cmd", "명령을 못 알아들었어요: “$text”", null, false); emit(JSONObject().put("type", "log")) }
             return
         }
         val kind = hit.cmd ?: "open"
@@ -659,11 +684,18 @@ class ListenService : Service() {
         Actions.wakeBeep(this)
         ignoreFrom = System.currentTimeMillis()   // 띵동 전에 이미 한 말(밀린 소리)은 명령으로 듣는다
         ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
-        cmdZeroFrames = 0; cmdLoudest = 0.0
+        cmdZeroFrames = 0; cmdLoudest = 0.0; moreGiven = false
         commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
         pendingOpen = true
         p.log("open", "$text · 명령을 기다려요 (${p.cmdWaitSec}초)", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
+    }
+
+    /** 내 목소리였는데 못 알아들었으면, 한 번 더 말할 수 있게 지금부터 3초를 더 기다린다 (한 번만) */
+    private fun giveMore() {
+        if (!pendingOpen || moreGiven) return
+        moreGiven = true
+        commandUntil = maxOf(commandUntil, System.currentTimeMillis() + 3000)
     }
 
     private var lastScore: Float? = null

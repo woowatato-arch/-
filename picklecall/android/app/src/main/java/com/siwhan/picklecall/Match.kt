@@ -105,6 +105,17 @@ object Match {
         return null to -1
     }
 
+    // ---------- 띵동 소리 걸러 내기 ----------
+    /**
+     * 말 구간이 앱이 낸 소리(from~until)와 겹치는지. 모두 실제 녹음 시각(ms).
+     * 돌려주는 값: -1 = 버림, 0 = 그대로 씀, 양수 = 앞에서 이만큼(ms) 잘라 내고 씀
+     */
+    fun cutBeep(start: Long, end: Long, from: Long, until: Long): Long {
+        if (end <= from || start >= until) return 0
+        if (start < from) return 0                  // 띵동 전부터 하던 말은 살린다
+        return if (end - until < 350) -1 else until - start
+    }
+
     // ---------- 스피커로 전화해 ----------
     private val SPK_NOT = listOf("말고", "끄", "꺼", "없이", "빼고")
     /** '스피커로 전화해'처럼 통화 명령에 스피커가 붙었으면 "callSpk", 아니면 받은 명령 그대로 */
