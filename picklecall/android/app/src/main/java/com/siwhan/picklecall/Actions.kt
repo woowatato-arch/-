@@ -27,13 +27,16 @@ object Actions {
         val p = Prefs(ctx)
         if (p.beep) feedback(ctx)
         if (kind == "spkOn" || kind == "spkOff") { speaker(ctx, kind == "spkOn"); return }
-        if (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null) {
+        val nav = if (kind == "nav") Nav.current(ctx, p) else null
+        if (nav == null && (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null)) {
             p.log("error", "실행할 앱이 정해지지 않았어요", null, false)
             ListenService.emit(JSONObject().put("type", "log"))
             return
         }
         when (kind) {
             "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts)
+            // 카카오내비·구글 지도는 스스로 안내를 시작한다. 나머지는 '안내 시작' 버튼을 찾아 눌러 준다
+            "nav" -> if (p.navAutoTap && nav!!.id !in listOf("kakaonavi", "google") && TapService.enabled(ctx)) TapService.arm(ctx, nav.pkg, "nav", "")
             "micOn" -> TapService.arm(ctx, p.targetPkg, "mic", "")
             "micOff" -> TapService.arm(ctx, p.targetPkg, "mic", "", cleanName = p.name)
             "hangup" -> TapService.arm(ctx, p.targetPkg, "end", "")
@@ -55,7 +58,7 @@ object Actions {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, "alert")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("${p.targetLabel.ifEmpty { "앱" }} " + when (kind) {
+            .setContentTitle("${nav?.label ?: p.targetLabel.ifEmpty { "앱" }} " + when (kind) {
                 "call" -> "통화하기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"; "hangup" -> "통화 끊기"; else -> "열기" })
             .setContentText("눌러서 열기")
             .setCategory(Notification.CATEGORY_CALL)

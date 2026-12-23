@@ -145,6 +145,27 @@ details[open] summary::after{content:"접기"}
 .demo{background:var(--ws);color:#8A4D12;border-radius:14px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
 
 
+/* ---------- 내비 ---------- */
+.nv-h{font-size:13px;font-weight:700;color:var(--sub);margin:16px 2px 4px}
+.nv-h:first-child{margin-top:0}
+.nv{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 12px;margin-top:6px;border:1.5px solid var(--line);border-radius:16px;background:#fff;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.nv:active{background:#F2F4F6}
+.nv.sel{border-color:var(--g);background:var(--gs)}
+.nv span{flex:1;min-width:0}
+.nv b{display:block;font-size:15.5px;font-weight:700}
+.nv em{display:block;font-style:normal;font-size:12.5px;color:var(--sub);margin-top:1px}
+.nv.off b{color:var(--sub)}
+.nv i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #D1D6DB;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;color:#fff}
+.nv.sel i{background:var(--g);border-color:var(--g)}
+.nv-key{padding:14px 0;border-top:1px solid var(--line)}
+.nv-key:first-of-type{border-top:0;padding-top:0}
+.nv-key .in{display:flex;gap:8px;margin-top:8px}
+.nv-key input,#navText{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:15px;background:#FAFBFA}
+.nv-key input:focus,#navText:focus{outline:0;border-color:var(--g)}
+.nv-key .d{color:var(--sub);font-size:12.5px}
+.talk{background:#F7F8FA;border-radius:16px;padding:14px;font-size:14px;line-height:1.75;margin-top:4px}
+.talk b{color:var(--g2)}
+
 /* ---------- 개발자 화면 ---------- */
 .pin-dots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
 .pin-dots i{width:14px;height:14px;border-radius:50%;background:#E5E8EB;transition:background .15s,transform .15s}
@@ -216,6 +237,11 @@ details[open] summary::after{content:"접기"}
   .intro .feat div{padding:10px 0}
   .intro .feat{margin:16px 0 14px}
 }
+@media (max-height:900px){
+  .intro .feat div{padding:8px 0}
+  .intro .feat{margin:14px 0 12px}
+  .intro .duo{transform:scale(.84);margin:2px 0 -36px}
+}
 @media (max-height:700px){
   .intro .duo{transform:scale(.68);margin:-14px 0 -62px}
   .intro .badge{display:none}
@@ -245,6 +271,7 @@ details[open] summary::after{content:"접기"}
   </section>
     <section class="card menu">
       <a class="mi" data-go="call"><i style="background:#E8F6EE">🗣</i><span><b>호출·명령</b><em id="mSub-call"></em></span><u>›</u></a>
+      <a class="mi" data-go="nav"><i style="background:#E6F1FE">🧭</i><span><b>내비</b><em id="mSub-nav"></em></span><u>›</u></a>
       <a class="mi" data-go="lock"><i style="background:#EEF1FD">🔓</i><span><b>잠금 해제</b><em id="mSub-lock"></em></span><u>›</u></a>
       <a class="mi" data-go="sound"><i style="background:#FFF4E5">🔔</i><span><b>소리·진동</b><em id="mSub-sound"></em></span><u>›</u></a>
       <a class="mi" data-go="gem"><i style="background:#F1EEFD">✦</i><span><b>제미나이</b><em id="mSub-gem"></em></span><u>›</u></a>
@@ -267,7 +294,12 @@ details[open] summary::after{content:"접기"}
       <div><div class="say" id="say2">하이피클 전화해</div><div class="d" id="act2">피클 앱의 📞 통화 자동 실행</div></div>
       <button class="ghost" data-test="call">테스트</button>
     </div>
-    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b id="cwTxt">전화해</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
+    <div class="cmd">
+      <div class="ic">🧭</div>
+      <div><div class="say" id="say3">하이피클 내비</div><div class="d" id="act3">목적지를 물어보고 길 안내 시작</div></div>
+      <button class="ghost" data-go="nav">설정</button>
+    </div>
+    <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b id="cwTxt">전화해</b> 또는 <b>내비</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
     </section>
     <section class="card">
       <h2>명령 설정</h2>
@@ -289,6 +321,48 @@ details[open] summary::after{content:"접기"}
       <div><div class="tt" style="font-weight:800">꺼진 화면 테스트</div><div class="d">누르고 화면을 끄면 10초 뒤 실행돼요</div></div>
       <button class="ghost" id="offTest">시작</button>
     </div>
+    </section>
+  </div>
+  <div class="page" id="pg-nav" data-title="내비">
+    <section class="card">
+      <h2>말로 길 안내 <small id="nvNow"></small></h2>
+      <div class="talk" id="nvTalk"></div>
+      <button class="big" id="navTalk" style="margin-top:12px">🎙 지금 말로 해 보기</button>
+    </section>
+    <section class="card">
+      <h2>내비 고르기</h2>
+      <div id="nvList"></div>
+    </section>
+    <section class="card">
+      <div class="row"><div><b>출발 전에 물어보기</b><div class="d">찾은 장소를 읽어 주고 “맞나요?” 하고 확인해요. 끄면 바로 출발해요</div></div>
+        <label class="sw"><input type="checkbox" id="navConfirm"><span></span></label></div>
+      <div class="row"><div><b>‘안내 시작’ 자동 누르기</b><div class="d" id="navTapD"></div></div>
+        <label class="sw"><input type="checkbox" id="navAutoTap"><span></span></label></div>
+    </section>
+    <section class="card">
+      <h2>글자로 시험</h2>
+      <div style="display:flex;gap:8px"><input type="text" id="navText" maxlength="40" placeholder="예: 인천국제공항">
+        <button class="pri" id="navGo" style="padding:0 16px">열기</button></div>
+    </section>
+    <section class="card">
+      <h2>키 넣기 <small>필요한 것만</small></h2>
+      <div class="nv-key"><b>카카오내비 앱 키</b> <span class="opt" id="kNativeS"></span><div class="d">카카오내비를 쓸 때 꼭 필요해요 (네이티브 앱 키)</div>
+        <div class="in"><input type="password" autocomplete="off" id="kNative" aria-label="카카오내비 앱 키"><button class="pri" data-key="kakaoNative" data-in="kNative">저장</button></div></div>
+      <div class="nv-key"><b>한국 장소 검색 키</b> <span class="opt" id="kRestS"></span><div class="d">상호·건물 이름을 훨씬 정확하게 찾아요. 없으면 휴대폰 주소 찾기를 써요</div>
+        <div class="in"><input type="password" autocomplete="off" id="kRest" aria-label="한국 장소 검색 키"><button class="pri" data-key="kakaoRest" data-in="kRest">저장</button></div></div>
+      <div class="nv-key"><b>고덕지도 검색 키</b> <span class="opt" id="kAmapS"></span><div class="d">넣으면 고덕지도가 목적지를 고르는 단계 없이 열려요</div>
+        <div class="in"><input type="password" autocomplete="off" id="kAmap" aria-label="고덕지도 검색 키"><button class="pri" data-key="amap" data-in="kAmap">저장</button></div></div>
+      <details style="border-top:1px solid var(--line);padding-top:14px"><summary>카카오 키 만드는 법</summary>
+        <ol style="margin:10px 0 0;padding-left:20px;font-size:13.5px;line-height:1.75;color:var(--sub)">
+          <li>developers.kakao.com 에 로그인하고 앱을 하나 만들어요</li>
+          <li>앱 키 화면에서 <b>네이티브 앱 키</b>와 <b>REST API 키</b>를 복사해 위에 넣어요</li>
+          <li>네이티브 앱 키의 안드로이드 정보에 아래 두 값을 등록해요</li>
+          <li>제품 설정에서 카카오맵 사용을 켜요 (장소 검색용)</li>
+        </ol>
+        <div class="dev-info"><em>패키지 이름</em> <span id="nvPkg"></span><br><em>키 해시</em> <span id="nvHash"></span></div>
+        <button class="ghost" id="nvCopy" style="margin:8px 0 0;width:100%">두 값 복사하기</button>
+      </details>
+      <div class="d" style="color:var(--mute);font-size:12px;margin-top:12px">키는 이 휴대폰에만 저장되고 백업되지 않아요. 비우고 저장하면 지워져요.</div>
     </section>
   </div>
   <div class="page" id="pg-lock" data-title="잠금 해제">
@@ -428,6 +502,9 @@ details[open] summary::after{content:"접기"}
       <div class="dev-tools">
         <button id="dvFace">얼굴 인식</button><button id="dvLater">10초 호출</button><button id="dvGem">제미나이</button><button id="dvRef">새로고침</button>
       </div>
+      <div class="dev-tools two">
+        <button id="dvNav">내비 대화</button><button id="dvNavGo">내비 열기(마지막 목적지)</button>
+      </div>
       <div class="dev-h">설정 바로가기</div>
       <div class="dev-tools">
         <button id="dvAcc">자동 누르기</button><button id="dvOver">위에 표시</button><button id="dvBat">배터리</button><button id="dvInfo">앱 정보</button>
@@ -479,6 +556,7 @@ details[open] summary::after{content:"접기"}
   <div class="feat">
     <div><i style="background:#E8F6EE">🗣</i><span><b id="inName">“하이피클”</b> 부르면 바로 열기</span></div>
     <div><i style="background:#FFF4E5">📞</i><span><b id="inCall">“전화해”</b>로 피클 통화 시작</span></div>
+    <div><i style="background:#E6F1FE">🧭</i><span><b>“내비”</b> 하고 목적지만 말하면 길 안내</span></div>
     <div><i style="background:#EEF1FD">🔓</i><span>꺼진 화면에서도 <b>얼굴로 열기</b></span></div>
   </div>
   <button class="go" id="introGo">시작하기</button>
@@ -565,11 +643,21 @@ if (!native) {
   const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
     threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',earName:'',unlockMode:'face',cameraOk:false,faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
+  st.nav={app:'kakaonavi',label:'카카오내비',ok:false,confirm:true,autoTap:true,kakaoNative:false,kakaoRest:false,amapKey:false,keyHash:'(앱에서 표시)',pkg:'com.siwhan.picklecall',last:'',apps:[
+    {id:'kakaonavi',label:'카카오내비',region:'kr',note:'안내까지 바로 시작 · 카카오 앱 키 필요',installed:true,ready:false},
+    {id:'tmap',label:'티맵',region:'kr',note:'키 없이 사용 · ‘안내’ 버튼은 자동으로 눌러요',installed:true,ready:true},
+    {id:'naver',label:'네이버 지도',region:'kr',note:'키 없이 사용 · 내비게이션 화면으로 열어요',installed:true,ready:true},
+    {id:'kakaomap',label:'카카오맵',region:'kr',note:'키 없이 사용 · 자동차 길찾기 화면으로 열어요',installed:false,ready:true},
+    {id:'baidu',label:'바이두 지도 (百度地图)',region:'cn',note:'키 없이 사용 · 중국어 이름으로 찾아요',installed:true,ready:true},
+    {id:'amap',label:'고덕지도 (高德地图)',region:'cn',note:'키가 있으면 바로 안내 · 없으면 목적지를 한 번 골라요',installed:true,ready:true},
+    {id:'google',label:'구글 지도',region:'ww',note:'키 없이 사용 · 한국·중국에서는 자동차 안내가 안 될 수 있어요',installed:true,ready:true}]};
   const fake = (o)=>setTimeout(()=>window.onNative&&onNative(o),0);
   let idx = 0, timer = null;
   window.PK = {
     getState:()=>JSON.stringify(st),
-    setConfig:(j)=>{const o=JSON.parse(j); if(o.name&&o.name!==st.name){st.name=o.name;st.nameVariants=[]} Object.assign(st,o,{name:st.name})},
+    setConfig:(j)=>{const o=JSON.parse(j); const N=st.nav; if('navConfirm' in o)N.confirm=o.navConfirm; if('navAutoTap' in o)N.autoTap=o.navAutoTap; if(o.navApp){const a=N.apps.find(x=>x.id===o.navApp);N.app=a.id;N.label=a.label;N.ok=a.installed&&a.ready} if(o.name&&o.name!==st.name){st.name=o.name;st.nameVariants=[]} Object.assign(st,o,{name:st.name})},
+    setNavKey:(w,k)=>{const N=st.nav,h=!!k.trim(); if(w==='amap')N.amapKey=h; else N[w]=h; if(w==='kakaoNative'){N.apps[0].ready=h;if(N.app==='kakaonavi')N.ok=h}},
+    copyText:()=>{}, navTalk:()=>!!st.running, navGo:(t)=>fake({type:'navtest',msg:t+' · '+navRo(st.nav.label)+' 열어요 (미리보기)'}),
     listApps:()=>JSON.stringify([{l:'카카오톡',p:'com.kakao.talk'},{l:'피클',p:'ai.pickle.app'},{l:'전화',p:'com.samsung.android.dialer'},{l:'유튜브',p:'com.google.android.youtube'}]),
     requestMic:()=>{st.perms.mic=st.perms.notif=true;fake({type:'refresh'})},
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
@@ -696,6 +784,8 @@ $('dvBeep').onclick = ()=>PK.testBeep();
 $('dvFace').onclick = ()=>$('ftBtn').click();
 $('dvLater').onclick = ()=>{ PK.testLater('open',10); toast('10초 뒤 호출해요. 지금 화면을 꺼도 돼요'); };
 $('dvGem').onclick = ()=>{ PK.geminiTest(); toast('제미나이에 연결해 보는 중…'); };
+$('dvNav').onclick = ()=>startNavTalk();
+$('dvNavGo').onclick = ()=>{ if (!S.nav.last) return toast('아직 목적지가 없어요'); PK.test('nav'); };
 $('dvRef').onclick = ()=>{ load(); devRender(); toast('새로 고쳤어요'); };
 $('dvAcc').onclick = ()=>PK.openAccess(); $('dvOver').onclick = ()=>PK.openOverlay();
 $('dvBat').onclick = ()=>PK.openBattery(); $('dvInfo').onclick = ()=>PK.openAppInfo();
@@ -761,7 +851,8 @@ function render(){
                               : '듣기를 켜면 화면이 꺼져 있어도 내 목소리에만 반응해요';
   $('mainBtn').textContent = on ? '듣기 멈추기' : '듣기 시작';
   $('mainBtn').className = 'big' + (on?' stop':'');
-  $('say1').textContent = S.name;
+  $('say1').textContent = S.name; $('say3').textContent = `${S.name} 내비`; $('act3').textContent = `목적지를 물어보고 ${navRo(S.nav.label)} 안내`;
+  renderNav();
   $('say2').textContent = `${S.name} ${S.callWord}`; $('cwTxt').textContent = S.callWord;
   drawPlaces();
   { const f=S.faceTest||{}; let h;
@@ -801,6 +892,7 @@ function render(){
   { const ms=(k,t)=>{ const e=$('mSub-'+k); if(e) e.textContent=t; };
     const thL = S.threshold<=0?'끔':S.threshold<0.35?'느슨':S.threshold<0.55?'보통':'엄격';
     ms('call', `“${S.name}” · “${S.name} ${S.callWord}” · 기다림 ${S.cmdWait}초`);
+    ms('nav', `“${S.name} 내비” · ${S.nav.label}${S.nav.ok?'':' · 확인 필요'}`);
     ms('lock', S.unlockMode==='face' ? `얼굴 인식${S.cameraOk?' · 카메라 확인':' · 카메라 허용 필요'}` : '그냥 해제');
     ms('sound', S.beep ? `띵동 ${S.beepVol}% · ${({auto:'자동',phone:'휴대폰',ear:'이어폰'})[S.beepRoute]||'자동'}` : '띵동 꺼짐');
     ms('gem', S.geminiOn && S.geminiHasKey ? `켜짐 · 오늘 ${S.geminiToday}회` : (S.geminiHasKey ? '꺼짐' : '키 없음'));
@@ -828,7 +920,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={open:'열기',call:'연락',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
+  const kinds={nav:'내비',open:'열기',call:'연락',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
@@ -888,6 +980,41 @@ $('teachBtn').onclick = ()=>{
   if (PK.teachTap('call')) toast(`${S.targetLabel} 화면에 안내가 뜨면 📞 자리를 눌러 주세요`);
   else toast('‘버튼 자동 누르기’가 꺼져 있어요');
 };
+
+// ---------- 내비 ----------
+/** 괄호를 뺀 이름 + 받침에 맞는 '로/으로', '을/를' */
+const navNm=l=>l.replace(/\s*\(.*\)/,''), jong=w=>(w.charCodeAt(w.length-1)-0xAC00)%28;
+const navRo=l=>{const w=navNm(l),j=jong(w);return w+(j&&j!==8?'으로':'로')}, navEul=l=>{const w=navNm(l);return w+(jong(w)?'을':'를')};
+function renderNav(){
+  const N=S.nav, g={kr:'한국',cn:'중국',ww:'해외'};
+  $('nvNow').textContent = N.label;
+  $('nvTalk').innerHTML = `나 <b>“${esc(S.name)} 내비”</b><br>앱 “어디로 갈까요?”<br>나 <b>“인천공항”</b>`
+    + (N.confirm ? '<br>앱 “인천국제공항. 맞나요?”<br>나 <b>“응”</b>' : '') + `<br>→ ${esc(navNm(N.label))}에서 안내 시작`
+    + `<div style="margin-top:8px;color:var(--sub);font-size:13px">한 번에 말해도 돼요: “${esc(S.name)} 인천공항 안내해”</div>`;
+  $('nvList').innerHTML = ['kr','cn','ww'].map(rg=>`<div class="nv-h">${g[rg]}</div>`+N.apps.filter(a=>a.region===rg).map(a=>{
+    const st = !a.installed ? '설치 안 됨' : !a.ready ? '키를 넣어야 해요' : '';
+    return `<button class="nv ${a.id===N.app?'sel':''} ${a.installed?'':'off'}" data-nav="${a.id}" aria-pressed="${a.id===N.app}"><span><b>${esc(a.label)}</b><em>${st?`<span style="color:var(--bad);font-weight:700">${st}</span> · `:''}${esc(a.note)}</em></span><i>${a.id===N.app?'✓':''}</i></button>`;
+  }).join('')).join('')
+    + (N.apps.find(a=>a.id===N.app).region==='cn' && !(S.geminiOn&&S.geminiHasKey) ? '<div class="demo" style="display:block;margin:12px 0 0">중국 내비는 한국어 장소 이름을 중국어로 바꿔야 해서 제미나이가 필요해요. 제미나이 메뉴에서 키를 넣어 주세요.</div>' : '');
+  $('navConfirm').checked=N.confirm; $('navAutoTap').checked=N.autoTap;
+  $('navTapD').innerHTML = '내비가 경로만 보여 주면 안내 시작 버튼을 대신 눌러요' + (S.perms.access ? '' : ' · <span style="color:var(--bad)">준비하기에서 ‘버튼 자동 누르기’를 켜 주세요</span>');
+  const k=(id,on,opt)=>{ $(id+'S').textContent = on?'저장됨':opt; $(id+'S').style.color = on?'var(--g2)':''; $(id).placeholder = on?'바꾸려면 새 키 붙여 넣기':'키 붙여 넣기'; };
+  k('kNative',N.kakaoNative,'없음'); k('kRest',N.kakaoRest,'선택'); k('kAmap',N.amapKey,'선택');
+  $('nvPkg').textContent=N.pkg; $('nvHash').textContent=N.keyHash;
+}
+$('nvList').onclick = e=>{ const b=e.target.closest('[data-nav]'); if(!b) return; const a=S.nav.apps.find(x=>x.id===b.dataset.nav);
+  save({navApp:a.id}); toast(!a.installed ? `${a.label} 앱을 먼저 설치해 주세요` : !a.ready ? '아래에서 카카오내비 앱 키를 넣어 주세요' : `${navRo(a.label)} 정했어요`); };
+$('navConfirm').onchange = e=>save({navConfirm:e.target.checked});
+$('navAutoTap').onchange = e=>save({navAutoTap:e.target.checked});
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{ const i=$(b.dataset.in), v=i.value.trim();
+  if (!v && !confirm('빈칸이에요. 저장된 키를 지울까요?')) return;
+  PK.setNavKey(b.dataset.key, v); i.value=''; load(); toast(v?'키를 저장했어요':'키를 지웠어요'); });
+$('nvCopy').onclick = ()=>{ PK.copyText(`패키지 이름: ${S.nav.pkg}\n키 해시: ${S.nav.keyHash}`); toast('복사했어요'); };
+function startNavTalk(){ if (!S.running || !PK.navTalk()) toast('먼저 첫 화면에서 듣기를 켜 주세요'); }
+$('navTalk').onclick = startNavTalk;
+$('navGo').onclick = ()=>{ const v=$('navText').value.trim(); if (v.length<2) return toast('목적지를 적어 주세요');
+  if (!S.nav.ok) return toast(`${navEul(S.nav.label)} 아직 쓸 수 없어요. 설치와 키를 확인해 주세요`);
+  toast('장소를 찾는 중…'); PK.navGo(v); };
 
 // ---------- 장소별 인식값 ----------
 const calib={active:false,place:'',n:0,res:[]};
@@ -1094,6 +1221,8 @@ window.onNative = (o)=>{
   if (o.type==='trial') return onTrial(o);
   if (o.type==='calib') return onCalib(o);
   if (o.type==='gemtest') { toast(o.msg==='ok' ? '✦ 제미나이 연결 성공! 이제 제미나이가 같이 알아들어요' : `제미나이 연결 실패: ${o.msg}`); load(); return; }
+  if (o.type==='navsay') { toast('🧭 '+o.text); return; }
+  if (o.type==='navtest') { toast(o.msg); load(); return; }
   if (o.type==='heard') {
     $('last').innerHTML = `방금 들은 말: <b>${esc(o.text)}</b>`;
     if (o.hit){ $('hero').classList.add('heard'); setTimeout(()=>$('hero').classList.remove('heard'),500); }
@@ -1101,7 +1230,7 @@ window.onNative = (o)=>{
   }
   if (o.type==='error') toast(o.msg);
   if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
-  if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord}`); return; }
+  if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 내비`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }
   load();

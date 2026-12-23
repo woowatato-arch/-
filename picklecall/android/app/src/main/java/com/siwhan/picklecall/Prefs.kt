@@ -14,6 +14,34 @@ class Prefs(ctx: Context) {
     var geminiKey: String
         get() = secret.getString("geminiKey", "") ?: ""
         set(v) = secret.edit().putString("geminiKey", v.trim()).apply()
+    // ---------- 내비 ----------
+    /** 카카오내비를 여는 네이티브 앱 키 / 한국 장소 검색용 REST 키 / 고덕지도 장소 검색 키 (모두 백업 제외) */
+    var kakaoNative: String
+        get() = secret.getString("kakaoNative", "") ?: ""
+        set(v) = secret.edit().putString("kakaoNative", v.trim()).apply()
+    var kakaoRest: String
+        get() = secret.getString("kakaoRest", "") ?: ""
+        set(v) = secret.edit().putString("kakaoRest", v.trim()).apply()
+    var amapKey: String
+        get() = secret.getString("amapKey", "") ?: ""
+        set(v) = secret.edit().putString("amapKey", v.trim()).apply()
+    /** 고른 내비 (빈 값이면 자동) */
+    var navApp: String
+        get() = sp.getString("navApp", "") ?: ""
+        set(v) = sp.edit().putString("navApp", v).apply()
+    /** 출발 전에 '맞나요?' 물어보기 */
+    var navConfirm: Boolean
+        get() = sp.getBoolean("navConfirm", true)
+        set(v) = sp.edit().putBoolean("navConfirm", v).apply()
+    /** 내비 화면의 '안내 시작' 버튼 자동 누르기 */
+    var navAutoTap: Boolean
+        get() = sp.getBoolean("navAutoTap", true)
+        set(v) = sp.edit().putBoolean("navAutoTap", v).apply()
+    /** 지금 열 목적지. 동선 정보라 백업되지 않는 곳에 마지막 1개만 둔다 */
+    var navPlace: String
+        get() = secret.getString("navPlace", "") ?: ""
+        set(v) = secret.edit().putString("navPlace", v).apply()
+
     /** 제미나이로 호출·명령 알아듣기 켜기 */
     var geminiOn: Boolean
         get() = sp.getBoolean("geminiOn", true)

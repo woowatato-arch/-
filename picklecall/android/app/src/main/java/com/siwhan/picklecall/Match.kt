@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  */
 object Match {
     /** cmd: null(이름만) / "call" / "micOn" / "micOff" / "hangup" / "spkOn" / "spkOff" */
-    data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0) {
+    data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0, val dest: String? = null) {
         val call get() = cmd == "call"
     }
 
@@ -77,6 +77,7 @@ object Match {
         val need = (if (norm(name).length <= 2) 0.8f else 0.68f) - if (loose) 0.18f else 0f
         if (nameS < need) return Hit(false, null)
         val rest = if (end in 0..t.length) t.substring(end) else t
+        destIn(rest)?.let { return Hit(true, "nav", start, 0, it) }
         val (cmd, cmdEnd) = command(rest, callWord, callVars)
         // 이름(·명령) 뒤에 남은 다른 말의 글자 수: 길면 대화나 TV 소리일 가능성이 높다
         val extra = if (cmd != null) rest.length - cmdEnd else rest.length
@@ -91,6 +92,8 @@ object Match {
         (listOf(callWord, "전화해", "전화해줘", "전화줘", "전화") + callVars)
             .forEach { keys += "call" to norm(it) }
         // 녹음 켜/꺼·끊어·스피커온/오프 명령은 사용자 요청으로 뺐다 (2026-12-21) — 통화('전화해')만 남김
+        // 내비: 두 글자라 비슷한 말(대비·제비)이 많아서 똑같이 들릴 때만
+        for (k in NAV_WORDS) { val i = t.indexOf(k); if (i >= 0) return "nav" to i + k.length }
         var bestK: String? = null; var bestS = 0f; var bestE = -1
         for ((k, key) in keys.filter { it.second.isNotEmpty() }) {
             val (sc, e) = best(t, key)
@@ -100,6 +103,53 @@ object Match {
         val (lc, le) = best(t, "전화")
         if (lc >= (if (loose) 0.7f else 0.8f)) return "call" to le
         return null to -1
+    }
+
+    // ---------- 내비 ----------
+    private val NAV_WORDS = listOf("내비게이션", "네비게이션", "내비", "네비", "길안내")
+    private val GUIDE = Regex("^(.{2,24}?)(으로|까지)?(길안내|안내)(해줘|해주세요|해|시작해줘|시작해|시작)?$")
+    private val GO = Regex("^(.{2,24}?)(으로|로|까지)?(가자|가줘|갈래|가고싶어|찾아가줘|데려다줘)$")
+    private val CANCEL = listOf("취소", "그만", "됐어", "안가")
+    private val NO = listOf("아니", "아냐", "아뇨", "안맞", "틀려", "틀렸", "다시")
+    private val YES = listOf("맞아", "맞습니다", "맞어", "그래", "좋아", "출발", "가자", "오케이", "시작", "응응", "네네")
+    private val YES1 = setOf("응", "네", "예", "어", "웅", "ok", "넵", "넹")
+
+    /** '인천공항 안내해'처럼 목적지까지 한 번에 말했으면 목적지, 아니면 null */
+    fun destIn(raw: String): String? {
+        val t = norm(raw)
+        val m = GUIDE.find(t) ?: return null
+        val d = m.groupValues[1]
+        return if (d in NAV_WORDS || d in listOf("내비로", "네비로")) null else d
+    }
+
+    /** 목적지 대답에서 '~으로 가자', '~ 안내해 줘' 같은 꼬리말을 뗀다 */
+    fun cleanDest(raw: String): String {
+        val t = norm(raw)
+        GUIDE.find(t)?.let { return it.groupValues[1] }
+        GO.find(t)?.let { m ->
+            val d = m.groupValues[1]
+            // '종로 가자'의 '로'는 이름의 일부: 받침(ㄹ 제외) 뒤에는 '로'가 아니라 '으로'가 붙는다
+            if (m.groupValues[2] == "로" && d.last() in '가'..'힣') {
+                val j = (d.last() - '가') % 28
+                if (j != 0 && j != 8) return d + "로"
+            }
+            return d
+        }
+        return t.removeSuffix("까지").let { if (it.length > 3) it.removeSuffix("으로") else it }
+    }
+
+    fun isCancel(raw: String) = norm(raw).let { t -> t.length <= 8 && CANCEL.any { t.contains(it) } }
+
+    /** '맞나요?'에 대한 대답: yes / no / cancel / null(모름) */
+    fun yesNo(raw: String): String? {
+        val t = norm(raw)
+        if (t.isEmpty() || t.length > 10) return null
+        return when {
+            isCancel(t) -> "cancel"
+            NO.any { t.contains(it) } -> if (t.length <= 6) "no" else null   // '아니 김포공항으로'는 제미나이가 판단
+            t in YES1 || YES.any { t.contains(it) } -> "yes"
+            else -> null
+        }
     }
 
     /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */

@@ -178,6 +178,7 @@ class MainActivity : Activity() {
                 .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
                 .put("geminiToday", p.geminiToday).put("geminiError", Gemini.lastError).put("geminiModel", Gemini.MODEL)
                 .put("spkLearned", p.btn("spk").learned).put("spkDesc", p.btn("spk").desc)
+                .put("nav", Nav.state(this@MainActivity, p))
                 .put("place", p.place).put("places", p.places()).put("calibrating", ListenService.calibrating)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
@@ -205,6 +206,9 @@ class MainActivity : Activity() {
             if (o.has("beepRoute")) p.beepRoute = o.getString("beepRoute")
             if (o.has("faceLight")) p.faceLight = o.getBoolean("faceLight")
             if (o.has("geminiOn")) p.geminiOn = o.getBoolean("geminiOn")
+            if (o.has("navApp")) p.navApp = o.getString("navApp")
+            if (o.has("navConfirm")) p.navConfirm = o.getBoolean("navConfirm")
+            if (o.has("navAutoTap")) p.navAutoTap = o.getBoolean("navAutoTap")
             if (o.has("saver")) p.saver = o.getBoolean("saver")
             if (o.has("noiseStrong")) p.noiseStrong = o.getBoolean("noiseStrong")
             if (o.has("nearDb")) p.nearDb = o.getDouble("nearDb").toFloat()
@@ -365,6 +369,9 @@ class MainActivity : Activity() {
                 .put("정확한 알람", if (alarm) "허용" else "막힘")
                 .put("다른 앱 위에 표시", if (Settings.canDrawOverlays(this@MainActivity)) "허용" else "막힘")
                 .put("카메라", if (has(Manifest.permission.CAMERA)) "허용" else "막힘")
+                .put("내비", Nav.current(this@MainActivity, p).let { a -> "${a.label} · ${if (!Nav.installed(this@MainActivity, a)) "설치 안 됨" else if (!Nav.ready(p, a)) "키 필요" else "사용 가능"}" })
+                .put("내비 키", "카카오 앱 ${if (p.kakaoNative.isNotBlank()) "있음" else "없음"} · 카카오 검색 ${if (p.kakaoRest.isNotBlank()) "있음" else "없음"} · 고덕 ${if (p.amapKey.isNotBlank()) "있음" else "없음"}")
+                .put("장소 찾기 문제", Nav.lastError.ifEmpty { "없음" })
                 .put("대상 앱", p.targetPkg.ifEmpty { "없음" })
                 .put("제미나이", "${Gemini.MODEL} · 오늘 ${p.geminiToday}회 · ${if (p.geminiOn && p.geminiKey.isNotEmpty()) "켜짐" else "꺼짐"}")
                 .toString()
@@ -411,6 +418,31 @@ class MainActivity : Activity() {
             Thread {
                 val r = Gemini.testKey(k)
                 ListenService.emit(JSONObject().put("type", "gemtest").put("msg", r))
+            }.start()
+        }
+
+        // ---------- 내비 ----------
+        /** 키 저장 (빈 값이면 지움): which = kakaoNative / kakaoRest / amap */
+        @JavascriptInterface fun setNavKey(which: String, key: String) {
+            when (which) { "kakaoNative" -> p.kakaoNative = key; "kakaoRest" -> p.kakaoRest = key; "amap" -> p.amapKey = key }
+        }
+        @JavascriptInterface fun copyText(t: String) = runOnUiThread {
+            getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("피클 호출", t))
+        }
+        /** 말로 시험: 이름을 부르지 않고 '어디로 갈까요?'부터 시작 */
+        @JavascriptInterface fun navTalk(): Boolean {
+            if (!ListenService.alive || !ListenService.ready) return false
+            ListenService.navRequest = true; return true
+        }
+        /** 글자로 시험: 적은 목적지를 찾아 바로 내비를 연다. 결과는 {type:'navtest', msg} */
+        @JavascriptInterface fun navGo(text: String) {
+            Thread {
+                val a = Nav.current(this@MainActivity, p)
+                val d = Nav.resolve(this@MainActivity, p, a, text.trim(), null)
+                val msg = if (d == null) "장소를 못 찾았어요" + (if (Nav.lastError.isNotEmpty()) " (${Nav.lastError})" else "") else "${d.name} · ${a.label} 여는 중"
+                p.log("nav", "글자 시험: ${if (d != null) "${a.label} 열기" else msg}", null, d != null)
+                ListenService.emit(JSONObject().put("type", "navtest").put("msg", msg))
+                if (d != null) { p.navPlace = d.json(); runOnUiThread { Actions.fire(this@MainActivity, "nav") } }
             }.start()
         }
 

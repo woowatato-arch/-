@@ -64,6 +64,8 @@ class ListenService : Service() {
         @Volatile var callOn = false
         @Volatile private var cmdZeroFrames = 0
         @Volatile private var cmdLoudest = 0.0
+        /** 화면의 '말로 시험' 버튼: 다음 순간 내비 대화를 시작한다 */
+        @Volatile var navRequest = false
         val enrollSamples = mutableListOf<Pair<String, FloatArray?>>()
 
         /** 화면(WebView)으로 소식을 보내는 통로 */
@@ -77,6 +79,15 @@ class ListenService : Service() {
             if (action == ACT_STOP) ctx.startService(i) else ctx.startForegroundService(i)
         }
     }
+
+    // ---------- 내비 대화 ----------
+    /** 0 없음 / 1 목적지를 기다림 / 2 '맞나요?' 대답을 기다림 */
+    @Volatile private var navStage = 0
+    @Volatile private var navUntil = Long.MAX_VALUE
+    /** 안내 말이 끝난 뒤 이 시각에 그동안 들은 소리(자기 목소리)를 버리고 새로 듣는다 */
+    @Volatile private var flushAt = 0L
+    private var navTries = 0
+    private var navFound: Place? = null
 
     private var worker: Thread? = null
     @Volatile private var quit = false
@@ -189,7 +200,7 @@ class ListenService : Service() {
     }
 
     override fun onDestroy() {
-        quit = true; alive = false
+        quit = true; alive = false; navStage = 0; Speaker.close()
         cpuLock?.let { if (it.isHeld) it.release() }; cpuLock = null
         super.onDestroy()
     }
@@ -263,6 +274,7 @@ class ListenService : Service() {
     private fun loop(my: Int) {
         if (!prepare()) { ready = false; android.os.Handler(mainLooper).post { p.wantRunning = false; enrolling = false; shutdown(); status() }; return }
         ready = true; status()
+        navStage = 0; flushAt = 0L; ignoreUntil = 0L   // 지난번에 말하던 중 꺼졌어도 다시 들을 수 있게
         val vad = Engine.newVad(this)
         val am = getSystemService(AudioManager::class.java)
         var ar: AudioRecord? = null
@@ -374,7 +386,14 @@ class ListenService : Service() {
                     act("open", "(명령 없음 · 앱 열기)")
                 }
             }
+            if (flushAt != 0L && System.currentTimeMillis() >= flushAt) {
+                flushAt = 0L; ignoreUntil = 0L
+                vad.reset(); pn = 0; pre.clear(); quietFrames = 0; fed = 0L
+            }
+            if (busy) { navStage = 0; navRequest = false }
+            else if (navRequest) { navRequest = false; beginNav("말로 시험", null, null) }
             val speaking = vad.isSpeechDetected()
+            if (navStage > 0 && !speaking && System.currentTimeMillis() > navUntil) endNav("대답이 없어서 내비를 취소했어요")
             if (!speaking) {
                 noiseFloor = noiseFloor * 0.97 + minOf(level, noiseFloor * 3) * 0.03
                 noiseDb = 20 * log10(maxOf(noiseFloor, 1.0) / 32768.0)
@@ -465,6 +484,10 @@ class ListenService : Service() {
                 .put("spk", vec != null).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
             return
         }
+        if (navStage > 0) {
+            try { handleNav(seg, dur) } catch (e: Throwable) { endNav("문제가 생겨 내비를 취소했어요") }
+            return
+        }
         // 길게 이어지는 말(대화·TV)은 부르는 소리가 아니다
         if (p.startOnly && dur > 4.5f) return
 
@@ -484,7 +507,7 @@ class ListenService : Service() {
                 if (ok && c != null) {
                     commandUntil = 0; pendingOpen = false
                     if (!voiceOk(seg, c, "✦ ${r.heard}", relaxed = !r.name)) return
-                    act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return
+                    act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초", r.dest, r.destZh); return
                 }
                 p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)", null, false)
                 emit(JSONObject().put("type", "log")); return
@@ -506,7 +529,7 @@ class ListenService : Service() {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
                     if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
                     val c = r.cmd
-                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return }
+                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초", r.dest, r.destZh); return }
                     beginWait("✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return
                 }
                 p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
@@ -514,7 +537,7 @@ class ListenService : Service() {
                 val hitS = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
                 if (!hitS.nameFound) return
                 if (p.startOnly && (hitS.start > 2 || hitS.extra > 4)) { reject(hitS.cmd ?: "open", "$text · 대화 속 이름이라 무시", null); return }
-                if (hitS.cmd != null) { pendingOpen = false; act(hitS.cmd, text); return }
+                if (hitS.cmd != null) { pendingOpen = false; act(hitS.cmd, text, hitS.dest); return }
                 beginWait(text); return
             }
             return
@@ -527,14 +550,15 @@ class ListenService : Service() {
 
         // 두 단계 호출: 이름을 부른 뒤 정해 둔 시간 안에 하는 명령 ('연락줘', '녹음 켜/꺼')
         if (cmdMode) {
-            val (cmd, _) = Match.command(text, p.callWord, p.callVariants, loose = true)
+            val dest = Match.destIn(text)
+            val cmd = if (dest != null) "nav" else Match.command(text, p.callWord, p.callVariants, loose = true).first
             // '끊어'는 띵동 뒤에 따로 말하면 안 받는다: 반드시 '짱구야 끊어'를 한 번에
             // '녹음 꺼'도 '짱구야 녹음꺼'를 한 번에 말할 때만
             if (cmd != null && cmd != "hangup" && cmd != "micOff") {
                 emit(JSONObject().put("type", "heard").put("text", text).put("hit", true))
                 commandUntil = 0; pendingOpen = false
                 if (!voiceOk(seg, cmd, text, relaxed = true)) return
-                act(cmd, text)
+                act(cmd, text, dest)
                 return
             }
         }
@@ -560,7 +584,7 @@ class ListenService : Service() {
         }
         // 3) 내 목소리인지
         if (!voiceOk(seg, kind, text, relaxed = false)) return
-        if (hit.cmd != null) { pendingOpen = false; act(kind, text); return }
+        if (hit.cmd != null) { pendingOpen = false; act(kind, text, hit.dest); return }
         beginWait(text)
     }
 
@@ -619,7 +643,92 @@ class ListenService : Service() {
         if (list.isEmpty()) null else list.any { it.clientAudioSessionId != mySession }
     } catch (_: Exception) { null }
 
-    private fun act(kind: String, text: String) {
+    // ---------- 내비 대화: 어디로 갈까요? → (장소) 맞나요? → 내비 열기 ----------
+    /** 말하는 동안은 듣지 않고, 말이 끝나면 소리를 비운 뒤 다시 듣는다 */
+    private fun say(text: String, then: () -> Unit = {}) {
+        navUntil = Long.MAX_VALUE
+        ignoreUntil = Long.MAX_VALUE
+        emit(JSONObject().put("type", "navsay").put("text", text))
+        Speaker.say(this, text.replace(Regex("\\s*\\([^)]*\\)"), "")) {   // 괄호 안 한자는 읽지 않는다
+             flushAt = System.currentTimeMillis() + 250; then() }
+    }
+    private fun navLog(text: String, ok: Boolean, score: Float? = null) { p.log("nav", text, score, ok); emit(JSONObject().put("type", "log")) }
+    private fun navListen() { navUntil = System.currentTimeMillis() + 9000L }
+
+    private fun beginNav(text: String, dest: String?, zh: String?) {
+        commandUntil = 0; pendingOpen = false; navTries = 0; navFound = null
+        val a = Nav.current(this, p)
+        navLog("$text · ${a.label}", true, lastScore)
+        if (!Nav.installed(this, a)) { endNav("${a.label} 앱이 없어요. 피클 호출의 내비 설정에서 다른 앱을 골라 주세요"); return }
+        if (!Nav.ready(p, a)) { endNav("${a.label} 키가 없어요. 피클 호출의 내비 설정에서 키를 넣어 주세요"); return }
+        if (dest.isNullOrBlank()) askDest("어디로 갈까요?") else findPlace(dest, zh)
+    }
+
+    private fun askDest(q: String) { navStage = 1; say(q) { navListen() } }
+
+    private fun endNav(msg: String) {
+        navStage = 0; navFound = null
+        navLog(msg, false); say(msg)
+    }
+
+    /** 못 알아들었으면 두 번까지 다시 묻는다 */
+    private fun again(q: String) {
+        if (++navTries > 2) endNav("잘 못 알아들어서 내비를 취소했어요") else say(q) { navListen() }
+    }
+
+    private fun findPlace(ko: String, zh: String?) {
+        val a = Nav.current(this, p)
+        val d = Nav.resolve(this, p, a, ko, zh)
+        if (d == null) {
+            navLog("장소를 못 찾았어요" + if (Nav.lastError.isNotEmpty()) " (${Nav.lastError})" else "", false)
+            navStage = 1; again("장소를 못 찾았어요. 다시 말해 주세요"); return
+        }
+        if (Nav.lastError.isNotEmpty()) navLog("장소 찾기 문제: ${Nav.lastError}", false)
+        navFound = d
+        if (!p.navConfirm) { goNav(); return }
+        navStage = 2
+        // 중국어 주소는 한국어 목소리로 읽을 수 없어 이름만 말한다
+        val where = if (a.region == "kr" && d.addr.isNotBlank()) ", " + d.addr.split(" ").take(3).joinToString(" ") else ""
+        say("${d.name}$where. 맞나요?") { navListen() }
+    }
+
+    private fun goNav() {
+        val d = navFound ?: return
+        navStage = 0; navFound = null
+        p.navPlace = d.json()
+        navLog("${Nav.current(this, p).label} 안내 시작", true)
+        say("안내를 시작할게요")
+        Actions.fire(this, "nav")
+    }
+
+    private fun handleNav(seg: FloatArray, dur: Float) {
+        val local = Engine.recognize(seg, "")
+        // '응'처럼 아주 짧은 대답은 목소리 특징을 잴 수 없어 확인을 건너뛴다
+        if (dur >= 1.0f && !voiceOk(seg, "nav", "내비 대답", relaxed = true)) return
+        navUntil = Long.MAX_VALUE
+        emit(JSONObject().put("type", "heard").put("text", local.ifEmpty { "…" }).put("hit", true))
+        if (navStage == 2) {
+            var ans = Match.yesNo(local); var ko = ""; var zh = ""
+            if (ans == null && p.geminiReady) Gemini.askNav(p, seg, navFound?.name ?: "")?.let { ans = it.kind; ko = it.dest; zh = it.destZh }
+            when (ans) {
+                "yes" -> goNav()
+                "no" -> askDest("그럼 어디로 갈까요?")
+                "dest" -> if (ko.isNotBlank()) findPlace(ko, zh) else askDest("그럼 어디로 갈까요?")
+                "cancel" -> endNav("내비를 취소했어요")
+                else -> again("맞으면 응, 아니면 아니라고 말해 주세요")
+            }
+            return
+        }
+        if (Match.isCancel(local)) { endNav("내비를 취소했어요"); return }
+        val r = if (p.geminiReady) Gemini.askNav(p, seg, null) else null
+        if (r?.kind == "cancel") { endNav("내비를 취소했어요"); return }
+        // 제미나이가 '목적지 없음'이라고 하면 믿고, 연결이 안 됐을 때만 휴대폰 엔진이 들은 말을 쓴다
+        val ko = if (r != null) r.dest else Match.cleanDest(local)
+        if (ko.length < 2) again("다시 한 번 말해 주세요") else findPlace(ko, r?.destZh)
+    }
+
+    private fun act(kind: String, text: String, dest: String? = null, zh: String? = null) {
+        if (kind == "nav") { beginNav(text, dest, zh); return }
         // '녹음 꺼': 녹음 중이 아니면 🎤를 누르지 않는다 (같은 버튼이라 누르면 오히려 녹음이 켜짐)
         if (kind == "micOff") {
             val rec = if (callOn) null else otherRecording()

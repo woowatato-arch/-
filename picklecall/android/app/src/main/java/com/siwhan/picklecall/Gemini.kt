@@ -23,10 +23,13 @@ object Gemini {
     private const val TIMEOUT_MS = 6000L
     /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
     @Volatile var lastMs = 0L
-    val CMDS = listOf("call")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
+    val CMDS = listOf("call", "nav")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
 
     /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
-    data class Res(val heard: String, val name: Boolean, val cmd: String?)
+    data class Res(val heard: String, val name: Boolean, val cmd: String?, val dest: String = "", val destZh: String = "")
+
+    /** 내비 대화 대답. kind: dest(목적지) / yes / no / cancel / none */
+    data class NavRes(val heard: String, val kind: String, val dest: String, val destZh: String)
 
     /** 마지막 실패 이유 (설정 화면·기록에 표시) */
     @Volatile var lastError = ""
@@ -37,8 +40,12 @@ object Gemini {
     fun ask(p: Prefs, seg: FloatArray, wake: Boolean): Res? {
         val key = p.geminiKey.trim()
         if (key.isEmpty()) { lastError = "키 없음"; return null }
+        return timed { call(p, key, seg, wake) }
+    }
+
+    private fun <T> timed(work: () -> T?): T? {
         val t0 = System.currentTimeMillis()
-        val f = pool.submit<Res?> { call(p, key, seg, wake) }
+        val f = pool.submit<T?> { work() }
         return try {
             f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS).also { lastMs = System.currentTimeMillis() - t0 }
         } catch (e: java.util.concurrent.TimeoutException) {
@@ -48,9 +55,43 @@ object Gemini {
         }
     }
 
+    private const val DEST_RULE = "dest: 목적지 장소 이름만 한국어 정식 이름으로 (조사·'가자'·'안내해' 같은 말은 빼기, 지점명·동네 이름은 유지). 없으면 빈 글자\n" +
+        "- destZh: 그 장소가 중국에 있으면 중국 지도에서 찾을 수 있는 중국어 간체 정식 이름(도시 이름 포함), 아니거나 모르면 빈 글자"
+
+    /** 내비 대화: confirm=null 이면 목적지를, 아니면 '(confirm) 맞나요?'에 대한 대답을 알아듣는다 */
+    fun askNav(p: Prefs, seg: FloatArray, confirm: String?): NavRes? {
+        val key = p.geminiKey.trim()
+        if (key.isEmpty()) { lastError = "키 없음"; return null }
+        val text = if (confirm == null) """
+            한국어 사용자가 "어디로 갈까요?"라는 내비게이션 질문에 대답한 음성입니다.
+            - heard: 들린 말을 한글로 그대로
+            - kind: 목적지를 말했으면 "dest", 그만두겠다는 말이면 "cancel", 그 밖이나 잡음이면 "none"
+            - $DEST_RULE
+            들리지 않은 장소를 지어내지 마세요.
+        """.trimIndent() else """
+            한국어 사용자가 "$confirm, 맞나요?"라는 내비게이션 질문에 대답한 음성입니다.
+            - heard: 들린 말을 한글로 그대로
+            - kind: 맞다는 뜻이면 "yes", 아니라는 뜻이면 "no", 아니라면서 다른 목적지를 말했으면 "dest", 그만두겠다는 말이면 "cancel", 그 밖이나 잡음이면 "none"
+            - $DEST_RULE
+            확실하지 않으면 "none"으로 답하세요.
+        """.trimIndent()
+        val str = JSONObject().put("type", "STRING")
+        val schema = JSONObject().put("type", "OBJECT").put("properties", JSONObject()
+                .put("heard", str).put("dest", str).put("destZh", str)
+                .put("kind", JSONObject().put("type", "STRING").put("enum", JSONArray(listOf("dest", "yes", "no", "cancel", "none")))))
+            .put("required", JSONArray(listOf("heard", "kind", "dest", "destZh")))
+        return timed {
+            json(p, request(p, key, seg, text, schema))?.let {
+                NavRes(it.optString("heard").trim(), it.optString("kind", "none"), it.optString("dest").trim(), it.optString("destZh").trim())
+            }
+        }
+    }
+
     private fun prompt(p: Prefs, wake: Boolean): String {
         val cmds = """
             - call: "${p.callWord}" (전화해, 전화해줘, 전화줘, 전화 걸어)
+            - nav: "내비" (내비, 네비 켜, 길 안내, "인천공항 안내해", "서울역으로 가자"처럼 길 안내를 시키는 말)
+            - $DEST_RULE
         """.trimIndent()
         return if (wake) """
             짧은 한국어 음성입니다. 휴대폰 음성 비서를 부르는 소리인지 판단하세요.
@@ -75,11 +116,21 @@ object Gemini {
             .put("properties", JSONObject()
                 .put("heard", JSONObject().put("type", "STRING"))
                 .put("name", JSONObject().put("type", "BOOLEAN"))
-                .put("cmd", JSONObject().put("type", "STRING").put("enum", JSONArray(CMDS + "none"))))
-            .put("required", JSONArray(listOf("heard", "name", "cmd")))
+                .put("cmd", JSONObject().put("type", "STRING").put("enum", JSONArray(CMDS + "none")))
+                .put("dest", JSONObject().put("type", "STRING"))
+                .put("destZh", JSONObject().put("type", "STRING")))
+            .put("required", JSONArray(listOf("heard", "name", "cmd", "dest", "destZh")))
+        val o = json(p, request(p, key, seg, prompt(p, wake), schema)) ?: return null
+        val cmd = o.optString("cmd").takeIf { it in CMDS }
+        return Res(o.optString("heard").trim(), o.optBoolean("name", false), cmd,
+            if (cmd == "nav") o.optString("dest").trim() else "", if (cmd == "nav") o.optString("destZh").trim() else "")
+    }
+
+    /** 음성 + 지시문을 보내고 답 글을 받는다 */
+    private fun request(p: Prefs, key: String, seg: FloatArray, text: String, schema: JSONObject): String? {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray()
-                .put(JSONObject().put("text", prompt(p, wake)))
+                .put(JSONObject().put("text", text))
                 .put(JSONObject().put("inline_data", JSONObject()
                     .put("mime_type", "audio/wav")
                     .put("data", Base64.encodeToString(wav(seg), Base64.NO_WRAP)))))))
@@ -91,8 +142,8 @@ object Gemini {
         if (!noThinking) gc.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
         body.put("generationConfig", gc)
         val first = post(p, key, body)
-        if (first == "RETRY_NO_THINKING") { gc.remove("thinkingConfig"); return parse(p, post(p, key, body)) }
-        return parse(p, first)
+        if (first == "RETRY_NO_THINKING") { gc.remove("thinkingConfig"); return post(p, key, body) }
+        return first
     }
 
     /** 보내고 받기. 성공하면 응답 글, 실패하면 null (생각 설정 거부면 "RETRY_NO_THINKING") */
@@ -126,7 +177,7 @@ object Gemini {
         }
     }
 
-    private fun parse(p: Prefs, txt: String?): Res? {
+    private fun json(p: Prefs, txt: String?): JSONObject? {
         if (txt == null || txt == "RETRY_NO_THINKING") return null
         try {
             val out = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
@@ -136,8 +187,7 @@ object Gemini {
             val o = JSONObject(sb.toString().trim().removePrefix("```json").removeSuffix("```").trim())
             p.countGemini()
             lastError = ""
-            val cmd = o.optString("cmd").takeIf { it in CMDS }
-            return Res(o.optString("heard").trim(), o.optBoolean("name", false), cmd)
+            return o
         } catch (e: Exception) {
             lastError = "응답을 읽지 못함"
             return null

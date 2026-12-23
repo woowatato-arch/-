@@ -29,6 +29,7 @@ class WakeActivity : Activity() {
     /** 얼굴 인식 테스트: 피클은 열지 않고 잠금이 풀리기까지 걸린 시간만 잰다 */
     private val faceTest get() = intent.getBooleanExtra("faceTest", false)
     private var t0 = 0L
+    private val isNav get() = intent.getStringExtra("kind") == "nav"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,7 +101,8 @@ class WakeActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 26 * dp }
         }
         val title = TextView(this).apply {
-            text = if (intent.getBooleanExtra("faceTest", false)) "얼굴 인식 테스트" else "${p.targetLabel.ifEmpty { "앱" }} " + when (intent.getStringExtra("kind")) {
+            text = if (intent.getBooleanExtra("faceTest", false)) "얼굴 인식 테스트"
+                else if (isNav) "🧭 ${Place.parse(p.navPlace)?.name ?: ""} 안내" else "${p.targetLabel.ifEmpty { "앱" }} " + when (intent.getStringExtra("kind")) {
                 "hangup" -> "통화 끊기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"
                 else -> if (call) "통화하기" else "여는 중" }
             textSize = 21f; setTextColor(Color.parseColor("#17211B")); gravity = Gravity.CENTER
@@ -202,7 +204,7 @@ class WakeActivity : Activity() {
             // 굿락 멀티스타 '런처 위젯'에 피클을 넣어 두면 커버 화면에서 바로 열린다 → 지금 화면(커버)에 연다
             coverTry = System.currentTimeMillis()
             launchTarget(onCover = true)
-            msg.text = "📱 휴대폰을 펼치면 바로 ${Prefs(this).targetLabel.ifEmpty { "앱" }}이(가) 열려요"
+            msg.text = "📱 휴대폰을 펼치면 바로 ${if (isNav) Nav.current(this, Prefs(this)).label else Prefs(this).targetLabel.ifEmpty { "앱" }}이(가) 열려요"
             retry.visibility = android.view.View.GONE
             vibrate()
             waitUnfold()
@@ -229,7 +231,7 @@ class WakeActivity : Activity() {
         val p = Prefs(this)
         // 잠금 푸는 데 걸린 시간만큼 '통화하기' 누르기 대기 시간을 다시 잰다
         if (intent.getBooleanExtra("call", false)) TapService.restartClock()
-        val li = packageManager.getLaunchIntentForPackage(p.targetPkg) ?: return
+        val li = if (isNav) navIntent(p) ?: return else packageManager.getLaunchIntentForPackage(p.targetPkg) ?: return
         li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         try {
             // 펼친 상태: 안쪽 큰 화면 / 접힌 상태: 커버 화면(굿락으로 허용했을 때만 보임)
@@ -238,7 +240,17 @@ class WakeActivity : Activity() {
             val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target)
             startActivity(li, opts.toBundle())
         } catch (_: Exception) {
-            try { startActivity(li) } catch (_: Exception) {}
+            try { startActivity(li) } catch (e: Exception) {
+                if (isNav) p.log("nav", "내비를 열지 못했어요 (${e.javaClass.simpleName})", null, false)
+            }
+        }
+    }
+
+    private fun navIntent(p: Prefs): android.content.Intent? {
+        val d = Place.parse(p.navPlace) ?: return null
+        val a = Nav.current(this, p)
+        return try { Nav.intent(this, p, a, d) } catch (e: Throwable) {
+            p.log("nav", "${a.label} 여는 준비를 못 했어요 (${e.message ?: e.javaClass.simpleName})", null, false); null
         }
     }
 

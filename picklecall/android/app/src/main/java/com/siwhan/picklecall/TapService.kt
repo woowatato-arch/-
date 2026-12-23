@@ -69,6 +69,8 @@ class TapService : AccessibilityService() {
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
         private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
         private val SPK_KW = Regex("스피커|확성|speaker|loud", RegexOption.IGNORE_CASE)
+        /** 내비 앱의 안내 시작 버튼: 글자가 똑같을 때만 누른다 */
+        private val NAV_KW = Regex("(바로\\s*|길\\s*)?안내(\\s*시작)?|(내비게이션|주행)\\s*시작|开始导航|開始導航")
         private val MIC_KW = Regex("마이크|녹음|음성\\s*입력|받아쓰기|mic|record|dictat|speech", RegexOption.IGNORE_CASE)
 
         /** 버튼 알려주기: 대상 앱 위에 안내 막을 띄우고, 누른 자리를 기억 */
@@ -94,7 +96,7 @@ class TapService : AccessibilityService() {
             this.cleanName = cleanName
             this.spkWant = spkWant
             which = w
-            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; else -> "📞 통화 버튼" }
+            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; "nav" -> "🧭 안내 시작 버튼"; else -> "📞 통화 버튼" }
             steps = if (w != "call") listOf("") else
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
             step = 0; lastTap = 0; shownAt = if (w == "spk") System.currentTimeMillis() - 1000 else 0
@@ -239,6 +241,21 @@ class TapService : AccessibilityService() {
         val target = pkg ?: return
         val now = System.currentTimeMillis()
         val want = steps.getOrNull(step) ?: return
+        if (which == "nav") {
+            // 내비가 스스로 안내를 시작했으면 버튼이 없는 게 정상이다
+            if (now > deadline) { done(true, "안내 시작 버튼이 보이지 않아 누르지 않았어요 (이미 안내 중일 수 있어요)"); return }
+            if (shownAt == 0L || now - shownAt < 1500) return
+            for (r in roots(target)) {
+                var hit: AccessibilityNodeInfo? = null
+                walk(r) { n ->
+                    if (hit == null && n.isVisibleToUser && n.isEnabled &&
+                        listOf(n.text, n.contentDescription).any { it != null && NAV_KW.matches(it.toString().trim()) }) hit = n
+                }
+                val b = hit ?: continue
+                if (press(b)) { done(true, "내비의 ‘${(b.text ?: b.contentDescription).toString().trim()}’ 버튼을 눌렀어요"); return }
+            }
+            return
+        }
         if (now > deadline) {
             done(false, "$label 을(를) 찾지 못했어요 · '${btnName(which)} 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
             return

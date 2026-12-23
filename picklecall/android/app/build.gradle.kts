@@ -38,5 +38,6 @@ android {
 }
 dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("com.kakao.sdk:v2-navi:2.20.6")   // 카카오내비 길 안내 (카카오 공식)
     // sherpa-onnx(무료·오프라인): Kotlin 코드와 네이티브 라이브러리는 빌드 때 받아 넣는다 (워크플로 참고)
 }
