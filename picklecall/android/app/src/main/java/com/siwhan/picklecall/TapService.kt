@@ -54,11 +54,17 @@ class TapService : AccessibilityService() {
         fun targetInCall(target: String): Boolean? {
             val s = inst ?: return null
             return try {
-                s.roots(target).any { r ->
-                    var hit = false
-                    s.walk(r) { n -> if (!hit && n.isVisibleToUser && CALL_UI_KW.containsMatchIn(s.info(n))) hit = true }
-                    hit
-                }
+                // 피클 통화 화면(2026-12-23 확인): 아래에 '휴대전화'·'종료'·'음소거' 글자가 나란히 있다
+                var hit = false; var end = false; var mute = false
+                s.roots(target).forEach { r -> s.walk(r) { n ->
+                    if (n.isVisibleToUser) {
+                        if (CALL_UI_KW.containsMatchIn(s.info(n))) hit = true
+                        val t = s.label(n)
+                        if (t == "종료") end = true
+                        if (t.startsWith("음소거")) mute = true
+                    }
+                } }
+                hit || (end && mute)
             } catch (_: Exception) { null }
         }
 
@@ -194,6 +200,40 @@ class TapService : AccessibilityService() {
         return p.spkBtn && spkMode() && teachPkg == null && Actions.earDevice(this) == null && targetInCall(p.targetPkg) == true
     }
 
+    /** 피클의 소리 나오는 곳 글자: '휴대전화'(귀에 대고) / '스피커' */
+    private val EAR_L = setOf("휴대전화", "휴대폰", "수화기", "전화기")
+    private val SPK_L = setOf("스피커", "스피커폰", "외부 스피커")
+    private fun routeLabels(): List<AccessibilityNodeInfo> {
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        for (r in roots(Prefs(this).targetPkg)) walk(r) { n -> if (n.isVisibleToUser && label(n).let { it in EAR_L || it in SPK_L }) out += n }
+        return out
+    }
+    private fun top(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
+    /** 통화 화면의 소리 버튼 글자: '종료'와 같은 줄에 있는 것 (고르는 창의 글자와 구별) */
+    private fun routeButton(): AccessibilityNodeInfo? {
+        var endY = -1
+        for (r in roots(Prefs(this).targetPkg)) walk(r) { n -> if (n.isVisibleToUser && label(n) == "종료") endY = top(n).centerY() }
+        val (_, sh) = screen()
+        return routeLabels().firstOrNull { endY >= 0 && Math.abs(top(it).centerY() - endY) < sh * 0.05f }
+    }
+    /** 글자 바로 위의 동그란 버튼을 누른다 (글자 자체가 버튼이면 그대로) */
+    private fun pressRoute(n: AccessibilityNodeInfo): Boolean {
+        var c: AccessibilityNodeInfo? = n
+        while (c != null && !c.isClickable) c = c.parent
+        val (sw, sh) = screen()
+        if (c != null && top(c).width() < sw * 0.5f && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val lb = top(n)
+        var best: AccessibilityNodeInfo? = null; var gap = Int.MAX_VALUE
+        for (r in roots(Prefs(this).targetPkg)) walk(r) { x ->
+            if (x.isClickable && x.isVisibleToUser) {
+                val b = top(x); val d = lb.centerY() - b.centerY()
+                if (b.width() < sw * 0.5f && Math.abs(b.centerX() - lb.centerX()) < sw * 0.08f && d in 0..(sh * 0.12f).toInt() && d < gap) { best = x; gap = d }
+            }
+        }
+        if (best?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+        return tapAt(lb.exactCenterX(), lb.exactCenterY() - sh * 0.064f)
+    }
+
     /** 피클 통화 화면의 스피커 버튼 찾기 (알려 준 버튼 → 이름으로 찾기) */
     private fun findSpk(): AccessibilityNodeInfo? {
         val p = Prefs(this); val b = p.btn("spk")
@@ -209,7 +249,25 @@ class TapService : AccessibilityService() {
         val p = Prefs(this)
         // 단추가 떠 있는 1초 사이에 이어폰이 연결됐을 수 있다
         if (Actions.earDevice(this) != null) { hideSpk(); return }
-        val node = findSpk(); val b = p.btn("spk")
+        val b = p.btn("spk")
+        val rb = if (b.learned) null else routeButton()
+        if (rb != null) {
+            val before = label(rb); val want = if (before in SPK_L) EAR_L else SPK_L
+            val ok = pressRoute(rb)
+            // 누르면 바로 바뀌거나, 고르는 창이 뜰 수 있다 → 창이 뜨면 원하는 쪽을 한 번 더 누른다
+            h.postDelayed({
+                val now = routeButton()?.let { label(it) }
+                if (now == before || now == null) routeLabels().firstOrNull { label(it) in want && it != routeButton() }?.let { press(it) }
+            }, 700)
+            h.postDelayed({
+                val after = routeButton()?.let { label(it) }
+                val done = after != null && after in want
+                p.log("tap", "통화 스피커: $before → ${after ?: "글자 안 보임"}" + if (done) "" else " · 안 바뀜 (누르기 ${if (ok) "됨" else "안 됨"}) · 화면 아래 버튼: ${bottomButtons(p.targetPkg)}", null, done)
+                ListenService.emit(JSONObject().put("type", "log")); refreshSpk()
+            }, 1700)
+            return
+        }
+        val node = findSpk()
         if (node != null && press(node)) {
             p.log("tap", "통화 스피커: 피클의 스피커 버튼을 눌렀어요 (${info(node).trim().ifEmpty { "설명 없음" }.take(30)})", null, true)
         } else if (b.fx >= 0f) {
@@ -243,7 +301,7 @@ class TapService : AccessibilityService() {
 
     private fun refreshSpk() {
         val v = spkView ?: return
-        spkOn = findSpk()?.let { spkState(it) } ?: spkRoute()
+        spkOn = routeButton()?.let { label(it) in SPK_L } ?: findSpk()?.let { spkState(it) } ?: spkRoute()
         val on = spkOn
         v.text = when (on) { true -> "🔊 스피커 끄기"; false -> "🔈 스피커 켜기"; null -> "🔊 스피커" }
         (v.background as? android.graphics.drawable.GradientDrawable)?.setColor(Color.parseColor(if (on == true) "#178A4A" else "#E6191F28"))
@@ -312,6 +370,9 @@ class TapService : AccessibilityService() {
         f(n)
         for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1, f) }
     }
+
+    /** 버튼에 적힌 글자 그대로 */
+    private fun label(n: AccessibilityNodeInfo) = (n.text ?: n.contentDescription ?: "").toString().trim()
 
     private fun info(n: AccessibilityNodeInfo) =
         "${n.contentDescription ?: ""} ${n.text ?: ""} ${n.viewIdResourceName ?: ""}"
