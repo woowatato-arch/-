@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2F4F6">
 <title>스킬 관리</title>
-<meta name="claude:search" content="보유한 Claude 스킬 목록과 업데이트 여부, 주간 인기 스킬 10개 추천을 보여 주는 개인용 관리 앱이에요. 스킬을 누르면 상세정보가 나오고 받기·업데이트 요청을 남길 수 있어요. 밝고 단순한 카드형 목록과 하단 탭으로 된 모바일 화면이에요.">
+<meta name="claude:search" content="보유한 Claude 스킬 목록과 업데이트 여부, 주간 인기 스킬 10개 추천을 보여 주는 개인용 관리 앱이에요. 스킬을 누르면 상세정보가 나오고 받기·업데이트 요청을 남길 수 있어요. 밝은 바탕에 분류별 색으로 구분된 입체 단추형 카드와 하단 탭으로 된 모바일 화면이에요.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -127,6 +127,82 @@ nav.tabs .dot{position:absolute;top:10px;left:calc(50% + 8px);min-width:18px;hei
 .log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#191F28;color:#E5E8EB;border-radius:12px;padding:12px;max-height:240px;overflow:auto;white-space:pre-wrap}
 .loading{display:inline-block;width:18px;height:18px;border:2.5px solid #D1D6DB;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
+
+/* ── 입체 단추 (2026-12-23) ── */
+.summary{gap:10px;margin:6px 0 18px}
+.sum{--f1:#4C95FF;--f2:#2F7BF0;--ed:#1A5ECC;position:relative;padding:16px 12px 14px;border-radius:18px;color:#fff;background:linear-gradient(180deg,var(--f1),var(--f2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 0 var(--ed),0 10px 18px rgba(0,30,80,.18);transform:translateY(0);transition:transform .08s,box-shadow .08s;margin-bottom:6px}
+.sum b{color:#fff!important;font-size:28px;text-shadow:0 1px 0 rgba(0,0,0,.12)}
+.sum span{color:rgba(255,255,255,.92);font-size:14px}
+.sum:active{transform:translateY(5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 0 var(--ed),0 3px 6px rgba(0,30,80,.18)}
+.sum.t-up{--f1:#FF6470;--f2:#EF3E4C;--ed:#BF2533}
+.sum.t-ok{--f1:#2ECC86;--f2:#12B06A;--ed:#0A8550}
+.sum.t-own{--f1:#9077FF;--f2:#7356F5;--ed:#5236CF}
+.list3d{display:flex;flex-direction:column;gap:12px;padding-bottom:4px}
+.list3d .row,.list3d .pick{--bg:#fff;--bd:#E3E7EC;--ed:#D1D6DB;background:var(--bg);border:1.5px solid var(--bd);border-radius:18px;box-shadow:0 5px 0 var(--ed),0 8px 16px rgba(0,23,51,.06);transition:transform .08s,box-shadow .08s}
+.list3d .row+.row,.list3d .pick+.pick{border-top:1.5px solid var(--bd)}
+.list3d .row:active{background:var(--bg);transform:translateY(4px);box-shadow:0 1px 0 var(--ed),0 2px 4px rgba(0,23,51,.06)}
+.list3d .c-own{--bg:#F6F3FF;--bd:#DED5FF;--ed:#C3B4FF}
+.list3d .c-external{--bg:#F0F6FF;--bd:#CDE1FF;--ed:#A9CBFF}
+.list3d .c-builtin{--bg:#F8F9FA;--bd:#E3E7EC;--ed:#CDD3DA}
+.list3d .u-update{--bg:#FFF4F4;--bd:#FFC9CD;--ed:#FF9EA6}
+.list3d .ava{box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.b-update{background:#EF3E4C!important;color:#fff!important;box-shadow:0 2px 0 #BF2533}
+.b-latest{box-shadow:inset 0 0 0 1px #BFEBD3}
+.b-own{box-shadow:inset 0 0 0 1px #DED5FF}
+.list3d .pick{--bg:#fff;--bd:#CDE1FF;--ed:#A9CBFF}
+.list3d .pick.k1{--bg:#FFFAEB;--bd:#FFE08A;--ed:#F5C542}
+.list3d .pick.k2{--bg:#F5F7FA;--bd:#D9DEE5;--ed:#B9C1CC}
+.list3d .pick.k3{--bg:#FFF5EE;--bd:#FFD3B5;--ed:#F2A877}
+.pick .rank{width:46px;height:46px;border-radius:14px;display:grid;place-content:center;background:#3182F6;color:#fff;font-size:20px;box-shadow:0 3px 0 #1A5ECC}
+.pick .rank small{color:rgba(255,255,255,.9);font-size:10px;line-height:1.1}
+.pick.k1 .rank{background:#F5B70A;box-shadow:0 3px 0 #C28E00}
+.pick.k2 .rank{background:#8B95A1;box-shadow:0 3px 0 #66707C}
+.pick.k3 .rank{background:#E8833A;box-shadow:0 3px 0 #B9601F}
+.reqbtn{height:42px;border-radius:13px;background:linear-gradient(180deg,#4C95FF,#2F7BF0);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 #1A5ECC;transition:transform .08s,box-shadow .08s;margin-bottom:4px}
+.reqbtn:active{background:linear-gradient(180deg,#3F8AF8,#2A72E3);transform:translateY(3px);box-shadow:0 1px 0 #1A5ECC}
+.reqbtn[disabled]{background:#E5E8EB;box-shadow:0 3px 0 #D1D6DB;transform:none}
+.list3d .tag{background:rgba(255,255,255,.9);box-shadow:inset 0 0 0 1px rgba(25,31,40,.08)}
+.list3d .tag.hl{background:var(--pri-bg)}
+/* ── 입체 단추 2단계: 나머지 부분 ── */
+.card{border:1.5px solid #E3E7EC;box-shadow:0 5px 0 #D8DDE3,0 8px 16px rgba(0,23,51,.05);margin-bottom:6px}
+.card.list .row:active{background:#F4F6F8}
+.hero{background:linear-gradient(180deg,#FFFFFF,#F7FAFF);border-color:#CDE1FF;box-shadow:0 5px 0 #A9CBFF,0 8px 16px rgba(0,40,100,.06)}
+.iconbtn{background:#fff;border:1.5px solid #E3E7EC;box-shadow:0 4px 0 #D1D6DB;transition:transform .08s,box-shadow .08s}
+.iconbtn:active{background:#F4F6F8;transform:translateY(3px);box-shadow:0 1px 0 #D1D6DB}
+.search{border:1.5px solid #E3E7EC;box-shadow:inset 0 2px 3px rgba(0,23,51,.06),0 3px 0 #E3E7EC;margin-bottom:4px}
+.search:focus-within{border-color:#3182F6;box-shadow:inset 0 2px 3px rgba(0,23,51,.06),0 3px 0 #A9CBFF;color:#3182F6}
+.chips{padding:12px 2px 10px}
+.chip{--c:#191F28;--e:#000;height:40px;border:1.5px solid #E3E7EC;box-shadow:0 4px 0 #D1D6DB;transition:transform .08s,box-shadow .08s;margin-bottom:4px}
+.chip:active{transform:translateY(3px);box-shadow:0 1px 0 #D1D6DB}
+.chip[data-f="update"]{--c:#EF3E4C;--e:#BF2533}.chip[data-f="own"]{--c:#7356F5;--e:#5236CF}
+.chip[data-f="external"]{--c:#2F7BF0;--e:#1A5ECC}.chip[data-f="builtin"]{--c:#6B7684;--e:#4E5968}
+.chip[data-f="all"]{--c:#333D4B;--e:#191F28}
+.chip[aria-pressed="true"]{background:var(--c);color:#fff;border-color:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 var(--e)}
+.seg{background:#E5E8EB;box-shadow:inset 0 2px 4px rgba(0,23,51,.08);padding:5px 5px 8px}
+.seg button{transition:transform .08s,box-shadow .08s}
+.seg button[aria-pressed="true"]{background:linear-gradient(180deg,#4C95FF,#2F7BF0);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 #1A5ECC}
+.seg button:active{transform:translateY(2px)}
+.btn{transition:transform .08s,box-shadow .08s;margin-bottom:5px}
+.btn.pri{background:linear-gradient(180deg,#4C95FF,#2F7BF0);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 5px 0 #1A5ECC}
+.btn.pri:active{background:linear-gradient(180deg,#3F8AF8,#2A72E3);transform:translateY(4px);box-shadow:0 1px 0 #1A5ECC}
+.btn.sec2{background:#fff;border:1.5px solid #E3E7EC;box-shadow:0 5px 0 #D1D6DB}
+.btn.sec2:active{transform:translateY(4px);box-shadow:0 1px 0 #D1D6DB}
+.btn[disabled]{transform:none}
+.box{border:1.5px solid #EEF0F3;box-shadow:0 3px 0 #E5E8EB}
+.bar .tr{height:12px;border-radius:6px;box-shadow:inset 0 1px 2px rgba(0,23,51,.1)}
+.bar .fi{border-radius:6px;background:linear-gradient(180deg,#5CA0FF,#2F7BF0);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.pad button,.dev .tools button{background:#fff;border:1.5px solid #E3E7EC;box-shadow:0 4px 0 #D1D6DB;transition:transform .08s,box-shadow .08s}
+.pad button:active,.dev .tools button:active{background:#F4F6F8;transform:translateY(3px);box-shadow:0 1px 0 #D1D6DB}
+.field input{box-shadow:inset 0 2px 3px rgba(0,23,51,.06)}
+nav.tabs{background:rgba(255,255,255,.97);box-shadow:0 -4px 16px rgba(0,23,51,.06)}
+nav.tabs button{--c:#2F7BF0;--e:#1A5ECC;color:#8B95A1}
+nav.tabs button svg.i{width:44px;height:30px;padding:4px 11px;border-radius:12px;transition:transform .08s,box-shadow .08s,background .15s}
+nav.tabs button[data-t="picks"]{--c:#F5A800;--e:#C28400}
+nav.tabs button[data-t="reqs"]{--c:#12B06A;--e:#0A8550}
+nav.tabs button[data-t="set"],nav.tabs button[data-t="settings"]{--c:#6B7684;--e:#4E5968}
+nav.tabs button[aria-selected="true"]{color:var(--ink)}
+nav.tabs button[aria-selected="true"] svg.i{background:var(--c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 var(--e);transform:translateY(-2px)}
+nav.tabs button:active svg.i{transform:translateY(1px);box-shadow:0 1px 0 var(--e)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -145,7 +221,7 @@ nav.tabs .dot{position:absolute;top:10px;left:calc(50% + 8px);min-width:18px;hei
 
 <script>
 'use strict';
-const VERSION='v0.2 (2026-12-23)';
+const VERSION='v0.4 (2026-12-23)';
 const CHECK_TRIGGER='trig_01SSxo4thXKp1kwHJPsDuUN6'; // '스킬 지금 확인' 작업 (정해진 시간 없음, 단추로만 실행)
 const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
 const N=window.SM||null; // 안드로이드 앱 연결
@@ -241,13 +317,13 @@ function renderOwn(v){
  if(S.q){const q=S.q.toLowerCase();list=list.filter(x=>(x.name+' '+x.description).toLowerCase().includes(q))}
  const order=['own','external','builtin'];
  v.innerHTML=`<div class="summary">
-   <button class="sum" data-f="all"><b>${o.length}</b><span>보유</span></button>
-   <button class="sum ${up?'alert':''}" data-f="update"><b>${up}</b><span>업데이트 있음</span></button>
-   <button class="sum" data-f="own"><b>${o.filter(x=>x.category==='own').length}</b><span>앱 개발</span></button></div>
+   <button class="sum t-all" data-f="all"><b>${o.length}</b><span>보유</span></button>
+   <button class="sum ${up?'t-up':'t-ok'}" data-f="update"><b>${up}</b><span>업데이트 있음</span></button>
+   <button class="sum t-own" data-f="own"><b>${o.filter(x=>x.category==='own').length}</b><span>앱 개발</span></button></div>
   ${checkCard()}
   <label class="search">${ic('search')}<input id="q" type="search" placeholder="스킬 이름이나 설명으로 찾기" value="${esc(S.q)}" aria-label="스킬 찾기"></label>
   <div class="chips" role="group" aria-label="분류">${F.map(([k,n])=>`<button class="chip" aria-pressed="${S.filter===k}" data-f="${k}">${n}</button>`).join('')}</div>
-  ${list.length?order.filter(c=>list.some(x=>x.category===c)).map(c=>`<div class="sec">${CATN[c]} ${list.filter(x=>x.category===c).length}</div><div class="card list">${list.filter(x=>x.category===c).sort((a,b)=>(a.status==='update'?-1:0)-(b.status==='update'?-1:0)||a.name.localeCompare(b.name)).map(rowOwned).join('')}</div>`).join(''):`<div class="card empty"><b>찾는 스킬이 없어요</b>다른 이름으로 찾아보세요</div>`}`;
+  ${list.length?order.filter(c=>list.some(x=>x.category===c)).map(c=>`<div class="sec">${CATN[c]} ${list.filter(x=>x.category===c).length}</div><div class="list3d">${list.filter(x=>x.category===c).sort((a,b)=>(a.status==='update'?-1:0)-(b.status==='update'?-1:0)||a.name.localeCompare(b.name)).map(rowOwned).join('')}</div>`).join(''):`<div class="card empty"><b>찾는 스킬이 없어요</b>다른 이름으로 찾아보세요</div>`}`;
  v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderOwn(v)});
  const q=$('q');q.oninput=()=>{S.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{renderOwn(v);const n=$('q');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
  v.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>ownDetail(b.dataset.n));
@@ -260,7 +336,7 @@ async function runCheck(){
   catch(e){log('지금 확인 실패: '+(e.message||e));toast('실행하지 못했어요: '+(e.message||'다시 해 주세요'))}return}
  openSheet(`<h3>Claude에게 맡겨 주세요</h3><p style="color:var(--sub);margin:4px 0 12px">휴대폰 앱에서는 바로 실행할 수 없어요. 아래 문장을 Claude에게 보내면 확인·추천·요청 처리를 해요. Claude 안에서 이 앱을 열면 단추로 바로 실행돼요.</p>
  <div class="copyrow"><code>스킬 지금 확인 실행해줘</code><button class="iconbtn" data-copy="스킬 지금 확인 실행해줘" aria-label="문장 복사">${ic('copy')}</button></div>`);bindCopy()}
-function rowOwned(x){const[bg,fg]=CATC[x.category];return `<button class="row" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span><span class="badge b-${x.status}">${STAT[x.status]}</span></button>`}
+function rowOwned(x){const[bg,fg]=CATC[x.category];return `<button class="row c-${x.category}${x.status==='update'?' u-update':''}" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span><span class="badge b-${x.status}">${STAT[x.status]}</span></button>`}
 function waitingFor(name){return S.d.reqs.find(r=>r.name===name&&(r.status==='waiting'||r.status==='sent'))}
 function ownDetail(name){
  const x=S.d.owned.find(o=>o.name===name);if(!x)return;
@@ -293,7 +369,7 @@ function renderPicks(v){
  const sc=S.d.scores;
  v.innerHTML=`<div class="card hero"><h2>${wk?fmtD(wk)+' 주 인기 스킬 10':'아직 추천이 없어요'}</h2><p>내 활동 성향에 맞춰 순서를 바꿨어요. 이미 가진 스킬은 뺐어요.</p></div>
  <div class="seg" role="group" aria-label="순서">${[['my','내 순위'],['install','설치 순위'],['star','추천 순위']].map(([k,n])=>`<button aria-pressed="${S.sort===k}" data-s="${k}">${n}</button>`).join('')}</div>
- ${p.length?`<div class="card list">${p.map(x=>{const rq=waitingFor(x.name);const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button><button class="reqbtn" data-r="${esc(x.name)}" ${rq||own?'disabled':''}>${own?'보유 중':rq?RQS[rq.status]:'받기'}</button></div>`}).join('')}</div>
+ ${p.length?`<div class="list3d">${p.map(x=>{const rq=waitingFor(x.name);const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick${big>=1&&big<=3?' k'+big:''}"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button><button class="reqbtn" data-r="${esc(x.name)}" ${rq||own?'disabled':''}>${own?'보유 중':rq?RQS[rq.status]:'받기'}</button></div>`}).join('')}</div>
  <p class="note">설치 순위는 스킬 순위 사이트의 전체 설치 수, 추천 순위는 깃허브 저장소 별 수 기준이에요. 같은 저장소의 스킬은 별 수가 같아 공동 순위예요.</p>`:`<div class="card empty"><b>추천이 아직 없어요</b>보유 탭의 '지금 확인하기'를 누르면 채워져요</div>`}
  ${sc.length?`<div class="sec">내 활동 성향 점수</div><div class="card bars">${sc.map(s=>`<div class="bar" title="${esc(s.evidence||'')}"><span>${esc(s.area)}</span><span class="tr"><span class="fi" style="width:${s.score}%;display:block"></span></span><b>${s.score}</b></div>`).join('')}<p class="note" style="margin-top:8px;padding:0">프로젝트 기록과 최근 대화로 매주 다시 계산해요</p></div>`:''}`;
  v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sort=b.dataset.s;renderPicks(v)});
