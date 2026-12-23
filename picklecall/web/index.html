@@ -456,13 +456,6 @@ details[open] summary::after{content:"접기"}
       <button class="ghost" id="beepTest" style="margin-top:10px;width:100%">🔔 띵동 들어보기</button>
     </div>
     </section>
-    <section class="card">
-      <h2>피클 통화 중 스피커</h2>
-      <div class="row"><div><b>스피커 켜기·끄기 단추</b><div class="d" id="spkD"></div></div>
-        <label class="sw"><input type="checkbox" id="spkBtn"><span></span></label></div>
-      <div class="row"><div><b>스피커 버튼 알려주기</b><div class="d" id="spkT"></div></div>
-        <button class="pri" id="spkTeach">알려주기</button></div>
-    </section>
   </div>
   <div class="page" id="pg-gem" data-title="제미나이">
     <section class="card">
@@ -544,13 +537,11 @@ details[open] summary::after{content:"접기"}
     <section class="card hp" id="hp-call">
       <h2>통화·스피커</h2>
       <ul>
-        <li>통화 화면 오른쪽에 <b>스피커 켜기</b> 단추가 떠요. 누를 때마다 켜지고 꺼져요</li>
-        <li>단추를 위아래로 끌면 자리를 옮길 수 있어요</li>
-        <li><b>이어폰이 연결되면</b> 단추가 사라지고, ‘스피커로 <span data-cw>전화해</span>’라고 해도 스피커를 켜지 않아요</li>
-        <li>통화 중에 다른 앱으로 나가면 단추가 숨고, 통화 화면으로 돌아오면 다시 나와요</li>
+        <li>“<span data-nm>하이피클</span> 스피커로 <span data-cw>전화해</span>”라고 하면 연결되고 2~3초 뒤 외부 스피커가 켜져요</li>
+        <li>통화 중에 켜고 끌 때는 피클 통화 화면 왼쪽 아래의 <b>스피커 버튼</b>을 눌러요. ‘휴대전화’라고 적혀 있으면 꺼진 것, 하얗게 ‘스피커’라고 뜨면 켜진 거예요</li>
+        <li><b>이어폰이 연결되면</b> ‘스피커로 <span data-cw>전화해</span>’라고 해도 스피커를 켜지 않아요</li>
       </ul>
-      <div class="hp-note"><b>통화 중에는 말로 명령할 수 없어요.</b> 피클이 마이크를 쓰고 있어서예요. 스피커는 단추로 바꿔 주세요.</div>
-      <button class="hp-go" data-go="sound">소리·진동 설정 열기</button>
+      <div class="hp-note"><b>통화 중에는 말로 명령할 수 없어요.</b> 피클이 마이크를 쓰고 있어서예요. 스피커는 화면의 버튼으로 바꿔 주세요.</div>
     </section>
     <section class="card hp" id="hp-nav">
       <h2>길 안내</h2>
@@ -584,10 +575,10 @@ details[open] summary::after{content:"접기"}
       <details><summary>전화 버튼이 눌리지 않아요</summary><ul>
         <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
         <li>켜져 있어도 안 되면 기타의 <b>통화 버튼 알려주기</b>로 버튼 자리를 한 번 알려 줘요</li></ul></details>
-      <details><summary>스피커 단추가 안 나오거나 안 바뀌어요</summary><ul>
+      <details><summary>‘스피커로 전화해’인데 스피커가 안 켜져요</summary><ul>
         <li>이어폰이나 차량 블루투스가 연결돼 있는지 봐요</li>
-        <li>소리·진동에서 스피커 단추가 켜져 있는지 봐요</li>
-        <li>눌러도 그대로면 <b>스피커 버튼 알려주기</b>를 해요. 이때 통화가 한 번 걸려요</li></ul></details>
+        <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
+        <li>급하면 통화 화면 왼쪽 아래의 스피커 버튼을 직접 눌러요</li></ul></details>
       <details><summary>새 버전을 깐 뒤 이상해요</summary><ul>
         <li>접근성에서 피클 호출을 껐다가 다시 켜고, 듣기를 한 번 멈췄다 시작해요</li></ul></details>
       <details><summary>그래도 안 돼요</summary><ul>
@@ -607,7 +598,7 @@ details[open] summary::after{content:"접기"}
       <h2>이번에 바뀐 것 <small>2026.12.23</small></h2>
       <ul>
         <li>“스피커로 <span data-cw>전화해</span>”로 스피커를 켠 채 통화하기</li>
-        <li>통화 중 스피커 켜기·끄기 단추, 통화가 끝나면 사라지게 수정</li>
+        <li>통화 화면 위에 따로 뜨던 스피커 단추를 없앰 (피클 기본 버튼 사용)</li>
         <li>말로 하는 길 안내 (한국·중국·해외 내비 앱)</li>
         <li>휴대폰 얼굴 인식에 먼저 맡겨 더 빨라진 잠금 해제</li>
         <li>이 사용 설명서</li>
@@ -1021,12 +1012,6 @@ function render(){
   $('camBtn').style.display = S.cameraOk ? 'none' : '';
   $('camD').innerHTML = S.cameraOk ? '✓ 카메라 허용됨 · 얼굴이 잘 보이는 위치를 화면으로 알려 줘요'
     : '<span style="color:var(--bad)">카메라를 허용해야 얼굴을 확인하고 위치를 알려 줄 수 있어요</span>';
-  $('spkBtn').checked = S.spkBtn;
-  $('spkD').innerHTML = '피클과 통화하는 화면에 단추가 떠요. 누르면 외부 스피커가 켜지고 꺼져요. 위아래로 끌어 옮길 수 있어요<br>'
-    + (S.earName ? `<b>지금은 이어폰(${esc(S.earName)})이 연결돼 있어 나오지 않아요</b>` : '이어폰이 연결되면 나오지 않아요')
-    + (S.perms.access ? '' : '<br><span style="color:var(--bad)">준비하기에서 ‘버튼 자동 누르기’를 켜야 나와요</span>');
-  $('spkT').textContent = S.spkLearned ? `배운 버튼: ${S.spkDesc||'아이콘 버튼'}` : '단추를 눌러도 소리가 안 바뀌면, 피클 통화 화면의 스피커 버튼을 한 번 알려 주세요. 통화가 걸려요';
-  $('spkTeach').textContent = S.spkLearned ? '다시' : '알려주기'; $('spkTeach').className = S.spkLearned ? 'ghost' : 'pri';
   $('camFirst').checked = S.camFirst; $('camFirstRow').style.display = S.unlockMode==='face' && S.cameraOk ? '' : 'none';
   $('faceLight').checked = S.faceLight; $('faceLightRow').style.display = S.unlockMode==='face' ? '' : 'none';
   document.querySelectorAll('[data-route]').forEach(b=>b.className = b.dataset.route===S.beepRoute ? 'pri' : 'ghost');
@@ -1253,13 +1238,6 @@ $('ftBtn').onclick = ()=>{
 };
 $('camBtn').onclick = ()=>{ if (PK.requestCamera) PK.requestCamera(); else { st.cameraOk=true; load(); } };
 $('reEnroll').onclick = ()=>openEnroll();
-$('spkBtn').onchange = e=>save({spkBtn:e.target.checked});
-$('spkTeach').onclick = ()=>{
-  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
-  if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
-  if (!confirm('피클에 통화를 걸고, 통화 화면에서 스피커 버튼 자리를 물어볼게요. 시작할까요?')) return;
-  if (PK.teachTap('spk')) toast('통화가 연결되고 안내가 뜨면 스피커 버튼을 눌러 주세요');
-};
 $('camFirst').onchange = e=>save({camFirst:e.target.checked});
 $('faceLight').onchange = e=>save({faceLight:e.target.checked});
 document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{ save({beepRoute:b.dataset.route}); PK.testBeep && PK.testBeep(); });
@@ -1398,7 +1376,6 @@ window.onNative = (o)=>{
     return;
   }
   if (o.type==='error') toast(o.msg);
-  if (o.type==='taught' && o.which==='spk') toast('스피커 버튼을 배웠어요');
   else if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
   if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 내비`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;

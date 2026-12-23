@@ -169,7 +169,7 @@ class TapService : AccessibilityService() {
     }
 
     override fun onServiceConnected() { inst = this; appCtx = applicationContext }
-    override fun onDestroy() { h.removeCallbacks(spkTick); hideSpk(); hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacks(spkTick); hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
     override fun onInterrupt() {}
 
     fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
@@ -177,8 +177,6 @@ class TapService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null) return
         if (e.packageName?.toString() == Prefs(this).targetPkg) watchSpk()
-        // 단추가 떠 있을 때 화면이 바뀌면 1초를 기다리지 않고 바로 다시 확인한다
-        if (spkView != null && e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { h.removeCallbacks(spkTick); h.postDelayed(spkTick, 200) }
         if (teachPkg != null) return
         val target = pkg ?: return
         if (e.packageName?.toString() == target || which == "spk") {
@@ -187,27 +185,18 @@ class TapService : AccessibilityService() {
         }
     }
 
-    // ---------- 피클 통화 중 스피커 켜기·끄기 단추 ----------
-    // 통화 중에는 마이크를 피클이 쓰고 있어 음성 명령을 들을 수 없다 → 통화 화면 위에 단추를 띄운다
-    private var spkView: TextView? = null
-    private var spkOn: Boolean? = null
+    // ---------- '스피커로 전화해': 통화가 연결되면 피클 화면의 스피커 버튼을 한 번 눌러 준다 ----------
+    // 통화 중에 켜고 끄는 것은 피클 통화 화면의 기본 스피커 버튼을 쓴다 (따로 띄우던 단추는 2026-12-23 사용자 요청으로 뺌)
     private var spkWatching = false
     private val spkTick = object : Runnable {
         override fun run() {
-            val why = try { spkHideWhy() } catch (_: Exception) { "화면을 읽지 못함" }
-            if (why == null) {
-                if (spkView == null) { showSpk(); if (spkView != null) spkLog("스피커 단추 표시") }
-                try { refreshSpk() } catch (_: Exception) {}
-            } else if (spkView != null) { hideSpk(); spkLog("스피커 단추 숨김 · $why") }
             try { autoSpeaker() } catch (_: Exception) {}
-            // 통화 모드이거나 단추가 떠 있는 동안 1초마다 본다.
-            // (단추가 떠 있는데 확인을 멈추면 통화가 끝나도 단추가 남는다 → 반드시 숨긴 뒤에만 멈춘다)
-            if (spkMode() || spkView != null) h.postDelayed(this, 1000) else spkWatching = false
+            if (autoUntil != 0L && spkMode()) h.postDelayed(this, 1000) else spkWatching = false
         }
     }
     private fun spkMode() = getSystemService(android.media.AudioManager::class.java).mode == android.media.AudioManager.MODE_IN_COMMUNICATION
     private fun watchSpk() {
-        if (spkWatching || !spkMode()) return
+        if (autoUntil == 0L || spkWatching || !spkMode()) return
         spkWatching = true
         h.postDelayed(spkTick, 300)
     }
@@ -228,19 +217,6 @@ class TapService : AccessibilityService() {
         if (autoTried >= 1 && !(autoTried == 1 && b in EAR_L && spkRoute() != true)) { autoUntil = 0L; return }
         autoTried++; autoSeen = now
         toggleSpk()
-    }
-
-    /** 단추를 숨길 이유. 피클 통화 화면이고 이어폰(블루투스·유선)이 없으면 null(= 보이기) */
-    private fun spkHideWhy(): String? {
-        val p = Prefs(this)
-        return when {
-            !p.spkBtn -> "설정에서 꺼짐"
-            !spkMode() -> "통화가 끝남"
-            teachPkg != null -> "버튼 알려주는 중"
-            Actions.earDevice(this) != null -> "이어폰 연결됨"
-            targetInCall(p.targetPkg) != true -> "피클 통화 화면이 아님"
-            else -> null
-        }
     }
 
     /** 피클의 소리 나오는 곳 글자: '휴대전화'(귀에 대고) / '스피커' */
@@ -290,10 +266,8 @@ class TapService : AccessibilityService() {
 
     private fun toggleSpk() {
         val p = Prefs(this)
-        // 단추가 떠 있는 1초 사이에 이어폰이 연결됐을 수 있다
-        if (Actions.earDevice(this) != null) { hideSpk(); return }
         val b = p.btn("spk")
-        val rb = if (b.learned) null else routeButton()
+        val rb = routeButton()
         if (rb != null) {
             val before = label(rb); val want = if (before in SPK_L) EAR_L else SPK_L
             val ok = pressRoute(rb)
@@ -306,7 +280,7 @@ class TapService : AccessibilityService() {
                 val after = routeButton()?.let { label(it) }
                 val done = after != null && after in want
                 p.log("tap", "통화 스피커: $before → ${after ?: "글자 안 보임"}" + if (done) "" else " · 안 바뀜 (누르기 ${if (ok) "됨" else "안 됨"}) · 화면 아래 버튼: ${bottomButtons(p.targetPkg)}", null, done)
-                ListenService.emit(JSONObject().put("type", "log")); refreshSpk()
+                ListenService.emit(JSONObject().put("type", "log"))
             }, 1700)
             return
         }
@@ -315,17 +289,14 @@ class TapService : AccessibilityService() {
             p.log("tap", "통화 스피커: 피클의 스피커 버튼을 눌렀어요 (${info(node).trim().ifEmpty { "설명 없음" }.take(30)})", null, true)
         } else if (b.fx >= 0f) {
             val (sw, sh) = screen()
-            spkView?.visibility = View.GONE      // 이 단추가 가리고 있으면 이 단추가 눌리므로 잠깐 숨긴다
-            h.postDelayed({ tapAt(b.fx * sw, b.fy * sh) }, 80)
-            h.postDelayed({ spkView?.visibility = View.VISIBLE }, 500)
+            tapAt(b.fx * sw, b.fy * sh)
             p.log("tap", "통화 스피커: 알려 준 자리를 눌렀어요", null, true)
         } else {
             val want = spkRoute() != true
             val ok = setRoute(want)
-            p.log("tap", "통화 스피커: 피클 화면에서 스피커 버튼을 못 찾아 소리 길을 직접 바꿔 봤어요 → ${if (ok) "휴대폰은 바뀌었다고 해요 (실제 소리 확인 필요)" else "안 바뀜 · ‘스피커 버튼 알려주기’를 해 주세요"}", null, ok)
+            p.log("tap", "통화 스피커: 피클 화면에서 스피커 버튼을 못 찾아 소리 길을 직접 바꿔 봤어요 → ${if (ok) "휴대폰은 바뀌었다고 해요 (실제 소리 확인 필요)" else "안 바뀜 · 피클 화면의 스피커 버튼을 직접 눌러 주세요"}", null, ok)
         }
         ListenService.emit(JSONObject().put("type", "log"))
-        h.postDelayed({ refreshSpk() }, 700)
     }
 
     private fun spkRoute(): Boolean? = try {
@@ -341,49 +312,6 @@ class TapService : AccessibilityService() {
             am.availableCommunicationDevices.firstOrNull { it.type == t }?.let { am.setCommunicationDevice(it) } == true && spkRoute() == on
         } else { @Suppress("DEPRECATION") am.isSpeakerphoneOn = on; spkRoute() == on }
     } catch (_: Exception) { false }
-
-    private fun refreshSpk() {
-        val v = spkView ?: return
-        spkOn = routeButton()?.let { label(it) in SPK_L } ?: findSpk()?.let { spkState(it) } ?: spkRoute()
-        val on = spkOn
-        v.text = when (on) { true -> "🔊 스피커 끄기"; false -> "🔈 스피커 켜기"; null -> "🔊 스피커" }
-        (v.background as? android.graphics.drawable.GradientDrawable)?.setColor(Color.parseColor(if (on == true) "#178A4A" else "#E6191F28"))
-    }
-
-    private fun showSpk() {
-        val dp = resources.displayMetrics.density
-        val wm = getSystemService(WindowManager::class.java)
-        val v = TextView(this).apply {
-            text = "🔊 스피커"; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            minHeight = (52 * dp).toInt(); minWidth = (124 * dp).toInt()
-            setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 26 * dp; setColor(Color.parseColor("#E6191F28")) }
-            contentDescription = "피클 호출 통화 소리 바꾸기"
-        }
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.END; x = (12 * dp).toInt(); y = (Prefs(this@TapService).spkBtnY * screen().second).toInt() }
-        // 짧게 누르면 켜기·끄기, 위아래로 끌면 자리 옮기기
-        var downY = 0f; var startY = 0; var moved = false
-        v.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> { downY = ev.rawY; startY = lp.y; moved = false }
-                MotionEvent.ACTION_MOVE -> if (moved || Math.abs(ev.rawY - downY) > 12 * dp) {
-                    moved = true; lp.y = (startY + (ev.rawY - downY).toInt()).coerceIn(0, (screen().second * 0.85f).toInt())
-                    try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
-                }
-                MotionEvent.ACTION_UP -> if (moved) Prefs(this).spkBtnY = lp.y / screen().second.toFloat() else { autoUntil = 0L; toggleSpk() }
-            }
-            true
-        }
-        try { wm.addView(v, lp); spkView = v } catch (_: Exception) {}
-    }
-
-    private fun hideSpk() {
-        spkView?.let { try { getSystemService(WindowManager::class.java).removeViewImmediate(it) } catch (_: Exception) {} }
-        spkView = null
-    }
 
     // ---------- 찾기·누르기 ----------
     private fun roots(target: String): List<AccessibilityNodeInfo> {

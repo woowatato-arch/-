@@ -128,14 +128,6 @@ class Prefs(ctx: Context) {
     var beepRoute: String
         get() = sp.getString("beepRoute", "auto") ?: "auto"
         set(v) = sp.edit().putString("beepRoute", if (v == "phone" || v == "ear") v else "auto").apply()
-    /** 피클 통화 화면에 '스피커 켜기·끄기' 단추 띄우기 (이어폰이 연결돼 있으면 안 뜸) */
-    var spkBtn: Boolean
-        get() = sp.getBoolean("spkBtn", true)
-        set(v) = sp.edit().putBoolean("spkBtn", v).apply()
-    /** 스피커 단추의 세로 위치 (화면 높이의 비율) */
-    var spkBtnY: Float
-        get() = sp.getFloat("spkBtnY", 0.30f)
-        set(v) = sp.edit().putFloat("spkBtnY", v.coerceIn(0.05f, 0.85f)).apply()
     var hangupListen: Boolean
         get() = false   // '끊어' 기능 취소 (2026-12-21): 통화 중엔 예전처럼 마이크를 내려놓는다
         set(v) = sp.edit().putBoolean("hangupListen", v).apply()
