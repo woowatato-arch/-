@@ -212,6 +212,37 @@ nav.tabs button:active svg.i{transform:translateY(1px);box-shadow:0 1px 0 var(--
 .checkcard b{display:block;font-size:16px}
 .checkcard span.m{font-size:14px;color:var(--mute);display:block;line-height:1.45}
 .checkcard .reqbtn{white-space:nowrap}
+/* ── 받기 (v0.6): 담기 단추·아래 고정 막대·받기함 ── */
+a.btn,a.recv{text-decoration:none}
+.reqbtn{height:44px;min-width:72px}
+.reqbtn.on{background:#fff;color:var(--ok);border:1.5px solid #9AD9B8;box-shadow:0 4px 0 #BFE6D0}
+.reqbtn.on:active{background:var(--ok-bg);box-shadow:0 1px 0 #BFE6D0}
+.reqbtn.again{background:#fff;color:var(--sub);border:1.5px solid #E8E0D6;box-shadow:0 4px 0 #D9CFC4}
+.rowwrap{position:relative;display:flex;align-items:center}
+.list3d .rowwrap .row{flex:1;padding-right:104px}
+.rowwrap .reqbtn{position:absolute;right:14px;top:50%;margin:-24px 0 0}
+#recvbar{position:fixed;left:0;right:0;bottom:calc(64px + var(--safe-b));z-index:9;padding:0 12px 14px;pointer-events:none}
+#recvbar .in{pointer-events:auto;max-width:536px;margin:0 auto;display:flex;align-items:center;gap:12px;background:#2A211C;color:#fff;border-radius:20px;padding:10px 10px 12px 18px;box-shadow:0 10px 26px rgba(42,33,28,.32)}
+#recvbar .n{flex:1;min-width:0;text-align:left;color:#fff;min-height:44px}
+#recvbar .n b{display:block;font-size:16px;line-height:1.3}
+#recvbar .n span{display:block;font-size:13px;color:#E3D8CE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recv{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 18px;border-radius:14px;color:#fff;font-weight:800;font-size:16px;background:linear-gradient(180deg,#D0704A,#B5542F);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 0 #8E3F21;transition:transform .08s,box-shadow .08s}
+.recv:active{transform:translateY(3px);box-shadow:0 1px 0 #8E3F21}
+.has-bar .app{padding-bottom:calc(184px + var(--safe-b))}
+.has-bar #toast{bottom:calc(166px + var(--safe-b))}
+.upcard{display:flex;align-items:center;gap:12px;padding:16px;margin-bottom:12px;background:linear-gradient(180deg,#fff,#FFF4F3);border-color:#F6C3BF;box-shadow:0 5px 0 #E89A93,0 8px 16px rgba(90,40,20,.06)}
+.upcard .tx{flex:1;min-width:0}.upcard b{display:block;font-size:17px;line-height:1.35}
+.upcard .m{display:block;font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+.steps{list-style:none;margin:14px 0;padding:0;display:grid;gap:12px}
+.steps li{display:flex;gap:12px;align-items:center;font-size:16px;font-weight:600;line-height:1.4}
+.steps i{flex:none;width:30px;height:30px;border-radius:10px;background:var(--pri-bg);color:var(--pri-t);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:15px}
+.steps small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.txtbtn{display:block;margin:4px auto 0;min-height:44px;padding:0 14px;color:var(--sub);font-size:15px;font-weight:700}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sechead .sec{margin-bottom:8px}
+.sechead button{min-height:44px;padding:0 8px;font-size:15px;font-weight:700;color:var(--pri-t)}
+.list .row .reqbtn{margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -223,6 +254,7 @@ nav.tabs button:active svg.i{transform:translateY(1px);box-shadow:0 1px 0 var(--
  </header>
  <main id="view"></main>
 </div>
+<div id="recvbar" class="hide" role="region" aria-label="받기함"></div>
 <nav class="tabs" aria-label="화면 이동"><div class="in" role="tablist" id="tabs"></div></nav>
 <div id="scrim" class="hide"></div>
 <div id="sheet" class="hide" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetB"></div></div>
@@ -230,7 +262,7 @@ nav.tabs button:active svg.i{transform:translateY(1px);box-shadow:0 1px 0 var(--
 
 <script>
 'use strict';
-const VERSION='v0.5 (2026-12-23)';
+const VERSION='v0.6 (2026-12-23)';
 const CHECK_TRIGGER='trig_01SSxo4thXKp1kwHJPsDuUN6'; // '스킬 지금 확인' 작업 (정해진 시간 없음, 단추로만 실행)
 const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
 const N=window.SM||null; // 안드로이드 앱 연결
@@ -254,6 +286,7 @@ const I={
  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
  chev:'<path d="m9 6 6 6-6 6"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+ down:'<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -266,7 +299,7 @@ const fmtD=s=>{if(!s)return '—';const d=new Date(s.length<=10?s+'T00:00:00':s)
 const STAT={latest:'최신',update:'업데이트 있음',own:'자체 스킬',auto:'자동 갱신',fail:'확인 실패'};
 const CATN={own:'앱 개발',external:'외부 스킬',builtin:'기본 제공'};
 const CATC={own:['var(--own-bg)','var(--own)'],external:['var(--ext-bg)','var(--ext)'],builtin:['var(--auto-bg)','var(--sub)']};
-const RQS={waiting:'대기 중',sent:'파일 보냄',done:'설치 완료',cancelled:'취소됨',failed:'실패'};
+const RQS={waiting:'담음',sent:'파일 도착',done:'설치 완료',cancelled:'취소됨',failed:'못 받음'};
 const initials=n=>{const p=String(n).split(/[-_ ]/).filter(Boolean);return ((p[0]||'?')[0]+(p[1]?p[1][0]:(p[0]||'')[1]||'')).toUpperCase()};
 
 /* ── 서버 (메인서버 skills 파티션) ── */
@@ -309,13 +342,13 @@ async function load(quiet){
 }
 
 /* ── 화면 ── */
-const TABS=[['own','보유','box'],['picks','이번 주 추천','star'],['reqs','요청','inbox'],['set','설정','gear']];
-function drawTabs(){const w=S.d.reqs.filter(r=>r.status==='waiting').length;$('tabs').innerHTML=TABS.map(([k,n,i])=>`<button role="tab" aria-selected="${S.tab===k}" data-t="${k}">${ic(i)}${n}${k==='reqs'&&w?`<span class="dot">${w}</span>`:''}</button>`).join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;window.scrollTo(0,0);render()})}
+const TABS=[['own','보유','box'],['picks','이번 주 추천','star'],['reqs','받기함','inbox'],['set','설정','gear']];
+function drawTabs(){const w=waits().length;$('tabs').innerHTML=TABS.map(([k,n,i])=>`<button role="tab" aria-selected="${S.tab===k}" data-t="${k}">${ic(i)}${n}${k==='reqs'&&w?`<span class="dot">${w}</span>`:''}</button>`).join('');$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;window.scrollTo(0,0);render()})}
 function lastCheck(){const t=S.d.owned.reduce((m,o)=>o.checked_at>m?o.checked_at:m,'');return t}
 function render(){
- drawTabs();
+ drawTabs();drawBar();
  const v=$('view');
- const titles={own:'보유 스킬',picks:'이번 주 추천',reqs:'요청',set:'설정'};$('title').textContent=titles[S.tab];
+ const titles={own:'보유 스킬',picks:'이번 주 추천',reqs:'받기함',set:'설정'};$('title').textContent=titles[S.tab];
  if(!signedIn()&&S.tab!=='set'){ $('meta').textContent='로그인하면 내 스킬이 보여요';v.innerHTML=`<div class="card empty"><img src="${LOGO}" alt="" style="width:88px;height:88px;display:block;margin:0 auto 12px"><b>로그인이 필요해요</b>스킬 목록과 추천은 본인 계정에서만 볼 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goLogin">이메일로 로그인</button></div></div>`;$('goLogin').onclick=()=>loginSheet();return}
  const lc=lastCheck();$('meta').textContent=lc?`검색일 ${fmtD(lc)}`:'아직 확인 기록이 없어요';
  if(S.tab==='own')renderOwn(v);else if(S.tab==='picks')renderPicks(v);else if(S.tab==='reqs')renderReqs(v);else renderSet(v);
@@ -330,19 +363,19 @@ function renderOwn(v){
    <button class="sum t-all" data-f="all"><b>${o.length}</b><span>보유</span></button>
    <button class="sum ${up?'t-up':'t-ok'}" data-f="update"><b>${up}</b><span>업데이트 있음</span></button>
    <button class="sum t-own" data-f="own"><b>${o.filter(x=>x.category==='own').length}</b><span>앱 개발</span></button></div>
-  ${checkCard()}
+  ${upCard()}${checkCard()}
   <label class="search">${ic('search')}<input id="q" type="search" placeholder="스킬 이름이나 설명으로 찾기" value="${esc(S.q)}" aria-label="스킬 찾기"></label>
   <div class="chips" role="group" aria-label="분류">${F.map(([k,n])=>`<button class="chip" aria-pressed="${S.filter===k}" data-f="${k}">${n}</button>`).join('')}</div>
   ${list.length?order.filter(c=>list.some(x=>x.category===c)).map(c=>`<div class="sec">${CATN[c]} ${list.filter(x=>x.category===c).length}</div><div class="list3d">${list.filter(x=>x.category===c).sort((a,b)=>(a.status==='update'?-1:0)-(b.status==='update'?-1:0)||a.name.localeCompare(b.name)).map(rowOwned).join('')}</div>`).join(''):`<div class="card empty"><b>찾는 스킬이 없어요</b>다른 이름으로 찾아보세요</div>`}`;
  v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderOwn(v)});
  const q=$('q');q.oninput=()=>{S.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{renderOwn(v);const n=$('q');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
  v.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>ownDetail(b.dataset.n));
- const ck=$('chk');if(ck)ck.onclick=runCheck;
+ const ck=$('chk');if(ck)ck.onclick=runCheck;bindBag(v);
 }
 const CHECK_TEXT="'스킬 지금 확인' 예약 작업을 지금 실행해줘";
 const checking=()=>{const t=ls.get('sm_checked',0);return t&&Date.now()-t<25*60*1000?t:0};
 function checkCard(){const busy=checking();
- return `<div class="card checkcard"><span class="tx"><b>업데이트 확인</b><span class="m">${busy?'Claude가 확인 중이에요. 끝나면 저절로 새로 불러와요':'누를 때만 Claude가 확인하고 추천을 채워요'}</span></span><button class="reqbtn" id="chk" ${busy?'disabled':''}>${busy?'<span class="loading" style="width:14px;height:14px;border-width:2px;vertical-align:-2px"></span> 확인 중':'지금 확인하기'}</button></div>`}
+ return `<div class="card checkcard"><span class="tx"><b>업데이트 확인</b><span class="m">${busy?'Claude가 확인 중이에요. 끝나면 저절로 새로 불러와요':'누를 때만 원본이 바뀌었는지 확인해요'}</span></span><button class="reqbtn" id="chk" ${busy?'disabled':''}>${busy?'<span class="loading" style="width:14px;height:14px;border-width:2px;vertical-align:-2px"></span> 확인 중':'지금 확인하기'}</button></div>`}
 function startPoll(){clearInterval(window._pt);window._pt=setInterval(async()=>{const t=checking();if(!t){clearInterval(window._pt);render();return}await load(true);const r=S.d.runs[0];if(r&&new Date(r.ran_at).getTime()>t){ls.del('sm_checked');clearInterval(window._pt);log('확인 끝 감지');toast('확인이 끝났어요. 새 결과를 불러왔어요',3500);render()}},30000)}
 function markChecking(){ls.set('sm_checked',Date.now());startPoll();render()}
 async function runCheck(){
@@ -352,11 +385,67 @@ async function runCheck(){
  openSheet(`<img src="${LOGO}" alt="" style="width:64px;height:64px;display:block;margin:0 auto 8px"><h3 style="text-align:center">Claude에서 실행해요</h3><p style="color:var(--sub);margin:4px 0 14px;text-align:center">아래 단추를 누르면 Claude 새 대화가 열리고 문장이 채워져 있어요. 보내기만 누르세요.</p>
  <a class="btn pri full" id="goc" href="https://claude.ai/new?q=${encodeURIComponent(CHECK_TEXT)}" target="_blank" rel="noopener" style="text-decoration:none">Claude 열기</a>
  <div class="copyrow" style="margin-top:12px"><code>${esc(CHECK_TEXT)}</code><button class="iconbtn" data-copy="${esc(CHECK_TEXT)}" aria-label="문장 복사">${ic('copy')}</button></div>`);bindCopy();$('goc').onclick=()=>{markChecking();setTimeout(closeSheet,300)}}
-function rowOwned(x){const[bg,fg]=CATC[x.category];return `<button class="row c-${x.category}${x.status==='update'?' u-update':''}" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span><span class="badge b-${x.status}">${STAT[x.status]}</span></button>`}
-function waitingFor(name){return S.d.reqs.find(r=>r.name===name&&(r.status==='waiting'||r.status==='sent'))}
+function rowOwned(x){const[bg,fg]=CATC[x.category];const up=x.status==='update';
+ const row=`<button class="row c-${x.category}${up?' u-update':''}" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span>${up?'':`<span class="badge b-${x.status}">${STAT[x.status]}</span>`}</button>`;
+ return up?`<div class="rowwrap">${row}${bagBtn(x.name,'update')}</div>`:row}
+
+/* ── 받기: 담기 → 한 번에 받기 (Claude 새 대화에 파일이 모두 도착) ── */
+const installed=q=>{const o=S.d.owned.find(o=>o.name===q.name);return !!o&&(q.kind!=='update'||o.status!=='update')};
+const rstat=q=>q.status==='sent'&&installed(q)?'done':q.status;
+const waits=()=>S.d.reqs.filter(q=>q.status==='waiting');
+const waitingFor=n=>S.d.reqs.find(q=>q.name===n&&q.status==='waiting');
+const sentFor=n=>!waitingFor(n)&&S.d.reqs.find(q=>q.name===n&&rstat(q)==='sent');
+const skillOf=n=>{const o=S.d.owned.find(o=>o.name===n);const p=S.d.picks.find(p=>p.name===n);const x=o||p||S.d.reqs.find(q=>q.name===n)||{};return {name:n,repo:x.repo||null,kind:o&&o.status==='update'?'update':'install'}};
+function bagBtn(n,kind){const w=waitingFor(n),s=sentFor(n);
+ return `<button class="reqbtn${w?' on':s?' again':''}" data-bag="${esc(n)}" aria-pressed="${!!w}" aria-label="${esc(n)} ${w?'담기 취소':'담기'}">${w?'담음 ✓':s?'다시 담기':kind==='update'?'업데이트':'담기'}</button>`}
+function bindBag(root){root.querySelectorAll('[data-bag]').forEach(b=>b.onclick=()=>toggleBag(b.dataset.bag));root.querySelectorAll('[data-recv]').forEach(bindRecv)}
+const pend=new Set();
+async function addBag(names){
+ const list=names.filter(n=>!waitingFor(n)&&!pend.has(n)).map(skillOf);if(!list.length)return true;
+ list.forEach(x=>pend.add(x.name));
+ const tmp=list.map(x=>({id:'tmp-'+x.name,...x,status:'waiting',note:null,created_at:new Date().toISOString()}));
+ S.d.reqs.unshift(...tmp);render();
+ try{
+  const got=isMcp()?await sql(`insert into skills.requests (user_id,name,repo,kind) select u.user_id,v.name,v.repo,v.kind from (select user_id from skills.owned limit 1) u, (values ${list.map(x=>`(${sq(x.name)}::text,${sq(x.repo)}::text,${sq(x.kind)}::text)`).join(',')}) v(name,repo,kind) returning *`):await rest('POST','requests',list);
+  S.d.reqs=[...got,...S.d.reqs.filter(q=>!tmp.includes(q)&&!got.some(g=>g.id===q.id))];ls.set('sm_cache',S.d);log('담기: '+list.map(x=>x.name).join(', '));return true}
+ catch(e){S.d.reqs=S.d.reqs.filter(q=>!tmp.includes(q));log('담기 실패: '+(e.message||e));toast(e.status||isMcp()?'담지 못했어요. 다시 눌러 주세요':'인터넷 연결을 확인해 주세요');return false}
+ finally{list.forEach(x=>pend.delete(x.name));render()}
+}
+async function dropBag(names){
+ const list=S.d.reqs.filter(q=>names.includes(q.name)&&q.status==='waiting'&&!String(q.id).startsWith('tmp-'));if(!list.length)return;
+ const keep=S.d.reqs;S.d.reqs=keep.filter(q=>!list.includes(q));render();
+ try{const ids=list.map(q=>q.id);
+  if(isMcp())await sql(`with d as (delete from skills.requests where id in (${ids.map(sq).join(',')}) and status='waiting' returning id) select coalesce(json_agg(id),'[]') j from d`);else await rest('DELETE','requests?status=eq.waiting&id=in.('+ids.join(',')+')');
+  ls.set('sm_cache',S.d);log('담기 취소: '+list.map(q=>q.name).join(', '))}
+ catch(e){S.d.reqs=keep;log('담기 취소 실패: '+(e.message||e));toast('빼지 못했어요. 다시 눌러 주세요');render()}
+}
+function toggleBag(n){if(pend.has(n))return;if(waitingFor(n))dropBag([n]);else addBag([n])}
+function recvText(list){return `스킬 받아줘 (${list.length}개)\n${list.map(x=>`- ${x.name} · ${x.repo||'출처 확인 필요'} · ${x.kind==='update'?'업데이트':'새로 받기'}`).join('\n')}\n\n스킬 관리 앱 받기함에서 내가 고른 스킬이야. 원본 폴더와 라이선스를 확인하고, 스킬마다 바로 저장할 수 있는 .skill 파일로 묶어서 이 대화에 모두 보내줘. 풀었을 때 30MB가 넘거나 저절로 실행되는 설정이 든 것은 보내지 말고 이유를 알려줘. 받은 저장소의 실행 파일은 실행하지 마. 끝나면 메인서버 woowatato-main의 skills.requests에서 보낸 것은 sent, 못 보낸 것은 failed로 바꾸고 이유를 note에 적어줘.`}
+const recvUrl=list=>'https://claude.ai/new?q='+encodeURIComponent(recvText(list));
+const bagList=names=>names&&names.length?names.map(skillOf):waits().map(q=>({name:q.name,repo:q.repo,kind:q.kind}));
+function recvLink(label,names,cls='recv'){return `<a class="${cls}" data-recv="${esc((names||[]).join(','))}" href="${esc(recvUrl(bagList(names)))}" target="_blank" rel="noopener">${ic('down')}${label}</a>`}
+function bindRecv(a){a.onclick=e=>{
+ const names=a.dataset.recv?a.dataset.recv.split(','):null,list=bagList(names);if(!list.length){e.preventDefault();return}
+ const text=recvText(list);if(names)addBag(names);
+ ls.set('sm_recv',{t:Date.now(),n:list.map(x=>x.name)});log('한 번에 받기: '+list.length+'개');
+ if(N&&N.openClaude){e.preventDefault();log('Claude 앱 열기 '+(N.openClaude(text)?'성공':'실패'))}
+ setTimeout(()=>recvSheet(list,text),350);startRecvPoll()}}
+function recvSheet(list,text){
+ openSheet(`<h3>Claude에서 이어서 해 주세요</h3>
+ <ol class="steps"><li><i>1</i><span>열린 대화에서 보내기 누르기<small>문장은 이미 채워져 있어요</small></span></li><li><i>2</i><span>파일이 도착하면 '저장' 누르기<small>${list.length}개 파일이 그 대화에 함께 와요</small></span></li></ol>
+ <a class="btn pri full" id="rgo" href="${esc(recvUrl(list))}" target="_blank" rel="noopener">Claude 다시 열기</a>
+ <button class="btn sec2 full" id="rcp" style="margin-top:8px">${ic('copy')}문장 복사</button><p class="note" style="text-align:center">대화가 열리지 않거나 문장이 비어 있으면 복사해서 붙여 넣으세요</p>`);
+ $('rgo').onclick=e=>{if(N&&N.openClaude){e.preventDefault();N.openClaude(text)}};$('rcp').onclick=()=>copy(text)}
+function startRecvPoll(){clearInterval(window._rt);window._rt=setInterval(async()=>{const c=ls.get('sm_recv',null);if(!c||Date.now()-c.t>40*60*1000){clearInterval(window._rt);ls.del('sm_recv');return}
+ if(document.hidden)return;await load(true);const left=c.n.filter(n=>waitingFor(n));if(left.length<c.n.length&&!left.length){clearInterval(window._rt);ls.del('sm_recv');const bad=c.n.filter(n=>!sentFor(n)&&(S.d.reqs.find(q=>q.name===n)||{}).status==='failed').length;log('받기 끝 감지');toast(bad?`${c.n.length-bad}개 도착, ${bad}개는 받지 못했어요`:'파일이 모두 도착했어요. Claude 대화에서 저장을 눌러 주세요',4500)}},20000)}
+function drawBar(){const b=$('recvbar'),w=waits(),show=signedIn()&&w.length>0&&(S.tab==='own'||S.tab==='picks');b.classList.toggle('hide',!show);document.body.classList.toggle('has-bar',show);if(!show){b.innerHTML='';return}
+ b.innerHTML=`<div class="in"><button class="n" id="toBag" aria-label="받기함 열기"><b>${w.length}개 담음</b><span>${esc(w.map(q=>q.name).join(', '))}</span></button>${recvLink('한 번에 받기')}</div>`;bindBag(b);$('toBag').onclick=()=>{S.tab='reqs';window.scrollTo(0,0);render()}}
+function upCard(){const u=S.d.owned.filter(x=>x.status==='update'&&!sentFor(x.name)).map(x=>x.name);if(!u.length)return '';
+ return `<div class="card upcard"><span class="tx"><b>업데이트 ${u.length}개</b><span class="m">${esc(u.slice(0,3).join(', '))}${u.length>3?` 외 ${u.length-3}개`:''}</span></span>${recvLink('바로 받기',u)}</div>`}
+function getBtns(n,up){const w=waitingFor(n);return `<div class="two"><button class="btn sec2" id="bag">${w?'받기함에서 빼기':'받기함에 담기'}</button>${recvLink(up?'업데이트':'바로 받기',[n],'btn pri')}</div><p class="note" style="text-align:center">${sentFor(n)?'이미 보낸 파일이 있어요. Claude 대화에서 저장했는지 확인해 주세요':'여러 개는 담아 두었다가 한 번에 받는 게 편해요'}</p>`}
+function bindGet(n){bindBag($('sheetB'));const b=$('bag');if(b)b.onclick=()=>{closeSheet();toggleBag(n)}}
 function ownDetail(name){
  const x=S.d.owned.find(o=>o.name===name);if(!x)return;
- const rq=waitingFor(name);
  openSheet(`<span class="badge b-${x.status}">${STAT[x.status]}</span><h3 style="margin-top:10px">${esc(x.name)}</h3><p style="margin:0;color:var(--sub)">${esc(x.description)}</p>
  <div class="box"><h4>기본 정보</h4><dl class="kv" style="margin:6px 0 0">
   <dt>분류</dt><dd>${CATN[x.category]}</dd><dt>설치일</dt><dd>${fmtD(x.installed_at)}</dd>
@@ -367,55 +456,45 @@ function ownDetail(name){
  ${x.update_summary?`<div class="box"><h4>업데이트 내용</h4><p>${esc(x.update_summary)}</p></div>`:''}
  ${x.usage_example?`<div class="box"><h4>이렇게 부르세요</h4><div class="copyrow"><code>${esc(x.usage_example)}</code><button class="iconbtn" data-copy="${esc(x.usage_example)}" aria-label="문장 복사">${ic('copy')}</button></div></div>`:''}
  ${x.project_fit?`<div class="box"><h4>내 프로젝트에 쓸 곳</h4><p>${esc(x.project_fit)}</p></div>`:''}
- ${x.category==='external'?`<button class="btn ${x.status==='update'?'pri':'sec2'} full" id="rq" ${rq?'disabled':''} style="margin-top:8px">${rq?'요청함 · '+RQS[rq.status]:x.status==='update'?'업데이트 요청':'다시 받기 요청'}</button><p class="note" style="text-align:center">누르면 요청이 저장되고, Claude가 파일을 보내면 '저장'만 누르면 돼요</p>`:x.category==='builtin'?`<p class="note">기본 제공 스킬은 Anthropic이 자동으로 갱신해요</p>`:`<p class="note">직접 만든 스킬이에요. 고칠 점은 Claude에게 말해 주세요</p>`}`);
- bindCopy();const b=$('rq');if(b&&!rq)b.onclick=()=>makeReq(x.name,x.repo,x.status==='update'?'update':'install',b);
+ ${x.category==='external'?getBtns(x.name,x.status==='update'):x.category==='builtin'?`<p class="note">기본 제공 스킬은 Anthropic이 자동으로 갱신해요</p>`:`<p class="note">직접 만든 스킬이에요. 고칠 점은 Claude에게 말해 주세요</p>`}`);
+ bindCopy();bindGet(x.name);
 }
 function bindCopy(){$('sheetB').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy))}
 async function copy(t){try{if(N&&N.copy){N.copy(t)}else await navigator.clipboard.writeText(t);toast('복사했어요. Claude에게 붙여 넣으세요')}catch(e){toast('복사하지 못했어요')}}
-async function makeReq(name,repo,kind,btn){
- if(waitingFor(name)){toast('이미 요청했어요');return}
- if(btn)btn.disabled=true;
- try{const r=isMcp()?await sql(`insert into skills.requests (user_id,name,repo,kind) select user_id,${sq(name)},${sq(repo||null)},${sq(kind)} from skills.owned limit 1 returning *`):await rest('POST','requests',{name,repo:repo||null,kind});S.d.reqs.unshift(r[0]);ls.set('sm_cache',S.d);log(`요청 저장: ${name} (${kind})`);toast(kind==='update'?'업데이트를 요청했어요':'받기를 요청했어요');closeSheet();render()}
- catch(e){if(btn)btn.disabled=false;toast(e.status?e.message:'인터넷 연결을 확인해 주세요')}
-}
 function renderPicks(v){
  const p=[...S.d.picks];const wk=p[0]&&p[0].week;
  const key={my:'my_rank',install:'install_rank',star:'star_rank'}[S.sort];
  p.sort((a,b)=>(a[key]??99)-(b[key]??99)||a.my_rank-b.my_rank);
- const sc=S.d.scores;
+ const sc=S.d.scores;const cand=p.filter(x=>!S.d.owned.some(o=>o.name===x.name)).map(x=>x.name),rest0=cand.filter(n=>!waitingFor(n)&&!sentFor(n));
  v.innerHTML=`<div class="card hero"><h2>${wk?fmtD(wk)+' 주 인기 스킬 10':'아직 추천이 없어요'}</h2><p>내 활동 성향에 맞춰 순서를 바꿨어요. 이미 가진 스킬은 뺐어요.</p></div>
  <div class="seg" role="group" aria-label="순서">${[['my','내 순위'],['install','설치 순위'],['star','추천 순위']].map(([k,n])=>`<button aria-pressed="${S.sort===k}" data-s="${k}">${n}</button>`).join('')}</div>
- ${p.length?`<div class="list3d">${p.map(x=>{const rq=waitingFor(x.name);const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick${big>=1&&big<=3?' k'+big:''}"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button><button class="reqbtn" data-r="${esc(x.name)}" ${rq||own?'disabled':''}>${own?'보유 중':rq?RQS[rq.status]:'받기'}</button></div>`}).join('')}</div>
+ ${p.length?`<div class="sechead"><div class="sec">필요한 스킬을 담으세요</div><button id="all">${rest0.length?`모두 담기 (${rest0.length})`:'모두 빼기'}</button></div><div class="list3d">${p.map(x=>{const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick${big>=1&&big<=3?' k'+big:''}"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button>${own?'<button class="reqbtn" disabled>보유 중</button>':bagBtn(x.name,'install')}</div>`}).join('')}</div>
  <p class="note">설치 순위는 스킬 순위 사이트의 전체 설치 수, 추천 순위는 깃허브 저장소 별 수 기준이에요. 같은 저장소의 스킬은 별 수가 같아 공동 순위예요.</p>`:`<div class="card empty"><b>추천이 아직 없어요</b>보유 탭의 '지금 확인하기'를 누르면 채워져요</div>`}
  ${sc.length?`<div class="sec">내 활동 성향 점수</div><div class="card bars">${sc.map(s=>`<div class="bar" title="${esc(s.evidence||'')}"><span>${esc(s.area)}</span><span class="tr"><span class="fi" style="width:${s.score}%;display:block"></span></span><b>${s.score}</b></div>`).join('')}<p class="note" style="margin-top:8px;padding:0">프로젝트 기록과 최근 대화로 매주 다시 계산해요</p></div>`:''}`;
  v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sort=b.dataset.s;renderPicks(v)});
  v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pickDetail(b.dataset.p));
- v.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const x=S.d.picks.find(p=>p.name===b.dataset.r);confirmReq(x)});
+ bindBag(v);const al=$('all');if(al)al.onclick=()=>rest0.length?addBag(rest0):dropBag(cand);
 }
 function pickDetail(name){
- const x=S.d.picks.find(p=>p.name===name);if(!x)return;const rq=waitingFor(name);
+ const x=S.d.picks.find(p=>p.name===name);if(!x)return;
  openSheet(`<span class="badge" style="background:var(--pri-bg);color:var(--pri-t)">내 순위 ${x.my_rank}위</span><h3 style="margin-top:10px">${esc(x.name)}</h3><p style="margin:0;color:var(--sub)">${esc(x.description)}</p>
  <div class="box"><h4>기본 정보</h4><dl class="kv" style="margin:6px 0 0"><dt>출처</dt><dd>${esc(x.repo)}</dd><dt>라이선스</dt><dd>${esc(x.license||'—')}</dd>
  <dt>설치 순위</dt><dd>${x.install_rank}위 · ${fmtN(x.installs)}회</dd><dt>추천 순위</dt><dd>${x.star_rank}위 · 별 ${fmtN(x.stars)}개</dd><dt>내 점수</dt><dd>${x.my_score??'—'}점</dd></dl></div>
  ${x.reason?`<div class="box"><h4>나에게 맞는 이유</h4><p>${esc(x.reason)}</p></div>`:''}
  ${x.usage_example?`<div class="box"><h4>이렇게 부르세요</h4><div class="copyrow"><code>${esc(x.usage_example)}</code><button class="iconbtn" data-copy="${esc(x.usage_example)}" aria-label="문장 복사">${ic('copy')}</button></div></div>`:''}
  ${x.project_fit?`<div class="box"><h4>내 프로젝트에 쓸 곳</h4><p>${esc(x.project_fit)}</p></div>`:''}
- <button class="btn pri full" id="rq" ${rq?'disabled':''} style="margin-top:8px">${rq?'요청함 · '+RQS[rq.status]:'받기 요청'}</button>
- <p class="note" style="text-align:center">받을지 말지는 직접 정해요. 요청해도 저장을 누르기 전에는 설치되지 않아요</p>`);
- bindCopy();const b=$('rq');if(b&&!rq)b.onclick=()=>makeReq(x.name,x.repo,'install',b);
-}
-function confirmReq(x){
- openSheet(`<h3>${esc(x.name)} 받을까요?</h3><p style="color:var(--sub);margin:4px 0 16px">요청을 저장한 뒤 '지금 확인하기'를 누르거나 Claude에게 "스킬 받아줘"라고 말하면 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요.</p>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" id="no">다음에</button><button class="btn pri" id="yes">받기 요청</button></div>`);
- $('no').onclick=closeSheet;$('yes').onclick=()=>makeReq(x.name,x.repo,'install',$('yes'));
+ ${S.d.owned.some(o=>o.name===x.name)?'<p class="note" style="text-align:center">이미 가지고 있는 스킬이에요</p>':getBtns(x.name)}`);
+ bindCopy();bindGet(x.name);
 }
 function renderReqs(v){
- const r=S.d.reqs;
- v.innerHTML=`<div class="card hero"><h2>요청은 이렇게 처리돼요</h2><p>① 앱에서 받기·업데이트 요청 → ② Claude가 파일을 보내요 ('지금 확인하기'를 누르거나 "스킬 받아줘"라고 말할 때) → ③ 파일 카드에서 '저장'</p>
- <div class="copyrow" style="margin-top:12px"><code>스킬 받아줘</code><button class="iconbtn" data-copy="스킬 받아줘" aria-label="문장 복사">${ic('copy')}</button></div></div>
- ${r.length?`<div class="card list">${r.map(x=>`<div class="row" style="cursor:default"><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${x.kind==='update'?'업데이트':'받기'} · ${fmtD(x.created_at)}${x.note?' · '+esc(x.note):''}</span></span><span class="badge b-${x.status}">${RQS[x.status]}</span>${x.status==='waiting'?`<button class="reqbtn" style="background:#F2F4F6;color:var(--sub)" data-c="${x.id}">취소</button>`:''}</div>`).join('')}</div>`:`<div class="card empty"><b>요청이 없어요</b>보유 또는 추천 화면에서 요청할 수 있어요</div>`}`;
- v.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy));
- v.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(isMcp())await sql(`delete from skills.requests where id=${sq(b.dataset.c)} and status='waiting' returning id`);else await rest('DELETE','requests?id=eq.'+b.dataset.c);S.d.reqs=S.d.reqs.filter(x=>x.id!==b.dataset.c);ls.set('sm_cache',S.d);toast('요청을 취소했어요');render()}catch(e){b.disabled=false;toast(e.status?e.message:'인터넷 연결을 확인해 주세요')}});
+ const w=waits(),seen=new Set(w.map(q=>q.name)),past=S.d.reqs.filter(q=>q.status!=='waiting'&&!seen.has(q.name)&&seen.add(q.name));
+ const sent=past.filter(q=>rstat(q)==='sent'),old=past.filter(q=>rstat(q)!=='sent');
+ const row=(q,btn)=>`<div class="row" style="cursor:default"><span class="tx"><span class="nm" style="display:block">${esc(q.name)}</span><span class="ds" style="display:block;-webkit-line-clamp:unset">${q.kind==='update'?'업데이트':'새로 받기'} · ${fmtD(q.handled_at||q.created_at)}${q.note?' · '+esc(q.note):''}</span></span>${btn}</div>`;
+ v.innerHTML=`${w.length?`<div class="card hero"><h2>${w.length}개를 한 번에 받아요</h2><ol class="steps"><li><i>1</i><span>아래 단추를 누르고 Claude에서 보내기</span></li><li><i>2</i><span>도착한 파일마다 '저장' 누르기</span></li></ol>${recvLink(`${w.length}개 한 번에 받기`,null,'btn pri full')}</div>
+ <div class="sechead"><div class="sec">담은 스킬 ${w.length}</div><button id="clr">모두 빼기</button></div><div class="card list">${w.map(q=>row(q,`<button class="reqbtn again" data-bag="${esc(q.name)}" aria-label="${esc(q.name)} 빼기">빼기</button>`)).join('')}</div>`:`<div class="card empty"><b>담은 스킬이 없어요</b>추천에서 필요한 스킬을 담으면<br>여기서 한 번에 받을 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goP">추천 보러 가기</button></div></div>`}
+ ${sent.length?`<div class="sec">도착한 파일 ${sent.length}</div><p class="note">Claude 대화에서 '저장'을 누르면 설치돼요. 다음에 '지금 확인하기'를 누르면 설치 여부가 표시돼요.</p><div class="card list">${sent.map(q=>row(q,bagBtn(q.name))).join('')}</div>`:''}
+ ${old.length?`<div class="sec">지난 기록</div><div class="card list">${old.map(q=>row(q,`<span class="badge b-${rstat(q)}">${RQS[rstat(q)]}</span>`)).join('')}</div>`:''}`;
+ bindBag(v);const c=$('clr');if(c)c.onclick=()=>dropBag(waits().map(q=>q.name));const g=$('goP');if(g)g.onclick=()=>{S.tab='picks';window.scrollTo(0,0);render()};
 }
 function renderSet(v){
  $('meta').textContent=VERSION;
@@ -429,9 +508,10 @@ function renderSet(v){
 function manual(){openSheet(`<h3>기능 설명서</h3><p class="note" style="padding:0">${VERSION}</p>
  <div class="box"><h4>보유</h4><p>내가 가진 스킬 전체예요. 위 숫자를 누르면 걸러 보여요. 빨간 '업데이트 있음'은 원본이 바뀐 스킬이에요. 스킬을 누르면 상세정보(기본 정보·업데이트 내용·이렇게 부르세요·내 프로젝트에 쓸 곳)가 나와요.</p></div>
  <div class="box"><h4>이번 주 추천</h4><p>그 주의 인기 스킬 10개예요('지금 확인하기'를 누른 주에 채워져요). '내 순위'는 내 활동 성향으로 바꾼 순서, '설치 순위'는 전체 설치 수, '추천 순위'는 깃허브 별 수예요. 받을지는 직접 정해요.</p></div>
- <div class="box"><h4>요청</h4><p>받기·업데이트를 누르면 요청이 저장돼요. '지금 확인하기'를 누르거나 Claude에게 "스킬 받아줘"라고 말하면 파일이 와요. 업데이트할지는 내가 골라요. 고르지 않은 스킬은 바뀌지 않아요. 파일 카드에서 '저장'을 눌러야 설치돼요. 대기 중인 요청은 취소할 수 있어요.</p></div>
+ <div class="box"><h4>받기</h4><p>필요한 스킬에서 '담기'를 누르면 아래에 막대가 나타나요. '한 번에 받기'를 누르면 Claude 새 대화가 문장이 채워진 채로 열려요. 보내기를 누르면 고른 스킬 파일이 그 대화에 모두 와요. 파일마다 '저장'을 눌러야 설치돼요. 업데이트는 보유 탭 위쪽 '바로 받기'로 한 번에 받을 수 있어요.</p></div>
+ <div class="box"><h4>받기함</h4><p>담은 스킬과 도착한 파일, 지난 기록을 보여 줘요. 담은 것은 언제든 뺄 수 있어요. 고르지 않은 스킬은 바뀌지 않아요.</p></div>
  <div class="box"><h4>개발자 화면</h4><p>설정 맨 아래에 있어요. 처음 들어갈 때 숫자 비밀번호(4~6자리)를 정해요. 휴대폰 앱에서는 지문으로도 열려요. 5번 틀리면 잠시 잠겨요.</p></div>
- <div class="box"><h4>갱신</h4><p>정해진 시간에 자동으로 확인하지 않아요. 보유 탭의 '지금 확인하기'를 누를 때만 Claude가 업데이트 여부를 확인하고, 그 주 추천을 채우고, 대기 중인 요청을 처리해요. Claude 안에서는 바로 실행되고, 휴대폰 앱에서는 Claude 앱이 문장이 채워진 채로 열려요(보내기만 누르면 돼요). 끝나면 이 앱이 저절로 새 결과를 불러와요. 오른쪽 위 둥근 화살표는 서버에서 결과를 다시 불러와요.</p></div>`)}
+ <div class="box"><h4>갱신</h4><p>정해진 시간에 자동으로 확인하지 않아요. 보유 탭의 '지금 확인하기'를 누를 때만 Claude가 업데이트 여부를 확인하고, 그 주 추천을 채워요. 파일은 '한 번에 받기'로만 와요. Claude 안에서는 바로 실행되고, 휴대폰 앱에서는 Claude 앱이 문장이 채워진 채로 열려요(보내기만 누르면 돼요). 끝나면 이 앱이 저절로 새 결과를 불러와요. 오른쪽 위 둥근 화살표는 서버에서 결과를 다시 불러와요.</p></div>`)}
 const KMSG={invalid_credentials:'이메일이나 비밀번호가 맞지 않아요',email_not_confirmed:'메일함에서 가입 확인 메일의 링크를 먼저 눌러 주세요',over_request_rate_limit:'시도가 너무 많아요. 잠시 뒤 다시 해 주세요'};
 function loginSheet(){
  openSheet(`<div style="text-align:center;margin-bottom:8px"><img src="${LOGO}" alt="" style="width:72px;height:72px;display:block;margin:0 auto 8px"><h3>로그인</h3><p style="margin:4px 0 0;color:var(--sub);font-size:15px">다른 앱들과 같은 메인서버 계정이에요</p></div>
@@ -512,7 +592,8 @@ window.smBack=()=>{if(sheetOpen){closeSheet();return true}if(S.tab!=='own'){S.ta
 
 $('reload').onclick=()=>{if(!signedIn()){loginSheet();return}load()};
 log('앱 시작 '+VERSION+(N?' (안드로이드)':' (웹)'));
-render();if(S.ses)load(true);if(checking())startPoll();
+render();if(S.ses)load(true);if(checking())startPoll();if(ls.get('sm_recv',null))startRecvPoll();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&signedIn()&&ls.get('sm_recv',null))load(true)});
 // Claude 안(아티팩트)에서는 이메일 로그인 대신 슈퍼베이스 커넥터를 쓴다
 if(!N&&window.claude&&window.claude.use){window.claude.use('mcp').then(m=>{if(!m)return;MCP=m;log('Claude 커넥터 연결');load(true)}).catch(e=>log('커넥터 없음: '+(e.message||e)))}
 </script>
