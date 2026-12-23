@@ -118,7 +118,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("faceTest", v).apply()
     /** 카메라로 얼굴을 먼저 확인한 뒤 잠금 풀기 (끄면 휴대폰 얼굴 인식에 먼저 맡김) */
     var camFirst: Boolean
-        get() = sp.getBoolean("camFirst", true)
+        get() = sp.getBoolean("camFirst", false)
         set(v) = sp.edit().putBoolean("camFirst", v).apply()
     /** 얼굴 인식 때 화면을 흰 조명처럼 밝히기 */
     var faceLight: Boolean
