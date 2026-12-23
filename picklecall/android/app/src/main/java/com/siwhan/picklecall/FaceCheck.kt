@@ -18,7 +18,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 /**
- * 호출 때 얼굴 확인: 잠금을 풀기 전에 카메라를 켜서 내 얼굴이 카메라에 보이는지 먼저 확인한다.
+ * 휴대폰 얼굴 인식이 실패했을 때만: 카메라를 켜서 얼굴이 잘 보이는 위치로 안내한다.
  * - 펼침: 안쪽 화면 위 앞면 카메라 / 접힘: 커버 화면 옆 바깥(뒷면) 카메라
  * - 얼굴이 가운데에 잘 보이면(0.5초 유지) 카메라를 끄고 끝 → 그다음 휴대폰 얼굴 인식으로 잠금 해제
  * - 카메라는 휴대폰 얼굴 인식과 동시에 쓰면 부딪히므로, 확인이 끝나면 반드시 먼저 놓는다
@@ -43,6 +43,7 @@ class FaceCheck(
     private var lastLuma = 0L
     private var finished = false
     private var everSaw = false
+    val running get() = !finished
 
     fun start() {
         if (act.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { fail("카메라 권한이 없어요"); return }

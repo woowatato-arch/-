@@ -44,7 +44,7 @@ class WakeActivity : Activity() {
         if (faceTest) {
             val km0 = getSystemService(KeyguardManager::class.java)
             if (km0 == null || !km0.isKeyguardLocked) {
-                testDone(false, 0.0, "잠금이 걸려 있지 않아 테스트할 수 없어요 · 전원 버튼으로 화면을 끄면 바로 잠기게(‘전원 버튼으로 즉시 잠금’) 해 두고 다시 해 보세요")
+                testDone(false, 0.0, skip = true, text = "잠금이 걸려 있지 않아 테스트할 수 없어요 · 전원 버튼으로 화면을 끄면 바로 잠기게(‘전원 버튼으로 즉시 잠금’) 해 두고 다시 해 보세요")
                 return
             }
             h.postDelayed({ if (!opened) testDone(false, 25.0,
@@ -52,20 +52,32 @@ class WakeActivity : Activity() {
                 else "시간 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 25000)
         } else h.postDelayed({ if (!opened) finish() }, 30000)
         val km1 = getSystemService(KeyguardManager::class.java)
-        if (Prefs(this).unlockMode == "face" && km1 != null && km1.isKeyguardLocked && km1.isDeviceSecure) {
-            // 얼굴 인식: 먼저 카메라를 켜서 내 얼굴이 보이는지 확인 → 카메라를 놓고 → 휴대폰 얼굴 인식으로 잠금 해제
-            val fd = folded()
-            Prefs(this).log("open", "얼굴 확인 시작 · ${if (fd) "접힘(바깥 카메라)" else "펼침(앞면 카메라)"}", null, true)
-            check = FaceCheck(this, camBox, msg, fd) { _ ->
-                t0 = System.currentTimeMillis()   // 테스트: 잠금 푸는 시간은 확인 뒤부터 잰다
-                h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 300)
-            }
-            check?.start()
-        } else {
-            // 그냥 해제: 바로 요청
-            h.postDelayed({ unlockAndGo() }, 0L)
-        }
+        wasLocked = km1?.isKeyguardLocked == true
+        // 휴대폰은 화면이 켜지는 순간 스스로 얼굴 인식을 시작한다. 그때 이 앱이 카메라를 잡으면 방해가 되므로
+        // (2026-12-23 실측: 카메라 먼저 8~10초, 휴대폰 먼저 0.7~2.4초) 두 방식 모두 휴대폰에 먼저 맡긴다
+        h.postDelayed({ unlockAndGo() }, 0L)
+        // 3.5초가 지나도 잠겨 있고 비밀번호 화면이 덮고 있지 않으면 카메라로 얼굴 위치를 안내한다
+        h.postDelayed({ if (!opened && hasWindowFocus()) guideFace() }, 3500)
         watchUnlock()
+    }
+
+    private var wasLocked = false
+    /** 카메라 위치 안내를 이미 했는지 (한 번만) */
+    private var guided = false
+
+    /** 휴대폰 얼굴 인식이 실패했을 때만: 카메라로 얼굴 위치 안내 → 카메라를 놓고 → 잠금 해제 다시 요청 */
+    private fun guideFace(): Boolean {
+        val km = getSystemService(KeyguardManager::class.java) ?: return false
+        if (guided || opened || Prefs(this).unlockMode != "face" || !km.isKeyguardLocked || !km.isDeviceSecure) return false
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        guided = true
+        val fd = folded()
+        Prefs(this).log("open", "휴대폰 얼굴 인식이 안 돼서 카메라로 위치를 안내해요 · ${if (fd) "접힘(바깥 카메라)" else "펼침(앞면 카메라)"}", null, true)
+        check = FaceCheck(this, camBox, msg, fd) { _ ->
+            h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 300)
+        }
+        check?.start()
+        return true
     }
 
     /** 얼굴 인식 등으로 잠금이 풀리는 순간을 0.25초마다 확인해서 바로 연다 (해제 요청 결과를 기다리지 않음) */
@@ -151,7 +163,7 @@ class WakeActivity : Activity() {
             msg.text = when {
                 faceTest -> "얼굴을 보여 주세요 · 풀리는 시간을 재고 있어요"
                 Prefs(this).unlockMode == "face" -> "얼굴을 보여 주세요 · 잠금이 풀리면 바로 열려요"
-                km.isDeviceSecure -> "비밀번호·패턴 잠금이 걸려 있어 ‘그냥 해제’는 안 돼요 · 잠금을 풀면 바로 열려요"
+                km.isDeviceSecure -> "얼굴이나 지문으로 잠금을 풀면 바로 열려요"
                 else -> "잠금을 푸는 중…"
             }
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
@@ -159,7 +171,8 @@ class WakeActivity : Activity() {
                 override fun onDismissCancelled() {
                     if (opened) return
                     if (!km.isKeyguardLocked) { go(); return }
-                    // 얼굴 인식이 늦게 잡히면 한 번은 저절로 다시 요청
+                    // 첫 실패: 카메라로 얼굴 위치를 안내한 뒤 다시 시도 (안내 중이면 끝날 때까지 기다림)
+                    if (guideFace() || check?.running == true) return
                     // 얼굴이 늦게 잡히면 최대 3번까지 저절로 다시 요청 (그때마다 짧은 진동으로 '화면을 보세요')
                     if (retries < 3) {
                         retries++
@@ -176,28 +189,29 @@ class WakeActivity : Activity() {
     }
 
     /** 테스트 결과 저장·표시 */
-    private fun testDone(ok: Boolean, sec: Double, text: String) {
+    private fun testDone(ok: Boolean, sec: Double, text: String, skip: Boolean = false) {
         if (opened) return
         opened = true
         val p = Prefs(this)
-        val r = org.json.JSONObject().put("ok", ok).put("sec", sec).put("msg", text).put("t", System.currentTimeMillis())
+        val r = org.json.JSONObject().put("ok", ok).put("skip", skip).put("sec", sec).put("msg", text).put("t", System.currentTimeMillis())
         p.faceTestResult = r.toString()
-        p.log("open", "얼굴 인식 테스트: ${if (ok) "합격" else "불합격"} · $text", null, ok)
+        p.log("open", "얼굴 인식 테스트: ${if (skip) "시험 안 됨" else if (ok) "합격" else "불합격"} · $text", null, ok)
         ListenService.emit(org.json.JSONObject().put("type", "status"))
-        msg.text = (if (ok) "✓ 합격\n" else "✗ 불합격\n") + text
+        msg.text = (if (skip) "시험하지 못했어요\n" else if (ok) "✓ 합격\n" else "✗ 불합격\n") + text
         h.postDelayed({ finish() }, 4000)
     }
 
     private fun go() {
         if (faceTest) {
             val sec = Math.round((System.currentTimeMillis() - t0) / 100.0) / 10.0
-            // 얼굴로 풀리면 보통 3초 안에 끝난다. 더 걸렸으면 비밀번호·패턴으로 푼 것으로 본다 (추정)
-            if (sec <= 3.5) testDone(true, sec, "얼굴로 ${sec}초 만에 잠금이 풀렸어요 · 실제 호출 때도 이렇게 바로 피클이 열려요")
-            else testDone(false, sec, "${sec}초 걸렸어요 · 얼굴이 바로 안 잡혀 비밀번호·패턴으로 푼 것 같아요 (밝은 곳에서 화면을 정면으로 보세요)")
+            // 무엇으로 풀었는지는 앱이 알 수 없다. 3.5초 안이면 바로 풀린 것으로 본다
+            if (sec <= 3.5) testDone(true, sec, "${sec}초 만에 잠금이 풀렸어요")
+            else testDone(false, sec, "${sec}초 걸렸어요${if (guided) " (카메라 위치 안내 뒤)" else ""} · 얼굴이 늦게 잡혔거나 비밀번호로 풀었어요. 밝은 곳에서 화면을 정면으로 보세요")
             return
         }
         if (opened) return
         opened = true
+        if (wasLocked) Prefs(this).log("open", "잠금 풀림 · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 · ${if (guided) "카메라 위치 안내 뒤" else "휴대폰이 바로 풂"}", null, true)
         // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
         // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
         if (folded()) {
