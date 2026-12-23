@@ -15,7 +15,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        # 개발 브랜치에서도 받은 부품을 보관해 다시 쓴다 (카카오 부품 서버가 자주 끊김)
+        with: { gradle-version: '8.9', cache-read-only: false }
       - name: Web app
         run: |
           mkdir -p picklecall/android/app/src/main/assets
