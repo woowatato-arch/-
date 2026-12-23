@@ -165,7 +165,7 @@ class MainActivity : Activity() {
                 .put("micLearned", p.btn("mic").learned).put("micDesc", p.btn("mic").desc)
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
-                .put("beepRoute", p.beepRoute).put("spkBtn", p.spkBtn).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
+                .put("beepRoute", p.beepRoute).put("spkBtn", p.spkBtn).put("version", try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
                 .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight).put("camFirst", p.camFirst)
                 .put("cameraOk", has(Manifest.permission.CAMERA))
                 .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })

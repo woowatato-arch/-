@@ -166,6 +166,32 @@ details[open] summary::after{content:"접기"}
 .talk{background:#F7F8FA;border-radius:16px;padding:14px;font-size:14px;line-height:1.75;margin-top:4px}
 .talk b{color:var(--g2)}
 
+/* ---------- 사용 설명서 (기능을 바꾸면 여기도 같이 고친다) ---------- */
+.hp-top{padding:18px 20px}
+.hp-top p{margin:0;color:var(--sub);font-size:14px}
+.hp-ver{display:inline-block;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--g2);background:var(--gs);padding:5px 10px;border-radius:99px}
+.hp-toc{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.hp-toc button{min-height:48px;border:0;border-radius:16px;background:#fff;font:inherit;font-size:14.5px;font-weight:700;color:var(--ink);text-align:left;padding:0 14px;cursor:pointer}
+.hp-toc button:active{background:#E5E8EB}
+.hp{scroll-margin-top:12px;word-break:keep-all;overflow-wrap:anywhere}
+.hp p{margin:0 0 10px;font-size:14.5px}
+.hp ol,.hp ul{margin:0;padding-left:20px;font-size:14.5px;line-height:1.6}
+.hp li+li{margin-top:7px}
+.hp li::marker{color:var(--g2);font-weight:800}
+.hp-say{padding:12px 0;border-top:1px solid var(--line)}
+.hp-say:first-of-type{border-top:0;padding-top:0}
+.hp-say b{display:block;font-size:16px;color:var(--g2)}
+.hp-say>span{display:block;font-size:14px;color:var(--ink);margin-top:2px}
+.hp-note{background:var(--ws);color:#7A4A0B;border-radius:14px;padding:11px 13px;font-size:13.5px;margin-top:12px}
+.hp-go{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:14px;background:var(--gs);color:var(--g2);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.hp-go:active{background:var(--gl)}
+.hp details{border-top:1px solid var(--line);padding:14px 0}
+.hp details:first-of-type{border-top:0;padding-top:0}
+.hp details:last-of-type{padding-bottom:0}
+.hp details summary{font-size:15px;font-weight:700;gap:10px}
+.hp details summary::after{flex:none}
+.hp details ul{margin-top:10px;color:#4E5968}
+
 /* ---------- 개발자 화면 ---------- */
 .pin-dots{display:flex;justify-content:center;gap:14px;margin:18px 0 8px}
 .pin-dots i{width:14px;height:14px;border-radius:50%;background:#E5E8EB;transition:background .15s,transform .15s}
@@ -278,6 +304,7 @@ details[open] summary::after{content:"접기"}
       <a class="mi" data-go="gem"><i style="background:#F1EEFD">✦</i><span><b>제미나이</b><em id="mSub-gem"></em></span><u>›</u></a>
       <a class="mi" data-go="acc"><i style="background:#E9F4FB">🎯</i><span><b>인식 정확도</b><em id="mSub-acc"></em></span><u>›</u></a>
       <a class="mi" data-go="ready"><i style="background:#FDEEF2">🧩</i><span><b>준비하기</b><em id="mSub-ready"></em></span><u>›</u></a>
+      <a class="mi" data-go="help"><i style="background:#E8F6EE">📖</i><span><b>사용 설명서</b><em>말하는 법 · 안 될 때 해결하는 법</em></span><u>›</u></a>
       <a class="mi" data-go="etc"><i style="background:#F2F4F6">⚙</i><span><b>기타</b><em id="mSub-etc"></em></span><u>›</u></a>
     </section>
   </div>
@@ -482,6 +509,109 @@ details[open] summary::after{content:"접기"}
     <section class="card">
     <h2>준비하기 <small id="prog">0/6</small></h2>
     <div id="steps"></div>
+    </section>
+  </div>
+  <!-- 사용 설명서: 앱 기능을 바꾸면 이 페이지와 '이번에 바뀐 것'도 반드시 같이 고친다 (사용자 규칙 2026-12-23) -->
+  <div class="page" id="pg-help" data-title="사용 설명서">
+    <section class="card hp-top">
+      <p>이름을 부르면 피클이 열리고, 통화와 길 안내까지 말로 할 수 있어요.</p>
+      <span class="hp-ver" id="hpVer"></span>
+    </section>
+    <div class="hp-toc">
+      <button data-hp="say">🗣 말하는 법</button><button data-hp="start">🧩 처음 준비</button>
+      <button data-hp="call">🔊 통화·스피커</button><button data-hp="nav">🧭 길 안내</button>
+      <button data-hp="lock">🔓 잠금 해제</button><button data-hp="fix">🛠 안 될 때</button>
+      <button data-hp="safe">🛡 개인정보</button><button data-hp="new">✨ 바뀐 것</button>
+    </div>
+    <section class="card hp" id="hp-say">
+      <h2>말하는 법</h2>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span>”</b><span>띵동 소리가 나고 명령을 기다려요. 아무 말이 없으면 피클만 열어요</span></div>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span> <span data-cw>전화해</span>”</b><span>피클에 바로 전화를 걸어요</span></div>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span> 스피커로 <span data-cw>전화해</span>”</b><span>전화를 걸고, 연결되면 외부 스피커를 켜요</span></div>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span> 내비”</b><span>어디로 갈지 물어보고 길 안내를 시작해요</span></div>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span> 인천공항 안내해”</b><span>목적지까지 한 번에 말해도 돼요</span></div>
+      <div class="hp-note">한 번에 이어서 말해도 되고, 이름을 부른 뒤 <b>띵동 소리를 듣고</b> 명령만 말해도 돼요.</div>
+    </section>
+    <section class="card hp" id="hp-start">
+      <h2>처음 준비</h2>
+      <ol>
+        <li><b>준비하기</b>에서 모든 항목에 초록색 표시가 뜨게 해요</li>
+        <li><b>내 목소리 등록</b>은 조용한 곳에서 평소 목소리로 해요. 내 목소리에만 반응하게 돼요</li>
+        <li>첫 화면에서 <b>듣기 시작</b>을 눌러요. 화면을 꺼도 계속 들어요</li>
+      </ol>
+      <button class="hp-go" data-go="ready">준비하기 열기</button>
+    </section>
+    <section class="card hp" id="hp-call">
+      <h2>통화·스피커</h2>
+      <ul>
+        <li>통화 화면 오른쪽에 <b>스피커 켜기</b> 단추가 떠요. 누를 때마다 켜지고 꺼져요</li>
+        <li>단추를 위아래로 끌면 자리를 옮길 수 있어요</li>
+        <li><b>이어폰이 연결되면</b> 단추가 사라지고, ‘스피커로 <span data-cw>전화해</span>’라고 해도 스피커를 켜지 않아요</li>
+        <li>통화 중에 다른 앱으로 나가면 단추가 숨고, 통화 화면으로 돌아오면 다시 나와요</li>
+      </ul>
+      <div class="hp-note"><b>통화 중에는 말로 명령할 수 없어요.</b> 피클이 마이크를 쓰고 있어서예요. 스피커는 단추로 바꿔 주세요.</div>
+      <button class="hp-go" data-go="sound">소리·진동 설정 열기</button>
+    </section>
+    <section class="card hp" id="hp-nav">
+      <h2>길 안내</h2>
+      <ol>
+        <li>“<span data-nm>하이피클</span> 내비”라고 말해요</li>
+        <li>“어디로 갈까요?” 하고 물으면 <b>목적지</b>를 말해요</li>
+        <li>“맞나요?” 하고 물으면 <b>응</b> 또는 <b>아니</b>라고 답해요. 그만두려면 <b>취소</b>라고 해요</li>
+      </ol>
+      <p style="margin:12px 0 0">카카오내비·티맵·네이버 지도·카카오맵, 중국의 바이두·고덕지도, 구글 지도 중에서 고를 수 있어요. 고른 앱이 휴대폰에 깔려 있어야 해요.</p>
+      <div class="hp-note">카카오내비는 <b>카카오내비 앱 키</b>를 한 번 넣어야 해요. 운전 중에는 화면을 만지지 말고 말로만 쓰세요.</div>
+      <button class="hp-go" data-go="nav">내비 설정 열기</button>
+    </section>
+    <section class="card hp" id="hp-lock">
+      <h2>잠금 해제</h2>
+      <ul>
+        <li>화면이 꺼져 있어도 부르면 화면이 켜져요. <b>얼굴을 보여 주면</b> 잠금이 풀리고 바로 이어져요</li>
+        <li>몇 초 안에 안 풀리면 카메라 화면이 떠서 얼굴 위치를 알려 줘요</li>
+        <li>그래도 안 되면 지문이나 비밀번호로 풀어도 이어져요</li>
+      </ul>
+      <button class="hp-go" data-go="lock">잠금 해제 설정 열기</button>
+    </section>
+    <section class="card hp" id="hp-fix">
+      <h2>안 될 때</h2>
+      <details><summary>불러도 반응이 없어요</summary><ul>
+        <li>첫 화면 위쪽에 <b>듣는 중</b>이라고 떠 있는지 봐요. 꺼짐이면 듣기 시작을 눌러요</li>
+        <li>다른 앱이 마이크를 쓰는 동안(통화·녹음)에는 들을 수 없어요</li>
+        <li>인식 정확도에서 내 목소리를 다시 등록하거나 목소리 일치 기준을 낮춰요</li></ul></details>
+      <details><summary>이름만 알아듣고 명령을 놓쳐요</summary><ul>
+        <li>띵동 소리가 <b>끝난 뒤에</b> 말해요</li>
+        <li>호출·명령에서 명령 기다리는 시간을 5초 이상으로 늘려요</li></ul></details>
+      <details><summary>전화 버튼이 눌리지 않아요</summary><ul>
+        <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
+        <li>켜져 있어도 안 되면 기타의 <b>통화 버튼 알려주기</b>로 버튼 자리를 한 번 알려 줘요</li></ul></details>
+      <details><summary>스피커 단추가 안 나오거나 안 바뀌어요</summary><ul>
+        <li>이어폰이나 차량 블루투스가 연결돼 있는지 봐요</li>
+        <li>소리·진동에서 스피커 단추가 켜져 있는지 봐요</li>
+        <li>눌러도 그대로면 <b>스피커 버튼 알려주기</b>를 해요. 이때 통화가 한 번 걸려요</li></ul></details>
+      <details><summary>새 버전을 깐 뒤 이상해요</summary><ul>
+        <li>접근성에서 피클 호출을 껐다가 다시 켜고, 듣기를 한 번 멈췄다 시작해요</li></ul></details>
+      <details><summary>그래도 안 돼요</summary><ul>
+        <li>기타 맨 아래 <b>개발자 화면</b>에서 로그를 복사해 만든 사람에게 보내 주세요</li></ul></details>
+      <button class="hp-go" data-go="acc">인식 정확도 설정 열기</button>
+    </section>
+    <section class="card hp" id="hp-safe">
+      <h2>개인정보와 인터넷</h2>
+      <ul>
+        <li>이름을 듣고 내 목소리인지 확인하는 일은 <b>휴대폰 안에서</b> 해요. 인터넷이 없어도 돼요</li>
+        <li>제미나이를 켜면 이름과 비슷한 소리나 명령, 목적지 대답이 <b>짧은 소리로 구글에 보내져요</b>. 끄면 보내지 않아요</li>
+        <li>내비를 쓰면 말한 목적지가 장소 검색과 고른 내비 앱에 전달돼요</li>
+        <li>넣은 키는 이 휴대폰에만 저장되고 백업되지 않아요. 다른 사람에게 보여 주지 마세요</li>
+      </ul>
+    </section>
+    <section class="card hp" id="hp-new">
+      <h2>이번에 바뀐 것 <small>2026.12.23</small></h2>
+      <ul>
+        <li>“스피커로 <span data-cw>전화해</span>”로 스피커를 켠 채 통화하기</li>
+        <li>통화 중 스피커 켜기·끄기 단추, 통화가 끝나면 사라지게 수정</li>
+        <li>말로 하는 길 안내 (한국·중국·해외 내비 앱)</li>
+        <li>휴대폰 얼굴 인식에 먼저 맡겨 더 빨라진 잠금 해제</li>
+        <li>이 사용 설명서</li>
+      </ul>
     </section>
   </div>
   <div class="page" id="pg-etc" data-title="기타">
@@ -839,6 +969,7 @@ function go(id, push){
 }
 document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>go(a.dataset.go, true));
 $('backBtn').onclick = ()=>history.back();
+document.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>$('hp-'+b.dataset.hp).scrollIntoView({behavior:'smooth',block:'start'}));
 window.onpopstate = ()=>go((location.hash||'#home').slice(1), false);
 /** 안드로이드 뒤로 가기: 하위 화면이면 첫 화면으로, 첫 화면이면 false */
 window.goBack = ()=>{ if (location.hash && location.hash!=='#home') { history.back(); return true; } return false; };
@@ -875,6 +1006,8 @@ function render(){
   $('say1').textContent = S.name; $('say3').textContent = `${S.name} 내비`; $('act3').textContent = `목적지를 물어보고 ${navRo(S.nav.label)} 안내`;
   renderNav();
   $('say2').textContent = `${S.name} ${S.callWord}`; $('say4').textContent = `${S.name} 스피커로 ${S.callWord}`; $('cwTxt').textContent = S.callWord;
+  document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=S.name); document.querySelectorAll('[data-cw]').forEach(e=>e.textContent=S.callWord);
+  $('hpVer').textContent = S.version ? `지금 설치된 버전 ${S.version}` : '미리보기 화면';
   drawPlaces();
   { const f=S.faceTest||{}; let h;
     if (!S.deviceSecure) h='휴대폰에 잠금이 없어서 테스트할 필요 없이 바로 열려요';
