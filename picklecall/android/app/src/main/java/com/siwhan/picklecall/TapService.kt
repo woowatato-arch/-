@@ -207,12 +207,23 @@ class TapService : AccessibilityService() {
         if (autoUntil == 0L) return
         if (now > autoUntil) { autoUntil = 0L; return }
         if (!spkMode() || teachPkg != null || targetInCall(Prefs(this).targetPkg) != true) { if (autoTried > 0) autoUntil = 0L; return }
-        if (Actions.earDevice(this) != null) { autoUntil = 0L; spkLog("스피커로 전화해: 이어폰이 연결돼 있어 스피커를 켜지 않았어요"); return }
         if (autoSeen == 0L) { autoSeen = now; return }
         // 화면이 다 그려지고 소리가 붙을 시간을 준다. 두 번째는 첫 번째 결과(1.7초)를 본 뒤에
-        if (now - autoSeen < if (autoTried == 0) 1200L else 3500L) return
+        // 블루투스 이어폰은 통화 소리가 옮겨 붙는 데 몇 초 걸리므로, 연결돼 있으면 더 기다렸다가 판단한다
+        val ear = Actions.earDevice(this)
+        if (now - autoSeen < if (autoTried > 0 || ear != null) 3500L else 1200L) return
         val b = routeButton()?.let { label(it) }
         if (b in SPK_L) { autoUntil = 0L; spkLog("스피커로 전화해: 스피커가 켜져 있어요"); return }
+        if (ear != null && autoTried == 0) {
+            // 연결만 돼 있고(케이스 안의 이어폰·안경·차량 등) 통화 소리는 휴대전화에서 나고 있으면 스피커를 켠다.
+            // 실제로 이어폰으로 듣는 중이거나 확실하지 않으면 켜지 않는다
+            val name = ear.productName?.toString().orEmpty().ifEmpty { "이름 모름" }
+            val where = "피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()}"
+            if (!(b in EAR_L && routeType() == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)) {
+                autoUntil = 0L; spkLog("스피커로 전화해: 이어폰($name)으로 듣는 중이라 스피커를 켜지 않았어요 · $where"); return
+            }
+            spkLog("스피커로 전화해: 이어폰($name)이 연결돼 있지만 소리는 휴대전화에서 나고 있어 스피커를 켜요 · $where")
+        }
         // 두 번째는 여전히 '휴대전화'이고 소리 길도 스피커가 아닐 때만 (켜진 것을 다시 눌러 끄지 않게)
         if (autoTried >= 1 && !(autoTried == 1 && b in EAR_L && spkRoute() != true)) { autoUntil = 0L; return }
         autoTried++; autoSeen = now
@@ -297,6 +308,20 @@ class TapService : AccessibilityService() {
             p.log("tap", "통화 스피커: 피클 화면에서 스피커 버튼을 못 찾아 소리 길을 직접 바꿔 봤어요 → ${if (ok) "휴대폰은 바뀌었다고 해요 (실제 소리 확인 필요)" else "안 바뀜 · 피클 화면의 스피커 버튼을 직접 눌러 주세요"}", null, ok)
         }
         ListenService.emit(JSONObject().put("type", "log"))
+    }
+
+    /** 지금 통화 소리가 실제로 나오는 기기 종류 (알 수 없으면 null) */
+    private fun routeType(): Int? = try {
+        if (android.os.Build.VERSION.SDK_INT >= 31) getSystemService(android.media.AudioManager::class.java).communicationDevice?.type else null
+    } catch (_: Exception) { null }
+    private fun routeName() = when (val t = routeType()) {
+        null -> "알 수 없음"
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "휴대전화"
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "스피커"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 -> "블루투스 이어폰"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "유선 이어폰"
+        else -> "종류 $t"
     }
 
     private fun spkRoute(): Boolean? = try {

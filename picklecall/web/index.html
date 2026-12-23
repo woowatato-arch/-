@@ -324,7 +324,7 @@ details[open] summary::after{content:"접기"}
     </div>
     <div class="cmd">
       <div class="ic">🔊</div>
-      <div><div class="say" id="say4">하이피클 스피커로 전화해</div><div class="d">연결되면 외부 스피커를 켜요 · 이어폰이 있으면 켜지 않아요</div></div>
+      <div><div class="say" id="say4">하이피클 스피커로 전화해</div><div class="d">연결되면 외부 스피커를 켜요 · 이어폰으로 듣는 중이면 켜지 않아요</div></div>
       <button class="ghost" data-test="callSpk">테스트</button>
     </div>
     <div class="cmd">
@@ -539,7 +539,7 @@ details[open] summary::after{content:"접기"}
       <ul>
         <li>“<span data-nm>하이피클</span> 스피커로 <span data-cw>전화해</span>”라고 하면 연결되고 2~3초 뒤 외부 스피커가 켜져요</li>
         <li>통화 중에 켜고 끌 때는 피클 통화 화면 왼쪽 아래의 <b>스피커 버튼</b>을 눌러요. ‘휴대전화’라고 적혀 있으면 꺼진 것, 하얗게 ‘스피커’라고 뜨면 켜진 거예요</li>
-        <li><b>이어폰이 연결되면</b> ‘스피커로 <span data-cw>전화해</span>’라고 해도 스피커를 켜지 않아요</li>
+        <li><b>이어폰으로 듣는 중이면</b> ‘스피커로 <span data-cw>전화해</span>’라고 해도 스피커를 켜지 않아요</li>
       </ul>
       <div class="hp-note"><b>통화 중에는 말로 명령할 수 없어요.</b> 피클이 마이크를 쓰고 있어서예요. 스피커는 화면의 버튼으로 바꿔 주세요.</div>
     </section>
@@ -576,7 +576,7 @@ details[open] summary::after{content:"접기"}
         <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
         <li>켜져 있어도 안 되면 기타의 <b>통화 버튼 알려주기</b>로 버튼 자리를 한 번 알려 줘요</li></ul></details>
       <details><summary>‘스피커로 전화해’인데 스피커가 안 켜져요</summary><ul>
-        <li>이어폰이나 차량 블루투스가 연결돼 있는지 봐요</li>
+        <li>기타의 최근 기록을 봐요. <b>이어폰으로 듣는 중</b>이라고 나오면, 적힌 이름의 기기(이어폰·차량 등) 연결을 끊고 다시 해요</li>
         <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
         <li>급하면 통화 화면 왼쪽 아래의 스피커 버튼을 직접 눌러요</li></ul></details>
       <details><summary>새 버전을 깐 뒤 이상해요</summary><ul>
@@ -598,6 +598,7 @@ details[open] summary::after{content:"접기"}
       <h2>이번에 바뀐 것 <small>2026.12.23</small></h2>
       <ul>
         <li>“스피커로 <span data-cw>전화해</span>”로 스피커를 켠 채 통화하기</li>
+        <li>이어폰이 연결만 돼 있고 소리는 휴대전화에서 날 때도 “스피커로 <span data-cw>전화해</span>”가 되게 수정</li>
         <li>통화 화면 위에 따로 뜨던 스피커 단추를 없앰 (피클 기본 버튼 사용)</li>
         <li>말로 하는 길 안내 (한국·중국·해외 내비 앱)</li>
         <li>휴대폰 얼굴 인식에 먼저 맡겨 더 빨라진 잠금 해제</li>
