@@ -20,9 +20,11 @@ import org.json.JSONObject
 object Actions {
     const val NOTI_ID = 7
 
-    /** kind: "open"(앱 열기) / "call"(📞) / "micOn"·"micOff"(🎤) / "hangup"(📵 끊기) */
+    /** kind: "open"(앱 열기) / "call"(📞) / "callSpk"(📞 연결되면 스피커 켜기) / "micOn"·"micOff"(🎤) / "hangup"(📵 끊기) */
     /** faceTest: 얼굴 인식 테스트 (피클은 열지 않고 잠금이 풀리는 시간만 잰다) */
-    fun fire(ctx: Context, kind: String, faceTest: Boolean = false) {
+    fun fire(ctx: Context, asked: String, faceTest: Boolean = false) {
+        val withSpk = asked == "callSpk"
+        val kind = if (withSpk) "call" else asked
         val call = kind == "call"
         val p = Prefs(ctx)
         if (p.beep) feedback(ctx)
@@ -34,7 +36,7 @@ object Actions {
             return
         }
         when (kind) {
-            "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts)
+            "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts, speakerOn = withSpk)
             // 카카오내비·구글 지도는 스스로 안내를 시작한다. 나머지는 '안내 시작' 버튼을 찾아 눌러 준다
             "nav" -> if (p.navAutoTap && nav!!.id !in listOf("kakaonavi", "google") && TapService.enabled(ctx)) TapService.arm(ctx, nav.pkg, "nav", "")
             "micOn" -> TapService.arm(ctx, p.targetPkg, "mic", "")

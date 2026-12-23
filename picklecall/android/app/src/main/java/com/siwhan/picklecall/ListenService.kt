@@ -817,7 +817,7 @@ class ListenService : Service() {
         p.log(kind, text, lastScore, true)
         emit(JSONObject().put("type", "log"))
         // 통화만 마이크를 잠시 내려놓는다 (피클 통화와 겹치지 않게). 나머지는 계속 듣는다
-        if (kind == "call") pausedUntil = System.currentTimeMillis() + 8000L
+        if (kind == "call" || kind == "callSpk") pausedUntil = System.currentTimeMillis() + 8000L
         else ignoreUntil = System.currentTimeMillis() + 1200L
         Actions.fire(this, kind)
     }

@@ -23,7 +23,7 @@ object Gemini {
     private const val TIMEOUT_MS = 6000L
     /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
     @Volatile var lastMs = 0L
-    val CMDS = listOf("call", "nav")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
+    val CMDS = listOf("call", "callSpk", "nav")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
 
     /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
     data class Res(val heard: String, val name: Boolean, val cmd: String?, val dest: String = "", val destZh: String = "")
@@ -90,6 +90,7 @@ object Gemini {
     private fun prompt(p: Prefs, wake: Boolean): String {
         val cmds = """
             - call: "${p.callWord}" (전화해, 전화해줘, 전화줘, 전화 걸어)
+            - callSpk: "스피커로 ${p.callWord}" (스피커로 전화해, 스피커폰으로 전화해, 스피커 켜고 전화해). "스피커"라는 말이 실제로 들렸을 때만. 안 들렸으면 call
             - nav: "내비" (내비, 네비 켜, 길 안내, "인천공항 안내해", "서울역으로 가자"처럼 길 안내를 시키는 말)
             - $DEST_RULE
         """.trimIndent()

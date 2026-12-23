@@ -98,7 +98,10 @@ class TapService : AccessibilityService() {
         /** 스피커: 켜야 하면 true, 꺼야 하면 false */
         @Volatile private var spkWant: Boolean? = null
 
-        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null, spkWant: Boolean? = null) {
+        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null, spkWant: Boolean? = null, speakerOn: Boolean = false) {
+            // '스피커로 전화해': 잠금을 푸는 시간까지 넉넉히 2분 안에 통화 화면이 뜨면 스피커를 켠다
+            autoUntil = if (speakerOn) System.currentTimeMillis() + 120_000L else 0L
+            autoSeen = 0L; autoTried = 0
             appCtx = ctx.applicationContext
             this.cleanName = cleanName
             this.spkWant = spkWant
@@ -112,6 +115,11 @@ class TapService : AccessibilityService() {
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
             else inst?.kick()
         }
+
+        /** '스피커로 전화해': 이때까지 피클 통화 화면이 뜨면 스피커를 한 번 켜 준다 (0 = 안 함) */
+        @Volatile private var autoUntil = 0L
+        private var autoSeen = 0L
+        private var autoTried = 0
 
         /** 잠금 해제 뒤 앱이 열리는 순간부터 다시 15초 동안 버튼을 찾는다 */
         fun restartClock() {
@@ -129,6 +137,7 @@ class TapService : AccessibilityService() {
 
         private fun done(ok: Boolean, msg: String) {
             val wasCall = which == "call"
+            if (wasCall && !ok) autoUntil = 0L
             val target = pkg
             pkg = null
             // '녹음 꺼'로 끈 뒤: 받아쓰기로 들어간 명령 글자를 지운다 (글자가 늦게 들어올 수 있어 세 번 확인)
@@ -190,6 +199,7 @@ class TapService : AccessibilityService() {
                 if (spkView == null) { showSpk(); if (spkView != null) spkLog("스피커 단추 표시") }
                 try { refreshSpk() } catch (_: Exception) {}
             } else if (spkView != null) { hideSpk(); spkLog("스피커 단추 숨김 · $why") }
+            try { autoSpeaker() } catch (_: Exception) {}
             // 통화 모드이거나 단추가 떠 있는 동안 1초마다 본다.
             // (단추가 떠 있는데 확인을 멈추면 통화가 끝나도 단추가 남는다 → 반드시 숨긴 뒤에만 멈춘다)
             if (spkMode() || spkView != null) h.postDelayed(this, 1000) else spkWatching = false
@@ -202,6 +212,24 @@ class TapService : AccessibilityService() {
         h.postDelayed(spkTick, 300)
     }
     private fun spkLog(t: String) { Prefs(this).log("tap", t, null, true); ListenService.emit(JSONObject().put("type", "log")) }
+    /** '스피커로 전화해': 통화 화면이 뜨고 조금 뒤 스피커를 켠다. 안 켜졌으면 한 번만 더 해 본다 */
+    private fun autoSpeaker() {
+        val now = System.currentTimeMillis()
+        if (autoUntil == 0L) return
+        if (now > autoUntil) { autoUntil = 0L; return }
+        if (!spkMode() || teachPkg != null || targetInCall(Prefs(this).targetPkg) != true) { if (autoTried > 0) autoUntil = 0L; return }
+        if (Actions.earDevice(this) != null) { autoUntil = 0L; spkLog("스피커로 전화해: 이어폰이 연결돼 있어 스피커를 켜지 않았어요"); return }
+        if (autoSeen == 0L) { autoSeen = now; return }
+        // 화면이 다 그려지고 소리가 붙을 시간을 준다. 두 번째는 첫 번째 결과(1.7초)를 본 뒤에
+        if (now - autoSeen < if (autoTried == 0) 1200L else 3500L) return
+        val b = routeButton()?.let { label(it) }
+        if (b in SPK_L) { autoUntil = 0L; spkLog("스피커로 전화해: 스피커가 켜져 있어요"); return }
+        // 두 번째는 여전히 '휴대전화'이고 소리 길도 스피커가 아닐 때만 (켜진 것을 다시 눌러 끄지 않게)
+        if (autoTried >= 1 && !(autoTried == 1 && b in EAR_L && spkRoute() != true)) { autoUntil = 0L; return }
+        autoTried++; autoSeen = now
+        toggleSpk()
+    }
+
     /** 단추를 숨길 이유. 피클 통화 화면이고 이어폰(블루투스·유선)이 없으면 null(= 보이기) */
     private fun spkHideWhy(): String? {
         val p = Prefs(this)
@@ -345,7 +373,7 @@ class TapService : AccessibilityService() {
                     moved = true; lp.y = (startY + (ev.rawY - downY).toInt()).coerceIn(0, (screen().second * 0.85f).toInt())
                     try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
                 }
-                MotionEvent.ACTION_UP -> if (moved) Prefs(this).spkBtnY = lp.y / screen().second.toFloat() else toggleSpk()
+                MotionEvent.ACTION_UP -> if (moved) Prefs(this).spkBtnY = lp.y / screen().second.toFloat() else { autoUntil = 0L; toggleSpk() }
             }
             true
         }

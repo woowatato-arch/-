@@ -7,7 +7,7 @@ import kotlin.math.sqrt
  * 한글을 자모(ㅍㅣㅋㅡㄹ)로 풀어 비교하므로 '비클', '피 클'처럼 조금 다르게 들려도 잡는다.
  */
 object Match {
-    /** cmd: null(이름만) / "call" / "micOn" / "micOff" / "hangup" / "spkOn" / "spkOff" */
+    /** cmd: null(이름만) / "call" / "callSpk"(스피커로 통화) / "micOn" / "micOff" / "hangup" / "spkOn" / "spkOff" */
     data class Hit(val nameFound: Boolean, val cmd: String?, val start: Int = -1, val extra: Int = 0, val dest: String? = null) {
         val call get() = cmd == "call"
     }
@@ -78,7 +78,7 @@ object Match {
         if (nameS < need) return Hit(false, null)
         val rest = if (end in 0..t.length) t.substring(end) else t
         destIn(rest)?.let { return Hit(true, "nav", start, 0, it) }
-        val (cmd, cmdEnd) = command(rest, callWord, callVars)
+        val (cmd, cmdEnd) = command(rest, callWord, callVars).let { withSpk(rest, it.first) to it.second }
         // 이름(·명령) 뒤에 남은 다른 말의 글자 수: 길면 대화나 TV 소리일 가능성이 높다
         val extra = if (cmd != null) rest.length - cmdEnd else rest.length
         return Hit(true, cmd, start, extra)
@@ -104,6 +104,16 @@ object Match {
         if (lc >= (if (loose) 0.7f else 0.8f)) return "call" to le
         return null to -1
     }
+
+    // ---------- 스피커로 전화해 ----------
+    private val SPK_NOT = listOf("말고", "끄", "꺼", "없이", "빼고")
+    /** '스피커로 전화해'처럼 통화 명령에 스피커가 붙었으면 "callSpk", 아니면 받은 명령 그대로 */
+    fun withSpk(raw: String, cmd: String?): String? {
+        if (cmd != "call") return cmd
+        val t = norm(raw)
+        return if (best(t, "스피커").first >= 0.75f && SPK_NOT.none { t.contains(it) }) "callSpk" else cmd
+    }
+    private val SPK_TAIL = Regex("^(폰)?(으로|로|를켜고|켜고|켜서|를)?")
 
     // ---------- 내비 ----------
     private val NAV_WORDS = listOf("내비게이션", "네비게이션", "내비", "네비", "길안내")
@@ -165,10 +175,13 @@ object Match {
         return 1f - lev(a, b).toFloat() / maxOf(a.length, b.length)
     }
 
-    /** 짧고 또렷한 명령이면 "nav"/"call". 다른 말이 섞였거나 목적지가 있으면 null → 제미나이가 판단 */
+    /** 짧고 또렷한 명령이면 "nav"/"call"/"callSpk". 다른 말이 섞였거나 목적지가 있으면 null → 제미나이가 판단 */
     fun exactCmd(raw: String, callWord: String): String? {
         val t = norm(raw)
         if (destIn(t) != null) return null
+        // '스피커로'를 떼고 남은 말이 또렷한 통화 명령인지 본다
+        val (ss, st, se) = bestAt(t, "스피커")
+        if (ss >= 0.75f && st in 0..1) return if (exactCmd(t.substring(se).replace(SPK_TAIL, ""), callWord) == "call") "callSpk" else null
         for ((k, w) in NAV_WORDS.map { "nav" to it } + listOf("call" to norm(callWord), "call" to "전화해", "call" to "전화줘")) {
             val i = if (w.isEmpty()) -1 else t.indexOf(w)
             if (i in 0..1 && t.length - w.length <= 3) return k

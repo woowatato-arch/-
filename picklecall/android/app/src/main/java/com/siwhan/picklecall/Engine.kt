@@ -130,6 +130,8 @@ object Engine {
         phrase(name)?.let { lines += "$it :3.0" }
         phrase("$name $callWord")?.let { lines += "$it :3.0" }
         phrase(callWord)?.let { lines += "$it :$c" }
+        phrase("$name 스피커로 $callWord")?.let { lines += "$it :2.0" }
+        if (cmdMode) phrase("스피커로 $callWord")?.let { lines += "$it :2.5" }
         phrase("$name 내비")?.let { lines += "$it :2.5" }
         if (cmdMode) phrase("내비")?.let { lines += "$it :3.0" }
         return lines.joinToString("/")

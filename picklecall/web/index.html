@@ -296,6 +296,11 @@ details[open] summary::after{content:"접기"}
       <button class="ghost" data-test="call">테스트</button>
     </div>
     <div class="cmd">
+      <div class="ic">🔊</div>
+      <div><div class="say" id="say4">하이피클 스피커로 전화해</div><div class="d">연결되면 외부 스피커를 켜요 · 이어폰이 있으면 켜지 않아요</div></div>
+      <button class="ghost" data-test="callSpk">테스트</button>
+    </div>
+    <div class="cmd">
       <div class="ic">🧭</div>
       <div><div class="say" id="say3">하이피클 내비</div><div class="d" id="act3">목적지를 물어보고 길 안내 시작</div></div>
       <button class="ghost" data-go="nav">설정</button>
@@ -869,7 +874,7 @@ function render(){
   $('mainBtn').className = 'big' + (on?' stop':'');
   $('say1').textContent = S.name; $('say3').textContent = `${S.name} 내비`; $('act3').textContent = `목적지를 물어보고 ${navRo(S.nav.label)} 안내`;
   renderNav();
-  $('say2').textContent = `${S.name} ${S.callWord}`; $('cwTxt').textContent = S.callWord;
+  $('say2').textContent = `${S.name} ${S.callWord}`; $('say4').textContent = `${S.name} 스피커로 ${S.callWord}`; $('cwTxt').textContent = S.callWord;
   drawPlaces();
   { const f=S.faceTest||{}; let h;
     if (!S.deviceSecure) h='휴대폰에 잠금이 없어서 테스트할 필요 없이 바로 열려요';
@@ -943,7 +948,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={nav:'내비',open:'열기',call:'연락',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
+  const kinds={nav:'내비',open:'열기',call:'연락',callSpk:'스피커 통화',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
