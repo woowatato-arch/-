@@ -152,6 +152,23 @@ object Match {
         }
     }
 
+    /** 휴대폰 엔진이 이름을 글자 그대로 또렷하게 들었는지 (비슷한 정도면 false → 제미나이가 확인) */
+    fun exactName(raw: String, name: String, nameVars: List<String>): Boolean {
+        val t = norm(raw)
+        return (listOf(name) + nameVars).map(::norm).any { it.length >= 3 && t.startsWith(it) }
+    }
+
+    /** 짧고 또렷한 명령이면 "nav"/"call". 다른 말이 섞였거나 목적지가 있으면 null → 제미나이가 판단 */
+    fun exactCmd(raw: String, callWord: String): String? {
+        val t = norm(raw)
+        if (destIn(t) != null) return null
+        for ((k, w) in NAV_WORDS.map { "nav" to it } + listOf("call" to norm(callWord), "call" to "전화해", "call" to "전화줘")) {
+            val i = if (w.isEmpty()) -1 else t.indexOf(w)
+            if (i in 0..1 && t.length - w.length <= 3) return k
+        }
+        return null
+    }
+
     /** 등록 문장에서 이름 부분 / 전화 부분을 떼어 낸다 */
     fun splitCall(raw: String, callWord: String): Pair<String, String> {
         val t = norm(raw)
