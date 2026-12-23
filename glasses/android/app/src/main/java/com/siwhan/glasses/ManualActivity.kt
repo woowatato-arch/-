@@ -196,25 +196,32 @@ class PhotoDiagram(ctx: Context) : View(ctx) {
         Pt("6", "스피커", 0.830f, 0.388f, 0.92f, 0.14f),
     )
 
+    /** 사진 위·아래 띠: 번호와 이름이 사진 밖으로 잘리지 않게 (사진 가장자리 색으로 이어 채움) */
+    private val band = 50 * d
+
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val w = MeasureSpec.getSize(wSpec)
-        setMeasuredDimension(w, (w * 0.6f).toInt())
+        setMeasuredDimension(w, (w * photo.height / photo.width.toFloat() + 2 * band).toInt())
     }
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        val s = maxOf(w / photo.width, h / photo.height)
-        val ox = (photo.width * s - w) / 2; val oy = (photo.height * s - h) / 2
-        c.drawBitmap(photo, null, RectF(-ox, -oy, photo.width * s - ox, photo.height * s - oy), bmpPaint)
+        val ph = w * photo.height / photo.width          // 사진은 가로에 꼭 맞게 (양옆이 잘리지 않음)
+        val top = band; val bot = band + ph
+        // 위·아래 띠는 사진 맨 위·맨 아래 줄을 늘여서 같은 하늘색 그라데이션으로
+        c.drawBitmap(photo, Rect(0, 0, photo.width, 2), RectF(0f, 0f, w, top + 1), bmpPaint)
+        c.drawBitmap(photo, Rect(0, photo.height - 2, photo.width, photo.height), RectF(0f, bot - 1, w, h), bmpPaint)
+        c.drawBitmap(photo, null, RectF(0f, top, w, bot), bmpPaint)
         val r = 12 * d
         for (p in pts) {
-            val px = p.fx * photo.width * s - ox; val py = p.fy * photo.height * s - oy
-            val bx = p.bx * w; val by = p.by * h
+            val px = p.fx * w; val py = top + p.fy * ph
+            val up = p.by < 0.5f
+            val bx = p.bx * w; val by = if (up) 34 * d else h - 36 * d
             c.drawLine(px, py, bx, by, lead)
             fill.color = Color.WHITE; c.drawCircle(px, py, 4 * d, fill); c.drawCircle(px, py, 4 * d, ring)
             fill.color = P; c.drawCircle(bx, by, r, fill)
             c.drawText(p.n, bx, by + 4.6f * d, num)
-            if (p.by < 0.5f) c.drawText(p.t, bx, by - r - 6 * d, label) else c.drawText(p.t, bx, by + r + 16 * d, label)
+            if (up) c.drawText(p.t, bx, by - r - 5 * d, label) else c.drawText(p.t, bx, by + r + 15 * d, label)
         }
     }
 }
