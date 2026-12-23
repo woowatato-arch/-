@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F2F4F6">
 <title>스킬 관리</title>
-<meta name="claude:search" content="보유한 Claude 스킬 목록과 업데이트 여부, 매주 인기 스킬 10개 추천을 보여 주는 개인용 관리 앱이에요. 스킬을 누르면 상세정보가 나오고 받기·업데이트 요청을 남길 수 있어요. 밝고 단순한 카드형 목록과 하단 탭으로 된 모바일 화면이에요.">
+<meta name="claude:search" content="보유한 Claude 스킬 목록과 업데이트 여부, 주간 인기 스킬 10개 추천을 보여 주는 개인용 관리 앱이에요. 스킬을 누르면 상세정보가 나오고 받기·업데이트 요청을 남길 수 있어요. 밝고 단순한 카드형 목록과 하단 탭으로 된 모바일 화면이에요.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -145,7 +145,8 @@ nav.tabs .dot{position:absolute;top:10px;left:calc(50% + 8px);min-width:18px;hei
 
 <script>
 'use strict';
-const VERSION='v0.1 (2026-12-23)';
+const VERSION='v0.2 (2026-12-23)';
+const CHECK_TRIGGER='trig_01SSxo4thXKp1kwHJPsDuUN6'; // '스킬 지금 확인' 작업 (정해진 시간 없음, 단추로만 실행)
 const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
 const N=window.SM||null; // 안드로이드 앱 연결
 const $=id=>document.getElementById(id);
@@ -230,7 +231,7 @@ function render(){
  const v=$('view');
  const titles={own:'보유 스킬',picks:'이번 주 추천',reqs:'요청',set:'설정'};$('title').textContent=titles[S.tab];
  if(!signedIn()&&S.tab!=='set'){ $('meta').textContent='로그인하면 내 스킬이 보여요';v.innerHTML=`<div class="card empty"><b>로그인이 필요해요</b>스킬 목록과 추천은 본인 계정에서만 볼 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goLogin">이메일로 로그인</button></div></div>`;$('goLogin').onclick=()=>loginSheet();return}
- const lc=lastCheck();$('meta').textContent=lc?`검색일 ${fmtD(lc)} · 매주 일요일 저녁 갱신`:'아직 확인 기록이 없어요';
+ const lc=lastCheck();$('meta').textContent=lc?`검색일 ${fmtD(lc)} · 확인은 내가 원할 때`:'아직 확인 기록이 없어요';
  if(S.tab==='own')renderOwn(v);else if(S.tab==='picks')renderPicks(v);else if(S.tab==='reqs')renderReqs(v);else renderSet(v);
 }
 function renderOwn(v){
@@ -243,13 +244,22 @@ function renderOwn(v){
    <button class="sum" data-f="all"><b>${o.length}</b><span>보유</span></button>
    <button class="sum ${up?'alert':''}" data-f="update"><b>${up}</b><span>업데이트 있음</span></button>
    <button class="sum" data-f="own"><b>${o.filter(x=>x.category==='own').length}</b><span>앱 개발</span></button></div>
+  ${checkCard()}
   <label class="search">${ic('search')}<input id="q" type="search" placeholder="스킬 이름이나 설명으로 찾기" value="${esc(S.q)}" aria-label="스킬 찾기"></label>
   <div class="chips" role="group" aria-label="분류">${F.map(([k,n])=>`<button class="chip" aria-pressed="${S.filter===k}" data-f="${k}">${n}</button>`).join('')}</div>
   ${list.length?order.filter(c=>list.some(x=>x.category===c)).map(c=>`<div class="sec">${CATN[c]} ${list.filter(x=>x.category===c).length}</div><div class="card list">${list.filter(x=>x.category===c).sort((a,b)=>(a.status==='update'?-1:0)-(b.status==='update'?-1:0)||a.name.localeCompare(b.name)).map(rowOwned).join('')}</div>`).join(''):`<div class="card empty"><b>찾는 스킬이 없어요</b>다른 이름으로 찾아보세요</div>`}`;
  v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderOwn(v)});
  const q=$('q');q.oninput=()=>{S.q=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{renderOwn(v);const n=$('q');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
  v.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>ownDetail(b.dataset.n));
+ const ck=$('chk');if(ck)ck.onclick=runCheck;
 }
+function checkCard(){const t=ls.get('sm_checked',0);const busy=Date.now()-t<10*60*1000;
+ return `<div class="card" style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px"><span class="tx" style="flex:1"><b style="display:block;font-size:16px">업데이트 확인</b><span style="font-size:14px;color:var(--mute)">${busy?'확인 중이에요. 몇 분 뒤 새로 불러오세요':'누를 때만 Claude가 확인하고 추천을 채워요'}</span></span><button class="reqbtn" id="chk" ${busy?'disabled':''}>${busy?'확인 중':'지금 확인하기'}</button></div>`}
+async function runCheck(){
+ if(MCP){try{await MCP.callTool('Claude Code Remote','fire_trigger',{trigger_id:CHECK_TRIGGER});ls.set('sm_checked',Date.now());log('지금 확인 실행 요청');toast('확인을 시작했어요. 몇 분 뒤 새로 불러오세요',3500);render()}
+  catch(e){log('지금 확인 실패: '+(e.message||e));toast('실행하지 못했어요: '+(e.message||'다시 해 주세요'))}return}
+ openSheet(`<h3>Claude에게 맡겨 주세요</h3><p style="color:var(--sub);margin:4px 0 12px">휴대폰 앱에서는 바로 실행할 수 없어요. 아래 문장을 Claude에게 보내면 확인·추천·요청 처리를 해요. Claude 안에서 이 앱을 열면 단추로 바로 실행돼요.</p>
+ <div class="copyrow"><code>스킬 지금 확인 실행해줘</code><button class="iconbtn" data-copy="스킬 지금 확인 실행해줘" aria-label="문장 복사">${ic('copy')}</button></div>`);bindCopy()}
 function rowOwned(x){const[bg,fg]=CATC[x.category];return `<button class="row" data-n="${esc(x.name)}"><span class="ava" style="background:${bg};color:${fg}">${esc(initials(x.name))}</span><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${esc(x.description)}</span></span><span class="badge b-${x.status}">${STAT[x.status]}</span></button>`}
 function waitingFor(name){return S.d.reqs.find(r=>r.name===name&&(r.status==='waiting'||r.status==='sent'))}
 function ownDetail(name){
@@ -284,7 +294,7 @@ function renderPicks(v){
  v.innerHTML=`<div class="card hero"><h2>${wk?fmtD(wk)+' 주 인기 스킬 10':'아직 추천이 없어요'}</h2><p>내 활동 성향에 맞춰 순서를 바꿨어요. 이미 가진 스킬은 뺐어요.</p></div>
  <div class="seg" role="group" aria-label="순서">${[['my','내 순위'],['install','설치 순위'],['star','추천 순위']].map(([k,n])=>`<button aria-pressed="${S.sort===k}" data-s="${k}">${n}</button>`).join('')}</div>
  ${p.length?`<div class="card list">${p.map(x=>{const rq=waitingFor(x.name);const own=S.d.owned.some(o=>o.name===x.name);const big=x[key];return `<div class="pick"><div class="rank">${big??'—'}<small>${{my:'내 순위',install:'설치',star:'추천'}[S.sort]}</small></div><button class="tx" data-p="${esc(x.name)}" style="text-align:left"><div class="nm">${esc(x.name)}</div><div class="ds">${esc(x.description)}</div><div class="tags"><span class="tag ${S.sort==='my'?'hl':''}">내 순위 ${x.my_rank}위</span><span class="tag ${S.sort==='install'?'hl':''}">설치 ${x.install_rank}위 · ${fmtN(x.installs)}</span><span class="tag ${S.sort==='star'?'hl':''}">추천 ${x.star_rank}위 · 별 ${fmtN(x.stars)}</span></div></button><button class="reqbtn" data-r="${esc(x.name)}" ${rq||own?'disabled':''}>${own?'보유 중':rq?RQS[rq.status]:'받기'}</button></div>`}).join('')}</div>
- <p class="note">설치 순위는 스킬 순위 사이트의 전체 설치 수, 추천 순위는 깃허브 저장소 별 수 기준이에요. 같은 저장소의 스킬은 별 수가 같아 공동 순위예요.</p>`:`<div class="card empty"><b>추천이 아직 없어요</b>일요일 저녁에 새로 채워져요</div>`}
+ <p class="note">설치 순위는 스킬 순위 사이트의 전체 설치 수, 추천 순위는 깃허브 저장소 별 수 기준이에요. 같은 저장소의 스킬은 별 수가 같아 공동 순위예요.</p>`:`<div class="card empty"><b>추천이 아직 없어요</b>보유 탭의 '지금 확인하기'를 누르면 채워져요</div>`}
  ${sc.length?`<div class="sec">내 활동 성향 점수</div><div class="card bars">${sc.map(s=>`<div class="bar" title="${esc(s.evidence||'')}"><span>${esc(s.area)}</span><span class="tr"><span class="fi" style="width:${s.score}%;display:block"></span></span><b>${s.score}</b></div>`).join('')}<p class="note" style="margin-top:8px;padding:0">프로젝트 기록과 최근 대화로 매주 다시 계산해요</p></div>`:''}`;
  v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sort=b.dataset.s;renderPicks(v)});
  v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>pickDetail(b.dataset.p));
@@ -303,13 +313,13 @@ function pickDetail(name){
  bindCopy();const b=$('rq');if(b&&!rq)b.onclick=()=>makeReq(x.name,x.repo,'install',b);
 }
 function confirmReq(x){
- openSheet(`<h3>${esc(x.name)} 받을까요?</h3><p style="color:var(--sub);margin:4px 0 16px">요청을 저장하면 일요일 저녁 정리 때나 Claude에게 "스킬 받아줘"라고 말할 때 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요.</p>
+ openSheet(`<h3>${esc(x.name)} 받을까요?</h3><p style="color:var(--sub);margin:4px 0 16px">요청을 저장한 뒤 '지금 확인하기'를 누르거나 Claude에게 "스킬 받아줘"라고 말하면 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요.</p>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sec2" id="no">다음에</button><button class="btn pri" id="yes">받기 요청</button></div>`);
  $('no').onclick=closeSheet;$('yes').onclick=()=>makeReq(x.name,x.repo,'install',$('yes'));
 }
 function renderReqs(v){
  const r=S.d.reqs;
- v.innerHTML=`<div class="card hero"><h2>요청은 이렇게 처리돼요</h2><p>① 앱에서 받기·업데이트 요청 → ② Claude가 파일을 보내요 (일요일 저녁, 또는 "스킬 받아줘"라고 말하면 바로) → ③ 파일 카드에서 '저장'</p>
+ v.innerHTML=`<div class="card hero"><h2>요청은 이렇게 처리돼요</h2><p>① 앱에서 받기·업데이트 요청 → ② Claude가 파일을 보내요 ('지금 확인하기'를 누르거나 "스킬 받아줘"라고 말할 때) → ③ 파일 카드에서 '저장'</p>
  <div class="copyrow" style="margin-top:12px"><code>스킬 받아줘</code><button class="iconbtn" data-copy="스킬 받아줘" aria-label="문장 복사">${ic('copy')}</button></div></div>
  ${r.length?`<div class="card list">${r.map(x=>`<div class="row" style="cursor:default"><span class="tx"><span class="nm" style="display:block">${esc(x.name)}</span><span class="ds" style="display:block">${x.kind==='update'?'업데이트':'받기'} · ${fmtD(x.created_at)}${x.note?' · '+esc(x.note):''}</span></span><span class="badge b-${x.status}">${RQS[x.status]}</span>${x.status==='waiting'?`<button class="reqbtn" style="background:#F2F4F6;color:var(--sub)" data-c="${x.id}">취소</button>`:''}</div>`).join('')}</div>`:`<div class="card empty"><b>요청이 없어요</b>보유 또는 추천 화면에서 요청할 수 있어요</div>`}`;
  v.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy));
@@ -326,10 +336,10 @@ function renderSet(v){
 }
 function manual(){openSheet(`<h3>기능 설명서</h3><p class="note" style="padding:0">${VERSION}</p>
  <div class="box"><h4>보유</h4><p>내가 가진 스킬 전체예요. 위 숫자를 누르면 걸러 보여요. 빨간 '업데이트 있음'은 원본이 바뀐 스킬이에요. 스킬을 누르면 상세정보(기본 정보·업데이트 내용·이렇게 부르세요·내 프로젝트에 쓸 곳)가 나와요.</p></div>
- <div class="box"><h4>이번 주 추천</h4><p>매주 인기 스킬 10개예요. '내 순위'는 내 활동 성향으로 바꾼 순서, '설치 순위'는 전체 설치 수, '추천 순위'는 깃허브 별 수예요. 받을지는 직접 정해요.</p></div>
- <div class="box"><h4>요청</h4><p>받기·업데이트를 누르면 요청이 저장돼요. Claude에게 "스킬 받아줘"라고 말하면 바로, 아니면 일요일 저녁에 파일이 와요. 파일 카드에서 '저장'을 눌러야 설치돼요. 대기 중인 요청은 취소할 수 있어요.</p></div>
+ <div class="box"><h4>이번 주 추천</h4><p>그 주의 인기 스킬 10개예요('지금 확인하기'를 누른 주에 채워져요). '내 순위'는 내 활동 성향으로 바꾼 순서, '설치 순위'는 전체 설치 수, '추천 순위'는 깃허브 별 수예요. 받을지는 직접 정해요.</p></div>
+ <div class="box"><h4>요청</h4><p>받기·업데이트를 누르면 요청이 저장돼요. '지금 확인하기'를 누르거나 Claude에게 "스킬 받아줘"라고 말하면 파일이 와요. 업데이트할지는 내가 골라요. 고르지 않은 스킬은 바뀌지 않아요. 파일 카드에서 '저장'을 눌러야 설치돼요. 대기 중인 요청은 취소할 수 있어요.</p></div>
  <div class="box"><h4>개발자 화면</h4><p>설정 맨 아래에 있어요. 처음 들어갈 때 숫자 비밀번호(4~6자리)를 정해요. 휴대폰 앱에서는 지문으로도 열려요. 5번 틀리면 잠시 잠겨요.</p></div>
- <div class="box"><h4>갱신</h4><p>매주 일요일 저녁 Claude가 보유 스킬을 확인하고 추천을 새로 채워요. 오른쪽 위 둥근 화살표로 언제든 새로 불러올 수 있어요.</p></div>`)}
+ <div class="box"><h4>갱신</h4><p>정해진 시간에 자동으로 확인하지 않아요. 보유 탭의 '지금 확인하기'를 누를 때만 Claude가 업데이트 여부를 확인하고, 그 주 추천을 채우고, 대기 중인 요청을 처리해요. 오른쪽 위 둥근 화살표는 서버에서 결과를 다시 불러와요.</p></div>`)}
 const KMSG={invalid_credentials:'이메일이나 비밀번호가 맞지 않아요',email_not_confirmed:'메일함에서 가입 확인 메일의 링크를 먼저 눌러 주세요',over_request_rate_limit:'시도가 너무 많아요. 잠시 뒤 다시 해 주세요'};
 function loginSheet(){
  openSheet(`<div style="text-align:center;margin-bottom:8px"><div class="ava" style="margin:0 auto 10px;width:52px;height:52px;border-radius:16px;background:var(--pri-bg);color:var(--pri-d)">${ic('lock')}</div><h3>로그인</h3><p style="margin:4px 0 0;color:var(--sub);font-size:15px">다른 앱들과 같은 메인서버 계정이에요</p></div>

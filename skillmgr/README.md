@@ -5,5 +5,5 @@
 - 웹앱: `web/index.html` (Claude 안에서는 슈퍼베이스 커넥터, 안드로이드 앱에서는 이메일 로그인으로 메인서버를 읽음)
 - 안드로이드: `android/` WebView 래퍼 (지문으로 개발자 화면 열기, 복사)
 - 데이터: 메인서버 woowatato-main `skills` 파티션 — owned(보유), weekly_picks(주간 추천), profile_scores(성향 점수), requests(요청), runs(실행 기록). 본인만 읽기, 앱은 요청만 쓰기
-- 갱신: 매주 일요일 저녁 Claude 예약 작업이 보유 확인·추천 저장·요청 처리
+- 갱신: 정해진 시간 없음. 앱의 "지금 확인하기"를 누를 때만 Claude 작업(스킬 지금 확인)이 업데이트 확인·그 주 추천·요청 처리. 업데이트 여부는 사용자가 선택
 - 빌드: `skillmgr-dev` 갈래에 올리면 APK가 `skillmgr-apk` 갈래에 보관됨. 릴리즈는 main일 때만
