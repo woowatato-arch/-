@@ -62,6 +62,24 @@ class WakeActivity : Activity() {
     }
 
     private var wasLocked = false
+    /** 휴대폰의 비밀번호·지문 화면이 이 화면을 덮은 적이 있는지 */
+    private var covered = false
+    override fun onWindowFocusChanged(has: Boolean) {
+        super.onWindowFocusChanged(has)
+        if (!has && !opened) covered = true
+    }
+    /** 어떻게 풀렸는지 (얼굴·지문·비밀번호 중 무엇인지는 앱이 알 수 없다) */
+    private fun how(): String {
+        val slow = System.currentTimeMillis() - t0 > 3500
+        val cam = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return when {
+            guided -> "카메라 위치 안내 뒤"
+            !slow -> "휴대폰이 바로 풂"
+            covered -> "늦게 풀림 · 비밀번호·지문 화면이 떴음"
+            !cam -> "늦게 풀림 · 카메라 허용 안 됨"
+            else -> "늦게 풀림"
+        }
+    }
     /** 카메라 위치 안내를 이미 했는지 (한 번만) */
     private var guided = false
 
@@ -206,12 +224,12 @@ class WakeActivity : Activity() {
             val sec = Math.round((System.currentTimeMillis() - t0) / 100.0) / 10.0
             // 무엇으로 풀었는지는 앱이 알 수 없다. 3.5초 안이면 바로 풀린 것으로 본다
             if (sec <= 3.5) testDone(true, sec, "${sec}초 만에 잠금이 풀렸어요")
-            else testDone(false, sec, "${sec}초 걸렸어요${if (guided) " (카메라 위치 안내 뒤)" else ""} · 얼굴이 늦게 잡혔거나 비밀번호로 풀었어요. 밝은 곳에서 화면을 정면으로 보세요")
+            else testDone(false, sec, "${sec}초 걸렸어요 (${how()}) · 얼굴이 늦게 잡혔거나 비밀번호로 풀었어요. 밝은 곳에서 화면을 정면으로 보세요")
             return
         }
         if (opened) return
         opened = true
-        if (wasLocked) Prefs(this).log("open", "잠금 풀림 · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 · ${if (guided) "카메라 위치 안내 뒤" else "휴대폰이 바로 풂"}", null, true)
+        if (wasLocked) Prefs(this).log("open", "잠금 풀림 · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 · ${how()}", null, true)
         // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
         // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
         if (folded()) {

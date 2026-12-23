@@ -508,6 +508,8 @@ class ListenService : Service() {
         val cmdMode = pendingOpen || audioNow < commandUntil
         val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
         val gem = p.geminiReady
+        // 빠른 길을 못 탄 까닭을 알 수 있게, 휴대폰 엔진이 들은 말과 길이를 기록에 붙인다
+        val own = " · 휴대폰: “${text.ifEmpty { "-" }}” ${Math.round(dur * 10) / 10.0}초"
 
         // 빠른 길: 휴대폰 엔진이 짧고 또렷하게 들은 "내비"·"전화해"는 제미나이를 기다리지 않는다
         if (cmdMode) {
@@ -531,7 +533,7 @@ class ListenService : Service() {
                 if (ok && c != null) {
                     commandUntil = 0; pendingOpen = false
                     if (!voiceOk(seg, c, "✦ ${r.heard}", relaxed = !r.name)) return
-                    act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초", r.dest, r.destZh); return
+                    act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own", r.dest, r.destZh); return
                 }
                 // 이름만 한 번 더 불렀으면 피클을 열지 않고 명령을 다시 기다린다
                 if (r.name && voiceOk(seg, "open", "✦ ${r.heard}", relaxed = true)) { beginWait("✦ ${r.heard} · 다시 부름"); return }
@@ -562,8 +564,8 @@ class ListenService : Service() {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
                     if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
                     val c = r.cmd
-                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초", r.dest, r.destZh); return }
-                    beginWait("✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초"); return
+                    if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own", r.dest, r.destZh); return }
+                    beginWait("✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own"); return
                 }
                 p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
                 // 실패 → 아래 휴대폰 엔진(엄격한 기준)으로. 목소리는 이미 확인함
