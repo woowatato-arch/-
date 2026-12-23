@@ -166,7 +166,7 @@ class MainActivity : Activity() {
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("beepRoute", p.beepRoute).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
-                .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight)
+                .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight).put("camFirst", p.camFirst)
                 .put("cameraOk", has(Manifest.permission.CAMERA))
                 .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })
                 .put("bioReady", try {
@@ -204,6 +204,7 @@ class MainActivity : Activity() {
             if (o.has("hangupListen")) p.hangupListen = o.getBoolean("hangupListen")
             if (o.has("unlockMode")) p.unlockMode = o.getString("unlockMode")
             if (o.has("beepRoute")) p.beepRoute = o.getString("beepRoute")
+            if (o.has("camFirst")) p.camFirst = o.getBoolean("camFirst")
             if (o.has("faceLight")) p.faceLight = o.getBoolean("faceLight")
             if (o.has("geminiOn")) p.geminiOn = o.getBoolean("geminiOn")
             if (o.has("navApp")) p.navApp = o.getString("navApp")

@@ -158,6 +158,13 @@ object Match {
         return (listOf(name) + nameVars).map(::norm).any { it.length >= 3 && t.startsWith(it) }
     }
 
+    /** 말 전체가 이름과 비슷한지 (0~1). "에피클"·"아이비클"처럼 휴대폰 엔진이 늘 조금 다르게 듣는 발음용 */
+    fun nameLike(raw: String, name: String): Float {
+        val a = jamo(norm(raw)); val b = jamo(norm(name))
+        if (a.isEmpty() || b.isEmpty()) return 0f
+        return 1f - lev(a, b).toFloat() / maxOf(a.length, b.length)
+    }
+
     /** 짧고 또렷한 명령이면 "nav"/"call". 다른 말이 섞였거나 목적지가 있으면 null → 제미나이가 판단 */
     fun exactCmd(raw: String, callWord: String): String? {
         val t = norm(raw)

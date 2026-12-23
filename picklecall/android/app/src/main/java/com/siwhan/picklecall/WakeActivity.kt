@@ -49,13 +49,13 @@ class WakeActivity : Activity() {
             }
             h.postDelayed({ if (!opened) testDone(false, 25.0,
                 if (folded()) "시간 안에 잠금이 풀리지 않았어요 · 접힌 상태에서는 휴대폰 얼굴 인식이 안 될 수 있어요. 측면 버튼 지문으로 풀거나 펼쳐 주세요"
-                else "시간 안에 잠금이 풀리지 않았어요 · 얼굴이 잡히지 않았어요") }, 25000)
+                else "25초 동안 잠금이 풀리지 않았어요 (${how()})") }, 25000)
         } else h.postDelayed({ if (!opened) finish() }, 30000)
         val km1 = getSystemService(KeyguardManager::class.java)
         wasLocked = km1?.isKeyguardLocked == true
-        // 휴대폰은 화면이 켜지는 순간 스스로 얼굴 인식을 시작한다. 그때 이 앱이 카메라를 잡으면 방해가 되므로
-        // (2026-12-23 실측: 카메라 먼저 8~10초, 휴대폰 먼저 0.7~2.4초) 두 방식 모두 휴대폰에 먼저 맡긴다
-        h.postDelayed({ unlockAndGo() }, 0L)
+        // 휴대폰은 화면이 켜지는 순간 스스로 얼굴 인식을 시작한다. 그때 이 앱이 카메라를 잡으면 방해가 될 수 있다
+        // (2026-12-23 실측: 카메라 먼저 8~10초, 휴대폰 먼저 0.7~2.4초) → 순서는 사용자가 설정에서 고른다
+        if (!(Prefs(this).camFirst && guideFace(first = true))) h.postDelayed({ unlockAndGo() }, 0L)
         // 3.5초가 지나도 잠겨 있고 비밀번호 화면이 덮고 있지 않으면 카메라로 얼굴 위치를 안내한다
         h.postDelayed({ if (!opened && hasWindowFocus()) guideFace() }, 3500)
         watchUnlock()
@@ -64,6 +64,8 @@ class WakeActivity : Activity() {
     private var wasLocked = false
     /** 휴대폰의 비밀번호·지문 화면이 이 화면을 덮은 적이 있는지 */
     private var covered = false
+    /** 화면이 켜지는 도중 첫 요청이 취소됐는지 */
+    private var early = false
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
         if (!has && !opened) covered = true
@@ -73,26 +75,35 @@ class WakeActivity : Activity() {
         val slow = System.currentTimeMillis() - t0 > 3500
         val cam = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
         return when {
-            guided -> "카메라 위치 안내 뒤"
+            guided -> (if (camFirstUsed) "카메라로 먼저 확인한 뒤" else "카메라 위치 안내 뒤") + if (early) " · 첫 요청이 바로 취소됨" else ""
             !slow -> "휴대폰이 바로 풂"
             covered -> "늦게 풀림 · 비밀번호·지문 화면이 떴음"
             !cam -> "늦게 풀림 · 카메라 허용 안 됨"
+            early -> "늦게 풀림 · 첫 요청이 바로 취소됨"
             else -> "늦게 풀림"
         }
     }
     /** 카메라 위치 안내를 이미 했는지 (한 번만) */
     private var guided = false
 
-    /** 휴대폰 얼굴 인식이 실패했을 때만: 카메라로 얼굴 위치 안내 → 카메라를 놓고 → 잠금 해제 다시 요청 */
-    private fun guideFace(): Boolean {
+    /** 카메라로 먼저 확인한 경우 */
+    private var camFirstUsed = false
+
+    /** 먼저 확인하거나(first), 휴대폰 얼굴 인식이 실패했을 때: 카메라로 얼굴 위치 안내 → 카메라를 놓고 → 잠금 해제 다시 요청 */
+    private fun guideFace(first: Boolean = false): Boolean {
         val km = getSystemService(KeyguardManager::class.java) ?: return false
         if (guided || opened || Prefs(this).unlockMode != "face" || !km.isKeyguardLocked || !km.isDeviceSecure) return false
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
-        guided = true
+        guided = true; camFirstUsed = first
         val fd = folded()
-        Prefs(this).log("open", "휴대폰 얼굴 인식이 안 돼서 카메라로 위치를 안내해요 · ${if (fd) "접힘(바깥 카메라)" else "펼침(앞면 카메라)"}", null, true)
-        check = FaceCheck(this, camBox, msg, fd) { _ ->
-            h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, 300)
+        Prefs(this).log("open", (if (first) "카메라로 얼굴을 먼저 확인해요 · " else "휴대폰 얼굴 인식이 안 돼서 카메라로 위치를 안내해요 · ") + "${if (fd) "접힘(바깥 카메라)" else "펼침(앞면 카메라)"}", null, true)
+        check = FaceCheck(this, camBox, msg, fd) { found ->
+            if (first) {
+                Prefs(this).log("open", "카메라 확인 ${if (found) "완료" else "실패"} · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 → 잠금 풀기", null, found)
+                t0 = System.currentTimeMillis()   // 잠금 푸는 시간은 확인 뒤부터 잰다
+            }
+            // 카메라가 완전히 놓인 뒤에 휴대폰 얼굴 인식이 시작되도록 조금 기다린다
+            h.postDelayed({ if (!opened) { cue(); unlockAndGo() } }, if (first) 600 else 300)
         }
         check?.start()
         return true
@@ -105,12 +116,16 @@ class WakeActivity : Activity() {
             override fun run() {
                 if (opened) return
                 if (!km.isKeyguardLocked) { go(); return }
+                // 얼굴은 확인됐는데 잠금 화면만 남아 있으면(밀어서 열기) 치워 달라고 바로 요청한다
+                if (km.isDeviceSecure && !km.isDeviceLocked && System.currentTimeMillis() - lastAsk > 1000) unlockAndGo()
                 h.postDelayed(this, 250)
             }
         }, 250)
     }
 
     private var retries = 0
+    /** 마지막으로 잠금 해제를 요청한 시각 */
+    private var lastAsk = 0L
     private var check: FaceCheck? = null
     private lateinit var camBox: FrameLayout
 
@@ -177,6 +192,7 @@ class WakeActivity : Activity() {
     private fun unlockAndGo() {
         retry.visibility = android.view.View.GONE
         val km = getSystemService(KeyguardManager::class.java)
+        lastAsk = System.currentTimeMillis()
         if (km != null && km.isKeyguardLocked) {
             msg.text = when {
                 faceTest -> "얼굴을 보여 주세요 · 풀리는 시간을 재고 있어요"
@@ -189,6 +205,13 @@ class WakeActivity : Activity() {
                 override fun onDismissCancelled() {
                     if (opened) return
                     if (!km.isKeyguardLocked) { go(); return }
+                    // 화면이 켜지는 도중에는 요청이 바로 취소되기도 한다. 이때 카메라를 켜거나 다시 요청하면
+                    // 휴대폰이 막 시작한 얼굴 인식이 끊기므로, 3.5초까지는 그대로 기다렸다가 다음 단계로 간다
+                    val age = System.currentTimeMillis() - t0
+                    if (age < 3500) {
+                        early = true
+                        h.postDelayed({ if (!opened && !guideFace()) unlockAndGo() }, 3500 - age); return
+                    }
                     // 첫 실패: 카메라로 얼굴 위치를 안내한 뒤 다시 시도 (안내 중이면 끝날 때까지 기다림)
                     if (guideFace() || check?.running == true) return
                     // 얼굴이 늦게 잡히면 최대 3번까지 저절로 다시 요청 (그때마다 짧은 진동으로 '화면을 보세요')

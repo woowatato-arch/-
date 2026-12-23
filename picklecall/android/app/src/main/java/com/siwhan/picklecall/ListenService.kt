@@ -554,15 +554,23 @@ class ListenService : Service() {
                 if (!voiceOk(seg, k0, text, relaxed = false)) return
                 // 빠른 길: 이름을 글자 그대로 또렷하게 들었고 내 목소리도 맞으면 제미나이를 기다리지 않는다.
                 // 이름만 들렸는데 말이 길면(1.5초 넘게) 뒤에 명령이 있었을 수 있으니 제미나이에게 묻는다
-                if (Match.exactName(text, p.name, p.nameVariants)) {
+                // 조금 다르게 들렸어도(에피클·아이비클) 내 목소리가 확실하면(기준 + 20%) 같은 빠른 길로 간다
+                val sure = p.threshold > 0f && (lastScore ?: 0f) >= p.threshold + 0.2f
+                if (Match.exactName(text, p.name, p.nameVariants) || sure) {
                     val s = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
                     if (s.nameFound && s.dest == null && s.cmd != null && s.extra <= 2) { pendingOpen = false; act(s.cmd, "$text · 휴대폰이 바로 확인"); return }
                     if (s.nameFound && s.dest == null && s.cmd == null && s.extra == 0 && dur <= 1.5f) { beginWait("$text · 휴대폰이 바로 확인"); return }
+                    if (sure && dur <= 1.5f && Match.nameLike(text, p.name) >= 0.64f) { beginWait("$text · 휴대폰이 바로 확인"); return }
                 }
                 val r = Gemini.ask(p, seg, wake = true)
                 if (r != null) {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
                     if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
+                    // 제미나이가 이름이라고 확인한 발음을 외워 둔다 → 다음부터는 바로 반응
+                    val t = Match.norm(text)
+                    if (p.learn && r.cmd == null && dur <= 1.5f && Match.norm(r.heard) == Match.norm(p.name) &&
+                        t.length in 3..Match.norm(p.name).length + 1 && t !in p.nameVariants && Match.nameLike(t, p.name) >= 0.55f)
+                        p.nameVariants = (p.nameVariants + t).takeLast(12)
                     val c = r.cmd
                     if (c != null) { pendingOpen = false; act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own", r.dest, r.destZh); return }
                     beginWait("✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own"); return
