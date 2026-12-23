@@ -80,7 +80,9 @@ class WakeActivity : Activity() {
         wasLocked = km1?.isKeyguardLocked == true
         // 휴대폰은 화면이 켜지는 순간 스스로 얼굴 인식을 시작한다. 그때 이 앱이 카메라를 잡으면 방해가 될 수 있다
         // (2026-12-23 실측: 카메라 먼저 8~10초, 휴대폰 먼저 0.7~2.4초) → 순서는 사용자가 설정에서 고른다
-        if (!(Prefs(this).camFirst && guideFace(first = true))) h.postDelayed({ unlockAndGo() }, 0L)
+        // 펼친 상태에서는 이 앱과 휴대폰 얼굴 인식이 같은 앞면 카메라를 쓴다 (2026-12-23 실측: 카메라 먼저일 때 4번 중 3번 늦거나 실패)
+        // → 카메라 먼저는 바깥 카메라를 쓰는 접은 상태에서만 한다
+        if (!(Prefs(this).camFirst && folded() && guideFace(first = true))) h.postDelayed({ unlockAndGo() }, 0L)
         // 3.5초가 지나도 잠겨 있고 비밀번호 화면이 덮고 있지 않으면 카메라로 얼굴 위치를 안내한다
         h.postDelayed({ if (!opened && hasWindowFocus()) guideFace() }, 3500)
         watchUnlock()
@@ -297,6 +299,7 @@ class WakeActivity : Activity() {
             return
         }
         launchTarget()
+        Prefs(this).log("open", "펼친 상태 · 앱을 띄웠어요 · 켜진 화면 ${litDisplays()}", null, true)
         finish()
     }
 
