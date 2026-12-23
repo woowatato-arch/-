@@ -58,8 +58,9 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - run: cp picklecall/android/app/build/outputs/apk/debug/app-debug.apk picklecall.apk && ls -la picklecall.apk
       # 개발 브랜치: 릴리즈 없이 빌드 결과만 보관
-      - uses: actions/upload-artifact@v4
-        with: { name: picklecall-apk, path: picklecall.apk }
+      # archive: false → 압축하지 않고 APK 그대로 (휴대폰에서 바로 설치)
+      - uses: actions/upload-artifact@v7
+        with: { path: picklecall.apk, archive: false }
       # main 에 올렸을 때만 릴리즈
       - if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
