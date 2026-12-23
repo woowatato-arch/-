@@ -39,6 +39,25 @@ class WakeActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        begin()
+    }
+
+    /** 잠금이 안 풀린 채 이 화면이 남아 있을 때 다시 부르면 새로 만들지 않고 여기로 온다 → 처음부터 다시 시작한다 */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        h.removeCallbacksAndMessages(null)
+        check?.cancel(); check = null
+        dl?.let { try { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it) } catch (_: Exception) {} }
+        dl = null
+        opened = false; guided = false; camFirstUsed = false; retries = 0; covered = false; early = false
+        coverTry = 0L; lastAsk = 0L; asks = 0; cancels = 0; errors = 0
+        getSystemService(NotificationManager::class.java)?.cancel(Actions.NOTI_ID)
+        Prefs(this).log("open", "앞 호출의 잠금 화면이 남아 있어 처음부터 다시 시작해요", null, true)
+        begin()
+    }
+
+    private fun begin() {
         buildUi()
         t0 = System.currentTimeMillis()
         if (faceTest) {
@@ -50,7 +69,13 @@ class WakeActivity : Activity() {
             h.postDelayed({ if (!opened) testDone(false, 25.0,
                 if (folded()) "시간 안에 잠금이 풀리지 않았어요 · 접힌 상태에서는 휴대폰 얼굴 인식이 안 될 수 있어요. 측면 버튼 지문으로 풀거나 펼쳐 주세요"
                 else "25초 동안 잠금이 풀리지 않았어요 (${how()})") }, 25000)
-        } else h.postDelayed({ if (!opened) finish() }, 30000)
+        } else {
+            h.postDelayed({ if (!opened) {
+                Prefs(this).log("open", "30초 동안 잠금이 풀리지 않아 멈췄어요 · 해제 요청 ${asks}번 · 취소 ${cancels}번 · 오류 ${errors}번 · 휴대폰 잠금 화면 ${if (covered) "뜸" else "안 뜸"} · ${if (folded()) "접힘" else "펼침"}", null, false)
+                ListenService.emit(org.json.JSONObject().put("type", "log"))
+                finish()
+            } }, 30000)
+        }
         val km1 = getSystemService(KeyguardManager::class.java)
         wasLocked = km1?.isKeyguardLocked == true
         // 휴대폰은 화면이 켜지는 순간 스스로 얼굴 인식을 시작한다. 그때 이 앱이 카메라를 잡으면 방해가 될 수 있다
@@ -61,6 +86,7 @@ class WakeActivity : Activity() {
         watchUnlock()
     }
 
+    private var asks = 0; private var cancels = 0; private var errors = 0
     private var wasLocked = false
     /** 휴대폰의 비밀번호·지문 화면이 이 화면을 덮은 적이 있는지 */
     private var covered = false
@@ -200,9 +226,14 @@ class WakeActivity : Activity() {
                 km.isDeviceSecure -> "얼굴이나 지문으로 잠금을 풀면 바로 열려요"
                 else -> "잠금을 푸는 중…"
             }
+            asks++
+            // 얼굴 인식이 여러 번 실패하면 안드로이드가 얼굴을 막고 비밀번호를 먼저 요구한다 (앱은 알 수 없다) → 안내한다
+            if (km.isDeviceSecure) h.postDelayed({ if (!opened && check?.running != true && km.isDeviceLocked)
+                msg.text = "얼굴로 안 풀리면 지문이나 비밀번호로 한 번 풀어 주세요 · 풀리면 바로 이어져요" }, 6000)
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = go()
                 override fun onDismissCancelled() {
+                    cancels++
                     if (opened) return
                     if (!km.isKeyguardLocked) { go(); return }
                     // 화면이 켜지는 도중에는 요청이 바로 취소되기도 한다. 이때 카메라를 켜거나 다시 요청하면
@@ -224,7 +255,7 @@ class WakeActivity : Activity() {
                     msg.text = "잠금 해제가 취소됐어요"
                     retry.visibility = android.view.View.VISIBLE
                 }
-                override fun onDismissError() = go()
+                override fun onDismissError() { errors++; if (!km.isKeyguardLocked) go() }
             })
         } else go()
     }
