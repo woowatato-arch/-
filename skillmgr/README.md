@@ -7,3 +7,4 @@
 - 데이터: 메인서버 woowatato-main `skills` 파티션 — owned(보유), weekly_picks(주간 추천), profile_scores(성향 점수), requests(요청), runs(실행 기록). 본인만 읽기, 앱은 요청만 쓰기
 - 갱신: 정해진 시간 없음. 앱의 "지금 확인하기"를 누를 때만 Claude 작업(스킬 지금 확인)이 업데이트 확인·그 주 추천·요청 처리. 업데이트 여부는 사용자가 선택
 - 빌드: `skillmgr-dev` 갈래에 올리면 APK가 `skillmgr-apk` 갈래에 보관됨. 릴리즈는 main일 때만
+- 받기: "한 번에 받기" 문장으로 Claude가 파일을 보내면서 requests와 owned(보유 목록)를 함께 고침. 이미 저장본과 같으면 파일 없이 목록만 고침

@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.skillmgr"
         minSdk = 28
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.6.2"
     }
     // 고정 서명: 비밀값이 있으면 모든 앱 공통 키로, 없으면 디버그 서명
     val ks = System.getenv("SIGN_STORE_FILE")

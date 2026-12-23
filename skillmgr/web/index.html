@@ -262,7 +262,7 @@ a.btn,a.recv{text-decoration:none}
 
 <script>
 'use strict';
-const VERSION='v0.6.1 (2026-12-23)';
+const VERSION='v0.6.2 (2026-12-23)';
 const CHECK_TRIGGER='trig_01SSxo4thXKp1kwHJPsDuUN6'; // '스킬 지금 확인' 작업 (정해진 시간 없음, 단추로만 실행)
 const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
 const N=window.SM||null; // 안드로이드 앱 연결
@@ -420,7 +420,7 @@ async function dropBag(names){
  catch(e){S.d.reqs=keep;log('담기 취소 실패: '+(e.message||e));toast('빼지 못했어요. 다시 눌러 주세요');render()}
 }
 function toggleBag(n){if(pend.has(n))return;if(waitingFor(n))dropBag([n]);else addBag([n])}
-function recvText(list){return `스킬 받아줘 (${list.length}개)\n${list.map(x=>`- ${x.name} · ${x.repo||'출처 확인 필요'} · ${x.kind==='update'?'업데이트':'새로 받기'}`).join('\n')}\n\n스킬 관리 앱 받기함에서 내가 고른 스킬이야. 원본 폴더와 라이선스를 확인하고, 스킬마다 바로 저장할 수 있는 .skill 파일로 묶어서 이 대화에 모두 보내줘. 풀었을 때 30MB가 넘거나 저절로 실행되는 설정이 든 것은 보내지 말고 이유를 알려줘. 받은 저장소의 실행 파일은 실행하지 마. 끝나면 메인서버 woowatato-main의 skills.requests에서 보낸 것은 sent, 못 보낸 것은 failed로 바꾸고 이유를 note에 적어줘.`}
+function recvText(list){return `스킬 받아줘 (${list.length}개)\n${list.map(x=>`- ${x.name} · ${x.repo||'출처 확인 필요'} · ${x.kind==='update'?'업데이트':'새로 받기'}`).join('\n')}\n\n스킬 관리 앱 받기함에서 내가 고른 스킬이야. 원본 폴더와 라이선스를 확인하고, 스킬마다 바로 저장할 수 있는 .skill 파일로 묶어서 이 대화에 모두 보내줘. 풀었을 때 30MB가 넘거나 저절로 실행되는 설정이 든 것은 보내지 말고 이유를 알려줘. 받은 저장소의 실행 파일은 실행하지 마. 이미 저장된 스킬과 내용이 같으면 파일은 보내지 말고 '이미 최신'이라고 알려줘. 끝나면 메인서버 woowatato-main의 skills.requests에서 보낸 것과 이미 최신인 것은 sent, 못 보낸 것은 failed로 바꾸고 이유를 note에 적어줘. sent로 바꾼 스킬은 skills.owned 보유 목록에도 바로 반영해줘: 있으면 status를 latest로, installed_at을 오늘로, checked_at을 지금으로 바꾸고 update_summary를 비우고, 없으면 skills.weekly_picks의 정보로 category external, status latest로 추가해줘. 위에 적힌 스킬의 내 계정 기록만 바꾸고, 이 두 표를 바꾸는 것은 내가 허락한 일이니 다시 묻지 않아도 돼.`}
 const recvUrl=list=>'https://claude.ai/new?q='+encodeURIComponent(recvText(list));
 const bagList=names=>names&&names.length?names.map(skillOf):waits().map(q=>({name:q.name,repo:q.repo,kind:q.kind}));
 function recvLink(label,names,cls='recv'){return `<a class="${cls}" data-recv="${esc((names||[]).join(','))}" href="${esc(recvUrl(bagList(names)))}" target="_blank" rel="noopener">${ic('down')}${label}</a>`}
@@ -432,12 +432,12 @@ function bindRecv(a){a.onclick=e=>{
  setTimeout(()=>recvSheet(list,text),350);startRecvPoll()}}
 function recvSheet(list,text){
  openSheet(`<h3>Claude에서 이어서 해 주세요</h3>
- <ol class="steps"><li><i>1</i><span>열린 대화에서 보내기 누르기<small>문장은 이미 채워져 있어요</small></span></li><li><i>2</i><span>파일이 도착하면 '저장' 누르기<small>${list.length}개 파일이 그 대화에 함께 와요</small></span></li></ol>
+ <ol class="steps"><li><i>1</i><span>열린 대화에서 보내기 누르기<small>문장은 이미 채워져 있어요</small></span></li><li><i>2</i><span>파일이 도착하면 '저장' 누르기<small>이미 최신인 스킬은 파일 없이 목록만 고쳐요</small></span></li></ol>
  <a class="btn pri full" id="rgo" href="${esc(recvUrl(list))}" target="_blank" rel="noopener">Claude 다시 열기</a>
  <button class="btn sec2 full" id="rcp" style="margin-top:8px">${ic('copy')}문장 복사</button><p class="note" style="text-align:center">대화가 열리지 않거나 문장이 비어 있으면 복사해서 붙여 넣으세요</p>`);
  $('rgo').onclick=e=>{if(N&&N.openClaude){e.preventDefault();N.openClaude(text)}};$('rcp').onclick=()=>copy(text)}
 function startRecvPoll(){clearInterval(window._rt);window._rt=setInterval(async()=>{const c=ls.get('sm_recv',null);if(!c||Date.now()-c.t>40*60*1000){clearInterval(window._rt);ls.del('sm_recv');return}
- if(document.hidden)return;await load(true);const left=c.n.filter(n=>waitingFor(n));if(left.length<c.n.length&&!left.length){clearInterval(window._rt);ls.del('sm_recv');const bad=c.n.filter(n=>!sentFor(n)&&(S.d.reqs.find(q=>q.name===n)||{}).status==='failed').length;log('받기 끝 감지');toast(bad?`${c.n.length-bad}개 도착, ${bad}개는 받지 못했어요`:'파일이 모두 도착했어요. Claude 대화에서 저장을 눌러 주세요',4500)}},20000)}
+ if(document.hidden)return;await load(true);const left=c.n.filter(n=>waitingFor(n));if(left.length<c.n.length&&!left.length){clearInterval(window._rt);ls.del('sm_recv');const bad=c.n.filter(n=>!sentFor(n)&&(S.d.reqs.find(q=>q.name===n)||{}).status==='failed').length;log('받기 끝 감지');if($('rgo'))closeSheet();toast(bad?`${c.n.length-bad}개 처리, ${bad}개는 받지 못했어요`:'받기가 끝났어요. 새 파일이 왔으면 Claude 대화에서 저장을 눌러 주세요',4500)}},20000)}
 function drawBar(){const b=$('recvbar'),w=waits(),show=signedIn()&&w.length>0&&(S.tab==='own'||S.tab==='picks');b.classList.toggle('hide',!show);document.body.classList.toggle('has-bar',show);if(!show){b.innerHTML='';return}
  b.innerHTML=`<div class="in"><button class="n" id="toBag" aria-label="받기함 열기"><b>${w.length}개 담음</b><span>${esc(w.map(q=>q.name).join(', '))}</span></button>${recvLink('한 번에 받기')}</div>`;bindBag(b);$('toBag').onclick=()=>{S.tab='reqs';window.scrollTo(0,0);render()}}
 function upCard(){const u=S.d.owned.filter(x=>x.status==='update'&&!sentFor(x.name)).map(x=>x.name);if(!u.length)return '';
@@ -492,7 +492,7 @@ function renderReqs(v){
  const row=(q,btn)=>`<div class="row" style="cursor:default"><span class="tx"><span class="nm" style="display:block">${esc(q.name)}</span><span class="ds" style="display:block;-webkit-line-clamp:unset">${q.kind==='update'?'업데이트':'새로 받기'} · ${fmtD(q.handled_at||q.created_at)}${q.note?' · '+esc(q.note):''}</span></span>${btn}</div>`;
  v.innerHTML=`${w.length?`<div class="card hero"><h2>${w.length}개를 한 번에 받아요</h2><ol class="steps"><li><i>1</i><span>아래 단추를 누르고 Claude에서 보내기</span></li><li><i>2</i><span>도착한 파일마다 '저장' 누르기</span></li></ol>${recvLink(`${w.length}개 한 번에 받기`,null,'btn pri full')}</div>
  <div class="sechead"><div class="sec">담은 스킬 ${w.length}</div><button id="clr">모두 빼기</button></div><div class="card list">${w.map(q=>row(q,`<button class="reqbtn again" data-bag="${esc(q.name)}" aria-label="${esc(q.name)} 빼기">빼기</button>`)).join('')}</div>`:`<div class="card empty"><b>담은 스킬이 없어요</b>추천에서 필요한 스킬을 담으면<br>여기서 한 번에 받을 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goP">추천 보러 가기</button></div></div>`}
- ${sent.length?`<div class="sec">도착한 파일 ${sent.length}</div><p class="note">Claude 대화에서 '저장'을 누르면 설치돼요. 다음에 '지금 확인하기'를 누르면 설치 여부가 표시돼요.</p><div class="card list">${sent.map(q=>row(q,bagBtn(q.name))).join('')}</div>`:''}
+ ${sent.length?`<div class="sec">도착한 파일 ${sent.length}</div><p class="note">Claude 대화에서 '저장'을 눌러야 설치돼요. 저장하지 않은 스킬이 있으면 '지금 확인하기'를 눌러 목록을 실제와 맞추세요.</p><div class="card list">${sent.map(q=>row(q,(S.d.owned.find(o=>o.name===q.name)||{}).status==='latest'?'<button class="reqbtn" disabled>보유 중</button>':bagBtn(q.name))).join('')}</div>`:''}
  ${old.length?`<div class="sec">지난 기록</div><div class="card list">${old.map(q=>row(q,`<span class="badge b-${rstat(q)}">${RQS[rstat(q)]}</span>`)).join('')}</div>`:''}`;
  bindBag(v);const c=$('clr');if(c)c.onclick=()=>dropBag(waits().map(q=>q.name));const g=$('goP');if(g)g.onclick=()=>{S.tab='picks';window.scrollTo(0,0);render()};
 }
@@ -508,7 +508,7 @@ function renderSet(v){
 function manual(){openSheet(`<h3>기능 설명서</h3><p class="note" style="padding:0">${VERSION}</p>
  <div class="box"><h4>보유</h4><p>내가 가진 스킬 전체예요. 위 숫자를 누르면 걸러 보여요. 빨간 '업데이트 있음'은 원본이 바뀐 스킬이에요. 스킬을 누르면 상세정보(기본 정보·업데이트 내용·이렇게 부르세요·내 프로젝트에 쓸 곳)가 나와요.</p></div>
  <div class="box"><h4>이번 주 추천</h4><p>그 주의 인기 스킬 10개예요('지금 확인하기'를 누른 주에 채워져요). '내 순위'는 내 활동 성향으로 바꾼 순서, '설치 순위'는 전체 설치 수, '추천 순위'는 깃허브 별 수예요. 받을지는 직접 정해요.</p></div>
- <div class="box"><h4>받기</h4><p>필요한 스킬에서 '담기'를 누르면 아래에 막대가 나타나요. '한 번에 받기'를 누르면 Claude 새 대화가 문장이 채워진 채로 열려요. 보내기를 누르면 고른 스킬 파일이 그 대화에 모두 와요. 파일마다 '저장'을 눌러야 설치돼요. 업데이트는 보유 탭 위쪽 '바로 받기'로 한 번에 받을 수 있어요.</p></div>
+ <div class="box"><h4>받기</h4><p>필요한 스킬에서 '담기'를 누르면 아래에 막대가 나타나요. '한 번에 받기'를 누르면 Claude 새 대화가 문장이 채워진 채로 열려요. 보내기를 누르면 고른 스킬 파일이 그 대화에 모두 와요. 파일마다 '저장'을 눌러야 설치돼요. 보유 목록은 Claude가 파일을 보내면서 함께 고쳐요. 이미 최신인 스킬은 파일이 오지 않아요. 업데이트는 보유 탭 위쪽 '바로 받기'로 한 번에 받을 수 있어요.</p></div>
  <div class="box"><h4>받기함</h4><p>담은 스킬과 도착한 파일, 지난 기록을 보여 줘요. 담은 것은 언제든 뺄 수 있어요. 고르지 않은 스킬은 바뀌지 않아요.</p></div>
  <div class="box"><h4>개발자 화면</h4><p>설정 맨 아래에 있어요. 처음 들어갈 때 숫자 비밀번호(4~6자리)를 정해요. 휴대폰 앱에서는 지문으로도 열려요. 5번 틀리면 잠시 잠겨요.</p></div>
  <div class="box"><h4>갱신</h4><p>정해진 시간에 자동으로 확인하지 않아요. 보유 탭의 '지금 확인하기'를 누를 때만 Claude가 업데이트 여부를 확인하고, 그 주 추천을 채워요. 파일은 '한 번에 받기'로만 와요. Claude 안에서는 바로 실행되고, 휴대폰 앱에서는 Claude 앱이 문장이 채워진 채로 열려요(보내기만 누르면 돼요). 끝나면 이 앱이 저절로 새 결과를 불러와요. 오른쪽 위 둥근 화살표는 서버에서 결과를 다시 불러와요.</p></div>`)}
