@@ -146,6 +146,8 @@ class WakeActivity : Activity() {
                 if (!km.isKeyguardLocked) { go(); return }
                 // 얼굴은 확인됐는데 잠금 화면만 남아 있으면(밀어서 열기) 치워 달라고 바로 요청한다
                 if (km.isDeviceSecure && !km.isDeviceLocked && System.currentTimeMillis() - lastAsk > 1000) unlockAndGo()
+                // 해제를 요청했는데 휴대폰이 아무 대답도 없고 잠금 화면도 안 뜨는 경우가 있다 (2026-12-23 22:16) → 5초마다 다시 요청 (모두 4번까지)
+                else if (lastAsk > 0 && asks in 1..3 && hasWindowFocus() && check?.running != true && System.currentTimeMillis() - lastAsk > 5000) unlockAndGo()
                 h.postDelayed(this, 250)
             }
         }, 250)

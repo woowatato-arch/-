@@ -214,6 +214,8 @@ class TapService : AccessibilityService() {
         if (now - autoSeen < if (autoTried > 0 || ear != null) 3500L else 1200L) return
         val b = routeButton()?.let { label(it) }
         if (b in SPK_L) { autoUntil = 0L; spkLog("스피커로 전화해: 스피커가 켜져 있어요"); return }
+        // 통화 화면이 막 뜬 때는 스피커 버튼이 아직 안 그려져 있을 수 있다 (2026-12-23 22:15 실제로 놓침) → 10초까지는 나타나기를 기다린다
+        if (b == null && autoTried == 0 && now - autoSeen < 10_000L && findSpk() == null) return
         if (ear != null && autoTried == 0) {
             // 연결만 돼 있고(케이스 안의 이어폰·안경·차량 등) 통화 소리는 휴대전화에서 나고 있으면 스피커를 켠다.
             // 실제로 이어폰으로 듣는 중이거나 확실하지 않으면 켜지 않는다
@@ -430,12 +432,23 @@ class TapService : AccessibilityService() {
     /** 방금 어떤 방법으로 어느 화면을 눌렀는지 (기록용) */
     private var tapHow = ""
     /** 통화 버튼을 누른 뒤 실제로 통화가 시작됐는지 확인해서 기록한다 */
-    private fun verifyCall(how: String) {
+    private fun verifyCall(how: String, again: Boolean = true) {
         val p = Prefs(this); val target = p.targetPkg
         h.postDelayed({
             if (pkg != null) return@postDelayed
             if (spkMode() || targetInCall(target) == true) return@postDelayed
             p.log("tap", "통화 버튼을 눌렀지만 통화가 시작되지 않았어요 ($how) · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
+            // 아직 채팅 화면(글 쓰는 칸이 보임)이면 자리가 아니라 버튼을 찾아서 한 번만 더 누른다
+            if (again) for (r in roots(target)) {
+                var chat = false
+                walk(r) { n -> if (n.isVisibleToUser && n.isEditable) chat = true }
+                val btn = (if (chat) autoFind(r, "call") else null) ?: continue
+                if (press(btn)) {
+                    val w = "다시 찾아서 · ${where(displayOf(r))}"
+                    p.log("tap", "📞 통화 버튼을 한 번 더 눌렀어요 · $w", null, true)
+                    verifyCall(w, false); break
+                }
+            }
             ListenService.emit(JSONObject().put("type", "log"))
         }, 5000)
     }
