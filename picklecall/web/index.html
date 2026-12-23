@@ -424,6 +424,13 @@ details[open] summary::after{content:"접기"}
       <button class="ghost" id="beepTest" style="margin-top:10px;width:100%">🔔 띵동 들어보기</button>
     </div>
     </section>
+    <section class="card">
+      <h2>피클 통화 중 스피커</h2>
+      <div class="row"><div><b>스피커 켜기·끄기 단추</b><div class="d" id="spkD"></div></div>
+        <label class="sw"><input type="checkbox" id="spkBtn"><span></span></label></div>
+      <div class="row"><div><b>스피커 버튼 알려주기</b><div class="d" id="spkT"></div></div>
+        <button class="pri" id="spkTeach">알려주기</button></div>
+    </section>
   </div>
   <div class="page" id="pg-gem" data-title="제미나이">
     <section class="card">
@@ -645,7 +652,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',earName:'',unlockMode:'face',cameraOk:false,camFirst:false,faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',unlockMode:'face',cameraOk:false,camFirst:false,faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   st.nav={app:'kakaonavi',label:'카카오내비',ok:false,confirm:true,autoTap:true,kakaoNative:false,kakaoRest:false,amapKey:false,keyHash:'(앱에서 표시)',pkg:'com.siwhan.picklecall',last:'',apps:[
     {id:'kakaonavi',label:'카카오내비',region:'kr',note:'안내까지 바로 시작 · 카카오 앱 키 필요',installed:true,ready:false},
@@ -876,6 +883,12 @@ function render(){
   $('camBtn').style.display = S.cameraOk ? 'none' : '';
   $('camD').innerHTML = S.cameraOk ? '✓ 카메라 허용됨 · 얼굴이 잘 보이는 위치를 화면으로 알려 줘요'
     : '<span style="color:var(--bad)">카메라를 허용해야 얼굴을 확인하고 위치를 알려 줄 수 있어요</span>';
+  $('spkBtn').checked = S.spkBtn;
+  $('spkD').innerHTML = '피클과 통화하는 화면에 단추가 떠요. 누르면 외부 스피커가 켜지고 꺼져요. 위아래로 끌어 옮길 수 있어요<br>'
+    + (S.earName ? `<b>지금은 이어폰(${esc(S.earName)})이 연결돼 있어 나오지 않아요</b>` : '이어폰이 연결되면 나오지 않아요')
+    + (S.perms.access ? '' : '<br><span style="color:var(--bad)">준비하기에서 ‘버튼 자동 누르기’를 켜야 나와요</span>');
+  $('spkT').textContent = S.spkLearned ? `배운 버튼: ${S.spkDesc||'아이콘 버튼'}` : '단추를 눌러도 소리가 안 바뀌면, 피클 통화 화면의 스피커 버튼을 한 번 알려 주세요. 통화가 걸려요';
+  $('spkTeach').textContent = S.spkLearned ? '다시' : '알려주기'; $('spkTeach').className = S.spkLearned ? 'ghost' : 'pri';
   $('camFirst').checked = S.camFirst; $('camFirstRow').style.display = S.unlockMode==='face' && S.cameraOk ? '' : 'none';
   $('faceLight').checked = S.faceLight; $('faceLightRow').style.display = S.unlockMode==='face' ? '' : 'none';
   document.querySelectorAll('[data-route]').forEach(b=>b.className = b.dataset.route===S.beepRoute ? 'pri' : 'ghost');
@@ -1102,6 +1115,13 @@ $('ftBtn').onclick = ()=>{
 };
 $('camBtn').onclick = ()=>{ if (PK.requestCamera) PK.requestCamera(); else { st.cameraOk=true; load(); } };
 $('reEnroll').onclick = ()=>openEnroll();
+$('spkBtn').onchange = e=>save({spkBtn:e.target.checked});
+$('spkTeach').onclick = ()=>{
+  if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
+  if (!S.perms.access) { toast('먼저 ‘버튼 자동 누르기’를 켜 주세요'); show('shAccess'); return; }
+  if (!confirm('피클에 통화를 걸고, 통화 화면에서 스피커 버튼 자리를 물어볼게요. 시작할까요?')) return;
+  if (PK.teachTap('spk')) toast('통화가 연결되고 안내가 뜨면 스피커 버튼을 눌러 주세요');
+};
 $('camFirst').onchange = e=>save({camFirst:e.target.checked});
 $('faceLight').onchange = e=>save({faceLight:e.target.checked});
 document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{ save({beepRoute:b.dataset.route}); PK.testBeep && PK.testBeep(); });
@@ -1240,7 +1260,8 @@ window.onNative = (o)=>{
     return;
   }
   if (o.type==='error') toast(o.msg);
-  if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
+  if (o.type==='taught' && o.which==='spk') toast('스피커 버튼을 배웠어요');
+  else if (o.type==='taught') toast(`통화 버튼을 배웠어요! 이제 ‘${S.name} ${S.callWord}’ 해 보세요`);
   if (o.type==='cmdmode') { toast(`띵동! ${S.cmdWait}초 안에 말씀하세요: ${S.callWord} · 내비`); return; }
   if (o.type==='status' && o.msg) $('heroS').textContent = o.msg;
   if (o.type==='status' && o.msg) { S.running=o.running; return; }

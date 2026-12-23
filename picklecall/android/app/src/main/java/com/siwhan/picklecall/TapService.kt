@@ -153,18 +153,135 @@ class TapService : AccessibilityService() {
     }
 
     override fun onServiceConnected() { inst = this; appCtx = applicationContext }
-    override fun onDestroy() { hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacks(spkTick); hideSpk(); hideOverlay(); if (inst === this) inst = null; super.onDestroy() }
     override fun onInterrupt() {}
 
     fun kick() { h.removeCallbacks(tick); h.postDelayed(tick, 300) }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        if (e == null || teachPkg != null) return
+        if (e == null) return
+        if (e.packageName?.toString() == Prefs(this).targetPkg) watchSpk()
+        if (teachPkg != null) return
         val target = pkg ?: return
         if (e.packageName?.toString() == target || which == "spk") {
             if (shownAt == 0L) shownAt = System.currentTimeMillis()
             tryTap()
         }
+    }
+
+    // ---------- 피클 통화 중 스피커 켜기·끄기 단추 ----------
+    // 통화 중에는 마이크를 피클이 쓰고 있어 음성 명령을 들을 수 없다 → 통화 화면 위에 단추를 띄운다
+    private var spkView: TextView? = null
+    private var spkOn: Boolean? = null
+    private var spkWatching = false
+    private val spkTick = object : Runnable {
+        override fun run() {
+            val show = try { spkShouldShow() } catch (_: Exception) { false }
+            if (show) { if (spkView == null) showSpk(); refreshSpk() } else hideSpk()
+            // 통화 모드인 동안만 1초마다 본다. 끝나면 다음 피클 화면 변화 때 다시 시작한다
+            if (spkMode()) h.postDelayed(this, 1000) else spkWatching = false
+        }
+    }
+    private fun spkMode() = getSystemService(android.media.AudioManager::class.java).mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+    private fun watchSpk() {
+        if (spkWatching || !spkMode()) return
+        spkWatching = true
+        h.postDelayed(spkTick, 300)
+    }
+    /** 피클 통화 화면이고, 이어폰(블루투스·유선)이 없을 때만 */
+    private fun spkShouldShow(): Boolean {
+        val p = Prefs(this)
+        return p.spkBtn && spkMode() && teachPkg == null && Actions.earDevice(this) == null && targetInCall(p.targetPkg) == true
+    }
+
+    /** 피클 통화 화면의 스피커 버튼 찾기 (알려 준 버튼 → 이름으로 찾기) */
+    private fun findSpk(): AccessibilityNodeInfo? {
+        val p = Prefs(this); val b = p.btn("spk")
+        for (r in roots(p.targetPkg)) {
+            if (b.id.isNotEmpty()) r.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { return it }
+            if (b.desc.isNotEmpty()) r.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { return it }
+            autoFind(r, "spk")?.let { return it }
+        }
+        return null
+    }
+
+    private fun toggleSpk() {
+        val p = Prefs(this)
+        // 단추가 떠 있는 1초 사이에 이어폰이 연결됐을 수 있다
+        if (Actions.earDevice(this) != null) { hideSpk(); return }
+        val node = findSpk(); val b = p.btn("spk")
+        if (node != null && press(node)) {
+            p.log("tap", "통화 스피커: 피클의 스피커 버튼을 눌렀어요 (${info(node).trim().ifEmpty { "설명 없음" }.take(30)})", null, true)
+        } else if (b.fx >= 0f) {
+            val (sw, sh) = screen()
+            spkView?.visibility = View.GONE      // 이 단추가 가리고 있으면 이 단추가 눌리므로 잠깐 숨긴다
+            h.postDelayed({ tapAt(b.fx * sw, b.fy * sh) }, 80)
+            h.postDelayed({ spkView?.visibility = View.VISIBLE }, 500)
+            p.log("tap", "통화 스피커: 알려 준 자리를 눌렀어요", null, true)
+        } else {
+            val want = spkRoute() != true
+            val ok = setRoute(want)
+            p.log("tap", "통화 스피커: 피클 화면에서 스피커 버튼을 못 찾아 소리 길을 직접 바꿔 봤어요 → ${if (ok) "휴대폰은 바뀌었다고 해요 (실제 소리 확인 필요)" else "안 바뀜 · ‘스피커 버튼 알려주기’를 해 주세요"}", null, ok)
+        }
+        ListenService.emit(JSONObject().put("type", "log"))
+        h.postDelayed({ refreshSpk() }, 700)
+    }
+
+    private fun spkRoute(): Boolean? = try {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 31) am.communicationDevice?.let { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        else { @Suppress("DEPRECATION") val v = am.isSpeakerphoneOn; v }
+    } catch (_: Exception) { null }
+
+    private fun setRoute(on: Boolean): Boolean = try {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val t = if (on) android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+            am.availableCommunicationDevices.firstOrNull { it.type == t }?.let { am.setCommunicationDevice(it) } == true && spkRoute() == on
+        } else { @Suppress("DEPRECATION") am.isSpeakerphoneOn = on; spkRoute() == on }
+    } catch (_: Exception) { false }
+
+    private fun refreshSpk() {
+        val v = spkView ?: return
+        spkOn = findSpk()?.let { spkState(it) } ?: spkRoute()
+        val on = spkOn
+        v.text = when (on) { true -> "🔊 스피커 끄기"; false -> "🔈 스피커 켜기"; null -> "🔊 스피커" }
+        (v.background as? android.graphics.drawable.GradientDrawable)?.setColor(Color.parseColor(if (on == true) "#178A4A" else "#E6191F28"))
+    }
+
+    private fun showSpk() {
+        val dp = resources.displayMetrics.density
+        val wm = getSystemService(WindowManager::class.java)
+        val v = TextView(this).apply {
+            text = "🔊 스피커"; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            minHeight = (52 * dp).toInt(); minWidth = (124 * dp).toInt()
+            setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 26 * dp; setColor(Color.parseColor("#E6191F28")) }
+            contentDescription = "피클 호출 통화 소리 바꾸기"
+        }
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.END; x = (12 * dp).toInt(); y = (Prefs(this@TapService).spkBtnY * screen().second).toInt() }
+        // 짧게 누르면 켜기·끄기, 위아래로 끌면 자리 옮기기
+        var downY = 0f; var startY = 0; var moved = false
+        v.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                MotionEvent.ACTION_DOWN -> { downY = ev.rawY; startY = lp.y; moved = false }
+                MotionEvent.ACTION_MOVE -> if (moved || Math.abs(ev.rawY - downY) > 12 * dp) {
+                    moved = true; lp.y = (startY + (ev.rawY - downY).toInt()).coerceIn(0, (screen().second * 0.85f).toInt())
+                    try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
+                }
+                MotionEvent.ACTION_UP -> if (moved) Prefs(this).spkBtnY = lp.y / screen().second.toFloat() else toggleSpk()
+            }
+            true
+        }
+        try { wm.addView(v, lp); spkView = v } catch (_: Exception) {}
+    }
+
+    private fun hideSpk() {
+        spkView?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }
+        spkView = null
     }
 
     // ---------- 찾기·누르기 ----------
