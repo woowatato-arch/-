@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -18,14 +19,14 @@ import androidx.webkit.WebViewAssetLoader
 
 /**
  * 스킬 관리 — 화면은 전부 웹앱(assets/index.html).
- * 이 래퍼는 지문 확인(개발자 화면), 글 복사, 바깥 링크 열기, 뒤로 가기만 맡는다.
+ * 이 래퍼는 지문 확인(개발자 화면), 글 복사, Claude 앱 열기, 바깥 링크 열기, 뒤로 가기만 맡는다.
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFFF2F4F6.toInt()
+        window.statusBarColor = 0xFFF6F1EA.toInt()
         window.navigationBarColor = 0xFFFFFFFF.toInt()
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
@@ -33,7 +34,7 @@ class MainActivity : Activity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         web = WebView(this)
-        web.setBackgroundColor(0xFFF2F4F6.toInt())
+        web.setBackgroundColor(0xFFF6F1EA.toInt())
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true   // 로그인·임시 저장(localStorage)
         web.settings.textZoom = 100
@@ -88,6 +89,17 @@ class MainActivity : Activity() {
         } catch (_: Exception) { false }
 
         @JavascriptInterface fun authBio() = runOnUiThread { askFinger() }
+
+        /** Claude 앱을 문장이 채워진 채로 연다. 앱이 없으면 claude.ai 새 대화를 연다 */
+        @JavascriptInterface fun openClaude(text: String): Boolean {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                .setPackage("com.anthropic.claude").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try { startActivity(send); true } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://claude.ai/new?q=" + Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+                } catch (_: Exception) { false }
+            }
+        }
 
         @JavascriptInterface fun copy(text: String) = runOnUiThread {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("스킬 관리", text))
