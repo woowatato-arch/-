@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.glasses"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.19"
+        versionCode = 20
+        versionName = "0.20"
     }
     // v0.19 고정 서명: GitHub 비밀값 GLASSES_KEYSTORE가 있으면 그 열쇠로 서명 (없으면 예전처럼 임시 서명)
     val ks = file(System.getenv("GLASSES_KEYSTORE_PATH") ?: "none")

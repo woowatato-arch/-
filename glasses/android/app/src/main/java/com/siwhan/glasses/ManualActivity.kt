@@ -24,7 +24,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v0.19 (2026-12-21)"
+        const val VERSION = "v0.20 (2026-12-24)"
 
         val SECTIONS = listOf(
             Section("그림 번호", listOf(
@@ -85,7 +85,7 @@ class ManualActivity : Activity() {
                 Item("사진 질문", "사진을 찍는 데 약 2~3초가 더 걸려요. 사진이 필요 없는 질문은 1.5~2초"),
             )),
             Section("아래 탭", listOf(
-                Item("홈", "연결 상태, 질문과 답변, 큰 버튼 6개"),
+                Item("홈", "안경 사진 카드(연결 상태·배터리, 누르면 다시 연결), 질문과 답변, 큰 버튼 6개"),
                 Item("대화 기록", "최근 100개. 누르면 다시 들려줘요"),
                 Item("보관함", "안경 보관함(제조사 앱으로 받은 사진·동영상을 날짜별로 모으기)과 서버 올리기. 자동 업로드 없음, 파일당 50MB"),
                 Item("설정", "소리, 질문 방식, 통역 언어, AI 연결, 개발자 화면"),
@@ -105,17 +105,18 @@ class ManualActivity : Activity() {
                 Item("v0.14~0.16", "화면 전면 개편, 연결 테스트·연결 상태 표시"),
                 Item("v0.17", "실시간 통역, 보이는 글 번역, 소리 키우기·말하기 속도, 말 끝 기다림 0.9초, 설명서·그림 새로 그림"),
                 Item("v0.18", "배터리 100%가 ':0%'로 보이던 문제 수정, 통역 모드에서 뒤쪽 버튼 안내"),
+                Item("v0.20", "새 아이콘(안경 사진), 화면 색을 사진에 맞춰 하늘색·검정·파랑으로 새로 디자인, 홈 맨 위에 안경 사진 카드"),
                 Item("v0.19", "카메라이어폰 앱 장점 옮김: 계속 통역·휴대폰 마이크 통역·동시 3개, 검색·날짜·위치 답변, 말로 찍기, 카메라 보기, 안경 보관함, 자동 다시 연결, 화면 꺼도 동작, 전화 건 사람 이름"),
             )),
         )
     }
 
-    private val P = Color.parseColor("#534AB7")
-    private val PD = Color.parseColor("#26215C")
-    private val BG = Color.parseColor("#F6F5FB")
-    private val LINE = Color.parseColor("#E4E1F4")
-    private val TEXT = Color.parseColor("#1F2430")
-    private val SUB = Color.parseColor("#6B6880")
+    private val P = Color.parseColor("#1F7AE0")
+    private val PD = Color.parseColor("#0B2A4A")
+    private val BG = Color.parseColor("#F4F8FC")
+    private val LINE = Color.parseColor("#E3ECF5")
+    private val TEXT = Color.parseColor("#0E1116")
+    private val SUB = Color.parseColor("#5B6B7C")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,6 +138,10 @@ class ManualActivity : Activity() {
         top.addView(tcol)
         col.addView(top)
 
+        // v0.20: 맨 위에 새 아이콘의 안경 사진
+        col.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.hero_glasses); scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            background = round(Color.parseColor("#DDEEFB"), 20); clipToOutline = true },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(170)).apply { topMargin = px(16) })
         col.addView(GlassesDiagram(this).apply { background = round(Color.WHITE, 18, LINE) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(230)).apply { topMargin = px(16) })
 
@@ -170,11 +175,11 @@ class ManualActivity : Activity() {
 /** 안경 옆모습 + 부품 번호. 번호에서 부품까지는 곧은 세로선 */
 class GlassesDiagram(ctx: Context) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
-    private val PD = Color.parseColor("#26215C"); private val P = Color.parseColor("#534AB7")
+    private val PD = Color.parseColor("#0B2A4A"); private val P = Color.parseColor("#1F7AE0")
     private val AMBER = Color.parseColor("#EF9F27")
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#AFA9EC"); strokeWidth = 1.5f * d }
+    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#9CC8F2"); strokeWidth = 1.5f * d }
     private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PD; textSize = 12 * d; typeface = Typeface.DEFAULT_BOLD }
 
@@ -191,11 +196,11 @@ class GlassesDiagram(ctx: Context) : View(ctx) {
         fill.color = Color.parseColor("#1D9E75"); c.drawCircle(led.x, led.y, 5 * d, fill)
         fill.color = Color.parseColor("#111111"); c.drawCircle(cam.x, cam.y, 7 * d, fill)
         stroke.color = AMBER; stroke.strokeWidth = 2 * d; c.drawCircle(cam.x, cam.y, 7 * d, stroke)
-        fill.color = Color.parseColor("#7F77DD"); c.drawRoundRect(RectF(touch.x - 20 * d, y - 4 * d, touch.x + 20 * d, y + 4 * d), 4 * d, 4 * d, fill)
+        fill.color = Color.parseColor("#1F7AE0"); c.drawRoundRect(RectF(touch.x - 20 * d, y - 4 * d, touch.x + 20 * d, y + 4 * d), 4 * d, 4 * d, fill)
         fill.color = AMBER
         for (p in listOf(front, rear)) c.drawRoundRect(RectF(p.x - 6 * d, y - 3 * d, p.x + 6 * d, y + 3 * d), 3 * d, 3 * d, fill)
-        fill.color = Color.parseColor("#AFA9EC"); c.drawRoundRect(RectF(port.x - 8 * d, y - 2.5f * d, port.x + 8 * d, y + 2.5f * d), 2 * d, 2 * d, fill)
-        fill.color = Color.parseColor("#CECBF6"); for (i in 0..3) c.drawCircle(spk.x - 9 * d + i * 6 * d, y, 1.3f * d, fill)
+        fill.color = Color.parseColor("#9CC8F2"); c.drawRoundRect(RectF(port.x - 8 * d, y - 2.5f * d, port.x + 8 * d, y + 2.5f * d), 2 * d, 2 * d, fill)
+        fill.color = Color.parseColor("#CFE4F8"); for (i in 0..3) c.drawCircle(spk.x - 9 * d + i * 6 * d, y, 1.3f * d, fill)
         badge(c, led, h * 0.15f, "7", "LED", 0)
         badge(c, cam, h * 0.15f, "1", "카메라", 0)
         badge(c, touch, h * 0.15f, "2", "터치", 0)

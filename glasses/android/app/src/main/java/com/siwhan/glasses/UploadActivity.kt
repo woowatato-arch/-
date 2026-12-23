@@ -38,12 +38,13 @@ class UploadActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#3B2A8C")
+        window.statusBarColor = Color.parseColor("#F4F8FC")
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         cloud = Cloud(this)
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(14), px(14), px(14)); setBackgroundColor(Color.parseColor("#F4F2FB")) }
-        col.addView(TextView(this).apply { text = "☁️ 서버 보관함 올리기"; textSize = 21f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#2A1F7A")) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(14), px(14), px(14), px(14)); setBackgroundColor(Color.parseColor("#F4F8FC")) }
+        col.addView(TextView(this).apply { text = "☁️ 서버 보관함 올리기"; textSize = 21f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0E1116")) })
         col.addView(TextView(this).apply { text = "메인서버 › glasses 보관함 · 고른 파일만 올라가요 (파일당 50MB까지)"; textSize = 12.5f; setTextColor(Color.GRAY) })
-        status = TextView(this).apply { textSize = 14f; setPadding(0, px(8), 0, px(4)); setTextColor(Color.parseColor("#1F2430")) }
+        status = TextView(this).apply { textSize = 14f; setPadding(0, px(8), 0, px(4)); setTextColor(Color.parseColor("#0E1116")) }
         col.addView(status)
 
         // 로그인
@@ -110,7 +111,7 @@ class UploadActivity : Activity() {
         if (thumb != null) r.addView(ImageView(this).apply {
             setImageBitmap(BitmapFactory.decodeFile(thumb.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 }))
         }, LinearLayout.LayoutParams(px(80), px(45)).apply { marginEnd = px(8) })
-        r.addView(TextView(this).apply { text = (if (on) "☑ " else "☐ ") + label; textSize = 14f; setTextColor(Color.parseColor("#1F2430")) })
+        r.addView(TextView(this).apply { text = (if (on) "☑ " else "☐ ") + label; textSize = 14f; setTextColor(Color.parseColor("#0E1116")) })
         list.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(3) })
     }
 

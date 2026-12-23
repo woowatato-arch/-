@@ -55,9 +55,9 @@ class VaultActivity : Activity() {
     @Volatile private var busy = false
     private var autoGallery = false
 
-    private val C_PRIMARY = Color.parseColor("#534AB7"); private val C_DARK = Color.parseColor("#26215C")
-    private val C_TINT = Color.parseColor("#EEEDFE"); private val C_BG = Color.parseColor("#F6F5FB")
-    private val C_TEXT = Color.parseColor("#1F2430"); private val C_SUB = Color.parseColor("#6B6880"); private val C_WARN = Color.parseColor("#D85A30")
+    private val C_PRIMARY = Color.parseColor("#1F7AE0"); private val C_DARK = Color.parseColor("#0B2A4A")
+    private val C_TINT = Color.parseColor("#E8F2FD"); private val C_BG = Color.parseColor("#F4F8FC")
+    private val C_TEXT = Color.parseColor("#0E1116"); private val C_SUB = Color.parseColor("#5B6B7C"); private val C_WARN = Color.parseColor("#D85A30")
 
     private lateinit var status: TextView
     private lateinit var grid: LinearLayout
@@ -71,7 +71,7 @@ class VaultActivity : Activity() {
     }
     private fun pill(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = t; textSize = 15f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); maxLines = 1
-        setTextColor(if (primary) Color.WHITE else C_DARK); background = round(if (primary) C_PRIMARY else C_TINT)
+        setTextColor(if (primary) Color.WHITE else C_DARK); background = round(if (primary) Color.parseColor("#0E1116") else C_TINT)
         isClickable = true; setOnClickListener { onClick() }
     }
     private fun say(s: String) = main.post { status.text = s; status.setTextColor(if (s.startsWith("❌") || s.startsWith("⚠")) C_WARN else C_TEXT) }
@@ -160,7 +160,7 @@ class VaultActivity : Activity() {
 
     private fun cell(f: File, uploaded: Boolean): View {
         val video = isVideo(f.name)
-        val box = FrameLayout(this).apply { background = round(Color.parseColor("#DDDAEE"), 10); clipToOutline = true }
+        val box = FrameLayout(this).apply { background = round(Color.parseColor("#DCE8F4"), 10); clipToOutline = true }
         val img = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         box.addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         thumbs.get(f.name)?.let { img.setImageBitmap(it) } ?: pool.execute {
