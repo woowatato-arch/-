@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             }
             @Deprecated("old") override fun onError(id: String?) { stage("\"Hi Luma\" 하고 말해 보세요") }
         })
-        log("카메라이어폰 AI 비서앱 v1.4 시작 · Android ${Build.VERSION.RELEASE}")
+        log("카메라이어폰 AI 비서앱 v1.5 시작 · Android ${Build.VERSION.RELEASE}")
         // 홈 '현재 위치' 칸: 위치 권한이 이미 있으면 조용히 도시 이름을 찾아 둠 (권한을 새로 묻지는 않음)
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) Thread { currentPlace() }.start()
         // v1.1: 보관함 화면이 블루투스 명령을 보내고 응답을 받을 수 있게

@@ -22,7 +22,7 @@ class ManualActivity : Activity() {
     class Section(val title: String, val items: List<Item>)
 
     companion object {
-        const val VERSION = "v1.4 (2026-12-24)"
+        const val VERSION = "v1.5 (2026-12-24)"
 
         val SECTIONS = listOf(
             Section("그림 번호 (제품 설명서 기준)", listOf(
@@ -92,6 +92,7 @@ class ManualActivity : Activity() {
                 Item("개인정보", "API 키는 폰 안에만 저장돼요. 로그에는 블루투스 신호만 남아요"),
             )),
             Section("버전 기록", listOf(
+                Item("v1.5 (2026-12-24)", "설명서 부품 그림을 앱 아이콘과 같은 제품 사진으로 바꾸고 번호 표시"),
                 Item("v1.4 (2026-12-24)", "디자인 새로: 앱 아이콘을 제품 사진으로, 얼음빛 하늘 배경 · 그래파이트 단추 · 렌즈 파랑 강조, 홈 첫 카드에 이어폰 사진과 배터리·음량·현재 위치"),
                 Item("v1.3 (2026-12-21)", "이어폰 보관함에 [제조사 앱에서 받아 오기]: 제조사 앱을 열고, 다운로드 후 돌아오면 자동으로 담기 + 제조사 앱 끄기 안내. 보관함 동영상 길이를 반올림으로 표시"),
                 Item("v1.2 (2026-12-21)", "이어폰 보관함에 [갤러리에서 가져오기]: 제조사 앱으로 받은 이어폰 사진·동영상(DH-…)만 찾아 담기 (와이파이 비밀번호를 몰라도 됨)"),
@@ -163,8 +164,11 @@ class ManualActivity : Activity() {
         top.addView(tcol)
         col.addView(top)
 
-        col.addView(EarphoneDiagram(this).apply { background = round(GRAPHITE, 22) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(250)).apply { topMargin = px(16) })
+        col.addView(EarphoneDiagram(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.WHITE, Color.parseColor("#E6EFF8"))).apply {
+                cornerRadius = px(22).toFloat(); setStroke(px(1), Color.parseColor("#DCE4EE")) }
+            contentDescription = "이어폰 부품 번호 그림" },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(280)).apply { topMargin = px(16) })
 
         for (sec in SECTIONS) {
             col.addView(tv(sec.title, 18f, TEXT, true).apply { setPadding(px(4), px(24), 0, px(8)) })
@@ -193,62 +197,51 @@ class ManualActivity : Activity() {
     }
 }
 
-/** 목걸이형 오픈 이어폰 옆모습 + 부품 번호 */
+/**
+ * v1.5: 앱 아이콘과 같은 제품 사진 위에 부품 번호를 표시.
+ * 점 위치는 사진(earphone_hero) 안 비율 좌표, 번호 동그라미는 그림 칸 비율 좌표.
+ */
 class EarphoneDiagram(ctx: Context) : View(ctx) {
     private val d = ctx.resources.displayMetrics.density
-    private val BODY = Color.parseColor("#3A404C"); private val EDGE = Color.parseColor("#C9D1DC")
-    private val ACCENT = DiagActivity.ACCENT; private val AMBER = Color.parseColor("#FF9F43")
+    private val photo: Bitmap = BitmapFactory.decodeResource(ctx.resources, R.drawable.earphone_hero)
+    private val BLUE = Color.parseColor("#2F6BFF")
+    private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5C6575"); strokeWidth = 1.5f * d }
-    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DiagActivity.BG; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DiagActivity.TEXT; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#7A8494"); strokeWidth = 1.3f * d }
+    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#12151C"); textSize = 12.5f * d; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+
+    /** 번호, 이름, 사진 안 점(x,y 비율), 번호 동그라미(칸 x,y 비율) */
+    private class Part(val n: String, val name: String, val px: Float, val py: Float, val bx: Float, val by: Float)
+    private val parts = listOf(
+        Part("1", "카메라", 0.045f, 0.765f, 0.08f, 0.15f),
+        Part("6", "스피커", 0.30f, 0.55f, 0.27f, 0.15f),
+        Part("4", "터치", 0.40f, 0.72f, 0.47f, 0.15f),
+        Part("7", "충전", 0.88f, 0.60f, 0.90f, 0.36f),
+        Part("3", "표시등", 0.112f, 0.825f, 0.15f, 0.84f),
+        Part("5", "마이크", 0.235f, 0.74f, 0.30f, 0.84f),
+        Part("2", "버튼", 0.80f, 0.87f, 0.80f, 0.84f),
+    )
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        // 목 뒤 띠 (뒤쪽 큰 고리)
-        stroke.color = BODY; stroke.strokeWidth = 12 * d
-        val band = Path().apply { moveTo(w * 0.70f, h * 0.48f); cubicTo(w * 0.55f, h * 0.95f, w * 0.12f, h * 0.90f, w * 0.10f, h * 0.55f) }
-        c.drawPath(band, stroke)
-        // 귀걸이 고리
-        stroke.strokeWidth = 8 * d
-        c.drawPath(Path().apply { moveTo(w * 0.66f, h * 0.40f); quadTo(w * 0.70f, h * 0.12f, w * 0.80f, h * 0.22f) }, stroke)
-        // 본체(오른쪽 귀 앞)
-        fill.color = BODY
-        val body = RectF(w * 0.66f, h * 0.36f, w * 0.90f, h * 0.56f)
-        c.drawRoundRect(body, 26 * d, 26 * d, fill)
-        stroke.color = EDGE; stroke.strokeWidth = 1.5f * d; c.drawRoundRect(body, 26 * d, 26 * d, stroke)
-        // 스피커(원형)
-        val spk = PointF(w * 0.76f, h * 0.46f)
-        stroke.color = EDGE; stroke.strokeWidth = 2.5f * d; c.drawCircle(spk.x, spk.y, 12 * d, stroke)
-        // 카메라 + 촬영 표시등
-        val cam = PointF(w * 0.87f, h * 0.44f); val led = PointF(w * 0.87f, h * 0.52f)
-        fill.color = Color.parseColor("#0B0D10"); c.drawCircle(cam.x, cam.y, 7 * d, fill)
-        fill.color = ACCENT; c.drawCircle(cam.x, cam.y, 3 * d, fill)
-        fill.color = AMBER; c.drawCircle(led.x, led.y, 2.5f * d, fill)
-        // 오른쪽 버튼 + 충전 단자 (본체 아래)
-        val btn = PointF(w * 0.70f, h * 0.58f); val port = PointF(w * 0.64f, h * 0.62f)
-        fill.color = AMBER; c.drawRoundRect(RectF(btn.x - 7 * d, btn.y - 3 * d, btn.x + 7 * d, btn.y + 3 * d), 3 * d, 3 * d, fill)
-        fill.color = EDGE; c.drawRoundRect(RectF(port.x - 6 * d, port.y - 2 * d, port.x + 6 * d, port.y + 2 * d), 2 * d, 2 * d, fill)
-        // 터치 영역 + 마이크 (목 뒤 띠)
-        val touch = PointF(w * 0.30f, h * 0.84f); val mic = PointF(w * 0.42f, h * 0.84f)
-        fill.color = ACCENT; c.drawRoundRect(RectF(touch.x - 22 * d, touch.y - 3 * d, touch.x + 22 * d, touch.y + 3 * d), 3 * d, 3 * d, fill)
-        fill.color = EDGE; c.drawCircle(mic.x, mic.y, 2.5f * d, fill)
-
-        badge(c, cam, h * 0.12f, "1", "카메라")
-        badge(c, btn, h * 0.80f, "2", "버튼")
-        badge(c, led, h * 0.70f, "3", "표시등", dx = 26 * d)
-        badge(c, touch, h * 0.55f, "4", "터치")
-        badge(c, mic, h * 0.62f, "5", "마이크", dx = 6 * d)
-        badge(c, spk, h * 0.12f, "6", "스피커", dx = -40 * d)
-        badge(c, port, h * 0.30f, "7", "충전", dx = -70 * d)
-    }
-
-    private fun badge(c: Canvas, p: PointF, by: Float, n: String, t: String, dx: Float = 0f) {
-        val r = 11 * d; val bx = p.x + dx
-        c.drawLine(p.x, p.y, bx, by, lead)
-        fill.color = ACCENT; c.drawCircle(bx, by, r, fill)
-        c.drawText(n, bx, by + 4.3f * d, num)
-        c.drawText(t, bx, if (by < p.y) by - r - 5 * d else by + r + 15 * d, label)
+        // 사진: 칸 너비의 86%, 세로 가운데보다 살짝 아래
+        val iw = w * 0.86f; val ih = iw * photo.height / photo.width
+        val ix = (w - iw) / 2f; val iy = h * 0.52f - ih / 2f
+        // 바닥 그림자
+        fill.shader = RadialGradient(w / 2f, iy + ih * 0.98f, iw * 0.45f, Color.parseColor("#2612151C"), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.save(); c.scale(1f, 0.18f, w / 2f, iy + ih * 0.98f); c.drawCircle(w / 2f, iy + ih * 0.98f, iw * 0.45f, fill); c.restore()
+        fill.shader = null
+        c.drawBitmap(photo, null, RectF(ix, iy, ix + iw, iy + ih), bmpPaint)
+        for (p in parts) {
+            val x = ix + p.px * iw; val y = iy + p.py * ih
+            val bx = p.bx * w; val by = p.by * h; val r = 11 * d
+            c.drawLine(x, y, bx, by, lead)
+            fill.color = Color.WHITE; c.drawCircle(x, y, 5 * d, fill)
+            fill.color = BLUE; c.drawCircle(x, y, 3.2f * d, fill)
+            c.drawCircle(bx, by, r, fill)
+            c.drawText(p.n, bx, by + 4.3f * d, num)
+            c.drawText(p.name, bx, if (by < y) by - r - 6 * d else by + r + 16 * d, label)
+        }
     }
 }
