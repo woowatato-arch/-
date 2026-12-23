@@ -173,6 +173,7 @@ details[open] summary::after{content:"접기"}
 .pin-dots.bad{animation:shake .35s}
 @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 .pin-msg{text-align:center;font-size:13.5px;color:var(--sub);min-height:20px;margin-bottom:6px}
+.pin-msg.ok{color:var(--g2);font-weight:700}
 .pin-msg.err{color:var(--bad);font-weight:700}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
 .keypad button{height:58px;border:0;border-radius:16px;background:#F2F4F6;font:inherit;font-size:24px;font-weight:700;color:var(--ink);cursor:pointer}
@@ -719,11 +720,13 @@ function pinDraw(){
 function pinSet(mode){
   pinMode=mode; pinVal='';
   const T={enter:['개발자 화면','비밀번호 4~6자리를 넣거나 지문을 대 주세요'],
-           new1:['개발자 비밀번호 만들기','숫자 4~6자리로 만들어요. 이 휴대폰 안에만 암호화해서 저장해요'],
-           new2:['한 번 더 넣어 주세요','방금 넣은 비밀번호를 다시 넣어 주세요'],
-           chg1:['새 비밀번호','바꿀 비밀번호 4~6자리를 넣어 주세요'],
-           chg2:['한 번 더 넣어 주세요','새 비밀번호를 다시 넣어 주세요']}[mode];
-  $('pinT').textContent=T[0]; $('pinD').textContent=T[1]; $('pinMsg').textContent=''; $('pinMsg').className='pin-msg';
+           new1:['비밀번호 만들기 · 1/2','숫자 4~6자리를 넣고 ‘다음’을 누르세요. 이 휴대폰 안에만 암호화해서 저장해요'],
+           new2:['한 번 더 넣기 · 2/2','방금 넣은 비밀번호와 똑같이 넣고 ‘저장’을 누르세요'],
+           chg1:['새 비밀번호 · 1/2','바꿀 비밀번호 4~6자리를 넣어 주세요'],
+           chg2:['한 번 더 넣기 · 2/2','새 비밀번호를 다시 넣어 주세요']}[mode];
+  $('pinT').textContent=T[0]; $('pinD').textContent=T[1]; const two = mode==='new2'||mode==='chg2';
+  $('pinMsg').textContent = two ? '✓ 첫 번째 입력 완료' : ''; $('pinMsg').className = 'pin-msg'+(two?' ok':'');
+  $('pinOk').textContent = mode==='enter' ? '확인' : two ? '저장' : '다음';
   const f = mode==='enter' && hasF();
   $('keypad').innerHTML = [1,2,3,4,5,6,7,8,9].map(k=>`<button data-k="${k}">${k}</button>`).join('')
     + (f?'<button class="fn fp" data-k="fp" aria-label="지문">☝</button>':'<button class="fn" data-k="x">취소</button>')
@@ -738,7 +741,9 @@ $('keypad').onclick = e=>{
   else if (k==='x') { closeSheets(); return; }
   else if (k==='fp') { PK.devFinger(); return; }
   else if (pinVal.length<6) pinVal+=k;
-  $('pinMsg').textContent=''; $('pinMsg').className='pin-msg'; pinDraw();
+  // 만드는 중에는 안내(첫 입력 완료·불일치)를 지우지 않는다: 어느 단계인지 헷갈리지 않게
+  if (pinMode==='enter') { $('pinMsg').textContent=''; $('pinMsg').className='pin-msg'; }
+  pinDraw();
 };
 $('pinOk').onclick = ()=>{
   if (pinVal.length<4) return;
@@ -750,7 +755,8 @@ $('pinOk').onclick = ()=>{
   }
   if (pinMode==='new1'||pinMode==='chg1') { pinFirst=pinVal; return pinSet(pinMode==='new1'?'new2':'chg2'); }
   if (pinVal!==pinFirst) { const m=pinMode; pinSet(m==='new2'?'new1':'chg1'); return pinErr('두 번 넣은 비밀번호가 달라요. 처음부터 다시 넣어 주세요'); }
-  if (!PK.devSetPin(pinVal)) return pinErr('비밀번호를 저장하지 못했어요');
+  let saved=false; try { saved=PK.devSetPin(pinVal); } catch(e) {}
+  if (!saved) return pinErr('비밀번호를 저장하지 못했어요. 앱을 껐다 켠 뒤 다시 해 주세요');
   if (pinMode==='new2') { toast('개발자 비밀번호를 만들었어요'); devEnter(); }
   else { closeSheets(); toast('개발자 비밀번호를 바꿨어요'); }
 };
