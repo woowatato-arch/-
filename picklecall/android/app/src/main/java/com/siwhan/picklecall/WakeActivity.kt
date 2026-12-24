@@ -330,6 +330,18 @@ class WakeActivity : Activity() {
         // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
         // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
         if (folded()) {
+            // 잠금이 너무 빨리 풀리면 커버 화면이 아직 켜지는 중이라 앱이 안 나올 수 있다 → 켜진 지 0.8초가 되면 띄운다
+            val wait = 800 - (System.currentTimeMillis() - t0)
+            if (wait > 0 && wasLocked) { h.postDelayed({ openOnCover() }, wait); return }
+            openOnCover()
+            return
+        }
+        launchTarget()
+        Prefs(this).log("open", "펼친 상태 · 앱을 띄웠어요 · 켜진 화면 ${litDisplays()}", null, true)
+        finish()
+    }
+
+    private fun openOnCover() {
             // 굿락 멀티스타 '런처 위젯'에 피클을 넣어 두면 커버 화면에서 바로 열린다 → 지금 화면(커버)에 연다
             coverTry = System.currentTimeMillis()
             launchTarget(onCover = true)
@@ -337,11 +349,6 @@ class WakeActivity : Activity() {
             retry.visibility = android.view.View.GONE
             vibrate()
             waitUnfold()
-            return
-        }
-        launchTarget()
-        Prefs(this).log("open", "펼친 상태 · 앱을 띄웠어요 · 켜진 화면 ${litDisplays()}", null, true)
-        finish()
     }
 
     /** 커버 화면에 피클을 띄워 본 시각. 곧바로 이 화면이 가려지면(onPause) 커버 화면에서 열린 것 */
@@ -369,6 +376,7 @@ class WakeActivity : Activity() {
             if (onCover) p.log("open", "접힌 상태 · 호출 화면 ${if (Build.VERSION.SDK_INT >= 30) display?.displayId else "?"}번 · 앱을 띄운 화면 ${target}번 · 켜진 화면 ${litDisplays()}", null, true)
             val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target)
             startActivity(li, opts.toBundle())
+            if (!isNav) TapService.ensureShown(p.targetPkg, target)
         } catch (_: Exception) {
             try { startActivity(li) } catch (e: Exception) {
                 if (isNav) p.log("nav", "내비를 열지 못했어요 (${e.javaClass.simpleName})", null, false)

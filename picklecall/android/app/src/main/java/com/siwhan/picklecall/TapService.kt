@@ -116,6 +116,9 @@ class TapService : AccessibilityService() {
             else inst?.kick()
         }
 
+        /** 앱을 띄운 뒤 정말 화면에 나왔는지 확인하고, 안 나왔으면 다시 띄운다 (버튼 자동 누르기가 켜져 있을 때만) */
+        fun ensureShown(target: String, display: Int) { svc?.let { s -> s.h.post { s.checkShown(target, display, 0) } } }
+
         /** '스피커로 전화해': 이때까지 피클 통화 화면이 뜨면 스피커를 한 번 켜 준다 (0 = 안 함) */
         @Volatile private var autoUntil = 0L
         private var autoSeen = 0L
@@ -429,6 +432,34 @@ class TapService : AccessibilityService() {
     }
 
     /** 직접 알려 준 버튼: ID → 설명 → 같은 자리 */
+    /**
+     * 잠금이 아주 빨리 풀리면(0.1~0.4초) 화면이 다 켜지기 전에 앱을 띄워 커버 화면에 안 나올 때가 있다
+     * (2026-12-24 11:33~11:35 세 번) → 1.5초마다 확인해서 안 보이면 다시 띄운다 (세 번까지)
+     */
+    private fun checkShown(target: String, display: Int, tries: Int) {
+        h.postDelayed({
+            if (roots(target).any { lit(displayOf(it)) }) {
+                if (tries > 0) { spkLog("앱이 화면에 나왔어요 · 다시 띄우기 ${tries}번") }
+                return@postDelayed
+            }
+            val seen = try { allWindows().mapNotNull { w -> w.root?.let { "${it.packageName?.toString()?.substringAfterLast('.')}(${displayOf(it)}번)" } }.distinct().take(5).joinToString(", ") } catch (_: Exception) { "" }
+            if (tries >= 3) {
+                Prefs(this).log("open", "앱을 세 번 다시 띄웠지만 화면에 안 나와요 · 지금 보이는 것: ${seen.ifEmpty { "없음" }}", null, false)
+                ListenService.emit(JSONObject().put("type", "log")); return@postDelayed
+            }
+            val on = try { getSystemService(android.hardware.display.DisplayManager::class.java).displays.filter { it.state == android.view.Display.STATE_ON }.map { it.displayId } } catch (_: Exception) { emptyList() }
+            val d = if (display in on || on.isEmpty()) display else on.first()
+            Prefs(this).log("open", "앱이 화면에 안 나와서 다시 띄워요 (${tries + 1}번째 · ${d}번 화면 · 켜진 화면 $on · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
+            ListenService.emit(JSONObject().put("type", "log"))
+            packageManager.getLaunchIntentForPackage(target)?.let { li ->
+                li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                try { startActivity(li, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(d).toBundle()) }
+                catch (_: Exception) { try { startActivity(li) } catch (_: Exception) {} }
+            }
+            checkShown(target, display, tries + 1)
+        }, 1500)
+    }
+
     /** 방금 어떤 방법으로 어느 화면을 눌렀는지 (기록용) */
     private var tapHow = ""
     /** 통화 버튼을 누른 뒤 실제로 통화가 시작됐는지 확인해서 기록한다 */
