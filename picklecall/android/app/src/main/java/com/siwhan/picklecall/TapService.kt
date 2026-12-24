@@ -454,8 +454,9 @@ class TapService : AccessibilityService() {
             val d = if (display in on || on.isEmpty()) display else on.first()
             Prefs(this).log("open", "앱이 화면에 안 나와서 다시 띄워요 (${tries + 1}번째 · ${d}번 화면 · 켜진 화면 $on · $lk · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
             ListenService.emit(JSONObject().put("type", "log"))
-            // 잠금 화면이 다시 앱을 덮은 경우: 앱만 띄우면 계속 뒤에 숨는다 → 잠금 화면부터 다시 치운다 (30초에 한 번만)
-            if (lockUp && System.currentTimeMillis() - lastRewake > 30000) {
+            // 앱만 거듭 띄워서는 안 나온다 (2026-12-24 15:12·15:21: 세 번 모두 실패, 커버 화면에 시스템 화면만 보임)
+            // → 잠금 화면이 덮고 있거나 한 번 더 띄워도 안 되면, 호출 화면부터 다시 거친다 (30초에 한 번만)
+            if ((lockUp || tries == 1) && System.currentTimeMillis() - lastRewake > 30000) {
                 lastRewake = System.currentTimeMillis()
                 val call = pkg != null && which == "call"
                 val w = android.content.Intent(this, WakeActivity::class.java)
@@ -465,6 +466,8 @@ class TapService : AccessibilityService() {
             }
             packageManager.getLaunchIntentForPackage(target)?.let { li ->
                 li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                // 마지막에는 앱을 새로 연다 (다른 화면에 남아 있는 앱을 끌어오지 못하는 경우). 통화 중이면 화면이 보이므로 여기 오지 않는다
+                if (tries == 2 && targetInCall(target) != true) li.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 try { startActivity(li, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(d).toBundle()) }
                 catch (_: Exception) { try { startActivity(li) } catch (_: Exception) {} }
             }
