@@ -179,6 +179,21 @@ object Engine {
         return if (t.isEmpty() && hot.isNotEmpty()) decode(x, "") else t
     }
 
+    /**
+     * 이어폰용: 이름이 안 들렸으면 소리를 조금 바꿔 두 번 더 듣는다 (잡음 섞기 → 높은 소리 살리기).
+     * 이어폰은 높은 소리가 약해 "하이피클 전화해"에서 앞의 이름을 자주 놓친다
+     * (2026-12-24 시험: 한 번만 들으면 27/40, 세 번 들으면 36/40. 다른 말을 이름으로 의심한 수는 2/24로 같음)
+     */
+    fun recognizeName(samples: FloatArray, hot: String, isName: (String) -> Boolean): String {
+        val first = recognize(samples, hot)
+        if (first.isNotEmpty() && isName(first)) return first
+        val x = normalize(samples)
+        decode(hiss(x), hot).let { if (it.isNotEmpty() && isName(it)) return it }
+        val b = FloatArray(x.size) { if (it == 0) x[0] else x[it] - 0.6f * x[it - 1] }
+        decode(hiss(normalize(b)), hot).let { if (it.isNotEmpty() && isName(it)) return it }
+        return first
+    }
+
     // ---------- 좁은 소리(통화용 이어폰) ----------
     // 통화 방식 이어폰 중에는 4kHz 위를 잘라 보내는 것이 있다. 모델은 그런 소리를 배운 적이 없어 거의 빈칸을 낸다
     // (2026-12-24 같은 모델로 시험: 그대로 0/40 → 고른 잡음 -22dB를 섞으면 비슷하게 28/40, 원본은 34/40)

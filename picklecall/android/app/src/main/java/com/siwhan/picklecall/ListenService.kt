@@ -535,6 +535,7 @@ class ListenService : Service() {
     }
 
     private var lastMiss = 0L
+    private fun soundsName(t: String) = Match.find(t, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound
     /** 기록용: 길이·크기·소리 폭 */
     private fun soundInfo(seg: FloatArray, dur: Float) = "${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB · " +
         (if (Engine.narrow(seg)) "좁은 소리" else "넓은 소리") + "(${Engine.highDb(seg).toInt()})"
@@ -589,7 +590,7 @@ class ListenService : Service() {
 
         if (enrolling) {
             if (enrollEar && !(earOn && earOk)) return   // 아직 휴대폰 마이크로 들은 소리는 등록하지 않는다
-            val text = Engine.recognize(seg, hot)
+            val text = if (enrollEar) Engine.recognizeName(seg, hot, ::soundsName) else Engine.recognize(seg, hot)
             val vec = if (dur >= 0.5f) Engine.embed(seg) else null
             // 이름이 비슷하게라도 들렸는지. 화면은 이 값이 거짓이면 세지 않는다
             val hit = text.isNotEmpty() && Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound
@@ -617,7 +618,8 @@ class ListenService : Service() {
                 emit(JSONObject().put("type", "log")); return
             }
         }
-        val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
+        val hw = Engine.hotwords(p.name, p.callWord, cmdMode, callOn)
+        val text = if (earOn && !cmdMode && dur in 0.5f..2.8f) Engine.recognizeName(seg, hw, ::soundsName) else Engine.recognize(seg, hw)
         // 이어폰으로 짧게 말했는데 이름으로 안 들렸으면 까닭을 남긴다 (예전에는 아무 기록도 없었다)
         // 다른 대화 내용은 적지 않도록, 이름과 조금이라도 비슷하거나 빈칸일 때만 글자를 남긴다
         if (earOn && !cmdMode && dur in 0.5f..2.5f && System.currentTimeMillis() - lastMiss > 4000 &&
