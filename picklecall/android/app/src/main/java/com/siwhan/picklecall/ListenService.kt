@@ -60,6 +60,12 @@ class ListenService : Service() {
         @Volatile var earOn = false
         /** 마이크에서 실제로 소리가 들어오기 시작했는지 (켜기 안내에서 '이제 불러 주세요'를 띄울 때) */
         @Volatile var hearing = false
+        /** 초록이를 다시 눌렀을 때: 마이크를 새로 연다 */
+        @Volatile var refresh = false
+        /** 기록용: 초록이를 누르기 전까지 들은 말소리 수, 마지막 시각, 지금 소리 크기(dBFS) */
+        @Volatile var segCount = 0
+        @Volatile var lastSegAt = 0L
+        @Volatile var levelNow = -90.0
         @Volatile var pausedUntil = 0L
         @Volatile var lastHeard = ""
         /** 이름만 불렀을 때 이어서 명령을 기다리는 시간 */
@@ -102,6 +108,10 @@ class ListenService : Service() {
 
     // 명령·목적지를 기다리는 동안 마이크가 막혔는지
     private var zeroRun = 0
+    /** 평소 듣는 중에 소리가 완전히 0으로 끊긴 길이(0.1초 단위)와 다시 연 횟수 */
+    private var deadRun = 0
+    private var deadTries = 0
+    private var deadLogAt = 0L
     private var micTries = 0
     /** 다시 열어도 소리가 없으면 다른 방식의 마이크로 연다 */
     private var altMic = false
@@ -384,6 +394,10 @@ class ListenService : Service() {
             if (ear.tick(enroll = enrolling && enrollEar, hold = pendingOpen || navStage > 0 || flushAt != 0L,
                     blocked = paused || callOn || (busy && !enrollEar))) { reopenMic = true; earAlt = false }
             if (enrolling && enrollEar) emitEarState()
+            if (refresh) {
+                refresh = false
+                if (!pendingOpen && navStage == 0 && !callOn) { reopenMic = true; altMic = false; deadRun = 0; deadTries = 0 }
+            }
             if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn || reopenMic))) {
                 reopenMic = false
                 // 통화 중이거나 방금 실행했으면 마이크를 내려놓는다 (피클 통화와 겹치지 않게)
@@ -408,7 +422,10 @@ class ListenService : Service() {
                 if (n < 0) { Thread.sleep(200); reopenMic = true }
                 continue
             }
-            if (!hearing && my == gen && !ear.linking) hearing = true
+            // 소리가 전부 0이면 마이크가 열려 있어도 안 들리는 것이다 (이어폰은 조용할 때 0을 보내기도 해서 빼고 본다)
+            var dead = true
+            for (k in 0 until n) if (buf[k].toInt() != 0) { dead = false; break }
+            if (!hearing && !refresh && my == gen && !ear.linking && (earOn || !dead)) hearing = true
             if (earOn && !earOk) {
                 val open = System.currentTimeMillis() - openedAt
                 if (open > 600 && (ar.routedDevice?.type ?: -1) in EarMic.TYPES) { earOk = true; ear.confirmed() }
@@ -422,6 +439,23 @@ class ListenService : Service() {
             audioNow = if (android.os.SystemClock.elapsedRealtime() - rt > 25) wall else minOf(wall, audioNow + n * 1000L / RATE)
             highPass(buf, n)
             val level = rms(buf, n)
+            levelNow = 20 * log10(maxOf(level, 1.0) / 32768.0)
+            // 평소 듣는 중에 소리가 끊기면 마이크를 다시 연다 (2초·4초·10초, 그다음부터 30초마다).
+            // 예전에는 명령을 기다릴 때만 다시 열어서, 빅스비를 부른 뒤 끊기면 계속 못 들을 수 있었다 (2026-12-24)
+            if (dead && !earOn && !callOn && !pendingOpen && navStage == 0) {
+                if (++deadRun >= intArrayOf(20, 40, 100, 300)[minOf(deadTries, 3)] && !mySilenced()) {
+                    if (System.currentTimeMillis() - deadLogAt > 60000) {
+                        deadLogAt = System.currentTimeMillis()
+                        p.log("mic", "듣는 중에 마이크 소리가 끊겨 다시 열어요 (${deadRun / 10.0}초 · ${modeName(am.mode)})", null, false)
+                        emit(JSONObject().put("type", "log"))
+                    }
+                    deadRun = 0; deadTries++; reopenMic = true
+                    continue
+                }
+            } else if (!dead) {
+                if (deadTries > 0) { p.log("mic", "마이크 소리가 다시 들어와요 (${deadTries}번 만에)", null, true); emit(JSONObject().put("type", "log")) }
+                deadRun = 0; deadTries = 0
+            }
             // 진단: 휴대폰이 이 앱 마이크를 막았는지 (다른 앱이 마이크를 독점할 때)
             val tNow = System.currentTimeMillis()
             if (tNow - lastSilCheck > 3000) {
@@ -554,6 +588,27 @@ class ListenService : Service() {
         emit(JSONObject().put("type", "log"))
         Speaker.say(this, "듣기를 껐어요") { try { send(this, ACT_STOP) } catch (_: Exception) { ignoreUntil = 0L } }
     }
+    /** 띵동 하고 끄는 말을 10초 기다린다 */
+    private var offTries = 2
+    private fun offBeep() {
+        Actions.wakeBeep(this)
+        ignoreFrom = System.currentTimeMillis()
+        ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+        bixbyUntil = ignoreUntil + 10000
+    }
+    /** 띵동 뒤의 끄는 말을 휴대폰이 놓쳤을 때: 내 목소리면 제미나이에게 한 번 더 확인한다 (한 번 부를 때 두 번까지) */
+    private fun offByGemini(seg: FloatArray, dur: Float, text: String): Boolean {
+        if (offTries >= 2 || dur !in 0.4f..4f) return false
+        offTries++
+        val what = if (text.isEmpty()) "빈칸" else "다른 말"
+        val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, seg, wake = false) else null
+        if (r != null && Match.offSaid(r.heard)) { turnOff(); return true }
+        p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이도 아니라고 함" else "") +
+            (if (offTries < 2) " · 띵동 하고 한 번 더 기다려요" else "") + via, null, false)
+        emit(JSONObject().put("type", "log"))
+        if (offTries < 2) offBeep() else bixbyUntil = 0L
+        return true
+    }
     /** 빅스비를 부르거나 빅스비에게 시킨 말: 기다리던 명령을 그만두고 피클도 열지 않는다 */
     private fun leaveToBixby(heard: String, seg: FloatArray) {
         bixbyUntil = audioNow + 10000   // 이어서 "분홍이 실행해줘"라고 하면 빅스비가 못 들었어도 이 앱이 끈다
@@ -562,10 +617,7 @@ class ListenService : Service() {
         p.log("mic", "빅스비에게 한 말이라 " + (if (waiting) "피클을 열지 않아요" else "넘어가요") + " (“$heard”)$via", null, true)
         // 부른 것만으로 끝났으면 띵동으로 답한다. 조용히 기다리면 못 알아들은 것처럼 느껴진다 (2026-12-24)
         if (Match.bixby(heard, p.name) && !Match.norm(heard).contains("실행") && voiceOk(seg, "mic", heard, relaxed = true)) {
-            Actions.wakeBeep(this)
-            ignoreFrom = System.currentTimeMillis()
-            ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
-            bixbyUntil = ignoreUntil + 10000
+            offTries = 0; offBeep()
             p.log("mic", "띵동 · “분홍이 실행해줘”를 기다려요 (10초)$via", lastScore, true)
         }
         emit(JSONObject().put("type", "log"))
@@ -588,6 +640,7 @@ class ListenService : Service() {
     private fun handleSegment(seg: FloatArray) {
         val dur = seg.size / RATE.toFloat()
         if (dur < 0.25f) return
+        segCount++; lastSegAt = System.currentTimeMillis()
         // 가장 큰 0.1초 구간의 크기 (가까이서 말할수록 크다)
         var peak = 0.0
         var i = 0
@@ -662,8 +715,7 @@ class ListenService : Service() {
             Match.isOff(text) || (Match.bixby(text, p.name) && dur > 1.6f)) {
             if (heardOff(seg, dur)) { turnOff(); return }
             // 다른 대화일 수 있으므로 글자는 적지 않는다
-            if (audioNow < bixbyUntil && !Match.bixby(text, p.name))
-                p.log("mic", "“분홍이”로 안 들림: ${if (text.isEmpty()) "빈칸" else "다른 말"} · ${soundInfo(seg, dur)}$via", null, false)
+            if (audioNow < bixbyUntil && !cmdMode && !Match.bixby(text, p.name) && !soundsName(text) && offByGemini(seg, dur, text)) return
         }
         // "하이 빅스비"는 하이피클과 소리가 비슷하다 → 빅스비에게 맡긴다 (2026-12-24: 가로채서 피클을 열던 문제)
         if (text.isNotEmpty() && (Match.bixby(text, p.name) ||
@@ -675,6 +727,13 @@ class ListenService : Service() {
             lastMiss = System.currentTimeMillis()
             val w = if (text.isEmpty()) "빈칸" else if (Match.nameLike(text, p.name) >= 0.35f) "“$text”" else "다른 말"
             p.log("mic", "이름으로 안 들림: $w · ${soundInfo(seg, dur)}", null, false)
+            emit(JSONObject().put("type", "log"))
+        }
+        // 휴대폰 마이크도 이름과 비슷한데 놓친 말은 남긴다. 다른 대화는 글자도 횟수도 적지 않는다
+        if (!earOn && !cmdMode && text.isNotEmpty() && dur in 0.5f..2.5f && System.currentTimeMillis() - lastMiss > 4000 &&
+            Match.nameLike(text, p.name) >= 0.45f && !Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound) {
+            lastMiss = System.currentTimeMillis()
+            p.log("mic", "이름으로 안 들림: “$text” · ${soundInfo(seg, dur)}", null, false)
             emit(JSONObject().put("type", "log"))
         }
         val gem = p.geminiReady

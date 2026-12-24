@@ -194,6 +194,11 @@ object Match {
     private val BIXBY = listOf("하이빅스비", "하이비스빅", "아이비스빅", "하이비익스빅", "하이비쓰릭")
     /** "분홍이 (실행해줘)": 듣기를 끄라는 말. 듣는 중에는 빅스비가 깨어나지 못할 때가 있어 이 앱이 직접 알아듣는다 */
     fun isOff(raw: String) = "분홍" in norm(raw)
+    /** 띵동 뒤에 제미나이가 받아 적은 말이 끄는 말인지. "본웅이 실행해죠"처럼 조금 다르게 적혀도 받는다 (2026-12-24 17:41 로그) */
+    fun offSaid(raw: String): Boolean {
+        val t = norm(raw)
+        return isOff(t) || (("실행" in t || "시래" in t) && nameLike(t.take(3), "분홍이") >= 0.6f)
+    }
 
     /** 띵동 뒤에 온 말이 빅스비에게 한 부탁인지 ("초록이 실행해줘"). 이 앱의 명령에는 '실행'이 없다 */
     fun forBixby(raw: String) = norm(raw).let { t -> listOf("실행", "시래기", "빅스", "초록이", "분홍이").any { it in t } }

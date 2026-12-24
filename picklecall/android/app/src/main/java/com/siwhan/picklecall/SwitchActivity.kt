@@ -44,8 +44,15 @@ class SwitchActivity : Activity() {
         }
         val p = Prefs(this)
         val was = ListenService.alive && p.wantRunning
+        // 이미 켜져 있는데 또 눌렀으면 안 들려서일 수 있다 → 그동안 들은 것을 남기고 마이크를 새로 연다
+        val info = if (on && was) {
+            val ago = System.currentTimeMillis() - ListenService.lastSegAt
+            " · 그동안 들은 말소리 ${ListenService.segCount}번" + (if (ListenService.lastSegAt > 0) "(마지막 ${ago / 1000}초 전)" else "") +
+                " · 지금 소리 ${ListenService.levelNow.toInt()}dB · 마이크를 새로 열어요"
+        } else ""
+        if (on) { ListenService.segCount = 0; if (was && !ListenService.callOn && !ListenService.pendingOpen) { ListenService.hearing = false; ListenService.refresh = true } }
         val ok = try { ListenService.send(this, if (on) ListenService.ACT_START else ListenService.ACT_STOP); true } catch (_: Exception) { false }
-        p.log("mic", (if (on) "초록이로 듣기를 켰어요" else "분홍이로 듣기를 껐어요") + (if (!ok) " · 실패" else if (was == on) " · 이미 ${if (on) "켜져" else "꺼져"} 있었어요" else ""), null, ok)
+        p.log("mic", (if (on) "초록이로 듣기를 켰어요" else "분홍이로 듣기를 껐어요") + (if (!ok) " · 실패" else if (was == on) " · 이미 ${if (on) "켜져" else "꺼져"} 있었어요$info" else ""), null, ok)
         ListenService.emit(JSONObject().put("type", "log"))
         if (!on) { buzz(); h.postDelayed({ finish() }, 1500); return }
         if (!ok) { say("켜지 못했어요", "피클 호출을 열어 듣기 시작을 눌러 주세요"); h.postDelayed({ finish() }, 4000); return }
