@@ -29,7 +29,32 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 아이콘이 셋이어도 '피클 호출 열기'는 늘 이 화면을 연다 -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
         </activity>
+
+        <!-- 듣기 켜기(초록이)·끄기(분홍이): 아이콘이나 빅스비로 연다 -->
+        <activity android:name=".SwitchActivity" android:exported="false"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity-alias android:name=".SwitchOn" android:targetActivity=".SwitchActivity" android:exported="true"
+            android:label="초록이" android:icon="@mipmap/ic_on" android:roundIcon="@mipmap/ic_on">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".SwitchOff" android:targetActivity=".SwitchActivity" android:exported="true"
+            android:label="분홍이" android:icon="@mipmap/ic_off" android:roundIcon="@mipmap/ic_off">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 이름을 부르면 잠깐 떠서 화면을 켜고 대상 앱(피클)을 연다 -->
         <activity android:name=".WakeActivity" android:exported="false"
