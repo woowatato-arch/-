@@ -117,7 +117,7 @@ class TapService : AccessibilityService() {
         }
 
         /** 앱을 띄운 뒤 정말 화면에 나왔는지 확인하고, 안 나왔으면 다시 띄운다 (버튼 자동 누르기가 켜져 있을 때만) */
-        fun ensureShown(target: String, display: Int) { svc?.let { s -> s.h.post { s.checkShown(target, display, 0) } } }
+        fun ensureShown(target: String, display: Int) { inst?.let { s -> s.h.post { s.checkShown(target, display, 0) } } }
 
         /** '스피커로 전화해': 이때까지 피클 통화 화면이 뜨면 스피커를 한 번 켜 준다 (0 = 안 함) */
         @Volatile private var autoUntil = 0L
