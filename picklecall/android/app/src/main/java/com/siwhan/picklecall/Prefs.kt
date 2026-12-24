@@ -108,22 +108,20 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("beepBoost", 9)
         set(v) = sp.edit().putInt("beepBoost", v.coerceIn(0, 15)).apply()
     /** 통화 중에도 '이름 + 끊어'를 듣고, 화면에 📵 끊기 버튼을 띄운다 */
-    /** 꺼진 화면에서 열 때 잠금 처리: "face"(얼굴 인식으로 풀리면 바로) / "plain"(그냥 해제 — 휴대폰 잠금이 '밀기/없음'일 때만) */
-    var unlockMode: String
-        get() = sp.getString("unlockMode", "face") ?: "face"
-        set(v) = sp.edit().putString("unlockMode", if (v == "plain") "plain" else "face").apply()
-    /** 마지막 얼굴 인식 테스트 결과 {ok, sec, msg, t} */
-    var faceTestResult: String
-        get() = sp.getString("faceTest", "") ?: ""
-        set(v) = sp.edit().putString("faceTest", v).apply()
-    /** 카메라로 얼굴을 먼저 확인한 뒤 잠금 풀기 (끄면 휴대폰 얼굴 인식에 먼저 맡김) */
-    var camFirst: Boolean
-        get() = sp.getBoolean("camFirst", false)
-        set(v) = sp.edit().putBoolean("camFirst", v).apply()
-    /** 얼굴 인식 때 화면을 흰 조명처럼 밝히기 */
-    var faceLight: Boolean
-        get() = sp.getBoolean("faceLight", true)
-        set(v) = sp.edit().putBoolean("faceLight", v).apply()
+    /** 신뢰 기기(시계)로 잠금 해제가 유지되고 있는지, 언제부터인지, 지난번에 얼마나 유지됐는지(ms) */
+    var keepOn: Boolean
+        get() = sp.getBoolean("keepOn", false)
+        set(v) = sp.edit().putBoolean("keepOn", v).apply()
+    var keepFrom: Long
+        get() = sp.getLong("keepFrom", 0L)
+        set(v) = sp.edit().putLong("keepFrom", v).apply()
+    var keepLast: Long
+        get() = sp.getLong("keepLast", 0L)
+        set(v) = sp.edit().putLong("keepLast", v).apply()
+    /** 유지가 끝나면 알림으로 알려 주기 */
+    var keepNotify: Boolean
+        get() = sp.getBoolean("keepNotify", true)
+        set(v) = sp.edit().putBoolean("keepNotify", v).apply()
     /** 호출음 나오는 곳: "auto"(이어폰 있으면 이어폰) / "phone"(휴대폰 스피커만) / "ear"(이어폰만, 없으면 휴대폰) */
     var beepRoute: String
         get() = sp.getString("beepRoute", "auto") ?: "auto"

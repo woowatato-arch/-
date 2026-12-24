@@ -454,35 +454,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
   </div>
   <div class="page" id="pg-lock" data-title="잠금 해제">
     <section class="card">
+    <h2>시계로 잠금 해제 유지</h2>
     <div class="cmd">
       <div class="ic"><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg></div>
-      <div style="flex:1"><div class="tt" style="font-weight:800">꺼진 화면에서 바로 열기</div>
-        <div style="display:flex;gap:6px;margin:8px 0 6px">
-          <button class="ghost" style="margin:0;flex:1" data-unlock="face">얼굴 인식</button>
-          <button class="ghost" style="margin:0;flex:1" data-unlock="plain">그냥 해제</button>
-        </div>
-        <div class="d" id="unlockD"></div></div>
+      <div><div class="tt" style="font-weight:800" id="keepT">확인 중</div><div class="d" id="keepD"></div></div>
     </div>
-    <div class="row" id="camRow"><div><b>얼굴 확인용 카메라</b><div class="d" id="camD"></div></div>
-      <button class="pri" id="camBtn">카메라 허용</button></div>
-    <div class="row" id="camFirstRow"><div><b>접었을 때 카메라로 먼저 확인</b><div class="d">켜면 접은 상태로 부를 때 바깥 카메라로 얼굴을 먼저 확인해요. 펼친 상태에서는 항상 휴대폰 얼굴 인식에 먼저 맡기고, 안 풀릴 때만 카메라로 안내해요</div></div>
-      <label class="sw"><input type="checkbox" id="camFirst"><span></span></label></div>
-    <div class="row" id="faceLightRow"><div><b>얼굴 인식 때 화면 밝히기</b><div class="d">화면을 흰 조명처럼 최대 밝기로 켜서 어두운 곳에서도 얼굴이 잘 잡히게 해요. 안 잡히면 진동으로 알려 주고 3번까지 다시 시도해요</div></div>
-      <label class="sw"><input type="checkbox" id="faceLight"><span></span></label></div>
-    <details style="border-top:1px solid var(--line);padding:15px 0"><summary>얼굴이 더 잘 잡히게 하려면</summary>
-      <ol class="guide"><li>휴대폰 설정의 얼굴 인식에서 ‘어두운 곳에서 화면 밝게’를 켜요</li><li>안경을 자주 쓰면 ‘대체 모습 추가’로 안경 쓴 얼굴도 등록해요</li><li>앞면 카메라와 보호필름을 닦아요</li></ol>
-      <button class="ghost" id="faceSet" style="margin:12px 0 0;width:100%">휴대폰 잠금 설정 열기</button></details>
+    <div class="row"><div><b>유지가 끝나면 알리기</b><div class="d">휴대폰이 다시 잠기면 알림을 보내요. 그때 한 번 풀어 두면 부를 때 막히지 않아요. 밤 10시부터 아침 7시까지는 소리 없이 남겨요</div></div>
+      <label class="sw"><input type="checkbox" id="keepNotify"><span></span></label></div>
+    <details style="border-top:1px solid var(--line);padding:15px 0" id="keepHow"><summary>처음 설정하는 방법</summary>
+      <ol class="guide"><li>휴대폰 설정에서 <b>잠금화면 및 AOD</b>를 열어요</li><li><b>잠금 해제 유지</b>, <b>신뢰할 수 있는 기기</b> 순서로 들어가요</li><li>늘 손목에 차는 <b>시계</b>를 추가해요</li><li>시계가 연결된 채로 휴대폰을 지문이나 비밀번호로 <b>한 번</b> 풀어요</li></ol>
+      <button class="ghost" id="lockSet" style="margin:12px 0 0;width:100%">휴대폰 보안 설정 열기</button></details>
+    <details style="border-top:1px solid var(--line);padding:15px 0"><summary>알아 둘 점</summary>
+      <ul class="guide" style="margin:10px 0 0;padding-left:20px;font-size:13.5px;line-height:1.55"><li>한 번 풀면 <b>최대 4시간</b> 유지돼요. 안드로이드가 정한 시간이라 앱이 늘릴 수 없어요</li><li>시계를 찼는지가 아니라 <b>연결됐는지</b>를 봐요. 시계를 풀어 휴대폰 옆에 두면 다른 사람도 열 수 있어요</li><li>바로 잠그려면 전원 메뉴에서 <b>잠금</b>을 눌러요</li></ul></details>
     <div class="cmd">
       <div class="ic"><svg class="i" aria-hidden="true"><use href="#i-device"/></svg></div>
       <div style="flex:1"><div class="tt" style="font-weight:800">플립 접힌 상태(커버 화면)에서 열기</div>
         <div class="d">접은 채로 부르면 커버 화면에 피클이 떠요. 처음 한 번 삼성 굿락에서 허용해야 해요.</div>
         <details style="margin-top:8px"><summary>허용하는 방법</summary><ol class="guide"><li>갤럭시 스토어에서 <b>굿락</b>을 설치해요</li><li>굿락에서 <b>멀티스타</b>, <b>아이 러브 갤럭시 폴더블</b>, <b>런처 위젯</b> 순서로 들어가요</li><li><b>피클</b>과 <b>피클 호출</b>을 둘 다 켜요</li></ol>
-        <p class="hint" style="margin-top:8px">허용하지 않으면 커버 화면에 ‘펼치면 바로 열려요’가 뜨고, 펼치는 순간 열려요. 얼굴로 안 풀리면 옆면 버튼의 지문으로 풀어도 이어져요.</p></details></div>
-    </div>
-    <div class="cmd">
-      <div class="ic"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg></div>
-      <div style="flex:1"><div class="tt" style="font-weight:800">얼굴 인식 테스트</div><div class="d" id="ftD">누르고 화면을 끄면 10초 뒤 화면이 켜져요. 얼굴만 보여 주면 풀리는 시간을 재서 알려 줘요</div></div>
-      <button class="ghost" id="ftBtn">시작</button>
+        <p class="hint" style="margin-top:8px">허용하지 않으면 커버 화면에 ‘펼치면 바로 열려요’가 뜨고, 펼치는 순간 열려요. </p></details></div>
     </div>
     </section>
   </div>
@@ -612,12 +601,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card hp" id="hp-lock">
       <h2>잠금 해제</h2>
       <ul>
-        <li>화면이 꺼져 있어도 부르면 화면이 켜져요. <b>얼굴을 보여 주면</b> 잠금이 풀리고 바로 이어져요</li>
-        <li><b>펼친 상태</b>는 휴대폰 얼굴 인식이 먼저 풀어요. 접은 상태는 설정에 따라 바깥 카메라로 먼저 확인해요</li>
-        <li>몇 초 안에 안 풀리면 카메라 화면이 떠서 얼굴 위치를 알려 줘요</li>
-        <li>그래도 안 되면 지문이나 비밀번호로 풀어도 이어져요</li>
-        <li><b>가장 빠른 방법은 시계예요.</b> 휴대폰 설정의 잠금화면 및 AOD에서 <b>잠금 해제 유지</b>, <b>신뢰할 수 있는 기기</b> 순서로 들어가 늘 차는 시계를 등록해요. 한 번 풀면 시계가 연결된 동안 최대 4시간 얼굴 확인 없이 열려요</li>
-        <li>등록한 기기 가까이에서는 다른 사람도 휴대폰을 열 수 있으니, 이어폰보다 늘 몸에 차는 시계가 안전해요</li>
+        <li>늘 차는 <b>시계</b>를 휴대폰의 ‘신뢰할 수 있는 기기’로 등록해 두면, 한 번 푼 뒤로는 화면이 꺼져 있어도 부르면 바로 열려요</li>
+        <li>한 번 풀면 <b>최대 4시간</b> 이어져요. 끝나면 앱이 알려 주니 지문으로 한 번만 풀어 주세요</li>
+        <li>시계 연결이 끊기면 다시 잠겨요. 부르면 지문이나 비밀번호로 푼 뒤에 이어져요</li>
+        <li>시계를 풀어 휴대폰 옆에 두면 다른 사람도 열 수 있어요. 자리를 비울 때는 전원 메뉴에서 <b>잠금</b>을 눌러요</li>
       </ul>
       <button class="hp-go" data-go="lock">잠금 해제 설정 열기</button>
     </section>
@@ -637,10 +624,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <li>기타의 최근 기록을 봐요. <b>이어폰으로 듣는 중</b>이라고 나오면, 적힌 이름의 기기(이어폰·차량 등) 연결을 끊고 다시 해요</li>
         <li>준비하기에서 <b>버튼 자동 누르기</b>가 완료인지 봐요</li>
         <li>급하면 통화 화면 왼쪽 아래의 스피커 버튼을 직접 눌러요</li></ul></details>
-      <details><summary>얼굴로 잠금이 안 풀려요</summary><ul>
-        <li><b>비밀번호나 패턴으로 한 번</b> 풀어요. 얼굴 인식이 여러 번 실패하면 휴대폰이 얼굴을 막고 비밀번호를 먼저 물어봐요</li>
-        <li>앱 없이 휴대폰 얼굴 인식만으로 풀리는지 봐요. 이것도 안 되면 휴대폰 설정에서 얼굴을 다시 등록해요</li>
-        <li>접은 상태로 부를 때만 안 되면 잠금 해제에서 <b>접었을 때 카메라로 먼저 확인</b>을 꺼 봐요</li></ul></details>
+      <details><summary>부를 때마다 잠금을 풀라고 해요</summary><ul>
+        <li>시계가 휴대폰에 연결돼 있는지 봐요</li>
+        <li>4시간이 지났을 수 있어요. 지문이나 비밀번호로 한 번 풀면 다시 이어져요</li>
+        <li>휴대폰을 다시 켠 뒤에는 비밀번호로 한 번 풀어야 해요</li></ul></details>
       <details><summary>새 버전을 깐 뒤 이상해요</summary><ul>
         <li>접근성에서 피클 호출을 껐다가 다시 켜고, 듣기를 한 번 멈췄다 시작해요</li></ul></details>
       <details><summary>그래도 안 돼요</summary><ul>
@@ -660,7 +647,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
         <li>접은 상태에서 피클이 화면에 안 나오면 확인해서 다시 띄워요</li>
-        <li>펼친 상태에서 잠금 해제 요청이 취소되면 기다리지 않고 바로 다시 요청해요</li>
+        <li>얼굴 확인을 없애고, 시계로 잠금 해제를 유지하는 방식으로 바꿨어요</li>
+        <li>유지가 끝나면 알려 주고, 얼마나 유지됐는지 기록해요. 카메라 권한은 이제 쓰지 않아요</li>
         <li>띵동 소리를 명령으로 잘못 듣던 문제를 고쳐 명령을 더 빨리 알아들어요</li>
         <li>내 목소리가 아닌 소리는 건너뛰고, 못 알아들으면 한 번 더 기다려요</li>
         <li>마이크 소리가 끊기면 세 번까지 다시 열어요</li>
@@ -701,7 +689,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <button id="dvListen">듣기 켜기</button><button id="dvOpen">하이피클</button><button id="dvCall">전화해</button><button id="dvBeep">띵동</button>
       </div>
       <div class="dev-tools">
-        <button id="dvFace">얼굴 인식</button><button id="dvLater">10초 호출</button><button id="dvGem">제미나이</button><button id="dvRef">새로고침</button>
+        <button id="dvFace">잠금 유지</button><button id="dvLater">10초 호출</button><button id="dvGem">제미나이</button><button id="dvRef">새로고침</button>
       </div>
       <div class="dev-tools two">
         <button id="dvNav">내비 대화</button><button id="dvNavGo">내비 열기(마지막 목적지)</button>
@@ -758,7 +746,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <div><i><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></i><span><b id="inName">“하이피클”</b> 부르면 바로 열기</span></div>
     <div><i><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></i><span><b id="inCall">“전화해”</b>로 피클 통화 시작</span></div>
     <div><i><svg class="i" aria-hidden="true"><use href="#i-nav"/></svg></i><span><b>“내비”</b> 하고 목적지만 말하면 길 안내</span></div>
-    <div><i><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg></i><span>꺼진 화면에서도 <b>얼굴로 열기</b></span></div>
+    <div><i><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg></i><span>시계를 차고 있으면 <b>잠금 없이 바로</b></span></div>
   </div>
   <button class="go" id="introGo">시작하기</button>
   <div class="st" id="introSt">지금 듣기 <b>꺼짐</b></div>
@@ -842,7 +830,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',unlockMode:'face',cameraOk:false,camFirst:false,faceLight:true,deviceSecure:true,faceTest:{},bioReady:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',deviceSecure:true,keepOn:false,keepFrom:0,keepLast:0,keepNotify:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   st.nav={app:'kakaonavi',label:'카카오내비',ok:false,confirm:true,autoTap:true,kakaoNative:false,kakaoRest:false,amapKey:false,keyHash:'(앱에서 표시)',pkg:'com.siwhan.picklecall',last:'',apps:[
     {id:'kakaonavi',label:'카카오내비',region:'kr',note:'안내까지 바로 시작 · 카카오 앱 키 필요',installed:true,ready:false},
@@ -866,7 +854,7 @@ if (!native) {
     openBattery:()=>{st.perms.battery=true;fake({type:'refresh'})},
     teachTap:(w)=>{setTimeout(()=>{if(w==='mic')st.micLearned=true;else if(w==='spk')st.spkLearned=true;else if(w==='end')st.endLearned=true;else st.tapLearned=true;fake({type:'taught',which:w,name:'아이콘 버튼'})},1500);return true},
     clearTap:(w)=>{if(w==='mic')st.micLearned=false;else if(w==='spk')st.spkLearned=false;else if(w==='end')st.endLearned=false;else st.tapLearned=false},
-    openAppInfo:()=>{}, requestCamera:()=>{st.cameraOk=true;fake({type:'refresh'})},
+    openAppInfo:()=>{}, 
     openFullScreen:()=>{st.perms.fullscreen=true;fake({type:'refresh'})},
     testLater:(k,sec)=>{setTimeout(()=>PK.test(k),sec*1000)},
     start:()=>{if(!st.perms.mic)return false;st.running=true;fake({type:'status'});return true},
@@ -887,7 +875,6 @@ if (!native) {
     geminiTest:()=>{setTimeout(()=>fake({type:'gemtest',msg:st.geminiHasKey?'ok':'키를 먼저 넣어 주세요'}),600)},
     calibBegin:()=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i>=5){clearInterval(t);return}fake({type:'calib',idx:i++,ok:Math.random()>.2,text:st.name,snr:12+Math.round(Math.random()*8),noise:-58,score:.55+Math.random()*.2})},1300);return true},
     calibCancel:()=>{},
-    faceTest:()=>{st.faceTest={pending:true,t:Date.now()};setTimeout(()=>{st.faceTest={ok:true,sec:1.4,msg:'얼굴로 1.4초 만에 잠금이 풀렸어요 · 실제 호출 때도 이렇게 바로 피클이 열려요',t:Date.now()};fake({type:'status'})},2000)}, noiseNow:()=>-58,
     calibSave:(n)=>{const o={th:.45,near:9,strong:false,noise:-58,hits:5,total:5,t:Date.now()};st.places[n]=o;st.place=n;Object.assign(st,{threshold:o.th,nearDb:o.near,noiseStrong:o.strong});return JSON.stringify(Object.assign({ok:true,name:n},o))},
     placeUse:(n)=>{const o=st.places[n];if(!o)return false;st.place=n;Object.assign(st,{threshold:o.th,nearDb:o.near,noiseStrong:o.strong});return true},
     placeDelete:(n)=>{delete st.places[n];if(st.place===n)st.place=''},
@@ -987,7 +974,7 @@ $('dvListen').onclick = ()=>{ if (S.running) PK.stop(); else if (!PK.start()) to
 $('dvOpen').onclick = ()=>{ PK.test('open'); setTimeout(()=>{load();devRender()},800); };
 $('dvCall').onclick = ()=>{ PK.test('call'); setTimeout(()=>{load();devRender()},800); };
 $('dvBeep').onclick = ()=>PK.testBeep();
-$('dvFace').onclick = ()=>$('ftBtn').click();
+$('dvFace').onclick = ()=>{ load(); toast(S.keepOn ? '시계로 잠금 해제가 유지되고 있어요' : '지금은 유지되지 않아요. 휴대폰을 한 번 풀어 주세요'); };
 $('dvLater').onclick = ()=>{ PK.testLater('open',10); toast('10초 뒤 호출해요. 지금 화면을 꺼도 돼요'); };
 $('dvGem').onclick = ()=>{ PK.geminiTest(); toast('제미나이에 연결해 보는 중…'); };
 $('dvNav').onclick = ()=>startNavTalk();
@@ -1068,27 +1055,13 @@ function render(){
   document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=S.name); document.querySelectorAll('[data-cw]').forEach(e=>e.textContent=S.callWord);
   $('hpVer').textContent = S.version ? `지금 설치된 버전 ${S.version}` : '미리보기 화면';
   drawPlaces(); setTimeout(fillAll,0);
-  { const f=S.faceTest||{}; let h;
-    if (!S.deviceSecure) h='휴대폰에 잠금이 없어서 테스트할 필요 없이 바로 열려요';
-    else if (!S.bioReady) h='<span style="color:var(--bad)">휴대폰에 얼굴(또는 지문)이 등록돼 있지 않아요.</span> 휴대폰 잠금 설정에서 먼저 등록해 주세요';
-    else if (f.pending && Date.now()-f.t<45000) h='테스트 중… 화면을 끄고 10초 기다린 뒤, 화면이 켜지면 얼굴을 보여 주세요';
-    else if (f.pending) h='<b style="color:var(--bad)">✗ 테스트 화면이 뜨지 않았어요</b> · 기타 → 최근 기록에 이유가 남아요. 다시 시작해 보세요';
-    else if (f.msg) h=`<b style="color:${f.skip?'var(--sub)':f.ok?'var(--g)':'var(--bad)'}">${f.skip?'시험하지 못했어요':f.ok?'✓ 합격':'✗ 불합격'}</b> · ${esc(f.msg)} <span style="color:var(--mute)">(${new Date(f.t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})})</span>`;
-    else h='누르고 화면을 끄면 10초 뒤 화면이 켜져요. 얼굴만 보여 주면 풀리는 시간을 재서 알려 줘요 (피클은 열지 않아요)';
-    $('ftD').innerHTML=h; }
-  $('camRow').style.display = S.unlockMode==='face' ? '' : 'none';
-  $('camBtn').style.display = S.cameraOk ? 'none' : '';
-  $('camD').innerHTML = S.cameraOk ? '✓ 카메라 허용됨 · 얼굴이 잘 보이는 위치를 화면으로 알려 줘요'
-    : '<span style="color:var(--bad)">카메라를 허용해야 얼굴을 확인하고 위치를 알려 줄 수 있어요</span>';
-  $('camFirst').checked = S.camFirst; $('camFirstRow').style.display = S.unlockMode==='face' && S.cameraOk ? '' : 'none';
-  $('faceLight').checked = S.faceLight; $('faceLightRow').style.display = S.unlockMode==='face' ? '' : 'none';
+  { const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}), sp=m=>{m=Math.floor(m/6e4);return m>=60?`${Math.floor(m/60)}시간 ${m%60}분`:`${m}분`};
+    $('keepT').textContent = !S.deviceSecure ? '휴대폰에 잠금이 없어요' : S.keepOn ? '지금 유지되고 있어요' : '아직 유지되지 않아요';
+    $('keepD').textContent = !S.deviceSecure ? '부르면 바로 열려요' : (S.keepOn ? `${hm(S.keepFrom)}에 풀린 뒤로 이어지고 있어요` : '시계가 연결된 채로 휴대폰을 한 번 풀고, 화면을 30초쯤 꺼 두면 확인돼요') + (S.keepLast ? `. 지난번에는 ${sp(S.keepLast)} 유지됐어요` : '');
+    $('keepNotify').checked = S.keepNotify; }
   document.querySelectorAll('[data-route]').forEach(b=>b.className = b.dataset.route===S.beepRoute ? 'pri' : 'ghost');
   const ear = S.earName ? `지금 연결된 이어폰: ${esc(S.earName)}` : '지금 연결된 이어폰 없음';
   $('routeD').innerHTML = ({auto:'이어폰이 연결돼 있으면 이어폰, 없으면 휴대폰에서 나와요', phone:'이어폰을 끼고 있어도 휴대폰 스피커에서만 나와요', ear:'이어폰에서만 나와요 · 이어폰이 없으면 휴대폰에서 나와요'}[S.beepRoute]||'') + ` <span style="color:var(--mute)">(${ear})</span>`;
-  document.querySelectorAll('[data-unlock]').forEach(b=>b.className = b.dataset.unlock===S.unlockMode ? 'pri' : 'ghost');
-  $('unlockD').innerHTML = S.unlockMode==='face'
-    ? '얼굴이 확인되는 즉시 피클이 열려요. 휴대폰 설정 → 보안(생체 인식) → 얼굴 인식에서 ‘잠금 화면 유지’를 끄면 밀지 않아도 돼요.'
-    : (S.deviceSecure ? '휴대폰에 잠금이 있어서 얼굴이나 지문으로 풀어야 열려요. 이 앱은 카메라를 쓰지 않고 휴대폰에 모두 맡겨요. 아무것도 없이 열리게 하려면 휴대폰 잠금을 ‘밀기/없음’으로 바꿔야 해요.' : '호출하면 잠금 화면 없이 바로 피클이 열려요.');
   const gReady = S.geminiOn && S.geminiHasKey;
   $('gemOn').checked = S.geminiOn;
   $('gemChip').textContent = gReady ? '켜짐' : S.geminiHasKey ? '꺼짐' : '키 없음';
@@ -1107,7 +1080,7 @@ function render(){
     const thL = S.threshold<=0?'끔':S.threshold<0.35?'느슨':S.threshold<0.55?'보통':'엄격';
     ms('call', `“${S.name}” · “${S.name} ${S.callWord}” · 기다림 ${S.cmdWait}초`);
     ms('nav', `“${S.name} 내비” · ${S.nav.label}${S.nav.ok?'':' · 확인 필요'}`);
-    ms('lock', S.unlockMode==='face' ? `얼굴 인식${S.cameraOk?(S.camFirst?' · 접었을 때 카메라 먼저':' · 휴대폰에 먼저 맡김'):' · 카메라 허용 필요'}` : '그냥 해제');
+    ms('lock', !S.deviceSecure ? '휴대폰에 잠금 없음' : S.keepOn ? '시계로 유지 중' : '한 번 풀어야 유지돼요');
     ms('sound', S.beep ? `띵동 ${S.beepVol}% · ${({auto:'자동',phone:'휴대폰',ear:'이어폰'})[S.beepRoute]||'자동'}` : '띵동 꺼짐');
     ms('gem', S.geminiOn && S.geminiHasKey ? `켜짐 · 오늘 ${S.geminiToday}회` : (S.geminiHasKey ? '꺼짐' : '키 없음'));
     ms('acc', `목소리 일치 ${thL}${S.voices>0?` · 등록 ${S.voices}개`:' · 목소리 등록 필요'}`);
@@ -1295,21 +1268,10 @@ function onCalib(o){
 }
 $('caSave').onclick = ()=>{ closeSheets(); toast(`‘${calib.place}’ 값을 저장하고 적용했어요. 다음엔 테스트 없이 바로 바뀌어요`); };
 
-document.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>{ save({unlockMode:b.dataset.unlock}); });
-$('ftBtn').onclick = ()=>{
-  if (!S.deviceSecure) { toast('잠금이 없어서 바로 열려요. 테스트가 필요 없어요'); return; }
-  if (!S.bioReady) { toast('먼저 휴대폰에 얼굴을 등록해 주세요'); PK.openFaceSettings && PK.openFaceSettings(); return; }
-  PK.faceTest(); load(); toast('지금 화면을 끄세요. 10초 뒤 화면이 켜지면 얼굴을 보여 주세요');
-  // 결과가 올 때까지 화면을 주기적으로 새로 고침 (최대 1분)
-  clearInterval(window._ftTimer); let n=0;
-  window._ftTimer = setInterval(()=>{ load(); if (!(S.faceTest||{}).pending || ++n>20) clearInterval(window._ftTimer); }, 3000);
-};
-$('camBtn').onclick = ()=>{ if (PK.requestCamera) PK.requestCamera(); else { st.cameraOk=true; load(); } };
 $('reEnroll').onclick = ()=>openEnroll();
-$('camFirst').onchange = e=>save({camFirst:e.target.checked});
-$('faceLight').onchange = e=>save({faceLight:e.target.checked});
+$('keepNotify').onchange = e=>save({keepNotify:e.target.checked});
 document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{ save({beepRoute:b.dataset.route}); PK.testBeep && PK.testBeep(); });
-$('faceSet').onclick = ()=>{ if (PK.openFaceSettings) PK.openFaceSettings(); else toast('앱에서만 열려요'); };
+$('lockSet').onclick = ()=>{ if (PK.openLockSettings) PK.openLockSettings(); else toast('앱에서만 열려요'); };
 $('offTest').onclick = ()=>{
   if (!S.targetOk) { toast('실행할 앱을 먼저 골라 주세요'); openApps(); return; }
   PK.testLater('open', 10);

@@ -311,6 +311,7 @@ class ListenService : Service() {
 
         var lastCallCheck = 0L; var pickleCall = true; var lastCallLog: Boolean? = null
         while (!quit && my == gen) {
+            Keep.tick(this)
             // 일반 전화 통화 중이면 멈춘다.
             // 통화 모드(MODE_IN_COMMUNICATION)는 피클이 켜져만 있어도 잡고 있을 수 있다 →
             // 피클 화면에 통화 끊기 버튼이 보일 때(실제 피클 통화)만 멈추고, 아니면 계속 듣는다

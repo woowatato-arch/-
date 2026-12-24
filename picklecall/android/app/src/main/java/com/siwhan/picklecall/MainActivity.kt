@@ -166,14 +166,7 @@ class MainActivity : Activity() {
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("beepRoute", p.beepRoute).put("version", try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
-                .put("unlockMode", p.unlockMode).put("faceLight", p.faceLight).put("camFirst", p.camFirst)
-                .put("cameraOk", has(Manifest.permission.CAMERA))
-                .put("faceTest", p.faceTestResult.ifEmpty { "{}" }.let { try { JSONObject(it) } catch (_: Exception) { JSONObject() } })
-                .put("bioReady", try {
-                    if (android.os.Build.VERSION.SDK_INT >= 30) getSystemService(android.hardware.biometrics.BiometricManager::class.java)
-                        .canAuthenticate(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK) == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS
-                    else true
-                } catch (_: Throwable) { true })
+                .put("keepOn", p.keepOn).put("keepFrom", p.keepFrom).put("keepLast", p.keepLast).put("keepNotify", p.keepNotify)
                 .put("deviceSecure", getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true)
                 .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
                 .put("geminiToday", p.geminiToday).put("geminiError", Gemini.lastError).put("geminiModel", Gemini.MODEL)
@@ -201,10 +194,8 @@ class MainActivity : Activity() {
             if (o.has("beepVol")) p.beepVol = o.getInt("beepVol")
             if (o.has("beepBoost")) p.beepBoost = o.getInt("beepBoost")
             if (o.has("hangupListen")) p.hangupListen = o.getBoolean("hangupListen")
-            if (o.has("unlockMode")) p.unlockMode = o.getString("unlockMode")
+            if (o.has("keepNotify")) p.keepNotify = o.getBoolean("keepNotify")
             if (o.has("beepRoute")) p.beepRoute = o.getString("beepRoute")
-            if (o.has("camFirst")) p.camFirst = o.getBoolean("camFirst")
-            if (o.has("faceLight")) p.faceLight = o.getBoolean("faceLight")
             if (o.has("geminiOn")) p.geminiOn = o.getBoolean("geminiOn")
             if (o.has("navApp")) p.navApp = o.getString("navApp")
             if (o.has("navConfirm")) p.navConfirm = o.getBoolean("navConfirm")
@@ -253,12 +244,8 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
         }
-        /** 호출 때 얼굴 확인용 카메라 권한 */
-        @JavascriptInterface fun requestCamera() = runOnUiThread {
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), 31)
-        }
-        /** 얼굴 인식 설정 (보안 설정 화면) */
-        @JavascriptInterface fun openFaceSettings() = runOnUiThread {
+        /** 휴대폰 보안 설정 화면 (잠금 해제 유지를 켜는 곳) */
+        @JavascriptInterface fun openLockSettings() = runOnUiThread {
             try { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
             catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
@@ -320,12 +307,6 @@ class MainActivity : Activity() {
                 Actions.fire(applicationContext, kind)
             }, sec * 1000L)
         }
-        /** 얼굴 인식 테스트: 화면을 끄면 10초 뒤 화면을 켜고, 얼굴로 잠금이 풀리기까지 걸린 시간을 잰다 */
-        @JavascriptInterface fun faceTest() {
-            p.faceTestResult = JSONObject().put("pending", true).put("t", System.currentTimeMillis()).toString()
-            // 휴대폰 시스템 알람으로 10초 뒤 깨운다 (화면이 꺼져 앱이 잠들어도 울림)
-            FaceTestAlarm.schedule(applicationContext, 10)
-        }
         @JavascriptInterface fun clearLog() { p.clearLog() }
 
         // ---------- 개발자 화면 (앱 전용 비밀번호 또는 지문) ----------
@@ -369,7 +350,8 @@ class MainActivity : Activity() {
                 .put("이어폰", if (Actions.earDevice(this@MainActivity) != null) "연결됨" else "없음")
                 .put("정확한 알람", if (alarm) "허용" else "막힘")
                 .put("다른 앱 위에 표시", if (Settings.canDrawOverlays(this@MainActivity)) "허용" else "막힘")
-                .put("카메라", if (has(Manifest.permission.CAMERA)) "허용" else "막힘")
+                .put("잠금 해제 유지", if (p.keepOn) "유지 중" else "안 됨" )
+                .put("지난 유지 시간", if (p.keepLast > 0) Keep.span(p.keepLast) else "기록 없음")
                 .put("내비", Nav.current(this@MainActivity, p).let { a -> "${a.label} · ${if (!Nav.installed(this@MainActivity, a)) "설치 안 됨" else if (!Nav.ready(p, a)) "키 필요" else "사용 가능"}" })
                 .put("내비 키", "카카오 앱 ${if (p.kakaoNative.isNotBlank()) "있음" else "없음"} · 카카오 검색 ${if (p.kakaoRest.isNotBlank()) "있음" else "없음"} · 고덕 ${if (p.amapKey.isNotBlank()) "있음" else "없음"}")
                 .put("장소 찾기 문제", Nav.lastError.ifEmpty { "없음" })
