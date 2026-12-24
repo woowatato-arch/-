@@ -108,9 +108,9 @@ class ListenService : Service() {
 
     // 명령·목적지를 기다리는 동안 마이크가 막혔는지
     private var zeroRun = 0
-    /** 평소 듣는 중에 소리가 완전히 0으로 끊긴 길이(0.1초 단위)와 다시 연 횟수 */
-    private var deadRun = 0
-    private var deadTries = 0
+    /** 평소 듣는 중에 소리가 끊겼는지 살핀다 */
+    private val zero = ZeroWatch()
+    private var quietNoted = false
     private var deadLogAt = 0L
     private var micTries = 0
     /** 다시 열어도 소리가 없으면 다른 방식의 마이크로 연다 */
@@ -396,7 +396,7 @@ class ListenService : Service() {
             if (enrolling && enrollEar) emitEarState()
             if (refresh) {
                 refresh = false
-                if (!pendingOpen && navStage == 0 && !callOn) { reopenMic = true; altMic = false; deadRun = 0; deadTries = 0 }
+                if (!pendingOpen && navStage == 0 && !callOn) { reopenMic = true; altMic = false; zero.reset() }
             }
             if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn || reopenMic))) {
                 reopenMic = false
@@ -440,21 +440,23 @@ class ListenService : Service() {
             highPass(buf, n)
             val level = rms(buf, n)
             levelNow = 20 * log10(maxOf(level, 1.0) / 32768.0)
-            // 평소 듣는 중에 소리가 끊기면 마이크를 다시 연다 (2초·4초·10초, 그다음부터 30초마다).
-            // 예전에는 명령을 기다릴 때만 다시 열어서, 빅스비를 부른 뒤 끊기면 계속 못 들을 수 있었다 (2026-12-24)
-            if (dead && !earOn && !callOn && !pendingOpen && navStage == 0) {
-                if (++deadRun >= intArrayOf(20, 40, 100, 300)[minOf(deadTries, 3)] && !mySilenced()) {
-                    if (System.currentTimeMillis() - deadLogAt > 60000) {
+            // 평소 듣는 중에 소리가 끊기면 마이크를 다시 연다. 조용해서 0인 것과는 ZeroWatch가 가린다 (2026-12-24)
+            if (!earOn && !callOn && !pendingOpen && navStage == 0) {
+                val again = zero.tick(dead) { mySilenced() }
+                if (zero.quiet && !quietNoted) {
+                    quietNoted = true
+                    p.log("mic", "조용할 때 소리를 0으로 보내는 휴대폰이라 끊김으로 보지 않아요", null, true)
+                    emit(JSONObject().put("type", "log"))
+                }
+                if (again) {
+                    if (System.currentTimeMillis() - deadLogAt > 600000) {
                         deadLogAt = System.currentTimeMillis()
-                        p.log("mic", "듣는 중에 마이크 소리가 끊겨 다시 열어요 (${deadRun / 10.0}초 · ${modeName(am.mode)})", null, false)
+                        p.log("mic", "듣는 중에 마이크 소리가 끊겨 다시 열어요 (${zero.lastSec}초 · ${modeName(am.mode)})", null, false)
                         emit(JSONObject().put("type", "log"))
                     }
-                    deadRun = 0; deadTries++; reopenMic = true
+                    reopenMic = true
                     continue
                 }
-            } else if (!dead) {
-                if (deadTries > 0) { p.log("mic", "마이크 소리가 다시 들어와요 (${deadTries}번 만에)", null, true); emit(JSONObject().put("type", "log")) }
-                deadRun = 0; deadTries = 0
             }
             // 진단: 휴대폰이 이 앱 마이크를 막았는지 (다른 앱이 마이크를 독점할 때)
             val tNow = System.currentTimeMillis()
@@ -490,7 +492,7 @@ class ListenService : Service() {
             // 이어폰은 조용할 때 소리를 아예 0으로 보내기도 해서, 이어폰 마이크에는 이 판단을 쓰지 않는다
             if (!earOn && (pendingOpen || (navStage > 0 && navUntil != Long.MAX_VALUE))) {
                 zeroRun = if (level < 1.0) zeroRun + 1 else 0
-                if (zeroRun >= (if (micTries == 0) 5 else 8) && micTries < 3) {
+                if (zeroRun >= (if (zero.quiet) 20 else if (micTries == 0) 5 else 8) && micTries < 3) {
                     val lost = zeroRun * 100L + 300
                     micTries++; zeroRun = 0; reopenMic = true; altMic = micTries == 2
                     val sil = mySilenced(); sawSilenced = sawSilenced || sil
