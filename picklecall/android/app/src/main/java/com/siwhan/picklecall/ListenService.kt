@@ -58,6 +58,8 @@ class ListenService : Service() {
         @Volatile var enrollEarName = ""
         /** 지금 이어폰 마이크로 듣는 중 */
         @Volatile var earOn = false
+        /** 마이크에서 실제로 소리가 들어오기 시작했는지 (켜기 안내에서 '이제 불러 주세요'를 띄울 때) */
+        @Volatile var hearing = false
         @Volatile var pausedUntil = 0L
         @Volatile var lastHeard = ""
         /** 이름만 불렀을 때 이어서 명령을 기다리는 시간 */
@@ -174,7 +176,7 @@ class ListenService : Service() {
         }
         goForeground()
         if (worker == null) {
-            quit = false
+            quit = false; hearing = false
             val my = ++gen
             worker = Thread({ loop(my) }, "pickle-listen").also { it.start() }
         }
@@ -226,14 +228,14 @@ class ListenService : Service() {
         quit = true
         gen++
         worker = null
-        alive = false
+        alive = false; hearing = false
         cpuLock?.let { if (it.isHeld) it.release() }; cpuLock = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        quit = true; alive = false; navStage = 0; Speaker.close()
+        quit = true; alive = false; hearing = false; navStage = 0; Speaker.close()
         cpuLock?.let { if (it.isHeld) it.release() }; cpuLock = null
         super.onDestroy()
     }
@@ -406,6 +408,7 @@ class ListenService : Service() {
                 if (n < 0) { Thread.sleep(200); reopenMic = true }
                 continue
             }
+            if (!hearing && my == gen && !ear.linking) hearing = true
             if (earOn && !earOk) {
                 val open = System.currentTimeMillis() - openedAt
                 if (open > 600 && (ar.routedDevice?.type ?: -1) in EarMic.TYPES) { earOk = true; ear.confirmed() }

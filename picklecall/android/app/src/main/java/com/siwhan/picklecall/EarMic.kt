@@ -47,6 +47,8 @@ class EarMic(private val ctx: Context, private val p: Prefs, private val log: (S
 
     /** 지금 이어폰 마이크로 들어야 하는 상태인지 */
     val on get() = st == St.ON
+    /** 이어폰을 연결하는 중 (이때 낸 소리는 이어폰에서 안 들릴 수 있다) */
+    val linking get() = st == St.LINK
     val name get() = dev?.let { nameOf(it) } ?: ""
 
     /**
