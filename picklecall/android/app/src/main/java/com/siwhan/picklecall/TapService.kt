@@ -436,6 +436,7 @@ class TapService : AccessibilityService() {
      * 잠금이 아주 빨리 풀리면(0.1~0.4초) 화면이 다 켜지기 전에 앱을 띄워 커버 화면에 안 나올 때가 있다
      * (2026-12-24 11:33~11:35 세 번) → 1.5초마다 확인해서 안 보이면 다시 띄운다 (세 번까지)
      */
+    private var lastRewake = 0L
     private fun checkShown(target: String, display: Int, tries: Int) {
         h.postDelayed({
             if (roots(target).any { lit(displayOf(it)) }) {
@@ -443,14 +444,25 @@ class TapService : AccessibilityService() {
                 return@postDelayed
             }
             val seen = try { allWindows().mapNotNull { w -> w.root?.let { "${it.packageName?.toString()?.substringAfterLast('.')}(${displayOf(it)}번)" } }.distinct().take(5).joinToString(", ") } catch (_: Exception) { "" }
+            val lockUp = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+            val lk = "잠금 화면 ${if (lockUp) "뜸" else "안 뜸"}"
             if (tries >= 3) {
-                Prefs(this).log("open", "앱을 세 번 다시 띄웠지만 화면에 안 나와요 · 지금 보이는 것: ${seen.ifEmpty { "없음" }}", null, false)
+                Prefs(this).log("open", "앱을 세 번 다시 띄웠지만 화면에 안 나와요 · $lk · 지금 보이는 것: ${seen.ifEmpty { "없음" }}", null, false)
                 ListenService.emit(JSONObject().put("type", "log")); return@postDelayed
             }
             val on = try { getSystemService(android.hardware.display.DisplayManager::class.java).displays.filter { it.state == android.view.Display.STATE_ON }.map { it.displayId } } catch (_: Exception) { emptyList() }
             val d = if (display in on || on.isEmpty()) display else on.first()
-            Prefs(this).log("open", "앱이 화면에 안 나와서 다시 띄워요 (${tries + 1}번째 · ${d}번 화면 · 켜진 화면 $on · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
+            Prefs(this).log("open", "앱이 화면에 안 나와서 다시 띄워요 (${tries + 1}번째 · ${d}번 화면 · 켜진 화면 $on · $lk · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
             ListenService.emit(JSONObject().put("type", "log"))
+            // 잠금 화면이 다시 앱을 덮은 경우: 앱만 띄우면 계속 뒤에 숨는다 → 잠금 화면부터 다시 치운다 (30초에 한 번만)
+            if (lockUp && System.currentTimeMillis() - lastRewake > 30000) {
+                lastRewake = System.currentTimeMillis()
+                val call = pkg != null && which == "call"
+                val w = android.content.Intent(this, WakeActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("call", call).putExtra("kind", if (call) "call" else "open")
+                try { startActivity(w, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(d).toBundle()); return@postDelayed } catch (_: Exception) {}
+            }
             packageManager.getLaunchIntentForPackage(target)?.let { li ->
                 li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 try { startActivity(li, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(d).toBundle()) }

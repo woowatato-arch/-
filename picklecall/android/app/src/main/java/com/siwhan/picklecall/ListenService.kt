@@ -619,7 +619,10 @@ class ListenService : Service() {
             }
         }
         val hw = Engine.hotwords(p.name, p.callWord, cmdMode, callOn)
-        val text = if (earOn && !cmdMode && dur in 0.5f..2.8f) Engine.recognizeName(seg, hw, ::soundsName) else Engine.recognize(seg, hw)
+        // 이어폰: 이름은 이름으로, 띵동 뒤에는 명령으로 들릴 때까지 세 가지 방식으로 듣는다
+        // (2026-12-24 시험: 명령 22/40 → 36/40, 다른 말·잡음을 명령으로 들은 것 0/56)
+        val text = if (earOn && dur in 0.4f..2.8f) Engine.recognizeName(seg, hw, if (cmdMode) { t -> Match.exactCmd(t, p.callWord) != null } else ::soundsName)
+                   else Engine.recognize(seg, hw)
         // 이어폰으로 짧게 말했는데 이름으로 안 들렸으면 까닭을 남긴다 (예전에는 아무 기록도 없었다)
         // 다른 대화 내용은 적지 않도록, 이름과 조금이라도 비슷하거나 빈칸일 때만 글자를 남긴다
         if (earOn && !cmdMode && dur in 0.5f..2.5f && System.currentTimeMillis() - lastMiss > 4000 &&
@@ -659,6 +662,11 @@ class ListenService : Service() {
                 }
                 // 이름만 한 번 더 불렀으면 피클을 열지 않고 명령을 다시 기다린다
                 if (r.name && voiceOk(seg, "open", "✦ ${r.heard}", relaxed = true)) { beginWait("✦ ${r.heard} · 다시 부름"); return }
+                // “00:00”처럼 한글이 하나도 없으면 말이 아니라 잡음이다 → 실패로 적지 않고 계속 기다린다
+                if (r.heard.none { it in '가'..'힣' }) {
+                    p.log("cmd", "말이 아닌 소리라 계속 기다려요 (${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB)$via", null, false)
+                    giveMore(); emit(JSONObject().put("type", "log")); return
+                }
                 p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)", null, false)
                 giveMore()
                 emit(JSONObject().put("type", "log")); return
@@ -762,11 +770,13 @@ class ListenService : Service() {
     private fun beginWait(text: String) {
         Actions.wakeBeep(this)
         ignoreFrom = System.currentTimeMillis()   // 띵동 전에 이미 한 말(밀린 소리)은 명령으로 듣는다
-        ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + 200   // 띵동 소리는 듣지 않기
+        ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + (if (earOn) 450 else 200)   // 띵동 소리는 듣지 않기 (무선 이어폰은 소리가 늦게 나온다)
         cmdZeroFrames = 0; cmdLoudest = 0.0; moreGiven = false
-        commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
+        // 무선 이어폰은 띵동도 말소리도 늦게 오가므로 2초 더 기다린다
+        val wait = p.cmdWaitSec + if (earOn) 2 else 0
+        commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + wait * 1000L
         pendingOpen = true
-        p.log("open", "$text · 명령을 기다려요 (${p.cmdWaitSec}초)$via", lastScore, true)
+        p.log("open", "$text · 명령을 기다려요 (${wait}초)$via", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
     }
 
