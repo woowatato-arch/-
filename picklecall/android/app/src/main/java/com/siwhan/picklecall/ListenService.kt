@@ -539,8 +539,24 @@ class ListenService : Service() {
 
     private var lastMiss = 0L
     private fun soundsName(t: String) = !Match.bixby(t, p.name) && Match.find(t, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound
+    /** "하이 빅스비"를 들은 뒤 끄는 말을 기다리는 시각 */
+    private var bixbyUntil = 0L
+    private fun heardOff(seg: FloatArray, dur: Float): Boolean {
+        if (dur !in 0.4f..4f) return false
+        val t = Engine.recognizeName(seg, Engine.offWords(p.name, p.callWord), Match::isOff)
+        return Match.isOff(t) && voiceOk(seg, "mic", t, relaxed = true)
+    }
+    /** 말로 듣기 끄기: 알려 주고 스스로 꺼진다 */
+    private fun turnOff() {
+        pendingOpen = false; commandUntil = 0; bixbyUntil = 0L
+        ignoreFrom = 0L; ignoreUntil = Long.MAX_VALUE
+        p.log("mic", "“분홍이”를 직접 듣고 듣기를 껐어요$via", lastScore, true)
+        emit(JSONObject().put("type", "log"))
+        Speaker.say(this, "듣기를 껐어요") { try { send(this, ACT_STOP) } catch (_: Exception) { ignoreUntil = 0L } }
+    }
     /** 빅스비를 부르거나 빅스비에게 시킨 말: 기다리던 명령을 그만두고 피클도 열지 않는다 */
     private fun leaveToBixby(heard: String) {
+        bixbyUntil = audioNow + 10000   // 이어서 "분홍이 실행해줘"라고 하면 빅스비가 못 들었어도 이 앱이 끈다
         val waiting = pendingOpen
         pendingOpen = false; commandUntil = 0
         p.log("mic", "빅스비에게 한 말이라 " + (if (waiting) "피클을 열지 않아요" else "넘어가요") + " (“$heard”)$via", null, true)
@@ -633,6 +649,11 @@ class ListenService : Service() {
         // (2026-12-24 시험: 명령 22/40 → 36/40, 다른 말·잡음을 명령으로 들은 것 0/56)
         val text = if (earOn && dur in 0.4f..2.8f) Engine.recognizeName(seg, hw, if (cmdMode) { t -> Match.exactCmd(t, p.callWord) != null } else ::soundsName)
                    else Engine.recognize(seg, hw)
+        // 끄는 말: "하이 빅스비" 뒤(이어서 한 말 포함)나 띵동 뒤에만 살핀다. 뚜렷한 명령(전화해·내비)이면 살피지 않는다
+        if ((cmdMode && Match.exactCmd(text, p.callWord) == null) || audioNow < bixbyUntil ||
+            Match.isOff(text) || (Match.bixby(text, p.name) && dur > 1.6f)) {
+            if (heardOff(seg, dur)) { turnOff(); return }
+        }
         // "하이 빅스비"는 하이피클과 소리가 비슷하다 → 빅스비에게 맡긴다 (2026-12-24: 가로채서 피클을 열던 문제)
         if (text.isNotEmpty() && (Match.bixby(text, p.name) ||
                 (cmdMode && Match.forBixby(text) && Match.command(text, p.callWord, p.callVariants).first == null))) { leaveToBixby(text); return }

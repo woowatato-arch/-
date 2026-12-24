@@ -137,6 +137,11 @@ object Engine {
         return lines.joinToString("/")
     }
 
+    /** 끄는 말("분홍이 실행해줘")을 들을 때 쓰는 핫워드 (2026-12-24 시험: 휴대폰 10/10, 이어폰 흉내 9/10, 다른 말 64개 중 잘못 들음 0) */
+    fun offWords(name: String, callWord: String): String =
+        (listOf(hotwords(name, callWord, true)) + listOf("분홍이" to 3.0, "분홍이 실행해줘" to 2.5, "초록이 실행해줘" to 2.5)
+            .mapNotNull { (t, s) -> phrase(t)?.let { "$it :$s" } }).filter { it.isNotEmpty() }.joinToString("/")
+
     /** 소리 크기(dBFS, 0이 최대) */
     fun levelDb(x: FloatArray): Double {
         var sum = 0.0
