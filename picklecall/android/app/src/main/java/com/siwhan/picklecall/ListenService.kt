@@ -534,6 +534,10 @@ class ListenService : Service() {
         vad.release()
     }
 
+    private var lastMiss = 0L
+    /** 기록용: 길이·크기·소리 폭 */
+    private fun soundInfo(seg: FloatArray, dur: Float) = "${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB · " +
+        (if (Engine.narrow(seg)) "좁은 소리" else "넓은 소리") + "(${Engine.highDb(seg).toInt()})"
     @Volatile private var earShown = ""
     /** 등록 화면에 이어폰 마이크가 연결됐는지 알린다 (바뀔 때만) */
     private fun emitEarState() {
@@ -587,10 +591,13 @@ class ListenService : Service() {
             if (enrollEar && !(earOn && earOk)) return   // 아직 휴대폰 마이크로 들은 소리는 등록하지 않는다
             val text = Engine.recognize(seg, hot)
             val vec = if (dur >= 0.5f) Engine.embed(seg) else null
+            // 이름이 비슷하게라도 들렸는지. 화면은 이 값이 거짓이면 세지 않는다
+            val hit = text.isNotEmpty() && Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound
+            if (enrollEar) p.log("mic", "이어폰 등록 · 들은 말: “${text.ifEmpty { "-" }}” · ${soundInfo(seg, dur)}", null, hit)
             val idx: Int
             synchronized(enrollSamples) { enrollSamples.add(text to vec); idx = enrollSamples.size - 1 }
             emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text.ifEmpty { "(알아듣지 못함)" })
-                .put("spk", vec != null).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
+                .put("spk", vec != null).put("hit", hit).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
             return
         }
         if (navStage > 0) {
@@ -611,6 +618,15 @@ class ListenService : Service() {
             }
         }
         val text = Engine.recognize(seg, Engine.hotwords(p.name, p.callWord, cmdMode, callOn))
+        // 이어폰으로 짧게 말했는데 이름으로 안 들렸으면 까닭을 남긴다 (예전에는 아무 기록도 없었다)
+        // 다른 대화 내용은 적지 않도록, 이름과 조금이라도 비슷하거나 빈칸일 때만 글자를 남긴다
+        if (earOn && !cmdMode && dur in 0.5f..2.5f && System.currentTimeMillis() - lastMiss > 4000 &&
+            !(text.isNotEmpty() && Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound)) {
+            lastMiss = System.currentTimeMillis()
+            val w = if (text.isEmpty()) "빈칸" else if (Match.nameLike(text, p.name) >= 0.35f) "“$text”" else "다른 말"
+            p.log("mic", "이름으로 안 들림: $w · ${soundInfo(seg, dur)}", null, false)
+            emit(JSONObject().put("type", "log"))
+        }
         val gem = p.geminiReady
         // 빠른 길을 못 탄 까닭을 알 수 있게, 휴대폰 엔진이 들은 말과 길이를 기록에 붙인다
         val own = " · 휴대폰: “${text.ifEmpty { "-" }}” ${Math.round(dur * 10) / 10.0}초"

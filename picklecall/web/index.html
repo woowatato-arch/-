@@ -589,11 +589,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <ol>
         <li>이어폰을 끼고 휴대폰에 연결해요. 음악은 꺼 둬요</li>
         <li>인식 정확도에서 <b>이어폰 목소리 등록</b>을 눌러 화면의 말을 다섯 번 해요. 이어폰마다 한 번씩만 하면 돼요</li>
+        <li>동그라미 다섯 개가 다 차면 꼭 <b>완료</b>를 눌러요. 알아들은 말만 한 칸씩 채워져요</li>
         <li>듣기를 켜 두면 휴대폰이 주머니에 있어도 이어폰으로 들어요</li>
       </ol>
       <ul style="margin-top:14px">
         <li><b>음악이나 영상이 나오는 동안</b>에는 소리가 나빠지지 않게 휴대폰 마이크로 바뀌어요. 끝나고 20초쯤 지나면 이어폰으로 돌아와요</li>
         <li>이어폰 마이크로 듣는 동안에는 이어폰이 통화 방식으로 바뀌어요. 이어폰을 두드려 음악을 켜는 동작이 안 되면 휴대폰에서 켜 주세요</li>
+        <li>이어폰 소리는 목소리 구분이 조금 약해요. 다른 사람 말에 반응하면 목소리 일치 기준을 높여요</li>
         <li>이어폰 배터리가 더 빨리 닳아요. 필요 없을 때는 이어폰 마이크로 듣기를 꺼요</li>
       </ul>
       <button class="hp-go" data-go="acc">인식 정확도 열기</button>
@@ -668,6 +670,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card hp" id="hp-new">
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
+        <li>통화용으로 줄어든 이어폰 소리도 알아듣게 했어요. 등록할 때 못 알아들은 말은 세지 않아요</li>
         <li>이어폰 마이크로 들을 수 있어요. 인식 정확도에서 이어폰 목소리를 등록하면 켜져요</li>
         <li>카카오 키 점검이 생겼어요. 키가 거절되면 이유와 할 일을 알려 줘요</li>
         <li>통화를 바로 끊었을 때 다시 걸리던 문제를 고쳤어요</li>
@@ -1397,7 +1400,7 @@ const enroll={active:false,kinds:[],lastIdx:-1,ear:false};
 function openEnroll(ear){
   enroll.ear = ear===true;
   if (!S.perms.mic) { PK.requestMic(); toast('마이크를 허용한 뒤 다시 눌러 주세요'); return; }
-  enroll.kinds=[]; enroll.lastIdx=-1;
+  enroll.kinds=[]; enroll.lastIdx=-1; enroll.miss=0;
   if (!(enroll.ear ? PK.enrollEarBegin() : PK.enrollBegin())) { toast('마이크 권한이 필요해요'); return; }
   enroll.active=true; show('shEnroll');
   $('enT').textContent = enroll.ear ? '이어폰 목소리 등록' : '내 목소리 등록';
@@ -1422,7 +1425,12 @@ function onEnroll(o){
   // 등록 순서와 녹음 번호를 맞춘다
   while (enroll.kinds.length < o.idx) enroll.kinds.push('skip');
   if (k >= PLAN.length) { enroll.kinds.push('skip'); return; }
-  enroll.kinds.push(PLAN[k]); enroll.lastIdx=o.idx;
+  // 못 알아들은 말은 세지 않는다 (예전에는 빈칸도 등록돼 알아듣는 힘이 떨어졌다)
+  const empty = o.text==='(알아듣지 못함)';
+  if (empty || !o.spk || (enroll.ear && o.hit===false)) {
+    enroll.kinds.push('skip'); enroll.miss=(enroll.miss||0)+1;
+    drawEnroll((empty?'잘 안 들렸어요':!o.spk?'너무 짧아요':`다르게 들렸어요: “${o.text}”`) + '. 한 번 더 말해 주세요' + (enroll.miss>=4?' · 계속 안 되면 취소하고 개발자 화면의 로그를 보내 주세요':'')); return; }
+  enroll.miss=0; enroll.kinds.push(PLAN[k]); enroll.lastIdx=o.idx;
   const quiet = o.db!=null && o.db < -40;
   drawEnroll(`들은 말: “${o.text}”` + (o.db!=null?` · 소리 ${o.db}dB`:'') + (quiet?(enroll.ear?' · 소리가 작아요, 조금 더 크게':' · 소리가 작아요, 폰에 조금 더 가까이'):'') + (o.spk?'':' · 너무 짧아요, 다시 해 보세요'));
 }

@@ -171,15 +171,47 @@ object Engine {
 
     fun recognize(samples: FloatArray, hot: String): String {
         val x = normalize(samples)
-        val t = decode(x, hot)
+        val narrow = highDb(x) < NARROW_DB
+        var t = decode(if (narrow) hiss(x) else x, hot)
+        // 아무 말도 못 들었으면 고른 잡음을 섞어 한 번 더 (너무 깨끗해서 비는 경우가 있다)
+        if (t.isEmpty() && !narrow && samples.size < RATE * 3) t = decode(hiss(x), hot)
         // 혹시 이름 가중치 때문에 비면 가중치 없이 한 번 더
         return if (t.isEmpty() && hot.isNotEmpty()) decode(x, "") else t
+    }
+
+    // ---------- 좁은 소리(통화용 이어폰) ----------
+    // 통화 방식 이어폰 중에는 4kHz 위를 잘라 보내는 것이 있다. 모델은 그런 소리를 배운 적이 없어 거의 빈칸을 낸다
+    // (2026-12-24 같은 모델로 시험: 그대로 0/40 → 고른 잡음 -22dB를 섞으면 비슷하게 28/40, 원본은 34/40)
+    private const val NARROW_DB = -46.0
+    private val HIGH = arrayOf(   // 5.2kHz 고역 6차 버터워스
+        doubleArrayOf(0.005451665, -0.01090333, 0.005451665, 0.48799229, 0.07489537),
+        doubleArrayOf(1.0, -2.0, 1.0, 0.557031, 0.2269662),
+        doubleArrayOf(1.0, -2.0, 1.0, 0.73783034, 0.62521098))
+    /** 전체 소리에 비해 5.2kHz 위 소리가 얼마나 있는지(dB) */
+    fun highDb(x: FloatArray): Double {
+        val z = Array(3) { DoubleArray(2) }
+        var hi = 0.0; var all = 1e-12
+        for (v in x) {
+            var s = v.toDouble(); all += s * s
+            for (k in 0..2) { val c = HIGH[k]; val m = z[k]
+                val y = c[0] * s + m[0]; m[0] = c[1] * s - c[3] * y + m[1]; m[1] = c[2] * s - c[4] * y; s = y }
+            hi += s * s
+        }
+        return 10 * kotlin.math.log10(hi / all + 1e-12)
+    }
+    fun narrow(samples: FloatArray) = highDb(samples) < NARROW_DB
+    /** 말소리보다 22dB 작은 고른 잡음을 섞는다 (늘 같은 잡음이라 결과가 흔들리지 않는다) */
+    private fun hiss(x: FloatArray): FloatArray {
+        var sum = 0.0; for (v in x) sum += v * v
+        val g = kotlin.math.sqrt(sum / maxOf(x.size, 1)) * 0.0794
+        val r = java.util.Random(7)
+        return FloatArray(x.size) { (x[it] + r.nextGaussian() * g).toFloat().coerceIn(-1f, 1f) }
     }
 
     fun embed(samples: FloatArray): FloatArray? {
         val e = spk ?: return null
         val s = e.createStream()
-        s.acceptWaveform(normalize(samples), RATE)
+        s.acceptWaveform(normalize(samples).let { if (highDb(it) < NARROW_DB) hiss(it) else it }, RATE)
         s.inputFinished()
         val v = if (e.isReady(s)) e.compute(s) else null
         s.release()

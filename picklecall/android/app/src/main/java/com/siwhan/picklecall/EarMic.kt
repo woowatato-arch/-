@@ -80,7 +80,7 @@ class EarMic(private val ctx: Context, private val p: Prefs, private val log: (S
                 now - since > 10000 -> fail("10초 안에 연결되지 않음")
             }
             St.ON -> when {
-                found == null -> { val n = name; release(); if (!enroll) log(if (p.earMic) "$n 연결이 끊겨 휴대폰 마이크로 들어요" else "이어폰 마이크를 꺼서 휴대폰 마이크로 들어요", true); return true }
+                found == null -> { val n = name; release(); if (!enroll) log(if (p.earMic && find(ctx, p, true)?.let { nameOf(it) } == n) "$n 목소리 등록을 마치지 않아 휴대폰 마이크로 들어요" else if (p.earMic) "$n 연결이 끊겨 휴대폰 마이크로 들어요" else "이어폰 마이크를 꺼서 휴대폰 마이크로 들어요", true); return true }
                 !linked() -> { fail("이어폰이 통화 연결을 끊음"); return true }
                 !want && !hold -> { release(); swap(if (music) "음악이나 영상이 나와서 휴대폰 마이크로 들어요" else "다른 앱이 소리를 써서 휴대폰 마이크로 들어요"); return true }
             }
