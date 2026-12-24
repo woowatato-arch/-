@@ -42,6 +42,7 @@ class MainActivity : Activity() {
                 return try { startActivity(Intent(Intent.ACTION_VIEW, r.url)); true } catch (e: Exception) { true }
             }
         }
+        web.webChromeClient = android.webkit.WebChromeClient()   // 이게 없으면 확인 창(지울까요?)이 뜨지 않고 항상 취소가 된다
         setContentView(web)
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ListenService.ui = { o -> runOnUiThread { push(o) } }
@@ -166,6 +167,8 @@ class MainActivity : Activity() {
                 .put("endLearned", p.btn("end").learned).put("endDesc", p.btn("end").desc)
                 .put("hangupListen", p.hangupListen).put("inCall", ListenService.callOn).put("micBlocked", ListenService.micBlocked)
                 .put("beepRoute", p.beepRoute).put("version", try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }).put("earName", Actions.earDevice(this@MainActivity)?.productName?.toString() ?: "")
+                .put("earMic", p.earMic).put("earOn", ListenService.earOn).put("earNames", JSONArray(p.earNames))
+                .put("earMicDev", EarMic.find(this@MainActivity, p, true)?.let { EarMic.nameOf(it) } ?: "").put("earMicCan", Build.VERSION.SDK_INT >= 31)
                 .put("keepOn", p.keepOn).put("keepFrom", p.keepFrom).put("keepLast", p.keepLast).put("keepNotify", p.keepNotify)
                 .put("deviceSecure", getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true)
                 .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
@@ -189,6 +192,7 @@ class MainActivity : Activity() {
             if (o.has("callWord")) o.getString("callWord").trim().let { if (it.isNotEmpty()) p.callWord = it }
             if (o.has("tapTexts")) o.getString("tapTexts").trim().let { if (it.isNotEmpty()) p.tapTexts = it }
             if (o.has("threshold")) p.threshold = o.getDouble("threshold").toFloat()
+            if (o.has("earMic")) p.earMic = o.getBoolean("earMic")
             if (o.has("beep")) p.beep = o.getBoolean("beep")
             if (o.has("cmdWait")) p.cmdWaitSec = o.getInt("cmdWait")
             if (o.has("beepVol")) p.beepVol = o.getInt("beepVol")
@@ -267,6 +271,12 @@ class MainActivity : Activity() {
             if (!has(Manifest.permission.RECORD_AUDIO)) return false
             ListenService.send(this@MainActivity, ListenService.ACT_ENROLL); return true
         }
+        /** 이어폰 마이크로 목소리 등록: 연결되면 {type:'enrollmic', ok:true} 를 보내고 그때부터 듣는다 */
+        @JavascriptInterface fun enrollEarBegin(): Boolean {
+            if (!has(Manifest.permission.RECORD_AUDIO)) return false
+            ListenService.send(this@MainActivity, ListenService.ACT_ENROLL, "ear"); return true
+        }
+        @JavascriptInterface fun earForget(name: String) { p.setEarVecs(name, emptyList()) }
         @JavascriptInterface fun enrollCancel() { ListenService.send(this@MainActivity, ListenService.ACT_ENROLL_END) }
 
         /** kinds: 각 녹음이 무엇이었는지 ["name","name","call","skip",...] */
@@ -286,9 +296,17 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            if (ListenService.enrollEar) {
+                // 이어폰 목소리는 따로 두고, 이름 발음은 휴대폰에서 배운 것에 더한다
+                val n = ListenService.enrollEarName
+                if (vecs.isNotEmpty() && n.isNotEmpty()) p.setEarVecs(n, vecs)
+                p.nameVariants = (p.nameVariants + nameVars.filter { it.isNotEmpty() }).distinct().takeLast(12)
+                p.callVariants = (p.callVariants + callVars.filter { it.isNotEmpty() }).distinct().takeLast(12)
+            } else {
             if (vecs.isNotEmpty()) p.voiceVecs = vecs
             p.nameVariants = nameVars.filter { it.isNotEmpty() }.distinct()
             p.callVariants = callVars.filter { it.isNotEmpty() }.distinct()
+            }
             ListenService.send(this@MainActivity, ListenService.ACT_ENROLL_END)
             return JSONObject().put("voices", vecs.size).put("names", JSONArray(p.nameVariants)).toString()
         }
@@ -348,6 +366,8 @@ class MainActivity : Activity() {
                 .put("접힘", if (Fold.folded(this@MainActivity)) "접힘" else "펼침").put("커버 화면 번호", Fold.coverId(this@MainActivity)?.toString() ?: "없음")
                 .put("버튼 자동 누르기", if (TapService.enabled(this@MainActivity)) "켜짐" else "꺼짐")
                 .put("이어폰", if (Actions.earDevice(this@MainActivity) != null) "연결됨" else "없음")
+                .put("듣는 마이크", if (ListenService.earOn) "이어폰" else "휴대폰")
+                .put("목소리 등록한 이어폰", p.earNames.joinToString(", ").ifEmpty { "없음" })
                 .put("정확한 알람", if (alarm) "허용" else "막힘")
                 .put("다른 앱 위에 표시", if (Settings.canDrawOverlays(this@MainActivity)) "허용" else "막힘")
                 .put("잠금 해제 유지", if (p.keepOn) "유지 중" else "안 됨" )

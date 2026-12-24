@@ -225,6 +225,26 @@ class Prefs(ctx: Context) {
             sp.edit().putString("voiceVecs2", arr.toString()).apply()
         }
 
+    /** 이어폰을 끼면 이어폰 마이크로 듣기 (목소리를 등록한 이어폰만) */
+    var earMic: Boolean
+        get() = sp.getBoolean("earMic", true)
+        set(v) = sp.edit().putBoolean("earMic", v).apply()
+    /** 이어폰 이름 → 그 이어폰 마이크로 등록한 내 목소리 */
+    private fun earAll(): JSONObject = try { JSONObject(sp.getString("earVoices", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    val earNames: List<String> get() = strList("earNames")   // 자주 보므로 이름만 따로 둔다
+    fun earVecs(name: String): List<FloatArray> {
+        val arr = earAll().optJSONArray(name) ?: return emptyList()
+        return (0 until arr.length()).map { i -> val a = arr.getJSONArray(i); FloatArray(a.length()) { a.getDouble(it).toFloat() } }
+    }
+    /** 빈 목록이면 그 이어폰을 지운다 */
+    fun setEarVecs(name: String, v: List<FloatArray>) {
+        val o = earAll()
+        if (v.isEmpty()) o.remove(name)
+        else o.put(name, JSONArray().apply { v.forEach { f -> put(JSONArray().apply { f.forEach { put(it.toDouble()) } }) } })
+        sp.edit().putString("earVoices", o.toString()).apply()
+        putList("earNames", o.keys().asSequence().toList())
+    }
+
     fun log(kind: String, text: String, score: Float?, ok: Boolean) {
         val arr = JSONArray(sp.getString("log", "[]"))
         val o = JSONObject().put("t", System.currentTimeMillis()).put("k", kind)

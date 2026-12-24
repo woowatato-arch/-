@@ -53,6 +53,11 @@ class ListenService : Service() {
         @Volatile var alive = false
         @Volatile var ready = false
         @Volatile var enrolling = false
+        /** 이어폰 목소리를 등록하는 중 / 그때 확인된 이어폰 이름 */
+        @Volatile var enrollEar = false
+        @Volatile var enrollEarName = ""
+        /** 지금 이어폰 마이크로 듣는 중 */
+        @Volatile var earOn = false
         @Volatile var pausedUntil = 0L
         @Volatile var lastHeard = ""
         /** 이름만 불렀을 때 이어서 명령을 기다리는 시간 */
@@ -103,6 +108,19 @@ class ListenService : Service() {
     private var sawSilenced = false
     private var reopenMic = false
 
+    // ---------- 이어폰 마이크 ----------
+    private val ear by lazy { EarMic(this, p) { t, ok -> p.log("mic", t, null, ok); emit(JSONObject().put("type", "log")) } }
+    @Volatile private var earRetry = false
+    /** 이어폰 마이크로 소리가 들어오는 것을 확인했는지 / 두 번째 방식으로 여는지 */
+    private var earOk = false
+    private var earAlt = false
+    private var openedAt = 0L
+    private var earWas = false
+    /** 지금 마이크에 맞는 내 목소리 (이어폰을 거친 목소리는 조금 다르다) */
+    private fun myVecs(): List<FloatArray> = (if (earOn) p.earVecs(ear.name) else emptyList()).ifEmpty { p.voiceVecs }
+    /** 기록에 붙이는 표시 */
+    private val via get() = if (earOn) " · 이어폰 마이크" else ""
+
     private var worker: Thread? = null
     @Volatile private var quit = false
     @Volatile private var gen = 0
@@ -135,10 +153,11 @@ class ListenService : Service() {
             }
             ACT_ENROLL -> {
                 synchronized(enrollSamples) { enrollSamples.clear() }
+                enrollEar = intent.getStringExtra("name") == "ear"; enrollEarName = ""; earRetry = true; earShown = ""
                 enrolling = true
             }
             ACT_ENROLL_END -> {
-                enrolling = false
+                enrolling = false; enrollEar = false
                 if (!p.wantRunning && trialName == null && !calibrating) { shutdown(); status(); return START_NOT_STICKY }
             }
             ACT_TRIAL -> trialName = intent.getStringExtra("name")
@@ -245,10 +264,17 @@ class ListenService : Service() {
             // 강하게: 통화용 마이크 처리(휴대폰 자체 소음 제거·에코 제거)를 쓴다
             // 통화 중: 에코 제거가 되는 통화용 마이크 → 스피커로 나오는 피클 목소리는 덜 듣는다
             val src = if (altMic) MediaRecorder.AudioSource.MIC
+                      else if (ear.on) (if (earAlt) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION)
                       else if (p.noiseStrong || comm) MediaRecorder.AudioSource.VOICE_COMMUNICATION
                       else MediaRecorder.AudioSource.VOICE_RECOGNITION
             // 제미나이 답을 기다리는 동안 한 말도 놓치지 않게 12초까지 담아 둔다
-            var ar = AudioRecord(src, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2 * 12))
+            var ar = if (ear.on && earAlt && Build.VERSION.SDK_INT >= 30)
+                // 통화용 방식은 다른 앱의 마이크를 막을 수 있어, 막지 않도록 정해서 연다
+                AudioRecord.Builder().setAudioSource(src).setPrivacySensitive(false)
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
+                    .setBufferSizeInBytes(maxOf(min, RATE * 2 * 12)).build()
+            else AudioRecord(src, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE * 2 * 12))
             if (ar.state != AudioRecord.STATE_INITIALIZED) {
                 ar.release()
                 ar = AudioRecord(src, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE))
@@ -261,6 +287,7 @@ class ListenService : Service() {
                 if (AutomaticGainControl.isAvailable()) agc = AutomaticGainControl.create(ar.audioSessionId)?.apply { enabled = false }
             } catch (_: Exception) {}
             hx1 = 0.0; hx2 = 0.0; hy1 = 0.0; hy2 = 0.0
+            if (ear.on) ear.input()?.let { ar.preferredDevice = it }
             ar.startRecording(); ar
         } catch (e: SecurityException) {
             emit(JSONObject().put("type", "error").put("msg", "마이크 권한이 필요해요")); null
@@ -350,24 +377,43 @@ class ListenService : Service() {
                 emit(JSONObject().put("type", "status"))
             }
             val paused = !busy && ((inCall && !p.hangupListen) || System.currentTimeMillis() < pausedUntil)
+            // 이어폰 마이크: 끼고 있고 음악이 없으면 켜고, 통화·음악이면 놓는다
+            if (earRetry) { earRetry = false; ear.retryNow() }
+            if (ear.tick(enroll = enrolling && enrollEar, hold = pendingOpen || navStage > 0 || flushAt != 0L,
+                    blocked = paused || callOn || (busy && !enrollEar))) { reopenMic = true; earAlt = false }
+            if (enrolling && enrollEar) emitEarState()
             if (paused || (ar != null && (strong != p.noiseStrong || comm != callOn || reopenMic))) {
                 reopenMic = false
                 // 통화 중이거나 방금 실행했으면 마이크를 내려놓는다 (피클 통화와 겹치지 않게)
                 ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; ar = null
-                releaseFx()
+                releaseFx(); earOn = false; earOk = false
                 if (paused) { Thread.sleep(500); continue }
             }
             if (ar == null) {
                 strong = p.noiseStrong; comm = callOn
                 ar = openMic(comm)
                 mySession = ar?.audioSessionId ?: 0
+                (ar != null && ear.on).let { if (it != earWas) noiseFloor = 200.0; earOn = it; earWas = it }
+                earOk = false; openedAt = System.currentTimeMillis()
                 if (ar == null) { Thread.sleep(1500); continue }
                 vad.reset(); pn = 0; pre.clear(); quietFrames = 0; fed = 0L
                 audioNow = System.currentTimeMillis()
             }
             val rt = android.os.SystemClock.elapsedRealtime()
             val n = ar.read(buf, 0, buf.size)
-            if (n <= 0) continue
+            if (n <= 0) {
+                // 이어폰이 갑자기 끊기면 읽기가 계속 실패할 수 있다 → 잠깐 쉬고 다시 연다
+                if (n < 0) { Thread.sleep(200); reopenMic = true }
+                continue
+            }
+            if (earOn && !earOk) {
+                val open = System.currentTimeMillis() - openedAt
+                if (open > 600 && (ar.routedDevice?.type ?: -1) in EarMic.TYPES) { earOk = true; ear.confirmed() }
+                else if (open > 3500) {
+                    if (!earAlt) earAlt = true else { earAlt = false; ear.fail("이어폰 마이크로 바뀌지 않음") }
+                    reopenMic = true; continue
+                }
+            }
             // 읽기가 기다렸으면 지금 막 녹음된 소리, 곧바로 돌아왔으면 밀려 있던 소리다
             val wall = System.currentTimeMillis()
             audioNow = if (android.os.SystemClock.elapsedRealtime() - rt > 25) wall else minOf(wall, audioNow + n * 1000L / RATE)
@@ -404,7 +450,8 @@ class ListenService : Service() {
             }
             // 명령이나 목적지를 기다리는데 소리가 전혀 안 들어오면 마이크를 다시 연다 (3번까지, 두 번째는 다른 방식으로)
             // (안드로이드는 나중에 녹음을 시작한 앱에 마이크를 주는 경우가 많아, 다시 열면 되찾을 수 있다)
-            if (pendingOpen || (navStage > 0 && navUntil != Long.MAX_VALUE)) {
+            // 이어폰은 조용할 때 소리를 아예 0으로 보내기도 해서, 이어폰 마이크에는 이 판단을 쓰지 않는다
+            if (!earOn && (pendingOpen || (navStage > 0 && navUntil != Long.MAX_VALUE))) {
                 zeroRun = if (level < 1.0) zeroRun + 1 else 0
                 if (zeroRun >= (if (micTries == 0) 5 else 8) && micTries < 3) {
                     val lost = zeroRun * 100L + 300
@@ -420,7 +467,7 @@ class ListenService : Service() {
                 if (altMic) { altMic = false; reopenMic = true }   // 평소 마이크 방식으로 되돌린다
             }
             if (pendingOpen) {
-                if (level < 1.0) cmdZeroFrames++
+                if (level < 1.0 && !earOn) cmdZeroFrames++
                 if (level > cmdLoudest) cmdLoudest = level
                 if (audioNow > commandUntil && (!vad.isSpeechDetected() || audioNow > commandUntil + 6000)) {   // 말하는 중이면 끝까지 듣는다
                     pendingOpen = false
@@ -483,8 +530,19 @@ class ListenService : Service() {
             }
         }
         ar?.let { try { it.stop() } catch (_: Exception) {}; it.release() }
-        releaseFx()
+        releaseFx(); ear.release(); earOn = false
         vad.release()
+    }
+
+    @Volatile private var earShown = ""
+    /** 등록 화면에 이어폰 마이크가 연결됐는지 알린다 (바뀔 때만) */
+    private fun emitEarState() {
+        val s = if (earOn && earOk) "ok" else "wait"
+        if (s == "ok") enrollEarName = ear.name   // 이미 이어폰으로 듣던 중에 다시 등록할 때도 이름을 안다
+        val k = s + enrollEarName
+        if (k == earShown) return
+        earShown = k
+        emit(JSONObject().put("type", "enrollmic").put("ok", s == "ok").put("name", enrollEarName))
     }
 
     /** 말소리 구간 하나를 처리 */
@@ -526,6 +584,7 @@ class ListenService : Service() {
         }
 
         if (enrolling) {
+            if (enrollEar && !(earOn && earOk)) return   // 아직 휴대폰 마이크로 들은 소리는 등록하지 않는다
             val text = Engine.recognize(seg, hot)
             val vec = if (dur >= 0.5f) Engine.embed(seg) else null
             val idx: Int
@@ -544,10 +603,10 @@ class ListenService : Service() {
         val cmdMode = pendingOpen || audioNow < commandUntil
         // 명령을 기다릴 때 내 목소리가 아닌 소리(잡음·TV)는 제미나이에 보내지 않고 계속 기다린다
         // (보내면 답이 올 때까지 2~6초 동안 진짜 명령 처리가 밀린다. 기준은 명령 확인 때와 같다)
-        if (pendingOpen && p.threshold > 0f && p.voiceVecs.isNotEmpty()) {
-            val s = Engine.embed(seg)?.let { v -> p.voiceVecs.map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat() }
+        if (pendingOpen && p.threshold > 0f && myVecs().isNotEmpty()) {
+            val s = Engine.embed(seg)?.let { v -> myVecs().map { Match.cosine(v, it) }.sortedDescending().take(3).average().toFloat() }
             if (s == null || s < p.threshold - 0.1f) {
-                p.log("cmd", "내 목소리가 아닌 소리라 건너뛰고 계속 들어요 (${Math.round(dur * 10) / 10.0}초)", s, false)
+                p.log("cmd", "내 목소리가 아닌 소리라 건너뛰고 계속 들어요 (${Math.round(dur * 10) / 10.0}초)$via", s, false)
                 emit(JSONObject().put("type", "log")); return
             }
         }
@@ -688,7 +747,7 @@ class ListenService : Service() {
         cmdZeroFrames = 0; cmdLoudest = 0.0; moreGiven = false
         commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + p.cmdWaitSec * 1000L
         pendingOpen = true
-        p.log("open", "$text · 명령을 기다려요 (${p.cmdWaitSec}초)", lastScore, true)
+        p.log("open", "$text · 명령을 기다려요 (${p.cmdWaitSec}초)$via", lastScore, true)
         emit(JSONObject().put("type", "cmdmode")).also { emit(JSONObject().put("type", "log")) }
     }
 
@@ -706,7 +765,7 @@ class ListenService : Service() {
         lastScore = null
         if (p.threshold <= 0f) return true
         val th = p.threshold - if (relaxed) 0.1f else 0f
-        val vecs = p.voiceVecs
+        val vecs = myVecs()
         if (vecs.isEmpty()) { reject(kind, "$text · 목소리 미등록", null); return false }
         val v = Engine.embed(seg)
         if (v == null) { reject(kind, "$text · 목소리 확인 불가(너무 짧음)", null); return false }
@@ -716,7 +775,7 @@ class ListenService : Service() {
         if (!relaxed && p.learn && score >= th + 0.1f) {
             val list = vecs.toMutableList(); list.add(v)
             while (list.size > 15) list.removeAt(5)
-            p.voiceVecs = list
+            if (earOn && p.earVecs(ear.name).isNotEmpty()) p.setEarVecs(ear.name, list) else p.voiceVecs = list
         }
         return true
     }
@@ -847,7 +906,7 @@ class ListenService : Service() {
         }
         if (kind == "micOn") p.micState = true
         if (kind == "micOff") p.micState = false
-        p.log(kind, text, lastScore, true)
+        p.log(kind, text + via, lastScore, true)
         emit(JSONObject().put("type", "log"))
         // 통화만 마이크를 잠시 내려놓는다 (피클 통화와 겹치지 않게). 나머지는 계속 듣는다
         if (kind == "call" || kind == "callSpk") pausedUntil = System.currentTimeMillis() + 8000L
@@ -856,7 +915,7 @@ class ListenService : Service() {
     }
 
     private fun reject(kind: String, why: String, score: Float?) {
-        p.log(kind, why, score, false)
+        p.log(kind, why + via, score, false)
         emit(JSONObject().put("type", "log"))
     }
 }

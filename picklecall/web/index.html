@@ -523,6 +523,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card">
       <div class="row"><div><b>내 목소리 다시 등록</b><div class="d">호출 이름을 바꿨거나 잘 안 알아들으면 다시 등록하세요</div></div>
         <button class="pri" id="reEnroll">등록</button></div>
+    <div class="row"><div><b>이어폰 마이크로 듣기</b><div class="d">목소리를 등록한 이어폰을 끼면 이어폰 마이크로 들어요. 음악이나 영상이 나오는 동안에는 휴대폰 마이크로 바뀌어요</div></div>
+      <label class="sw"><input type="checkbox" id="earMic"><span></span></label></div>
+    <div class="row" id="earRow"><div><b>이어폰 목소리 등록</b><div class="d" id="earD"></div></div>
+      <button class="pri" id="earEnroll">등록</button></div>
+    <div id="earList"></div>
     <div class="row" style="display:block">
       <div style="display:flex;justify-content:space-between"><b>목소리 일치 기준</b><span class="val" id="thV">보통</span></div>
       <div class="d" style="margin-bottom:8px">높일수록 다른 사람 목소리에 덜 반응해요. 내 목소리도 잘 안 받으면 낮추세요.</div>
@@ -556,7 +561,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <span class="hp-ver" id="hpVer"></span>
     </section>
     <div class="hp-toc">
-      <button data-hp="say">말하는 법</button><button data-hp="start">처음 준비</button>
+      <button data-hp="say">말하는 법</button><button data-hp="start">처음 준비</button><button data-hp="ear">이어폰</button>
       <button data-hp="call">통화·스피커</button><button data-hp="nav">길 안내</button>
       <button data-hp="lock">잠금 해제</button><button data-hp="fix">안 될 때</button>
       <button data-hp="safe">개인정보</button><button data-hp="new">바뀐 것</button>
@@ -578,6 +583,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <li>첫 화면에서 <b>듣기 시작</b>을 눌러요. 화면을 꺼도 계속 들어요</li>
       </ol>
       <button class="hp-go" data-go="ready">준비하기 열기</button>
+    </section>
+    <section class="card hp" id="hp-ear">
+      <h2>이어폰으로 부르기</h2>
+      <ol>
+        <li>이어폰을 끼고 휴대폰에 연결해요. 음악은 꺼 둬요</li>
+        <li>인식 정확도에서 <b>이어폰 목소리 등록</b>을 눌러 화면의 말을 다섯 번 해요. 이어폰마다 한 번씩만 하면 돼요</li>
+        <li>듣기를 켜 두면 휴대폰이 주머니에 있어도 이어폰으로 들어요</li>
+      </ol>
+      <ul style="margin-top:14px">
+        <li><b>음악이나 영상이 나오는 동안</b>에는 소리가 나빠지지 않게 휴대폰 마이크로 바뀌어요. 끝나고 20초쯤 지나면 이어폰으로 돌아와요</li>
+        <li>이어폰 마이크로 듣는 동안에는 이어폰이 통화 방식으로 바뀌어요. 이어폰을 두드려 음악을 켜는 동작이 안 되면 휴대폰에서 켜 주세요</li>
+        <li>이어폰 배터리가 더 빨리 닳아요. 필요 없을 때는 이어폰 마이크로 듣기를 꺼요</li>
+      </ul>
+      <button class="hp-go" data-go="acc">인식 정확도 열기</button>
     </section>
     <section class="card hp" id="hp-call">
       <h2>통화·스피커</h2>
@@ -615,6 +634,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <details><summary>불러도 반응이 없어요</summary><ul>
         <li>첫 화면 위쪽에 <b>듣는 중</b>이라고 떠 있는지 봐요. 꺼짐이면 듣기 시작을 눌러요</li>
         <li>다른 앱이 마이크를 쓰는 동안(통화·녹음)에는 들을 수 없어요</li>
+        <li>이어폰을 꼈다면 이어폰 목소리를 등록했는지 봐요. 등록하지 않은 무선 이어폰은 휴대폰 마이크로 들어요</li>
         <li>인식 정확도에서 내 목소리를 다시 등록하거나 목소리 일치 기준을 낮춰요</li></ul></details>
       <details><summary>이름만 알아듣고 명령을 놓쳐요</summary><ul>
         <li>띵동 소리가 <b>끝난 뒤에</b> 말해요</li>
@@ -648,6 +668,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card hp" id="hp-new">
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
+        <li>이어폰 마이크로 들을 수 있어요. 인식 정확도에서 이어폰 목소리를 등록하면 켜져요</li>
         <li>카카오 키 점검이 생겼어요. 키가 거절되면 이유와 할 일을 알려 줘요</li>
         <li>통화를 바로 끊었을 때 다시 걸리던 문제를 고쳤어요</li>
         <li>접은 상태에서 피클이 화면에 안 나오면 확인해서 다시 띄워요</li>
@@ -796,8 +817,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
 
 <!-- 목소리 등록 -->
 <div class="sheet" id="shEnroll">
-  <h3>내 목소리 등록</h3>
-  <p class="d">조용한 곳에서 평소 목소리로, 화면의 말을 한 번씩 또박또박 말해 주세요.</p>
+  <h3 id="enT">내 목소리 등록</h3>
+  <p class="d" id="enP">조용한 곳에서 평소 목소리로, 화면의 말을 한 번씩 또박또박 말해 주세요.</p>
   <div class="prompt"><div class="q" id="enQ">…</div><div class="h" id="enH">준비 중…</div></div>
   <div class="dots" id="enDots"></div>
   <div class="btns"><button class="big stop" id="enRedo">방금 것 다시</button><button class="big" id="enDone" disabled>완료</button></div>
@@ -834,7 +855,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',deviceSecure:true,keepOn:false,keepFrom:0,keepLast:0,keepNotify:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    earMic:true,earOn:false,earNames:[],earMicDev:'미리보기 이어폰',earMicCan:true,threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',deviceSecure:true,keepOn:false,keepFrom:0,keepLast:0,keepNotify:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   st.nav={app:'kakaonavi',label:'카카오내비',ok:false,confirm:true,autoTap:true,kakaoNative:false,kakaoRest:false,amapKey:false,keyHash:'(앱에서 표시)',pkg:'com.siwhan.picklecall',last:'',apps:[
     {id:'kakaonavi',label:'카카오내비',region:'kr',note:'안내까지 바로 시작 · 카카오 앱 키 필요',installed:true,ready:false},
@@ -866,6 +887,7 @@ if (!native) {
     enrollBegin:()=>{if(!st.perms.mic)return false;idx=0;st.enrolling=true;
       timer=setInterval(()=>{const k=enroll.kinds.length; if(k>=PLAN.length){clearInterval(timer);return}
         const call=PLAN[k]==='call'; fake({type:'enroll',idx:idx++,text:call?st.name+' 전화 줘':st.name,spk:true})},1600);return true},
+    enrollEarBegin:()=>{idx=0;setTimeout(()=>{fake({type:'enrollmic',ok:true,name:st.earMicDev});PK.enrollBegin()},700);return true}, earForget:(n)=>{st.earNames=st.earNames.filter(x=>x!==n)},
     enrollCancel:()=>{clearInterval(timer);st.enrolling=false},
     enrollSave:(k)=>{clearInterval(timer);st.enrolling=false;st.voices=JSON.parse(k).filter(x=>x!=='skip').length;return JSON.stringify({voices:st.voices,names:[st.name]})},
     test:(k)=>{st.log.unshift({t:Date.now(),k:k,x:'테스트 버튼',ok:true});fake({type:'log'});toast('실행했어요 (미리보기)')},
@@ -1057,6 +1079,11 @@ function render(){
   renderNav();
   $('say2').textContent = `${S.name} ${S.callWord}`; $('say4').textContent = `${S.name} 스피커로 ${S.callWord}`; $('cwTxt').textContent = S.callWord;
   document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=S.name); document.querySelectorAll('[data-cw]').forEach(e=>e.textContent=S.callWord);
+  $('earMic').checked = S.earMic; $('earMic').disabled = !S.earMicCan;
+  { const has = S.earNames.includes(S.earMicDev);
+    $('earD').textContent = !S.earMicCan ? '이 휴대폰은 안드로이드 12보다 낮아 쓸 수 없어요' : !S.earMicDev ? '이어폰을 끼고 휴대폰에 연결하면 등록할 수 있어요' : has ? `${S.earMicDev} 등록됨${S.earOn?' · 지금 이어폰 마이크로 듣는 중':''}` : `${S.earMicDev} 연결됨 · 등록하면 이어폰 마이크로 들어요`;
+    $('earEnroll').textContent = has ? '다시' : '등록'; $('earEnroll').className = has ? 'ghost' : 'pri'; $('earEnroll').disabled = !S.earMicDev;
+    $('earList').innerHTML = S.earNames.map(n=>`<div class="row"><div><b>${esc(n)}</b><div class="d">목소리를 등록한 이어폰</div></div><button class="ghost" data-earx="${esc(n)}">지우기</button></div>`).join(''); }
   $('hpVer').textContent = S.version ? `지금 설치된 버전 ${S.version}` : '미리보기 화면';
   drawPlaces(); setTimeout(fillAll,0);
   { const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}), sp=m=>{m=Math.floor(m/6e4);return m>=60?`${Math.floor(m/60)}시간 ${m%60}분`:`${m}분`};
@@ -1111,7 +1138,7 @@ function render(){
   $('startOnly').checked = S.startOnly; $('noiseStrong').checked = S.noiseStrong; $('learn').checked = S.learn;
   const nr=$('near'); if (document.activeElement!==nr) nr.value = S.nearDb; nearLabel(+nr.value);
 
-  const kinds={nav:'내비',open:'열기',call:'연락',callSpk:'스피커 통화',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',tap:'버튼',error:'오류'};
+  const kinds={nav:'내비',open:'열기',call:'연락',callSpk:'스피커 통화',hangup:'끊기',spkOn:'스피커 켜기',spkOff:'스피커 끄기',micOn:'녹음 켜기',micOff:'녹음 끄기',cmd:'명령',mic:'마이크',tap:'버튼',error:'오류'};
   $('log').innerHTML = S.log.length ? S.log.slice(0,15).map(l=>{
     const d=new Date(l.t), tm=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
     const sc = l.s!=null ? ` · 목소리 일치 ${Math.round(l.s*100)}%` : '';
@@ -1146,6 +1173,10 @@ document.addEventListener('click', e=>{
   if (e.target.closest('[data-close]')) closeSheets();
 });
 $('th').oninput = e=>thLabel(+e.target.value);
+$('earMic').onchange = e=>save({earMic:e.target.checked});
+$('earEnroll').onclick = ()=>openEnroll(true);
+$('earList').onclick = e=>{ const b=e.target.closest('[data-earx]'); if (!b) return;
+  if (confirm(`${b.dataset.earx}에 등록한 목소리를 지울까요? 이 이어폰은 다시 휴대폰 마이크로 들어요`)) { PK.earForget(b.dataset.earx); load(); toast('지웠어요'); } };
 $('th').onchange = e=>save({threshold:+e.target.value});
 $('callWord').onchange = e=>save({callWord:e.target.value});
 $('tapTexts').onchange = e=>save({tapTexts:e.target.value});
@@ -1362,13 +1393,21 @@ $('appList').onclick = e=>{ const li=e.target.closest('li[data-p]'); if(!li)retu
 
 // ---------- 목소리 등록 (Voice Match 처럼 여러 번) ----------
 const PLAN=['name','name','name','call','call'];
-const enroll={active:false,kinds:[],lastIdx:-1};
-function openEnroll(){
+const enroll={active:false,kinds:[],lastIdx:-1,ear:false};
+function openEnroll(ear){
+  enroll.ear = ear===true;
   if (!S.perms.mic) { PK.requestMic(); toast('마이크를 허용한 뒤 다시 눌러 주세요'); return; }
   enroll.kinds=[]; enroll.lastIdx=-1;
-  if (!PK.enrollBegin()) { toast('마이크 권한이 필요해요'); return; }
-  enroll.active=true; show('shEnroll'); drawEnroll('듣고 있어요…');
+  if (!(enroll.ear ? PK.enrollEarBegin() : PK.enrollBegin())) { toast('마이크 권한이 필요해요'); return; }
+  enroll.active=true; show('shEnroll');
+  $('enT').textContent = enroll.ear ? '이어폰 목소리 등록' : '내 목소리 등록';
+  $('enP').textContent = enroll.ear ? '이어폰을 낀 채 평소 목소리로, 화면의 말을 한 번씩 또박또박 말해 주세요. 휴대폰은 멀리 둬도 돼요.' : '조용한 곳에서 평소 목소리로, 화면의 말을 한 번씩 또박또박 말해 주세요.';
+  drawEnroll(enroll.ear ? '이어폰 마이크를 연결하는 중이에요. 잠시만 기다려 주세요' : '듣고 있어요…');
+  clearTimeout(enroll.t);
+  if (enroll.ear) { enroll.ok=false; enroll.t=setTimeout(()=>{ if (enroll.active && !enroll.ok) drawEnroll('이어폰 마이크가 연결되지 않아요. 음악이나 통화를 끄고, 이어폰을 케이스에 넣었다 다시 낀 뒤 해 보세요'); },25000); }
 }
+function onEnrollMic(o){ if (!enroll.active || !enroll.ear) return; const was=enroll.ok; enroll.ok=o.ok;
+  if (o.ok) drawEnroll(`${o.name} 마이크로 듣고 있어요. 말해 주세요`); else if (was) drawEnroll('이어폰 연결이 끊겨 다시 연결하는 중이에요'); }
 function drawEnroll(h){
   const k = enroll.kinds.filter(x=>x!=='skip').length;
   const next = PLAN[k];
@@ -1385,7 +1424,7 @@ function onEnroll(o){
   if (k >= PLAN.length) { enroll.kinds.push('skip'); return; }
   enroll.kinds.push(PLAN[k]); enroll.lastIdx=o.idx;
   const quiet = o.db!=null && o.db < -40;
-  drawEnroll(`들은 말: “${o.text}”` + (o.db!=null?` · 소리 ${o.db}dB`:'') + (quiet?' · 소리가 작아요, 폰에 조금 더 가까이':'') + (o.spk?'':' · 너무 짧아요, 다시 해 보세요'));
+  drawEnroll(`들은 말: “${o.text}”` + (o.db!=null?` · 소리 ${o.db}dB`:'') + (quiet?(enroll.ear?' · 소리가 작아요, 조금 더 크게':' · 소리가 작아요, 폰에 조금 더 가까이'):'') + (o.spk?'':' · 너무 짧아요, 다시 해 보세요'));
 }
 $('enRedo').onclick = ()=>{
   if (enroll.lastIdx<0 || enroll.kinds[enroll.lastIdx]==='skip') return;
@@ -1402,6 +1441,7 @@ window.onNative = (o)=>{
   if (o.type==='devAuth') { if (o.ok) devEnter(); else if (o.msg) { $('pinMsg').textContent=o.msg; $('pinMsg').className='pin-msg err'; } return; }
   if (o.type==='devLocked') { if (devOK) { devOK=false; if (location.hash==='#dev') go('home', false); } return; }
   if (o.type==='enroll') return onEnroll(o);
+  if (o.type==='enrollmic') return onEnrollMic(o);
   if (o.type==='trial') return onTrial(o);
   if (o.type==='calib') return onCalib(o);
   if (o.type==='gemtest') { toast(o.msg==='ok' ? '✦ 제미나이 연결 성공! 이제 제미나이가 같이 알아들어요' : `제미나이 연결 실패: ${o.msg}`); load(); return; }

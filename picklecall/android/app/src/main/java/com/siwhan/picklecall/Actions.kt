@@ -167,12 +167,14 @@ object Actions {
             val x = kotlin.math.tanh((wave[it] * drive).toDouble()).toFloat() / norm
             (x * vol * 32000f).toInt().coerceIn(-32767, 32767).toShort()
         }
+        // 이어폰 마이크로 듣는 동안에는 통화용 소리로 내야 이어폰에서 들린다
+        val viaEar = ListenService.earOn && p.beepRoute != "phone"
         Thread {
             var track: AudioTrack? = null; var le: LoudnessEnhancer? = null
             try {
                 track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setUsage(if (viaEar) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     .setAudioFormat(AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SR)
@@ -181,7 +183,7 @@ object Actions {
                     .setBufferSizeInBytes(pcm.size * 2).build()
                 track.write(pcm, 0, pcm.size)
                 // 호출음 나오는 곳 고르기
-                when (p.beepRoute) {
+                if (!viaEar) when (p.beepRoute) {
                     "phone" -> speakerDevice(ctx)?.let { track.setPreferredDevice(it) }
                     "ear" -> (earDevice(ctx) ?: speakerDevice(ctx))?.let { track.setPreferredDevice(it) }
                 }
