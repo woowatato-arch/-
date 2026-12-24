@@ -109,7 +109,7 @@ class ListenService : Service() {
     // 명령·목적지를 기다리는 동안 마이크가 막혔는지
     private var zeroRun = 0
     /** 평소 듣는 중에 소리가 끊겼는지 살핀다 */
-    private val zero = ZeroWatch()
+    private val zero by lazy { ZeroWatch(p.quietZero) }
     private var quietNoted = false
     private var deadLogAt = 0L
     private var micTries = 0
@@ -443,8 +443,8 @@ class ListenService : Service() {
             // 평소 듣는 중에 소리가 끊기면 마이크를 다시 연다. 조용해서 0인 것과는 ZeroWatch가 가린다 (2026-12-24)
             if (!earOn && !callOn && !pendingOpen && navStage == 0) {
                 val again = zero.tick(dead) { mySilenced() }
-                if (zero.quiet && !quietNoted) {
-                    quietNoted = true
+                if (zero.quiet && !quietNoted && !p.quietZero) {
+                    quietNoted = true; p.quietZero = true
                     p.log("mic", "조용할 때 소리를 0으로 보내는 휴대폰이라 끊김으로 보지 않아요", null, true)
                     emit(JSONObject().put("type", "log"))
                 }

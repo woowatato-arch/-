@@ -133,6 +133,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("saver", true)
         set(v) = sp.edit().putBoolean("saver", v).apply()
     /** 소음 제거 강하게 (통화용 마이크 처리 사용) */
+    /** 조용할 때 마이크 소리를 0으로 보내는 휴대폰인지 (ZeroWatch가 확인) */
+    var quietZero: Boolean
+        get() = sp.getBoolean("quietZero", false)
+        set(v) = sp.edit().putBoolean("quietZero", v).apply()
     var noiseStrong: Boolean
         get() = sp.getBoolean("noiseStrong", false)
         set(v) = sp.edit().putBoolean("noiseStrong", v).apply()

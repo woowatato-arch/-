@@ -111,10 +111,14 @@ class TapService : AccessibilityService() {
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
             step = 0; lastTap = 0; shownAt = if (w == "spk") System.currentTimeMillis() - 1000 else 0
             deadline = System.currentTimeMillis() + when (w) { "end" -> 15000; "spk" -> 8000; else -> 45000 }
+            reopened = false
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
             else inst?.kick()
         }
+
+        /** 통화 버튼이 없는 화면이라 앱을 새로 열어 봤는지 (한 번 부를 때 한 번만) */
+        @Volatile private var reopened = false
 
         /** 앱을 띄운 뒤 정말 화면에 나왔는지 확인하고, 안 나왔으면 다시 띄운다 (버튼 자동 누르기가 켜져 있을 때만) */
         fun ensureShown(target: String, display: Int) { inst?.let { s -> s.h.post { s.checkShown(target, display, 0) } } }
@@ -420,7 +424,19 @@ class TapService : AccessibilityService() {
             "mic" -> clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
             "end" -> clicks.firstOrNull { END_KW.containsMatchIn(info(it.first)) }
             "spk" -> clicks.firstOrNull { SPK_KW.containsMatchIn(info(it.first)) }
-            else -> clicks.firstOrNull { CALL_KW.containsMatchIn(info(it.first)) && !END_KW.containsMatchIn(info(it.first)) }
+            else -> null
+        }
+        if (w == "call") {
+            // 대화 속의 통화 기록이나 '전화'가 들어간 메시지도 누를 수 있는 항목이라, 맨 처음 것을 고르면 엉뚱한 것을 누를 수 있다
+            // (2026-12-25 07:17 접은 화면에서 두 번 안 됨) → 글 쓰는 칸과 같은 줄에서만 찾고, 칸이 없으면 화면 아래쪽의 짧은 이름 단추만 본다
+            val word = clicks.filter { (n, _) -> val t = info(n); CALL_KW.containsMatchIn(t) && !END_KW.containsMatchIn(t) && label(n).length <= 12 && label(n).none { it.isDigit() } }
+            val e = edit
+            if (e != null) {
+                val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
+                return (row.firstOrNull { x -> word.any { it.first == x.first } } ?: row.maxByOrNull { it.second.right })?.first
+            }
+            val sh = screen(displayOf(root)).second
+            return word.filter { it.second.centerY() > sh / 2 }.maxByOrNull { it.second.centerY() }?.first
         }
         if (byWord != null) return byWord.first
         if (w == "end" || w == "spk") return null   // 끊기·스피커 버튼은 자리로 짐작하지 않는다 (잘못 누르면 곤란)
@@ -480,34 +496,43 @@ class TapService : AccessibilityService() {
     /** 통화 버튼을 누른 뒤 실제로 통화가 시작됐는지 확인해서 기록한다 */
     private fun verifyCall(how: String, again: Boolean = true) {
         val p = Prefs(this); val target = p.targetPkg
-        // 5초 동안 살펴서 통화 화면이 한 번이라도 떴으면 '시작된 통화'다. 그 뒤에 끊겼어도 다시 누르지 않는다
-        var seen = 0L; var end = 0L; val from = System.currentTimeMillis()
-        for (t in 500L..4500L step 500L) h.postDelayed({
-            if (targetInCall(target) == true) { if (seen == 0L) seen = System.currentTimeMillis(); end = 0L }
-            else if (seen != 0L && end == 0L) end = System.currentTimeMillis()
-        }, t)
-        h.postDelayed({
-            if (pkg != null) return@postDelayed
-            if (spkMode() || targetInCall(target) == true) return@postDelayed
-            if (seen != 0L) {
-                val s = ((if (end != 0L) end else System.currentTimeMillis()) - from) / 1000f
-                p.log("tap", "통화가 시작된 뒤 ${"%.1f".format(s)}초 만에 끝났어요 · 다시 걸지 않아요 ($how)", null, true)
-                ListenService.emit(JSONObject().put("type", "log")); return@postDelayed
-            }
-            p.log("tap", "통화 버튼을 눌렀지만 통화가 시작되지 않았어요 ($how) · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
-            // 아직 채팅 화면(글 쓰는 칸이 보임)이면 자리가 아니라 버튼을 찾아서 한 번만 더 누른다
-            if (again) for (r in roots(target)) {
-                var chat = false
-                walk(r) { n -> if (n.isVisibleToUser && n.isEditable) chat = true }
-                val btn = (if (chat) autoFind(r, "call") else null) ?: continue
-                if (press(btn)) {
-                    val w = "다시 찾아서 · ${where(displayOf(r))}"
-                    p.log("tap", "📞 통화 버튼을 한 번 더 눌렀어요 · $w", null, true)
-                    verifyCall(w, false); break
+        // 통화 화면이 뜨고 통화 소리까지 붙어야 '시작된 통화'다. 예전에는 통화 화면처럼 보이기만 해도 성공으로 보고
+        // 아무 기록도 남기지 않았다 (2026-12-25 07:17). 한 번이라도 시작됐으면, 그 뒤에 끊겼어도 다시 누르지 않는다
+        val from = System.currentTimeMillis(); var seen = 0L; var end = 0L; var screen = false; var late = false
+        fun say(t: String, ok: Boolean) { p.log("tap", t, null, ok); ListenService.emit(JSONObject().put("type", "log")) }
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                if (pkg != null) return
+                val now = System.currentTimeMillis()
+                val ui = targetInCall(target) == true && !chatShown(target)
+                if (ui) screen = true
+                if (ui && spkMode()) { if (seen == 0L) seen = now; end = 0L }
+                else if (seen != 0L && end == 0L && !ui) end = now
+                val t = now - from
+                if (t < 5000) { h.postDelayed(this, 500); return }
+                if (seen != 0L) {
+                    if (end == 0L) say("통화가 연결됐어요 (${"%.1f".format((seen - from) / 1000f)}초)", true)
+                    else say("통화가 시작된 뒤 ${"%.1f".format((end - from) / 1000f)}초 만에 끝났어요 · 다시 걸지 않아요 ($how)", true)
+                    return
+                }
+                // 통화 화면은 떴는데 아직 연결 중이면 12초까지 더 기다린다
+                if (ui && t < 12000) { late = true; h.postDelayed(this, 500); return }
+                say((if (screen) "통화 화면은 떴지만 ${if (late) "12초가 지나도 " else ""}연결되지 않았어요" else "통화 버튼을 눌렀지만 통화가 시작되지 않았어요") +
+                    " ($how) · 화면 아래 버튼: ${bottomButtons(target)}", false)
+                // 아직 채팅 화면(글 쓰는 칸이 보임)이면 버튼을 다시 찾아서 한 번만 더 누른다
+                if (again) for (r in roots(target)) {
+                    var chat = false
+                    walk(r) { n -> if (n.isVisibleToUser && n.isEditable) chat = true }
+                    val btn = (if (chat) autoFind(r, "call") else null) ?: continue
+                    val at = spot(btn)
+                    if (press(btn)) {
+                        val w = "다시 찾아서 · ${where(displayOf(r))} · $at"
+                        say("📞 통화 버튼을 한 번 더 눌렀어요 · $w", true)
+                        verifyCall(w, false); break
+                    }
                 }
             }
-            ListenService.emit(JSONObject().put("type", "log"))
-        }, 5000)
+        }, 500)
     }
     private fun learnedTap(root: AccessibilityNodeInfo, w: String, now: Long): Boolean {
         val b = Prefs(this).btn(w)
@@ -518,7 +543,7 @@ class TapService : AccessibilityService() {
         if (flat(d)) {
             // 커버 화면: 안쪽 화면에서 배운 자리는 맞지 않는다 → 버튼을 다시 찾고, 없으면 오른쪽 아래에서부터의 거리로 누른다
             if (shownAt == 0L || now - shownAt < 1500) return false
-            autoFind(root, w)?.let { if (press(it)) { tapHow = "자동 찾기로 · ${where(d)}"; return true } }
+            autoFind(root, w)?.let { val at = spot(it); if (press(it)) { tapHow = "자동 찾기로 · ${where(d)} · $at"; return true } }
             if (b.fx < 0f || now - shownAt < 4000) return false
             val (sw, sh) = screen(d); val dp = metrics(d).density
             tapHow = "오른쪽 아래에서의 거리로 · ${where(d)}"
@@ -559,6 +584,20 @@ class TapService : AccessibilityService() {
         val last = step == steps.size - 1
         val rs = roots(target)
         if (last) {
+            // 통화 버튼이 없는 화면(통화 기록, 연결되지 않은 통화 화면 등)에 멈춰 있으면 앱을 새로 열고 다시 찾는다. 통화 중에는 하지 않는다
+            if (which == "call" && !reopened && shownAt > 0 && now - shownAt > 3500 && rs.isNotEmpty() && !spkMode() && rs.all { autoFind(it, "call") == null }) {
+                reopened = true
+                val d = displayOf(rs.first())
+                Prefs(this).log("tap", "통화 버튼이 없는 화면이라 앱을 새로 열어요 · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
+                ListenService.emit(JSONObject().put("type", "log"))
+                packageManager.getLaunchIntentForPackage(target)?.let { li ->
+                    li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    shownAt = 0; deadline = now + 15000
+                    try { startActivity(li, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(d).toBundle()) }
+                    catch (_: Exception) { try { startActivity(li) } catch (_: Exception) {} }
+                    return
+                }
+            }
             // 1) 직접 알려 준 버튼
             if (Prefs(this).btn(which).learned) {
                 for (r in rs) if (learnedTap(r, which, now)) { val how = tapHow; val call = which == "call"; finish(now, "알려 준 $label 을(를) 눌렀어요 · $how"); if (call) verifyCall(how); return }
@@ -619,6 +658,18 @@ class TapService : AccessibilityService() {
             }
         } }
         return if (out.isEmpty()) "없음(피클 화면이 안 보임)" else out.take(10).joinToString(" ")
+    }
+
+    /** 기록용: 누른 단추의 이름과 자리(%) */
+    private fun spot(n: AccessibilityNodeInfo): String {
+        val b = top(n); val (sw, sh) = screen(displayOf(n))
+        return "${label(n).take(12).ifEmpty { "이름 없음" }}(${b.centerX() * 100 / sw},${b.centerY() * 100 / sh})"
+    }
+    /** 글 쓰는 칸이 보이면 아직 채팅 화면이다 */
+    private fun chatShown(target: String): Boolean {
+        var e = false
+        for (r in roots(target)) walk(r) { n -> if (n.isVisibleToUser && n.isEditable) e = true }
+        return e
     }
 
     private fun finish(now: Long, msg: String) { lastTap = now; step++; done(true, msg) }

@@ -6,11 +6,11 @@ package com.siwhan.picklecall
  * - 조용할 때 0을 보내는 휴대폰은 다시 열지 않아도 소리가 저절로 돌아온다 → 세 번 보면 '조용한 것'으로 안다
  * (2026-12-24 22:25~22:34: 조용한 것을 끊김으로 보고 몇 초마다 마이크를 다시 열던 문제)
  */
-class ZeroWatch {
+class ZeroWatch(known: Boolean = false) {
     private var run = 0
     private var tries = 0
     private var since = 0      // 마지막으로 다시 연 뒤 지난 시간
-    private var proofs = 0
+    private var proofs = if (known) 3 else 0   // 지난번에 확인했으면 켤 때마다 다시 배우지 않는다
     private var blocked = false
     /** 조용할 때 0을 보내는 휴대폰으로 확인됨 */
     val quiet get() = proofs >= 3
