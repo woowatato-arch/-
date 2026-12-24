@@ -465,9 +465,20 @@ class TapService : AccessibilityService() {
     /** 통화 버튼을 누른 뒤 실제로 통화가 시작됐는지 확인해서 기록한다 */
     private fun verifyCall(how: String, again: Boolean = true) {
         val p = Prefs(this); val target = p.targetPkg
+        // 5초 동안 살펴서 통화 화면이 한 번이라도 떴으면 '시작된 통화'다. 그 뒤에 끊겼어도 다시 누르지 않는다
+        var seen = 0L; var end = 0L; val from = System.currentTimeMillis()
+        for (t in 500L..4500L step 500L) h.postDelayed({
+            if (targetInCall(target) == true) { if (seen == 0L) seen = System.currentTimeMillis(); end = 0L }
+            else if (seen != 0L && end == 0L) end = System.currentTimeMillis()
+        }, t)
         h.postDelayed({
             if (pkg != null) return@postDelayed
             if (spkMode() || targetInCall(target) == true) return@postDelayed
+            if (seen != 0L) {
+                val s = ((if (end != 0L) end else System.currentTimeMillis()) - from) / 1000f
+                p.log("tap", "통화가 시작된 뒤 ${"%.1f".format(s)}초 만에 끝났어요 · 다시 걸지 않아요 ($how)", null, true)
+                ListenService.emit(JSONObject().put("type", "log")); return@postDelayed
+            }
             p.log("tap", "통화 버튼을 눌렀지만 통화가 시작되지 않았어요 ($how) · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
             // 아직 채팅 화면(글 쓰는 칸이 보임)이면 자리가 아니라 버튼을 찾아서 한 번만 더 누른다
             if (again) for (r in roots(target)) {

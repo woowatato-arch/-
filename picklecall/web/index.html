@@ -437,6 +437,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <div class="in"><input type="password" autocomplete="off" id="kNative" aria-label="카카오내비 앱 키"><button class="pri" data-key="kakaoNative" data-in="kNative">저장</button></div></div>
       <div class="nv-key"><b>한국 장소 검색 키</b> <span class="opt" id="kRestS"></span><div class="d">상호·건물 이름을 훨씬 정확하게 찾아요. 없으면 휴대폰 주소 찾기를 써요</div>
         <div class="in"><input type="password" autocomplete="off" id="kRest" aria-label="한국 장소 검색 키"><button class="pri" data-key="kakaoRest" data-in="kRest">저장</button></div></div>
+      <button class="ghost" id="keyCheck" style="width:100%;margin:0 0 4px">카카오 키 점검</button>
+      <div id="keyCheckR" class="d" aria-live="polite" style="margin:0 0 14px"></div>
       <div class="nv-key"><b>고덕지도 검색 키</b> <span class="opt" id="kAmapS"></span><div class="d">넣으면 고덕지도가 목적지를 고르는 단계 없이 열려요</div>
         <div class="in"><input type="password" autocomplete="off" id="kAmap" aria-label="고덕지도 검색 키"><button class="pri" data-key="amap" data-in="kAmap">저장</button></div></div>
       <details style="border-top:1px solid var(--line);padding-top:14px"><summary>카카오 키 만드는 법</summary>
@@ -595,7 +597,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <li>“맞나요?” 하고 물으면 <b>응</b> 또는 <b>아니</b>라고 답해요. 그만두려면 <b>취소</b>라고 해요</li>
       </ol>
       <p style="margin:12px 0 0">카카오내비·티맵·네이버 지도·카카오맵, 중국의 바이두·고덕지도, 구글 지도 중에서 고를 수 있어요. 고른 앱이 휴대폰에 깔려 있어야 해요.</p>
-      <div class="hp-note">카카오내비는 <b>카카오내비 앱 키</b>를 한 번 넣어야 해요. 운전 중에는 화면을 만지지 말고 말로만 쓰세요.</div>
+      <div class="hp-note">카카오내비는 <b>카카오내비 앱 키</b>를 한 번 넣어야 해요. 카카오내비에서 인증 실패가 나오면 내비 화면의 <b>카카오 키 점검</b>을 눌러 이유를 확인하세요. 운전 중에는 화면을 만지지 말고 말로만 쓰세요.</div>
       <button class="hp-go" data-go="nav">내비 설정 열기</button>
     </section>
     <section class="card hp" id="hp-lock">
@@ -646,6 +648,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card hp" id="hp-new">
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
+        <li>카카오 키 점검이 생겼어요. 키가 거절되면 이유와 할 일을 알려 줘요</li>
+        <li>통화를 바로 끊었을 때 다시 걸리던 문제를 고쳤어요</li>
         <li>접은 상태에서 피클이 화면에 안 나오면 확인해서 다시 띄워요</li>
         <li>얼굴 확인을 없애고, 시계로 잠금 해제를 유지하는 방식으로 바꿨어요</li>
         <li>유지가 끝나면 알려 주고, 얼마나 유지됐는지 기록해요. 카메라 권한은 이제 쓰지 않아요</li>
@@ -846,7 +850,7 @@ if (!native) {
     getState:()=>JSON.stringify(st),
     setConfig:(j)=>{const o=JSON.parse(j); const N=st.nav; if('navConfirm' in o)N.confirm=o.navConfirm; if('navAutoTap' in o)N.autoTap=o.navAutoTap; if(o.navApp){const a=N.apps.find(x=>x.id===o.navApp);N.app=a.id;N.label=a.label;N.ok=a.installed&&a.ready} if(o.name&&o.name!==st.name){st.name=o.name;st.nameVariants=[]} Object.assign(st,o,{name:st.name})},
     setNavKey:(w,k)=>{const N=st.nav,h=!!k.trim(); if(w==='amap')N.amapKey=h; else N[w]=h; if(w==='kakaoNative'){N.apps[0].ready=h;if(N.app==='kakaonavi')N.ok=h}},
-    copyText:()=>{}, navTalk:()=>!!st.running, navGo:(t)=>fake({type:'navtest',msg:t+' · '+navRo(st.nav.label)+' 열어요 (미리보기)'}),
+    copyText:()=>{}, navKeyCheck:()=>setTimeout(()=>fake({type:'keycheck',rows:[{ok:true,text:'카카오내비 앱 키: 정상'},{ok:false,text:'한국 장소 검색 키: 키가 맞지 않아요. 다시 복사해 넣어 주세요 (401)'}]}),300), navTalk:()=>!!st.running, navGo:(t)=>fake({type:'navtest',msg:t+' · '+navRo(st.nav.label)+' 열어요 (미리보기)'}),
     listApps:()=>JSON.stringify([{l:'카카오톡',p:'com.kakao.talk'},{l:'피클',p:'ai.pickle.app'},{l:'전화',p:'com.samsung.android.dialer'},{l:'유튜브',p:'com.google.android.youtube'}]),
     requestMic:()=>{st.perms.mic=st.perms.notif=true;fake({type:'refresh'})},
     openAccess:()=>{st.perms.access=true;fake({type:'refresh'})},
@@ -1195,7 +1199,10 @@ $('navConfirm').onchange = e=>save({navConfirm:e.target.checked});
 $('navAutoTap').onchange = e=>save({navAutoTap:e.target.checked});
 document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{ const i=$(b.dataset.in), v=i.value.trim();
   if (!v && !confirm('빈칸이에요. 저장된 키를 지울까요?')) return;
-  PK.setNavKey(b.dataset.key, v); i.value=''; load(); toast(v?'키를 저장했어요':'키를 지웠어요'); });
+  PK.setNavKey(b.dataset.key, v); i.value=''; load(); toast(v?'키를 저장했어요':'키를 지웠어요');
+  if (v && b.dataset.key!=='amap') keyCheck(); });
+function keyCheck(){ $('keyCheckR').textContent='카카오에 물어보는 중이에요'; PK.navKeyCheck(); }
+$('keyCheck').onclick = keyCheck;
 $('nvCopy').onclick = ()=>{ PK.copyText(`패키지 이름: ${S.nav.pkg}\n키 해시: ${S.nav.keyHash}`); toast('복사했어요'); };
 function startNavTalk(){ if (!S.running || !PK.navTalk()) toast('먼저 첫 화면에서 듣기를 켜 주세요'); }
 $('navTalk').onclick = startNavTalk;
@@ -1399,6 +1406,7 @@ window.onNative = (o)=>{
   if (o.type==='calib') return onCalib(o);
   if (o.type==='gemtest') { toast(o.msg==='ok' ? '✦ 제미나이 연결 성공! 이제 제미나이가 같이 알아들어요' : `제미나이 연결 실패: ${o.msg}`); load(); return; }
   if (o.type==='navsay') { toast('🧭 '+o.text); return; }
+  if (o.type==='keycheck') { $('keyCheckR').innerHTML = o.rows.map(r=>`<div style="padding:8px 0;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere;color:${r.ok?'var(--g2)':'var(--bad)'}">${r.ok?'✓':'✕'} ${esc(r.text)}</div>`).join(''); return; }
   if (o.type==='navtest') { toast(o.msg); load(); return; }
   if (o.type==='heard') {
     $('last').innerHTML = `방금 들은 말: <b>${esc(o.text)}</b>`;
