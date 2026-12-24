@@ -179,6 +179,15 @@ object Match {
         return (listOf(name) + nameVars).map(::norm).any { it.length >= 3 && t.startsWith(it) }
     }
 
+    /**
+     * 배워 둔 다른 발음 가운데 쓸 수 있는 것만. 길이나 소리가 너무 다르면 버린다.
+     * (2026-12-24: 이어폰 등록 때 잘못 들은 "어"·"오"가 이름으로 저장돼, 부르지 않아도 반응했다)
+     */
+    fun cleanVars(vars: List<String>, word: String): List<String> {
+        val w = norm(word)
+        return vars.map(::norm).distinct().filter { it.length in maxOf(2, w.length - 1)..w.length + 2 && nameLike(it, w) >= 0.5f }
+    }
+
     /** 말 전체가 이름과 비슷한지 (0~1). "에피클"·"아이비클"처럼 휴대폰 엔진이 늘 조금 다르게 듣는 발음용 */
     fun nameLike(raw: String, name: String): Float {
         val a = jamo(norm(raw)); val b = jamo(norm(name))

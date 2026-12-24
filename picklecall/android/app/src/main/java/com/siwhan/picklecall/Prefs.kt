@@ -69,15 +69,15 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("name", v).apply()
     /** 등록할 때 인식기가 들은 '이름'의 다른 표기들 (예: 피클 → 피 클, 비클) */
     var nameVariants: List<String>
-        get() = strList("nameVariants2")
-        set(v) = putList("nameVariants2", v)
+        get() = Match.cleanVars(strList("nameVariants2"), name)   // 예전에 잘못 저장된 것도 여기서 걸러진다
+        set(v) = putList("nameVariants2", Match.cleanVars(v, name))
     /** 통화 명령어. 예전 '연락줘'·'연락해'는 '전화해'로 바꿔 준다 (2026-12-22) */
     var callWord: String
         get() = (sp.getString("callWord2", "전화해") ?: "전화해").let { if (it == "연락줘" || it == "연락해") "전화해" else it }
         set(v) = sp.edit().putString("callWord2", v).apply()
     var callVariants: List<String>
-        get() = strList("callVariants2")
-        set(v) = putList("callVariants2", v)
+        get() = Match.cleanVars(strList("callVariants2"), callWord)
+        set(v) = putList("callVariants2", Match.cleanVars(v, callWord))
     var targetPkg: String
         get() = sp.getString("targetPkg", "") ?: ""
         set(v) = sp.edit().putString("targetPkg", v).apply()
@@ -230,8 +230,9 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("earMic", true)
         set(v) = sp.edit().putBoolean("earMic", v).apply()
     /** 이어폰 이름 → 그 이어폰 마이크로 등록한 내 목소리 */
-    private fun earAll(): JSONObject = try { JSONObject(sp.getString("earVoices", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-    val earNames: List<String> get() = strList("earNames")   // 자주 보므로 이름만 따로 둔다
+    // 1.0.116에서 등록한 것은 못 알아들은 소리가 섞여 있어 쓰지 않는다 (이름표를 2로 바꿔 새로 등록받음)
+    private fun earAll(): JSONObject = try { JSONObject(sp.getString("earVoices2", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    val earNames: List<String> get() = strList("earNames2")   // 자주 보므로 이름만 따로 둔다
     fun earVecs(name: String): List<FloatArray> {
         val arr = earAll().optJSONArray(name) ?: return emptyList()
         return (0 until arr.length()).map { i -> val a = arr.getJSONArray(i); FloatArray(a.length()) { a.getDouble(it).toFloat() } }
@@ -241,8 +242,8 @@ class Prefs(ctx: Context) {
         val o = earAll()
         if (v.isEmpty()) o.remove(name)
         else o.put(name, JSONArray().apply { v.forEach { f -> put(JSONArray().apply { f.forEach { put(it.toDouble()) } }) } })
-        sp.edit().putString("earVoices", o.toString()).apply()
-        putList("earNames", o.keys().asSequence().toList())
+        sp.edit().putString("earVoices2", o.toString()).apply()
+        putList("earNames2", o.keys().asSequence().toList())
     }
 
     fun log(kind: String, text: String, score: Float?, ok: Boolean) {

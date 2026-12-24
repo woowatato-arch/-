@@ -686,7 +686,8 @@ class ListenService : Service() {
                 val r = Gemini.ask(p, seg, wake = true)
                 if (r != null) {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
-                    if (!r.name) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
+                    // 제미나이가 이름이라고 해도, 받아 적은 말에 이름과 비슷한 소리가 없으면 믿지 않는다
+                    if (!r.name || !Match.find(r.heard, p.name, emptyList(), p.callWord, emptyList(), loose = true).nameFound) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
                     // 제미나이가 이름이라고 확인한 발음을 외워 둔다 → 다음부터는 바로 반응
                     val t = Match.norm(text)
                     if (p.learn && r.cmd == null && dur <= 1.5f && Match.norm(r.heard) == Match.norm(p.name) &&
