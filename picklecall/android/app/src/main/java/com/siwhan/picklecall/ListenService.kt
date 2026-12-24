@@ -561,6 +561,7 @@ class ListenService : Service() {
                 val cut = Match.cutBeep(segStart, segEnd, ignoreFrom, ignoreUntil)
                 if (cut < 0) continue
                 val use = if (cut > 0) seg.copyOfRange((cut * RATE / 1000).toInt().coerceIn(0, seg.size), seg.size) else seg
+                uncut = if (cut > 0) seg else null; cutMs = cut
                 try { handleSegment(use) } catch (e: Throwable) {
                     emit(JSONObject().put("type", "error").put("msg", "인식 오류: ${e.message}"))
                 }
@@ -575,19 +576,34 @@ class ListenService : Service() {
     private fun soundsName(t: String) = !Match.bixby(t, p.name) && Match.find(t, p.name, p.nameVariants, p.callWord, p.callVariants, loose = true).nameFound
     /** "하이 빅스비"를 들은 뒤 끄는 말을 기다리는 시각 */
     private var bixbyUntil = 0L
+    /** 띵동과 겹쳐 앞을 잘라 낸 말이면 자르기 전 소리와 잘라 낸 길이(ms) */
+    private var uncut: FloatArray? = null
+    private var cutMs = 0L
+    private var offText = ""
+    /**
+     * "하이 빅스비 → 띵동" 뒤에는 "실행해줘"만 들려도 끄는 말로 본다. 띵동이 끝나기 전에 말하면 앞의 "분홍"이 잘린다
+     * (2026-12-24 시험: 앞이 0.3초 잘리면 "분홍" 0/10, "실행" 9/10, 다른 말을 "실행"으로 들은 것 0/24)
+     */
     private fun heardOff(seg: FloatArray, dur: Float): Boolean {
+        offText = ""
         if (dur !in 0.4f..4f) return false
-        val t = Engine.recognizeName(seg, Engine.offWords(p.name, p.callWord), Match::isOff)
-        return Match.isOff(t) && voiceOk(seg, "mic", t, relaxed = true)
+        val waiting = audioNow < bixbyUntil && commandUntil == 0L
+        val hit: (String) -> Boolean = if (waiting) Match::offAfterBeep else Match::isOff
+        val w = Engine.offWords(p.name, p.callWord)
+        val full = uncut?.takeIf { waiting }?.let { Engine.recognizeName(it, w, hit) } ?: ""
+        val t = if (full.isNotEmpty() && (hit(full) || "초록" in full)) full else Engine.recognizeName(seg, w, hit)
+        offText = t
+        return hit(t) && voiceOk(seg, "mic", t, relaxed = true)
     }
     /** 말로 듣기 끄기: 알려 주고 스스로 꺼진다 */
     private fun turnOff() {
         pendingOpen = false; commandUntil = 0; bixbyUntil = 0L
         ignoreFrom = 0L; ignoreUntil = Long.MAX_VALUE
-        p.log("mic", "“분홍이”를 직접 듣고 듣기를 껐어요$via", lastScore, true)
+        p.log("mic", "“분홍이”를 직접 듣고 듣기를 껐어요" + (if (offText.isNotEmpty()) " (“$offText”)" else "") + cutNote() + via, lastScore, true)
         emit(JSONObject().put("type", "log"))
         Speaker.say(this, "듣기를 껐어요") { try { send(this, ACT_STOP) } catch (_: Exception) { ignoreUntil = 0L } }
     }
+    private fun cutNote() = if (cutMs > 0) " · 띵동과 ${cutMs / 100 / 10.0}초 겹침" else ""
     /** 띵동 하고 끄는 말을 10초 기다린다 */
     private var offTries = 2
     private fun offBeep() {
@@ -600,10 +616,12 @@ class ListenService : Service() {
     private fun offByGemini(seg: FloatArray, dur: Float, text: String): Boolean {
         if (offTries >= 2 || dur !in 0.4f..4f) return false
         offTries++
-        val what = if (text.isEmpty()) "빈칸" else "다른 말"
-        val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, seg, wake = false) else null
-        if (r != null && Match.offSaid(r.heard)) { turnOff(); return true }
-        p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이도 아니라고 함" else "") +
+        // 띵동 뒤에 한 말이므로 명령과 똑같이 글자를 남긴다
+        val said = offText.ifEmpty { text }
+        val what = if (said.isEmpty()) "빈칸" else "“$said”"
+        val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
+        if (r != null && Match.offAfterBeep(r.heard)) { offText = "✦ ${r.heard}"; turnOff(); return true }
+        p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
             (if (offTries < 2) " · 띵동 하고 한 번 더 기다려요" else "") + via, null, false)
         emit(JSONObject().put("type", "log"))
         if (offTries < 2) offBeep() else bixbyUntil = 0L
