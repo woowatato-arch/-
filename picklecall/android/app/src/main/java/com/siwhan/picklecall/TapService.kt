@@ -504,10 +504,13 @@ class TapService : AccessibilityService() {
             override fun run() {
                 if (pkg != null) return
                 val now = System.currentTimeMillis()
-                val ui = targetInCall(target) == true && !chatShown(target)
+                // 접은 화면에서는 통화 단추가 채팅 화면 아래에 함께 나온다 → 글 쓰는 칸이 보여도 통화 중일 수 있다
+                // (2026-12-25 07:37: 그것으로 '시작 안 됨'이라 보고, 연결된 통화 위에서 버튼을 다시 눌렀다)
+                val ui = targetInCall(target) == true
+                val sound = spkMode()
                 if (ui) screen = true
-                if (ui && spkMode()) { if (seen == 0L) seen = now; end = 0L }
-                else if (seen != 0L && end == 0L && !ui) end = now
+                if (ui && sound) { if (seen == 0L) seen = now; end = 0L }
+                else if (seen != 0L && end == 0L && !sound) end = now
                 val t = now - from
                 if (t < 5000) { h.postDelayed(this, 500); return }
                 if (seen != 0L) {
@@ -518,9 +521,9 @@ class TapService : AccessibilityService() {
                 // 통화 화면은 떴는데 아직 연결 중이면 12초까지 더 기다린다
                 if (ui && t < 12000) { late = true; h.postDelayed(this, 500); return }
                 say((if (screen) "통화 화면은 떴지만 ${if (late) "12초가 지나도 " else ""}연결되지 않았어요" else "통화 버튼을 눌렀지만 통화가 시작되지 않았어요") +
-                    " ($how) · 화면 아래 버튼: ${bottomButtons(target)}", false)
-                // 아직 채팅 화면(글 쓰는 칸이 보임)이면 버튼을 다시 찾아서 한 번만 더 누른다
-                if (again) for (r in roots(target)) {
+                    " ($how) · 통화 소리 ${if (sound) "있음" else "없음"} · 화면 아래 버튼: ${bottomButtons(target)}", false)
+                // 통화 화면도 통화 소리도 전혀 없었고 아직 채팅 화면이면, 버튼을 다시 찾아서 한 번만 더 누른다
+                if (again && !screen && !sound) for (r in roots(target)) {
                     var chat = false
                     walk(r) { n -> if (n.isVisibleToUser && n.isEditable) chat = true }
                     val btn = (if (chat) autoFind(r, "call") else null) ?: continue
@@ -665,13 +668,6 @@ class TapService : AccessibilityService() {
         val b = top(n); val (sw, sh) = screen(displayOf(n))
         return "${label(n).take(12).ifEmpty { "이름 없음" }}(${b.centerX() * 100 / sw},${b.centerY() * 100 / sh})"
     }
-    /** 글 쓰는 칸이 보이면 아직 채팅 화면이다 */
-    private fun chatShown(target: String): Boolean {
-        var e = false
-        for (r in roots(target)) walk(r) { n -> if (n.isVisibleToUser && n.isEditable) e = true }
-        return e
-    }
-
     private fun finish(now: Long, msg: String) { lastTap = now; step++; done(true, msg) }
 
     private fun press(node: AccessibilityNodeInfo): Boolean {
