@@ -51,7 +51,7 @@ class WakeActivity : Activity() {
         dl?.let { try { getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(it) } catch (_: Exception) {} }
         dl = null
         opened = false; guided = false; camFirstUsed = false; retries = 0; covered = false; early = false
-        coverTry = 0L; lastAsk = 0L; asks = 0; cancels = 0; errors = 0
+        coverTry = 0L; lastAsk = 0L; asks = 0; cancels = 0; errors = 0; quick = 0; steps.setLength(0)
         getSystemService(NotificationManager::class.java)?.cancel(Actions.NOTI_ID)
         Prefs(this).log("open", "앞 호출의 잠금 화면이 남아 있어 처음부터 다시 시작해요", null, true)
         begin()
@@ -68,10 +68,10 @@ class WakeActivity : Activity() {
             }
             h.postDelayed({ if (!opened) testDone(false, 25.0,
                 if (folded()) "시간 안에 잠금이 풀리지 않았어요 · 접힌 상태에서는 휴대폰 얼굴 인식이 안 될 수 있어요. 측면 버튼 지문으로 풀거나 펼쳐 주세요"
-                else "25초 동안 잠금이 풀리지 않았어요 (${how()})") }, 25000)
+                else "25초 동안 잠금이 풀리지 않았어요 (${how()} · [$steps])") }, 25000)
         } else {
             h.postDelayed({ if (!opened) {
-                Prefs(this).log("open", "30초 동안 잠금이 풀리지 않아 멈췄어요 · 해제 요청 ${asks}번 · 취소 ${cancels}번 · 오류 ${errors}번 · 휴대폰 잠금 화면 ${if (covered) "뜸" else "안 뜸"} · ${if (folded()) "접힘" else "펼침"}", null, false)
+                Prefs(this).log("open", "30초 동안 잠금이 풀리지 않아 멈췄어요 · 해제 요청 ${asks}번 · 취소 ${cancels}번 · 오류 ${errors}번 · 휴대폰 잠금 화면 ${if (covered) "뜸" else "안 뜸"} · ${if (folded()) "접힘" else "펼침"} · [$steps]", null, false)
                 ListenService.emit(org.json.JSONObject().put("type", "log"))
                 finish()
             } }, 30000)
@@ -82,11 +82,45 @@ class WakeActivity : Activity() {
         // (2026-12-23 실측: 카메라 먼저 8~10초, 휴대폰 먼저 0.7~2.4초) → 순서는 사용자가 설정에서 고른다
         // 펼친 상태에서는 이 앱과 휴대폰 얼굴 인식이 같은 앞면 카메라를 쓴다 (2026-12-23 실측: 카메라 먼저일 때 4번 중 3번 늦거나 실패)
         // → 카메라 먼저는 바깥 카메라를 쓰는 접은 상태에서만 한다
-        if (!(Prefs(this).camFirst && folded() && guideFace(first = true))) h.postDelayed({ unlockAndGo() }, 0L)
+        if (!(Prefs(this).camFirst && folded() && guideFace(first = true))) firstAsk()
         // 3.5초가 지나도 잠겨 있고 비밀번호 화면이 덮고 있지 않으면 카메라로 얼굴 위치를 안내한다
-        h.postDelayed({ if (!opened && hasWindowFocus()) guideFace() }, 3500)
+        // (방금 다시 요청했으면 휴대폰이 얼굴을 보는 중이므로 3초는 기다린다)
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                if (opened || guided) return
+                val left = 3000 - (System.currentTimeMillis() - lastAsk)
+                if (left > 0) { h.postDelayed(this, left); return }
+                if (hasWindowFocus()) guideFace()
+            }
+        }, 3500)
         watchUnlock()
     }
+
+    /**
+     * 첫 잠금 해제 요청. 펼친 상태에서는 화면이 완전히 켜지고 이 화면이 앞에 나온 뒤에 요청한다
+     * (2026-12-24 실측: 켜지는 도중에 요청하면 바로 취소되어 6~7초 걸림). 접은 상태는 바로 요청해도 잘 되므로 그대로 둔다
+     */
+    private fun firstAsk() {
+        if (folded()) { h.post { unlockAndGo() }; return }
+        val from = System.currentTimeMillis()
+        h.post(object : Runnable {
+            override fun run() {
+                if (opened || asks > 0) return
+                val on = window.decorView.display?.state == android.view.Display.STATE_ON
+                val late = System.currentTimeMillis() - from > 1200
+                if ((on && hasWindowFocus()) || late) h.postDelayed({ if (!opened && asks == 0) unlockAndGo() }, if (late) 0 else 120)
+                else h.postDelayed(this, 50)
+            }
+        })
+    }
+
+    /** 언제 무슨 일이 있었는지 (기록용): 요청 0.2 · 취소 0.4 · 가림 0.9 … */
+    private val steps = StringBuilder()
+    private fun step(w: String) {
+        if (steps.length < 160) steps.append(if (steps.isEmpty()) "" else " · ").append(w).append(' ').append((System.currentTimeMillis() - t0) / 100 / 10.0)
+    }
+    /** 첫 요청이 바로 취소됐을 때 곧바로 다시 요청한 횟수 */
+    private var quick = 0
 
     private var asks = 0; private var cancels = 0; private var errors = 0
     private var wasLocked = false
@@ -97,17 +131,18 @@ class WakeActivity : Activity() {
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
         if (!has && !opened) covered = true
+        if (!opened && asks > 0) step(if (has) "보임" else "가림")
     }
     /** 어떻게 풀렸는지 (얼굴·지문·비밀번호 중 무엇인지는 앱이 알 수 없다) */
     private fun how(): String {
         val slow = System.currentTimeMillis() - t0 > 3500
         val cam = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
         return when {
-            guided -> (if (camFirstUsed) "카메라로 먼저 확인한 뒤" else "카메라 위치 안내 뒤") + if (early) " · 첫 요청이 바로 취소됨" else ""
-            !slow -> "휴대폰이 바로 풂"
+            guided -> (if (camFirstUsed) "카메라로 먼저 확인한 뒤" else "카메라 위치 안내 뒤") + if (early) " · 바로 취소되어 ${quick}번 다시 요청" else ""
+            !slow -> "휴대폰이 바로 풂" + if (early) " (${quick}번 다시 요청)" else ""
             covered -> "늦게 풀림 · 비밀번호·지문 화면이 떴음"
             !cam -> "늦게 풀림 · 카메라 허용 안 됨"
-            early -> "늦게 풀림 · 첫 요청이 바로 취소됨"
+            early -> "늦게 풀림 · 바로 취소되어 ${quick}번 다시 요청"
             else -> "늦게 풀림"
         }
     }
@@ -230,19 +265,23 @@ class WakeActivity : Activity() {
                 km.isDeviceSecure -> "얼굴이나 지문으로 잠금을 풀면 바로 열려요"
                 else -> "잠금을 푸는 중…"
             }
-            asks++
+            asks++; step("요청")
             // 얼굴 인식이 여러 번 실패하면 안드로이드가 얼굴을 막고 비밀번호를 먼저 요구한다 (앱은 알 수 없다) → 안내한다
             if (km.isDeviceSecure) h.postDelayed({ if (!opened && check?.running != true && km.isDeviceLocked)
                 msg.text = "얼굴로 안 풀리면 지문이나 비밀번호로 한 번 풀어 주세요 · 풀리면 바로 이어져요" }, 6000)
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() = go()
                 override fun onDismissCancelled() {
-                    cancels++
+                    cancels++; step("취소")
                     if (opened) return
                     if (!km.isKeyguardLocked) { go(); return }
-                    // 화면이 켜지는 도중에는 요청이 바로 취소되기도 한다. 이때 카메라를 켜거나 다시 요청하면
-                    // 휴대폰이 막 시작한 얼굴 인식이 끊기므로, 3.5초까지는 그대로 기다렸다가 다음 단계로 간다
+                    // 화면이 켜지는 도중에는 요청이 바로 취소되기도 한다. 취소되면 휴대폰은 얼굴을 더 보지 않으므로
+                    // 기다리지 말고 0.4초 뒤 다시 요청한다 (세 번까지). 카메라는 켜지 않는다
                     val age = System.currentTimeMillis() - t0
+                    if (System.currentTimeMillis() - lastAsk < 1500 && quick < 3) {
+                        quick++; early = true
+                        h.postDelayed({ if (!opened && check?.running != true) unlockAndGo() }, 400); return
+                    }
                     if (age < 3500) {
                         early = true
                         h.postDelayed({ if (!opened && !guideFace()) unlockAndGo() }, 3500 - age); return
@@ -282,12 +321,12 @@ class WakeActivity : Activity() {
             val sec = Math.round((System.currentTimeMillis() - t0) / 100.0) / 10.0
             // 무엇으로 풀었는지는 앱이 알 수 없다. 3.5초 안이면 바로 풀린 것으로 본다
             if (sec <= 3.5) testDone(true, sec, "${sec}초 만에 잠금이 풀렸어요")
-            else testDone(false, sec, "${sec}초 걸렸어요 (${how()}) · 얼굴이 늦게 잡혔거나 비밀번호로 풀었어요. 밝은 곳에서 화면을 정면으로 보세요")
+            else testDone(false, sec, "${sec}초 걸렸어요 (${how()} · [$steps]) · 얼굴이 늦게 잡혔거나 비밀번호로 풀었어요. 밝은 곳에서 화면을 정면으로 보세요")
             return
         }
         if (opened) return
         opened = true
-        if (wasLocked) Prefs(this).log("open", "잠금 풀림 · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 · ${how()}", null, true)
+        if (wasLocked) Prefs(this).log("open", "잠금 풀림 · ${(System.currentTimeMillis() - t0) / 100 / 10.0}초 · ${how()}${if (System.currentTimeMillis() - t0 > 3500) " · [$steps]" else ""}", null, true)
         // 플립이 접혀 있으면(안쪽 큰 화면이 꺼져 있으면) 피클이 커버 화면에서 열리지 않는다.
         // → 한 번 열어 보고, 펼치는 순간 다시 열어 준다 (최대 60초 기다림)
         if (folded()) {
