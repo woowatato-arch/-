@@ -412,6 +412,15 @@ class MainActivity : Activity() {
         @JavascriptInterface fun copyText(t: String) = runOnUiThread {
             getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("피클 호출", t))
         }
+        /** 카카오 키 점검: 결과는 {type:'keycheck', rows:[{ok,text}]} */
+        @JavascriptInterface fun navKeyCheck() {
+            Thread {
+                val rows = Nav.checkKakao(this@MainActivity, p)
+                rows.forEach { p.log("nav", "키 점검 · ${it.second}", null, it.first) }
+                ListenService.emit(JSONObject().put("type", "keycheck").put("rows", org.json.JSONArray().apply {
+                    rows.forEach { put(JSONObject().put("ok", it.first).put("text", it.second)) } }))
+            }.start()
+        }
         /** 말로 시험: 이름을 부르지 않고 '어디로 갈까요?'부터 시작 */
         @JavascriptInterface fun navTalk(): Boolean {
             if (!ListenService.alive || !ListenService.ready) return false

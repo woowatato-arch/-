@@ -76,7 +76,7 @@ object Nav {
             c.connectTimeout = 3000; c.readTimeout = 4000
             if (auth != null) c.setRequestProperty("Authorization", auth)
             if (c.responseCode in 200..299) JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-            else { lastError = if (c.responseCode in listOf(401, 403)) "장소 검색 키가 맞지 않음" else "장소 검색 오류 ${c.responseCode}"; null }
+            else { val code = c.responseCode; lastError = "장소 검색: " + why(code, errText(c), auth?.substringAfter(" ") ?: ""); null }
         } catch (_: Exception) { lastError = "인터넷 연결 실패"; null } finally { c.disconnect() }
     }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
@@ -88,6 +88,79 @@ object Nav {
             it.optString("road_address_name").ifEmpty { it.optString("address_name") },
             it.getString("y").toDouble(), it.getString("x").toDouble()) }
     } catch (_: Exception) { null }
+
+    // ---------- 카카오 키 점검 ----------
+    /** 카카오가 돌려준 거절 이유. 키 값은 화면과 로그에 남지 않게 가린다 */
+    private fun errText(c: HttpURLConnection): String = try {
+        val t = c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        try { JSONObject(t).let { o -> o.optString("msg").ifEmpty { o.optString("message") } } } catch (_: Exception) { "" }
+    } catch (_: Exception) { "" }
+    private fun hide(t: String, key: String) =
+        (if (key.length >= 8) t.replace(key, "(키)") else t).replace(Regex("[0-9a-fA-F]{24,}"), "(키)").take(120)
+
+    /** 카카오의 거절 이유를 할 일로 바꾼 말 */
+    private fun why(code: Int, msg: String, key: String): String {
+        val m = msg.lowercase()
+        val todo = when {
+            "hash" in m -> "키 해시가 등록되지 않았어요"
+            "package" in m || "android_pkg" in m -> "패키지 이름이 등록되지 않았어요"
+            Regex("\\bip\\b").containsMatchIn(m) -> "호출 허용 주소(IP) 제한에 걸렸어요. 카카오에서 그 목록을 비워 주세요"
+            "disabled" in m || "not_authorized" in m -> "카카오맵 사용이 꺼져 있어요. 제품 설정에서 켜 주세요"
+            code == 401 -> "키가 맞지 않아요. 다시 복사해 넣어 주세요"
+            code == 403 -> "키는 있지만 사용 권한이 없어요"
+            code == 429 -> "오늘 쓸 수 있는 횟수를 넘었어요"
+            else -> "카카오 오류"
+        }
+        return "$todo ($code${if (msg.isNotBlank()) " · " + hide(msg, key) else ""})"
+    }
+
+    /** 장소 검색 키: 실제로 한 번 검색해 본다. 문제가 없으면 null */
+    private fun checkRest(key: String): String? {
+        val c = URL("https://dapi.kakao.com/v2/local/search/keyword.json?size=1&query=${enc("서울역")}").openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 5000; c.readTimeout = 6000
+            c.setRequestProperty("Authorization", "KakaoAK $key")
+            val code = c.responseCode
+            if (code in 200..299) null else why(code, errText(c), key)
+        } catch (_: Exception) { "인터넷 연결을 확인해 주세요" } finally { c.disconnect() }
+    }
+    /**
+     * 내비 앱 키: 카카오 공식 도구와 같은 머리글(패키지 이름·키 해시)로 물어본다.
+     * 쓰는 주소는 카카오톡 공유의 양식 검사로, 메시지를 보내지 않는다. 문제가 없으면 null
+     */
+    private fun checkNative(ctx: Context, key: String): String? {
+        val c = URL("https://kapi.kakao.com/v2/api/kakaolink/talk/template/default?link_ver=4.0").openConnection() as HttpURLConnection
+        return try {
+            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5000; c.readTimeout = 6000
+            c.setRequestProperty("Authorization", "KakaoAK $key")
+            c.setRequestProperty("KA", "sdk/2.20.6 sdk_type/kotlin os/android-${android.os.Build.VERSION.SDK_INT} lang/ko-KR origin/${keyHash(ctx)} " +
+                "device/${android.os.Build.MODEL.replace(Regex("[^A-Za-z0-9-]"), "-")} android_pkg/${ctx.packageName} app_ver/1.0")
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            val t = """{"object_type":"text","text":"key check","link":{}}"""
+            c.outputStream.use { it.write("template_object=${enc(t)}".toByteArray()) }
+            val code = c.responseCode
+            if (code in 200..299) null else {
+                val msg = errText(c)
+                // 키 확인을 지나 양식에서 걸린 것이면 키는 맞다
+                if (code == 400 && !Regex("key|hash|package|origin", RegexOption.IGNORE_CASE).containsMatchIn(msg)) null
+                else why(code, msg, key)
+            }
+        } catch (_: Exception) { "인터넷 연결을 확인해 주세요" } finally { c.disconnect() }
+    }
+
+    /** 두 키를 카카오에 물어본 결과. 줄마다 (맞음 여부, 설명) */
+    fun checkKakao(ctx: Context, p: Prefs): List<Pair<Boolean, String>> {
+        val nat = p.kakaoNative; val rest = p.kakaoRest
+        if (nat.isBlank() && rest.isBlank()) return listOf(false to "저장된 카카오 키가 없어요")
+        val out = ArrayList<Pair<Boolean, String>>()
+        val n = if (nat.isBlank()) "키가 없어요" else checkNative(ctx, nat)
+        val r = if (rest.isBlank()) "키가 없어요" else checkRest(rest)
+        out.add((n == null) to "카카오내비 앱 키: ${n ?: "정상"}")
+        out.add((r == null) to "한국 장소 검색 키: ${r ?: "정상"}")
+        if (nat.isNotBlank() && nat == rest) out.add(false to "두 칸에 같은 키가 들어 있어요. 네이티브 앱 키와 REST API 키는 서로 달라요")
+        else if (n != null && r != null && nat.isNotBlank() && checkRest(nat) == null) out.add(false to "두 키가 서로 바뀌었어요. 칸을 바꿔 넣어 주세요")
+        return out
+    }
 
     /** 고덕지도 장소 검색 (고덕 좌표계 그대로 고덕지도에 넘긴다) */
     private fun amapSearch(key: String, ko: String, q: String): Place? = try {
