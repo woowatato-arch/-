@@ -180,12 +180,28 @@ object Match {
     }
 
     /**
+     * "하이 빅스비"를 부른 말인지. 소리가 하이피클과 비슷해 이 앱이 가로채곤 했다 (2026-12-24 17:41~18:05 로그의 실제 표기로 만듦)
+     * 앞의 '하이/아이'를 떼고, 남은 말이 빅스비 쪽에 더 가까운지 본다
+     */
+    fun bixby(raw: String, name: String): Boolean {
+        val t = norm(raw).take(7)
+        if (t.length < 3 || "빅스" in norm(name)) return false
+        if ("빅스" in t || "빅쓰" in t || "빅시비" in t) return true
+        val b = BIXBY.maxOf { nameLike(t, it) }
+        val n = nameLike(t, name)
+        return b >= 0.62f && b > n + 0.04f
+    }
+    private val BIXBY = listOf("하이빅스비", "하이비스빅", "아이비스빅", "하이비익스빅", "하이비쓰릭")
+    /** 띵동 뒤에 온 말이 빅스비에게 한 부탁인지 ("초록이 실행해줘"). 이 앱의 명령에는 '실행'이 없다 */
+    fun forBixby(raw: String) = norm(raw).let { t -> listOf("실행", "시래기", "빅스", "초록이", "분홍이").any { it in t } }
+
+    /**
      * 배워 둔 다른 발음 가운데 쓸 수 있는 것만. 길이나 소리가 너무 다르면 버린다.
      * (2026-12-24: 이어폰 등록 때 잘못 들은 "어"·"오"가 이름으로 저장돼, 부르지 않아도 반응했다)
      */
     fun cleanVars(vars: List<String>, word: String): List<String> {
         val w = norm(word)
-        return vars.map(::norm).distinct().filter { it.length in maxOf(2, w.length - 1)..w.length + 2 && nameLike(it, w) >= 0.5f }
+        return vars.map(::norm).distinct().filter { it.length in maxOf(2, w.length - 1)..w.length + 2 && nameLike(it, w) >= 0.5f && !bixby(it, w) }
     }
 
     /** 말 전체가 이름과 비슷한지 (0~1). "에피클"·"아이비클"처럼 휴대폰 엔진이 늘 조금 다르게 듣는 발음용 */
