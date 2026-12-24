@@ -555,11 +555,19 @@ class ListenService : Service() {
         Speaker.say(this, "듣기를 껐어요") { try { send(this, ACT_STOP) } catch (_: Exception) { ignoreUntil = 0L } }
     }
     /** 빅스비를 부르거나 빅스비에게 시킨 말: 기다리던 명령을 그만두고 피클도 열지 않는다 */
-    private fun leaveToBixby(heard: String) {
+    private fun leaveToBixby(heard: String, seg: FloatArray) {
         bixbyUntil = audioNow + 10000   // 이어서 "분홍이 실행해줘"라고 하면 빅스비가 못 들었어도 이 앱이 끈다
         val waiting = pendingOpen
         pendingOpen = false; commandUntil = 0
         p.log("mic", "빅스비에게 한 말이라 " + (if (waiting) "피클을 열지 않아요" else "넘어가요") + " (“$heard”)$via", null, true)
+        // 부른 것만으로 끝났으면 띵동으로 답한다. 조용히 기다리면 못 알아들은 것처럼 느껴진다 (2026-12-24)
+        if (Match.bixby(heard, p.name) && !Match.norm(heard).contains("실행") && voiceOk(seg, "mic", heard, relaxed = true)) {
+            Actions.wakeBeep(this)
+            ignoreFrom = System.currentTimeMillis()
+            ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+            bixbyUntil = ignoreUntil + 10000
+            p.log("mic", "띵동 · “분홍이 실행해줘”를 기다려요 (10초)$via", lastScore, true)
+        }
         emit(JSONObject().put("type", "log"))
     }
     /** 기록용: 길이·크기·소리 폭 */
@@ -653,10 +661,13 @@ class ListenService : Service() {
         if ((cmdMode && Match.exactCmd(text, p.callWord) == null) || audioNow < bixbyUntil ||
             Match.isOff(text) || (Match.bixby(text, p.name) && dur > 1.6f)) {
             if (heardOff(seg, dur)) { turnOff(); return }
+            // 다른 대화일 수 있으므로 글자는 적지 않는다
+            if (audioNow < bixbyUntil && !Match.bixby(text, p.name))
+                p.log("mic", "“분홍이”로 안 들림: ${if (text.isEmpty()) "빈칸" else "다른 말"} · ${soundInfo(seg, dur)}$via", null, false)
         }
         // "하이 빅스비"는 하이피클과 소리가 비슷하다 → 빅스비에게 맡긴다 (2026-12-24: 가로채서 피클을 열던 문제)
         if (text.isNotEmpty() && (Match.bixby(text, p.name) ||
-                (cmdMode && Match.forBixby(text) && Match.command(text, p.callWord, p.callVariants).first == null))) { leaveToBixby(text); return }
+                (cmdMode && Match.forBixby(text) && Match.command(text, p.callWord, p.callVariants).first == null))) { leaveToBixby(text, seg); return }
         // 이어폰으로 짧게 말했는데 이름으로 안 들렸으면 까닭을 남긴다 (예전에는 아무 기록도 없었다)
         // 다른 대화 내용은 적지 않도록, 이름과 조금이라도 비슷하거나 빈칸일 때만 글자를 남긴다
         if (earOn && !cmdMode && dur in 0.5f..2.5f && System.currentTimeMillis() - lastMiss > 4000 &&
@@ -694,7 +705,7 @@ class ListenService : Service() {
                     if (!voiceOk(seg, c, "✦ ${r.heard}", relaxed = !r.name)) return
                     act(c, "✦ ${r.heard} · 제미나이 ${Gemini.lastMs / 100 / 10.0}초$own", r.dest, r.destZh); return
                 }
-                if (Match.bixby(r.heard, p.name) || Match.forBixby(r.heard)) { leaveToBixby("✦ ${r.heard}"); return }
+                if (Match.bixby(r.heard, p.name) || Match.forBixby(r.heard)) { leaveToBixby("✦ ${r.heard}", seg); return }
                 // 이름만 한 번 더 불렀으면 피클을 열지 않고 명령을 다시 기다린다
                 if (r.name && voiceOk(seg, "open", "✦ ${r.heard}", relaxed = true)) { beginWait("✦ ${r.heard} · 다시 부름"); return }
                 // “00:00”처럼 한글이 하나도 없으면 말이 아니라 잡음이다 → 실패로 적지 않고 계속 기다린다
@@ -731,7 +742,7 @@ class ListenService : Service() {
                 val r = Gemini.ask(p, seg, wake = true)
                 if (r != null) {
                     emit(JSONObject().put("type", "heard").put("text", "✦ ${r.heard}").put("hit", r.name))
-                    if (Match.bixby(r.heard, p.name)) { leaveToBixby("✦ ${r.heard}"); return }
+                    if (Match.bixby(r.heard, p.name)) { leaveToBixby("✦ ${r.heard}", seg); return }
                     // 제미나이가 이름이라고 해도, 받아 적은 말에 이름과 비슷한 소리가 없으면 믿지 않는다
                     if (!r.name || !Match.find(r.heard, p.name, emptyList(), p.callWord, emptyList(), loose = true).nameFound) { reject(k0, "$text · 제미나이: 호출 아님(“${r.heard}”, ${Gemini.lastMs / 100 / 10.0}초)", lastScore); return }
                     // 제미나이가 이름이라고 확인한 발음을 외워 둔다 → 다음부터는 바로 반응

@@ -591,7 +591,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <ul style="margin-top:14px">
         <li>앱 목록에 생긴 <b>초록이</b>와 <b>분홍이</b> 아이콘을 눌러도 똑같이 켜지고 꺼져요</li>
         <li>말로 안 열리면 모드 및 루틴에서 <b>수동으로 실행</b>, <b>초록이 열기</b>(‘Dual 초록이 열기’로 보이기도 해요)로 루틴을 만들고 이름을 초록이로 지어요</li>
-        <li>듣는 중에 빅스비가 안 나와도 “하이 빅스비, 분홍이 실행해줘”라고 끝까지 말하면 피클 호출이 <b>직접 듣고 꺼져요</b></li>
+        <li>듣는 중에는 빅스비가 안 나올 때가 많아요. “하이 빅스비” 하고 <b>띵동</b>이 나면 “분홍이 실행해줘”라고 말해요. 피클 호출이 <b>직접 듣고 꺼져요</b></li>
         <li>“<span data-nm>하이피클</span>” 띵동 뒤에 “분홍이 실행해줘”라고 해도 꺼져요</li>
         <li>“하이 빅스비”라고 부르면 피클 호출은 끼어들지 않고 빅스비에게 맡겨요. 그래도 피클이 열리면 <b>빅스비</b>를 조금 더 또박또박 말해 주세요</li>
       </ul>
@@ -683,7 +683,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     <section class="card hp" id="hp-new">
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
-        <li>듣는 중에 빅스비가 안 나와도 “분홍이 실행해줘”로 꺼져요</li>
+        <li>듣는 중에 “하이 빅스비”라고 하면 띵동으로 답하고, 이어서 “분홍이 실행해줘”라고 하면 꺼져요</li>
         <li>“하이 빅스비”를 “하이피클”로 잘못 듣고 피클을 열던 문제를 고쳤어요</li>
         <li>빅스비나 아이콘으로 듣기를 켜고 끌 수 있어요. 초록이는 켜기, 분홍이는 끄기예요</li>
         <li>이어폰에서 띵동 뒤의 “전화해”를 더 잘 알아듣고, 2초 더 기다려요</li>
@@ -1005,7 +1005,7 @@ function devEnter(){ devOK=true; closeSheets(); go('dev', true); devRender(); }
 function devLeave(){ devOK=false; try{PK.devLock()}catch(e){} }
 $('devEntry').onclick = openDev;
 function fmtT(t){ const d=new Date(t); const z=n=>String(n).padStart(2,'0'); return `${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; }
-function logText(){ return (S.log||[]).map(l=>`${fmtT(l.t)} ${l.ok?'✓':'✗'} [${l.k}]${l.s!=null?' '+Math.round(l.s*100)+'%':''} ${l.x}`).join('\n'); }
+function logText(){ return `앱 버전 ${S.version||'?'}\n` + (S.log||[]).map(l=>`${fmtT(l.t)} ${l.ok?'✓':'✗'} [${l.k}]${l.s!=null?' '+Math.round(l.s*100)+'%':''} ${l.x}`).join('\n'); }
 function devRender(){
   if (!devOK || !document.getElementById('pg-dev').classList.contains('show')) return;
   let I={}; try{ I=JSON.parse(PK.devInfo()); }catch(e){}
