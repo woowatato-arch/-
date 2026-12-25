@@ -111,7 +111,7 @@ class TapService : AccessibilityService() {
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
             step = 0; lastTap = 0; shownAt = if (w == "spk") System.currentTimeMillis() - 1000 else 0
             deadline = System.currentTimeMillis() + when (w) { "end" -> 15000; "spk" -> 8000; else -> 45000 }
-            reopened = false
+            reopened = false; goneAt = 0L; backTries = 0
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
             else inst?.kick()
@@ -119,6 +119,9 @@ class TapService : AccessibilityService() {
 
         /** 통화 버튼이 없는 화면이라 앱을 새로 열어 봤는지 (한 번 부를 때 한 번만) */
         @Volatile private var reopened = false
+        /** 떴던 앱이 다시 안 보이기 시작한 시각과, 그래서 다시 띄운 횟수 */
+        @Volatile private var goneAt = 0L
+        @Volatile private var backTries = 0
 
         /** 앱을 띄운 뒤 정말 화면에 나왔는지 확인하고, 안 나왔으면 다시 띄운다 (버튼 자동 누르기가 켜져 있을 때만) */
         fun ensureShown(target: String, display: Int) { inst?.let { s -> s.h.post { s.checkShown(target, display, 0) } } }
@@ -588,6 +591,22 @@ class TapService : AccessibilityService() {
         val last = step == steps.size - 1
         val rs = roots(target)
         if (last) {
+            // 한 번 떴던 앱이 다른 화면에 밀려 사라졌으면 다시 앞으로 가져온다 (두 번까지)
+            if (which == "call" && shownAt > 0) {
+                if (rs.isNotEmpty()) goneAt = 0L
+                else if (goneAt == 0L) goneAt = now
+                else if (now - goneAt > 1500 && backTries < 2) {
+                    backTries++; goneAt = 0L; shownAt = 0; deadline = now + 15000
+                    val seen = try { allWindows().mapNotNull { w -> w.root?.packageName?.toString()?.substringAfterLast('.') }.distinct().take(5).joinToString(", ") } catch (_: Exception) { "" }
+                    Prefs(this).log("open", "떴던 앱이 뒤로 밀려나 다시 띄워요 (${backTries}번째 · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
+                    ListenService.emit(JSONObject().put("type", "log"))
+                    packageManager.getLaunchIntentForPackage(target)?.let { li ->
+                        li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                        try { startActivity(li) } catch (_: Exception) {}
+                    }
+                    return
+                }
+            }
             // 통화 버튼이 없는 화면(통화 기록, 연결되지 않은 통화 화면 등)에 멈춰 있으면 앱을 새로 열고 다시 찾는다. 통화 중에는 하지 않는다
             if (which == "call" && !reopened && shownAt > 0 && now - shownAt > 3500 && rs.isNotEmpty() && !spkMode() && rs.all { autoFind(it, "call") == null }) {
                 reopened = true

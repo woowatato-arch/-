@@ -103,6 +103,10 @@ class EarMic(private val ctx: Context, private val p: Prefs, private val log: (S
         return false
     }
 
+    /** 곧 이어폰 마이크로 바뀔 상황인지 (등록한 이어폰이 연결돼 있고 음악·통화가 없음) */
+    fun expected(): Boolean = Build.VERSION.SDK_INT >= 31 && p.earMic && p.earNames.isNotEmpty() && !music &&
+        System.currentTimeMillis() > failUntil && am.mode != AudioManager.MODE_IN_CALL && find(ctx, p, false) != null
+
     private fun linked() = Build.VERSION.SDK_INT >= 31 && try { am.communicationDevice?.let { it.type == dev?.type } == true } catch (_: Exception) { false }
 
     /** 실제로 이어폰 마이크에서 소리가 들어오는 것을 확인했다 */

@@ -80,13 +80,16 @@ class SwitchActivity : Activity() {
         if (again("노랑이")) return
         note("call", "노랑이로 통화를 시작해요", true)
         ListenService.pausedUntil = System.currentTimeMillis() + 8000L   // 듣는 중이면 마이크를 내려놓는다
-        Actions.fire(this, "call")
-        h.postDelayed({ finish() }, 600)
+        // 이 안내 창을 먼저 닫고 나서 띄운다. 함께 하면 창이 닫힐 때 피클까지 뒤로 밀릴 수 있다 (2026-12-25 10:27)
+        val app = applicationContext
+        finishAndRemoveTask()
+        Handler(Looper.getMainLooper()).postDelayed({ Actions.fire(app, "call") }, 700)
     }
 
     private fun startNav() {
         if (again("파랑이")) return
         ListenService.navFrom = "파랑이로 시작"
+        ListenService.navAt = System.currentTimeMillis()
         ListenService.pausedUntil = 0L
         val ok = try { ListenService.send(this, ListenService.ACT_NAV); true } catch (_: Exception) { false }
         if (!ok) { Actions.failBeep(applicationContext, force = true); note("nav", "파랑이로 내비를 시작하지 못했어요", false); say("시작하지 못했어요", "피클 호출을 열어 주세요"); h.postDelayed({ finish() }, 3000); return }

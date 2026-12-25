@@ -84,6 +84,7 @@ class ListenService : Service() {
         @Volatile var navRequest = false
         /** 어디서 시작했는지 (파랑이 아이콘이면 그 이름, 말로 시험이면 null) */
         @Volatile var navFrom: String? = null
+        @Volatile var navAt = 0L
         /** 듣기가 꺼져 있을 때 내비 때문에만 잠깐 켠 것: 대화가 끝나면 다시 끈다 */
         @Volatile var navOnce = false
         /** 통화·내비를 마지막으로 시작한 시각. 빅스비와 이 앱이 같은 말을 함께 들었을 때 두 번 시작하지 않게 */
@@ -532,7 +533,9 @@ class ListenService : Service() {
                 vad.reset(); pn = 0; pre.clear(); quietFrames = 0; fed = 0L
             }
             if (busy) { navStage = 0; navRequest = false }
-            else if (navRequest) {
+            else if (navRequest && navFrom != null && !(earOn && earOk) && ear.expected() && System.currentTimeMillis() - navAt < 7000) {
+                // 이어폰 마이크가 연결될 때까지 기다린다. 질문을 먼저 하면 대화 내내 휴대폰 마이크로 듣게 된다 (2026-12-25 10:28)
+            } else if (navRequest) {
                 navRequest = false
                 val f = navFrom; navFrom = null
                 if (f != null) act("nav", f) else beginNav("말로 시험", null, null)
@@ -1103,7 +1106,9 @@ class ListenService : Service() {
         // "취소"는 짧아서 이어폰으로는 자주 놓친다 → 취소만 따로 세 가지 방식으로 듣는다
         // (2026-12-25 시험: 이어폰 흉내 6/20 → 19/20, 휴대폰 17/20 → 20/20, 장소 이름을 취소로 들은 것 0/40)
         val off = if (dur in 0.3f..2.5f) Engine.recognizeName(seg, Engine.cancelWords(), Match::saidCancel) else ""
-        val local = if (Match.saidCancel(off)) off else Engine.recognize(seg, "")
+        // 취소는 목소리가 덜 맞아도 받는다. 시끄러운 곳에서 그만둘 수 없으면 곤란하고, 잘못 받아도 다시 부르면 된다
+        if (Match.saidCancel(off)) { cancelNav(off); return }
+        val local = Engine.recognize(seg, "")
         // '응'처럼 아주 짧은 대답은 목소리 특징을 잴 수 없어 확인을 건너뛴다
         if (dur >= 1.0f && !voiceOk(seg, "nav", "내비 대답", relaxed = true)) return
         navUntil = Long.MAX_VALUE
