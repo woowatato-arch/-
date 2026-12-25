@@ -636,7 +636,7 @@ class TapService : AccessibilityService() {
                     if (which == "spk" && want != null && spkState(a) == want) {
                         finish(now, if (want) "스피커가 이미 켜져 있어요" else "스피커가 이미 꺼져 있어요"); return
                     }
-                    if (press(a)) { finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); return }
+                    if (press(a)) { val call = which == "call"; finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); if (call) verifyCall("자동으로 찾아"); return }
                 }
             }
             // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치

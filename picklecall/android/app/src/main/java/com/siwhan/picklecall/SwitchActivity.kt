@@ -28,9 +28,10 @@ class SwitchActivity : Activity() {
     private var done = false
     private val cls get() = intent?.component?.className.orEmpty()
     private val call get() = "SwitchCall" in cls
+    private val spk get() = cls.endsWith("SwitchCallSpk")
     private val nav get() = "SwitchNav" in cls
     /** 어느 이름으로 열었는지 (기록용) */
-    private val label get() = when { cls.endsWith("SwitchCallName") -> "피클통화"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
+    private val label get() = when { spk -> "피클스피커통화"; cls.endsWith("SwitchCallName") -> "피클통화"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
     /** 누가 열었는지: 빅스비인지 홈 화면에서 누른 것인지 (기록용) */
     private val by get() = try { referrer?.host?.let { h -> if ("bixby" in h) " · 빅스비로" else if ("launcher" in h) " · 아이콘을 눌러" else if ("routine" in h) " · 루틴으로" else " · ${h.substringAfterLast('.')}에서" } ?: "" } catch (_: Exception) { "" }
     private val on get() = !cls.endsWith("SwitchOff")
@@ -81,13 +82,22 @@ class SwitchActivity : Activity() {
     private fun startCall() {
         val p = Prefs(this)
         if (TapService.targetInCall(p.targetPkg) == true) { note("call", "$label 아이콘을 열었지만 이미 통화 중이에요$by", true); say("이미 통화 중이에요", ""); h.postDelayed({ finish() }, 1200); return }
+        if (!TapService.enabled(this)) {
+            // 이 권한이 없으면 피클만 열리고 전화는 걸리지 않는다 (2026-12-25 11:09, 앱을 새로 설치한 뒤)
+            Actions.failBeep(applicationContext, force = true)
+            note("call", "$label 아이콘을 열었지만 ‘버튼 자동 누르기’가 꺼져 있어 전화를 걸 수 없어요$by", false)
+            say("권한이 꺼져 있어요", "설정의 접근성에서 ‘피클 호출 - 버튼 자동 누르기’를 켜 주세요")
+            Speaker.say(applicationContext, "버튼 자동 누르기 권한이 꺼져 있어요. 접근성 설정에서 켜 주세요") {}
+            h.postDelayed({ try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}; finish() }, 4500)
+            return
+        }
         if (again(label)) return
         note("call", "$label 아이콘으로 통화를 시작해요$by", true)
         ListenService.pausedUntil = System.currentTimeMillis() + 8000L   // 듣는 중이면 마이크를 내려놓는다
         // 이 안내 창을 먼저 닫고 나서 띄운다. 함께 하면 창이 닫힐 때 피클까지 뒤로 밀릴 수 있다 (2026-12-25 10:27)
-        val app = applicationContext
+        val app = applicationContext; val kind = if (spk) "callSpk" else "call"
         finishAndRemoveTask()
-        Handler(Looper.getMainLooper()).postDelayed({ Actions.fire(app, "call") }, 700)
+        Handler(Looper.getMainLooper()).postDelayed({ Actions.fire(app, kind) }, 700)
     }
 
     private fun startNav() {
@@ -152,9 +162,9 @@ class SwitchActivity : Activity() {
             setPadding((28 * dp).toInt(), (8 * dp).toInt(), (28 * dp).toInt(), (22 * dp).toInt())
             background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 26 * dp }
         }
-        card.addView(ImageView(this).apply { setImageResource(if (call) R.drawable.ic_call else if (nav) R.drawable.ic_nav else if (on) R.drawable.ic_on else R.drawable.ic_off) }, LinearLayout.LayoutParams((132 * dp).toInt(), (132 * dp).toInt()))
+        card.addView(ImageView(this).apply { setImageResource(if (spk) R.drawable.ic_callspk else if (call) R.drawable.ic_call else if (nav) R.drawable.ic_nav else if (on) R.drawable.ic_on else R.drawable.ic_off) }, LinearLayout.LayoutParams((132 * dp).toInt(), (132 * dp).toInt()))
         card.addView(TextView(this).apply {
-            title = this; text = if (call) "피클과 통화할게요" else if (nav) "내비를 준비하고 있어요" else if (on) "듣기를 켜는 중이에요" else "듣기를 껐어요"
+            title = this; text = if (spk) "스피커로 통화할게요" else if (call) "피클과 통화할게요" else if (nav) "내비를 준비하고 있어요" else if (on) "듣기를 켜는 중이에요" else "듣기를 껐어요"
             textSize = 19f; setTextColor(Color.parseColor("#17211B")); gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         card.addView(TextView(this).apply {
