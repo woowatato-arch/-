@@ -608,8 +608,8 @@ class ListenService : Service() {
     private fun cutNote() = if (cutMs > 0) " · 띵동과 ${cutMs / 100 / 10.0}초 겹침" else ""
     /** 띵동 하고 끄는 말을 10초 기다린다 */
     private var offTries = 2
-    private fun offBeep() {
-        Actions.wakeBeep(this)
+    private fun offBeep(again: Boolean = false) {
+        if (again) Actions.failBeep(this) else Actions.wakeBeep(this)
         ignoreFrom = System.currentTimeMillis()
         ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
         bixbyUntil = ignoreUntil + 10000
@@ -624,9 +624,9 @@ class ListenService : Service() {
         val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
         if (r != null && Match.offAfterBeep(r.heard)) { offText = "✦ ${r.heard}"; turnOff(); return true }
         p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
-            (if (offTries < 2) " · 띵동 하고 한 번 더 기다려요" else "") + via, null, false)
+            (if (offTries < 2) " · 뚜뚜 하고 한 번 더 기다려요" else "") + via, null, false)
         emit(JSONObject().put("type", "log"))
-        if (offTries < 2) offBeep() else bixbyUntil = 0L
+        if (offTries < 2) offBeep(again = true) else { failSound(); bixbyUntil = 0L }
         return true
     }
     /** 빅스비를 부르거나 빅스비에게 시킨 말: 기다리던 명령을 그만두고 피클도 열지 않는다 */
@@ -796,7 +796,7 @@ class ListenService : Service() {
                     p.log("cmd", "말이 아닌 소리라 계속 기다려요 (${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB)$via", null, false)
                     giveMore(); emit(JSONObject().put("type", "log")); return
                 }
-                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)" + (if (pendingOpen && !moreGiven) " · 띵동 하고 한 번 더 기다려요" else ""), null, false)
+                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)" + (if (pendingOpen && !moreGiven) " · 뚜뚜 하고 한 번 더 기다려요" else ""), null, false)
                 askAgain()
                 emit(JSONObject().put("type", "log")); return
             }
@@ -811,7 +811,7 @@ class ListenService : Service() {
                 if (p.startOnly && loose.start > 3) { reject(k0, "$text · 대화 속 이름이라 무시", null); return }
                 val snr0 = 20 * log10(peak / maxOf(noiseFloor, 30.0))
                 if (p.nearDb > 0f && snr0 < p.nearDb) { reject(k0, "$text · 멀리서 들린 소리(${snr0.toInt()}dB)라 무시", null); return }
-                if (!voiceOk(seg, k0, text, relaxed = false)) return
+                if (!voiceOk(seg, k0, text, relaxed = false)) { nearMiss(text); return }
                 // 빠른 길: 이름을 글자 그대로 또렷하게 들었고 내 목소리도 맞으면 제미나이를 기다리지 않는다.
                 // 이름만 들렸는데 말이 길면(1.5초 넘게) 뒤에 명령이 있었을 수 있으니 제미나이에게 묻는다
                 // 조금 다르게 들렸어도(에피클·아이비클) 내 목소리가 확실하면(기준 + 20%) 같은 빠른 길로 간다
@@ -888,7 +888,7 @@ class ListenService : Service() {
             reject(kind, "$text · 멀리서 들린 소리(${snr.toInt()}dB)라 무시", null); return
         }
         // 3) 내 목소리인지
-        if (!voiceOk(seg, kind, text, relaxed = false)) return
+        if (!voiceOk(seg, kind, text, relaxed = false)) { nearMiss(text); return }
         if (hit.cmd != null) { pendingOpen = false; act(kind, text, hit.dest); return }
         beginWait(text)
     }
@@ -901,7 +901,7 @@ class ListenService : Service() {
         Actions.wakeBeep(this)
         ignoreFrom = System.currentTimeMillis()   // 띵동 전에 이미 한 말(밀린 소리)은 명령으로 듣는다
         ignoreUntil = System.currentTimeMillis() + Actions.WAKE_MS + (if (earOn) 450 else 200)   // 띵동 소리는 듣지 않기 (무선 이어폰은 소리가 늦게 나온다)
-        cmdZeroFrames = 0; cmdLoudest = 0.0; moreGiven = false
+        cmdZeroFrames = 0; cmdLoudest = 0.0; moreGiven = false; missTold = false
         // 무선 이어폰은 띵동도 말소리도 늦게 오가므로 2초 더 기다린다
         val wait = p.cmdWaitSec + if (earOn) 2 else 0
         commandUntil = System.currentTimeMillis() + Actions.WAKE_MS + wait * 1000L
@@ -917,13 +917,24 @@ class ListenService : Service() {
         commandUntil = maxOf(commandUntil, System.currentTimeMillis() + 3000)
     }
 
-    /** 말은 했는데 못 알아들었으면 띵동으로 알리고 처음만큼 다시 기다린다 (한 번만). 조용히 기다리면 다시 말해야 하는지 알 수 없다 */
-    private fun askAgain() {
-        if (!pendingOpen || moreGiven) return
-        moreGiven = true
-        Actions.wakeBeep(this)
+    /** 못 알아들었다는 '뚜뚜'. 그 소리는 듣지 않는다 */
+    private fun failSound() {
+        Actions.failBeep(this)
         ignoreFrom = System.currentTimeMillis()
         ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+    }
+    private var missTold = false
+    /** 이름은 또렷했는데 목소리 일치가 조금 모자라 넘겼을 때도 알린다. 많이 다르면 다른 사람이므로 조용히 넘긴다 */
+    private fun nearMiss(text: String) {
+        val s = lastScore ?: return
+        if (p.threshold > 0f && s >= p.threshold - 0.15f && Match.exactName(text, p.name, p.nameVariants)) failSound()
+    }
+    /** 말은 했는데 못 알아들었으면 뚜뚜로 알리고 처음만큼 다시 기다린다 (한 번만). 조용히 기다리면 다시 말해야 하는지 알 수 없다 */
+    private fun askAgain() {
+        if (!pendingOpen) return
+        if (moreGiven) { if (!missTold) { missTold = true; failSound() }; return }
+        moreGiven = true
+        failSound()
         commandUntil = ignoreFrom + Actions.WAKE_MS + (p.cmdWaitSec + if (earOn) 2 else 0) * 1000L
     }
 

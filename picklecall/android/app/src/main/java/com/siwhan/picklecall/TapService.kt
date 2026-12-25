@@ -522,6 +522,7 @@ class TapService : AccessibilityService() {
                 if (ui && t < 12000) { late = true; h.postDelayed(this, 500); return }
                 say((if (screen) "통화 화면은 떴지만 ${if (late) "12초가 지나도 " else ""}연결되지 않았어요" else "통화 버튼을 눌렀지만 통화가 시작되지 않았어요") +
                     " ($how) · 통화 소리 ${if (sound) "있음" else "없음"} · 화면 아래 버튼: ${bottomButtons(target)}", false)
+                Actions.failBeep(applicationContext)
                 // 통화 화면도 통화 소리도 전혀 없었고 아직 채팅 화면이면, 버튼을 다시 찾아서 한 번만 더 누른다
                 if (again && !screen && !sound) for (r in roots(target)) {
                     var chat = false

@@ -133,6 +133,13 @@ object Actions {
         vibrate(ctx, longArrayOf(0, 70, 80, 70))
     }
 
+    /** 못 알아들었을 때 낮은 '뚜뚜'. 띵동과 높낮이·박자·진동이 모두 달라 헷갈리지 않는다. 길이는 WAKE_MS 안쪽 */
+    fun failBeep(ctx: Context, force: Boolean = false) {
+        if (!force && !Prefs(ctx).beep) return
+        play(ctx, chime(listOf(370.0 to 0.17, 0.0 to 0.09, 370.0 to 0.26)))
+        vibrate(ctx, longArrayOf(0, 320))
+    }
+
     private const val SR = 44100
 
     /** 종소리 같은 음 만들기: (주파수, 길이초) 차례로. 배음을 섞어 작은 스피커에서도 또렷하게 */

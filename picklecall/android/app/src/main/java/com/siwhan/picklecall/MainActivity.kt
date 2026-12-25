@@ -213,6 +213,7 @@ class MainActivity : Activity() {
         }
 
         /** 설정 화면에서 호출음 미리 듣기 */
+        @JavascriptInterface fun testFail() { Actions.failBeep(this@MainActivity, force = true) }
         @JavascriptInterface fun testBeep() { Actions.wakeBeep(this@MainActivity, force = true) }
 
         @JavascriptInterface

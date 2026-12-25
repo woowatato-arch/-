@@ -75,6 +75,7 @@ class SwitchActivity : Activity() {
                     ListenService.emit(JSONObject().put("type", "log"))
                     h.postDelayed({ finish() }, 1800)
                 } else if (t > 25000) {
+                    Actions.failBeep(applicationContext, force = true)
                     say("아직 켜지지 않았어요", "피클 호출을 열어 확인해 주세요")
                     Prefs(this@SwitchActivity).log("mic", "25초가 지나도 듣기가 시작되지 않았어요 · 서비스 ${ListenService.alive} · 음성 준비 ${Engine.ready} · 마이크 ${ListenService.hearing}", null, false)
                     h.postDelayed({ finish() }, 4000)
