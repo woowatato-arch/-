@@ -249,7 +249,7 @@ class TapService : AccessibilityService() {
     /**
      * 그냥 '전화해'인데 피클이 스피커를 켠 채 시작하면 귀에 대고 듣는 쪽으로 바꾼다.
      * (2026-12-25 14:20: 연락처 '피클'로 걸었고 이 앱은 스피커를 누르지 않았는데 켜진 채 연결됨. 직전에 접은 채 스피커로 통화했다)
-     * 접은 상태에서는 귀에 댈 수 없으니 그대로 두고, 이어폰이 연결돼 있으면 건드리지 않는다. 한 통화에 한 번만 누른다
+     * 접은 상태에서는 귀에 댈 수 없으니 반대로 스피커를 켜고, 이어폰이 연결돼 있으면 건드리지 않는다. 한 통화에 한 번만 누른다
      */
     private fun autoEarpiece() {
         val now = System.currentTimeMillis()
@@ -261,7 +261,14 @@ class TapService : AccessibilityService() {
         if (t < 1200L) return
         val b = routeButton()?.let { label(it) }
         val where = "피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()}"
-        if (Fold.folded(this)) { offUntil = 0L; spkLog("접은 채 통화라 스피커를 그대로 둬요 · $where"); return }
+        // 접으면 귀에 대는 스피커가 안쪽에 갇힌다 → '스피커로 전화해'와 똑같이 스피커를 켠다 (이어폰으로 듣는 중인지는 그쪽에서 확인)
+        // (2026-12-25 14:41: 앞 통화에서 끈 상태를 피클이 기억해, 접은 채 걸면 스피커가 꺼진 채 연결됨)
+        if (Fold.folded(this)) {
+            offUntil = 0L
+            if (b == null && spkRoute() == true) { spkLog("접은 채 통화 · 스피커로 들려요 · $where"); return }
+            spkLog("접은 채 통화라 스피커로 들리게 해요 · $where")
+            autoTried = 0; autoUntil = now + 30_000L; return
+        }
         if (Actions.earDevice(this) != null) { offUntil = 0L; spkLog("이어폰이 연결돼 있어 소리 나오는 곳을 그대로 둬요 · $where"); return }
         if (b in SPK_L) {
             offUntil = 0L; offTried = true
