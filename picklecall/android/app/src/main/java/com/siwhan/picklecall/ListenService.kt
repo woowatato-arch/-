@@ -82,7 +82,7 @@ class ListenService : Service() {
         @Volatile private var cmdLoudest = 0.0
         /** 화면의 '말로 시험' 버튼: 다음 순간 내비 대화를 시작한다 */
         @Volatile var navRequest = false
-        /** 어디서 시작했는지 (파랑이 아이콘이면 그 이름, 말로 시험이면 null) */
+        /** 어디서 시작했는지 (네비게이션 아이콘이면 그 이름, 말로 시험이면 null) */
         @Volatile var navFrom: String? = null
         @Volatile var navAt = 0L
         /** 듣기가 꺼져 있을 때 내비 때문에만 잠깐 켠 것: 대화가 끝나면 다시 끈다 */
@@ -646,9 +646,15 @@ class ListenService : Service() {
         ignoreUntil = ignoreFrom + (if (again) Actions.FAIL_MS else Actions.WAKE_MS) + (if (earOn) 450 else 200)
         bixbyUntil = ignoreUntil + 10000
     }
+    private fun otherCall() {
+        bixbyUntil = 0L
+        p.log("mic", "다른 사람에게 거는 전화라 빅스비에게 맡겨요$via", null, true); emit(JSONObject().put("type", "log"))
+    }
     /** 띵동 뒤의 끄는 말을 휴대폰이 놓쳤을 때: 내 목소리면 제미나이에게 한 번 더 확인한다 (한 번 부를 때 두 번까지) */
     private fun offByGemini(seg: FloatArray, dur: Float, text: String): Boolean {
         if (offTries >= 2 || dur !in 0.4f..4f) return false
+        // "엄마한테 전화해줘"는 빅스비의 일이다. 삑 소리로 끼어들거나 피클에 걸지 않는다
+        if (Match.toOther(offText) || Match.toOther(text)) { otherCall(); return true }
         offTries++
         // 띵동 뒤에 한 말이므로 명령과 똑같이 글자를 남긴다
         val said = offText.ifEmpty { text }
@@ -656,6 +662,7 @@ class ListenService : Service() {
         val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
         if (r != null) {
             offText = "✦ ${r.heard}"
+            if (Match.toOther(r.heard)) { otherCall(); return true }
             val k = r.cmd?.takeIf { it == "call" || it == "callSpk" || it == "nav" } ?: Match.direct(r.heard) ?: if (Match.offAfterBeep(r.heard)) "off" else null
             if (k != null) { runHeard(k, r.dest.ifBlank { null }, r.destZh); return true }
         }

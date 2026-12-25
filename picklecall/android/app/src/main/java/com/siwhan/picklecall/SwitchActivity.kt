@@ -20,7 +20,7 @@ import org.json.JSONObject
 /**
  * 듣기 켜기(초록이)·끄기(분홍이) 아이콘. "하이 빅스비, 초록이 실행해줘"로도 열 수 있다.
  * 안드로이드는 화면에 보이는 앱에서만 마이크 서비스를 새로 켤 수 있어, 작은 안내를 띄우고 켜지면 스스로 닫힌다.
- * 노랑이는 피클과 바로 통화, 파랑이는 "어디로 갈까요?"부터 바로 시작한다 (2026-12-25). 이 둘은 듣기가 꺼져 있어도 된다
+ * 노랑이는 피클과 바로 통화, 주황이는 스피커 통화, 네비게이션은 "어디로 갈까요?"부터 바로 시작한다 (2026-12-25). 이들은 듣기가 꺼져 있어도 된다
  * 이름에 '피클'·'듣기'를 넣지 않는다 (2026-12-24 시험: '피클'은 피클 앱이 열리고, '듣기'는 음악이 재생됨)
  */
 class SwitchActivity : Activity() {
@@ -31,7 +31,7 @@ class SwitchActivity : Activity() {
     private val spk get() = cls.endsWith("SwitchCallSpk")
     private val nav get() = "SwitchNav" in cls
     /** 어느 이름으로 열었는지 (기록용) */
-    private val label get() = when { spk -> "주황이"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
+    private val label get() = when { spk -> "주황이"; call -> "노랑이"; nav -> "네비게이션"; else -> "" }
     /** 누가 열었는지: 빅스비인지 홈 화면에서 누른 것인지 (기록용) */
     private val by get() = try { referrer?.host?.let { h -> if ("bixby" in h) " · 빅스비로" else if ("launcher" in h) " · 아이콘을 눌러" else if ("routine" in h) " · 루틴으로" else " · ${h.substringAfterLast('.')}에서" } ?: "" } catch (_: Exception) { "" }
     private val on get() = !cls.endsWith("SwitchOff")

@@ -62,13 +62,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".SwitchNav" android:targetActivity=".SwitchActivity" android:exported="true"
-            android:label="파랑이" android:icon="@mipmap/ic_nav" android:roundIcon="@mipmap/ic_nav">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <!-- 같은 일을 하는 다른 이름: 빅스비는 루틴 이름보다 앱 이름을 잘 찾는다. 단, "피클"이 든 이름은 못 찾는다 (2026-12-25 피클통화·피클스피커통화 실패) -->
         <activity-alias android:name=".SwitchNavName" android:targetActivity=".SwitchActivity" android:exported="true"
             android:label="네비게이션" android:icon="@mipmap/ic_nav" android:roundIcon="@mipmap/ic_nav">
@@ -106,6 +99,14 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice"
                 android:resource="@xml/tap_service" />
+        </service>
+
+        <!-- 연락처 '피클'로 나가는 전화를 멈추고 피클 통화를 시작한다 (안드로이드 10부터, 사용자가 허용했을 때만) -->
+        <service android:name=".RedirectService" android:exported="true"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

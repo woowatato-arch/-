@@ -139,7 +139,7 @@ details[open] summary::after{content:"접기"}
 .apps li{padding:13px 6px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}
 .apps li.sel{color:var(--g2);font-weight:800}
 .apps li small{color:var(--mute);font-size:11px;margin-left:auto}
-.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#17211B;color:#fff;
+.toast{pointer-events:none;position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#17211B;color:#fff;
   padding:11px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:20;max-width:86%;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .demo{background:var(--ws);color:#8A4D12;border-radius:14px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
@@ -387,6 +387,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     </div>
     <div class="d" style="color:var(--sub);font-size:12.5px;padding:2px 0 10px">이름만 부르면 ‘띵동’ 소리 뒤 <b id="waitTxt">5초</b> 동안 <b id="cwTxt">전화해</b> 또는 <b>내비</b>를 들어요. 아무 말이 없으면 피클만 열어요.</div>
     </section>
+    <section class="card" id="bxCall">
+      <h2>빅스비로 피클에 전화 <small id="rdS"></small></h2>
+      <div class="d" style="color:var(--sub);font-size:13.5px;line-height:1.6;padding-bottom:6px">“하이 빅스비, <b>피클한테 전화해줘</b>”라고 하면, 나가려는 전화를 멈추고 피클과 통화해요. 듣기가 꺼져 있어도 돼요.</div>
+      <div class="row"><div><b>1. 전화 바꾸기 허용</b><div class="d" id="rdD"></div></div><button class="pri" id="rdAsk">허용</button></div>
+      <div class="row"><div><b>2. 연락처 ‘피클’</b><div class="d">010-0000-0000 · 피클과 통화</div></div><button class="ghost" id="rdC1">만들기</button></div>
+      <div class="row"><div><b>3. 연락처 ‘피클스피커’</b><div class="d">010-0000-0001 · 스피커 켜고 통화</div></div><button class="ghost" id="rdC2">만들기</button></div>
+      <div class="d" style="color:var(--sub);font-size:12.5px;line-height:1.6;padding:10px 0 2px">번호는 꼭 위와 같아야 해요. 이미 만들었다면 연락처에서 번호만 고쳐요. 빅스비가 이름을 못 알아들으면 이름은 바꿔도 돼요.</div>
+    </section>
     <section class="card">
       <h2>명령 설정</h2>
     <div class="row" style="display:block">
@@ -567,7 +575,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <button data-hp="say">말하는 법</button><button data-hp="start">처음 준비</button><button data-hp="ear">이어폰</button><button data-hp="direct">바로 통화</button><button data-hp="bix">빅스비</button>
       <button data-hp="call">통화·스피커</button><button data-hp="nav">길 안내</button>
       <button data-hp="lock">잠금 해제</button><button data-hp="fix">안 될 때</button>
-      <button data-hp="safe">개인정보</button><button data-hp="new">바뀐 것</button>
+      <button data-hp="keep">보관</button><button data-hp="safe">개인정보</button><button data-hp="new">바뀐 것</button>
     </div>
     <section class="card hp" id="hp-say">
       <h2>말하는 법</h2>
@@ -595,15 +603,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     </section>
     <section class="card hp" id="hp-direct">
       <h2>빅스비로 바로 통화·내비</h2>
-      <div class="hp-say"><b>“하이 빅스비, 노랑이 실행해줘”</b><span>이름을 부르는 단계 없이 피클에 바로 전화를 걸어요</span></div>
-      <div class="hp-say"><b>“하이 빅스비, 주황이 실행해줘”</b><span>전화를 걸고, 연결되면 외부 스피커를 켜요. 이어폰으로 듣는 중에는 켜지 않아요</span></div>
+      <div class="hp-say"><b>“하이 빅스비, 피클한테 전화해줘”</b><span>피클과 바로 통화해요</span></div>
+      <div class="hp-say"><b>“하이 빅스비, 피클스피커한테 전화해줘”</b><span>통화가 연결되면 외부 스피커를 켜요. 이어폰으로 듣는 중에는 켜지 않아요</span></div>
       <div class="hp-say"><b>“하이 빅스비, 네비게이션 켜줘”</b><span>바로 “어디로 갈까요?”라고 물어요</span></div>
-      <div class="hp-note">빅스비가 다른 지도 앱을 열면 <b>파랑이 실행해줘</b>로 말해요. 하는 일은 똑같아요.</div>
+      <div class="hp-note">듣기가 꺼져 있어도 돼요. 이 방법만 쓴다면 듣기를 꺼 두고 배터리를 아낄 수 있어요. <b>피클 호출 앱은 지우면 안 돼요.</b></div>
+      <h2 style="margin-top:22px">처음 한 번 준비</h2>
+      <ol>
+        <li>호출·명령의 <b>빅스비로 피클에 전화</b>에서 <b>허용</b>을 눌러요</li>
+        <li>연락처 <b>피클</b>의 번호를 010-0000-0000, <b>피클스피커</b>의 번호를 010-0000-0001로 저장해요. 만들기를 누르면 채워져 있어요</li>
+      </ol>
       <ul style="margin-top:14px">
-        <li>듣기가 꺼져 있어도 돼요. 내비는 대화하는 동안만 듣고 다시 꺼져요</li>
-        <li>듣는 중에는 피클 호출이 직접 들어요. “하이 빅스비” 하고 띵동이 나면 나머지를 말해요</li>
-        <li>아이콘을 눌러도 똑같아요. 루틴은 만들지 않아도 돼요</li>
+        <li>이름을 못 알아들으면 연락처 이름을 <b>피클이</b>처럼 바꿔도 돼요. 번호는 바꾸면 안 돼요</li>
+        <li>전화 화면이 잠깐 보였다가 피클로 바뀔 수 있어요</li>
+        <li>허용을 끄거나 앱을 지웠다면 이 연락처로 전화하지 마세요. 진짜 전화가 걸려요</li>
+        <li><b>노랑이</b>(통화)와 <b>주황이</b>(스피커 통화), <b>네비게이션</b> 아이콘을 눌러도 똑같아요</li>
+        <li>듣는 중에는 피클 호출이 직접 듣기도 해요. “하이 빅스비” 하고 띵동이 나면 나머지를 말해요</li>
       </ul>
+      <button class="hp-go" id="hpRd">설정 열기</button>
     </section>
     <section class="card hp" id="hp-bix">
       <h2>빅스비로 켜고 끄기</h2>
@@ -694,24 +710,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <li>기타 맨 아래 <b>개발자 화면</b>에서 로그를 복사해 만든 사람에게 보내 주세요</li></ul></details>
       <button class="hp-go" data-go="acc">인식 정확도 설정 열기</button>
     </section>
+    <section class="card hp" id="hp-keep">
+      <h2>보관과 되돌리기</h2>
+      <ol>
+        <li>기타의 <b>보관하기</b>를 누르고 비밀번호를 정해요</li>
+        <li>저장할 곳을 골라요. ‘내 파일’이나 구글 드라이브에 둘 수 있어요</li>
+        <li>앱을 다시 깔았거나 휴대폰을 바꿨다면 <b>되돌리기</b>로 그 파일을 골라요</li>
+      </ol>
+      <ul style="margin-top:14px">
+        <li>내 목소리와 이어폰 목소리, 호출 이름, 소리와 내비 설정, 알려 준 통화 버튼 자리가 들어가요</li>
+        <li>제미나이와 카카오 키, 개발자 비밀번호, 기록은 넣지 않아요. 되돌린 뒤 키와 권한은 다시 챙겨 주세요</li>
+        <li>비밀번호를 잊으면 파일을 열 수 없어요</li>
+        <li>새 버전은 <b>지우지 말고 그대로 덮어서</b> 깔면 되돌릴 필요가 없어요</li>
+      </ul>
+      <button class="hp-go" data-go="etc">기타 열기</button>
+    </section>
     <section class="card hp" id="hp-safe">
       <h2>개인정보와 인터넷</h2>
       <ul>
         <li>이름을 듣고 내 목소리인지 확인하는 일은 <b>휴대폰 안에서</b> 해요. 인터넷이 없어도 돼요</li>
         <li>제미나이를 켜면 이름과 비슷한 소리나 명령, 끄는 말, 목적지 대답이 <b>짧은 소리로 구글에 보내져요</b>. 끄면 보내지 않아요</li>
         <li>내비를 쓰면 말한 목적지가 장소 검색과 고른 내비 앱에 전달돼요</li>
+        <li>‘전화 바꾸기’를 허용하면 거는 전화가 이 앱을 거쳐요. 피클과 피클스피커 번호만 멈추고, <b>다른 번호는 기록하거나 저장하지 않아요</b></li>
         <li>넣은 키는 이 휴대폰에만 저장되고 백업되지 않아요. 다른 사람에게 보여 주지 마세요</li>
       </ul>
     </section>
     <section class="card hp" id="hp-new">
-      <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
+      <h2>이번에 바뀐 것 <small>2026.12.25</small></h2>
       <ul>
+        <li>“하이 빅스비, 피클한테 전화해줘”로 피클과 통화할 수 있어요. 먼저 허용과 연락처가 필요해요</li>
+        <li>목소리와 설정을 파일로 보관하고 되돌릴 수 있어요</li>
+        <li>네비게이션과 같은 일을 하던 파랑이 아이콘을 없앴어요</li>
+        <li>듣는 중에 “하이 빅스비, 엄마한테 전화해줘”라고 하면 피클이 끼어들지 않아요</li>
         <li>“하이 빅스비” 띵동 뒤에 바로 말해서 “분홍이”가 잘려도 “실행해줘”만 들리면 꺼져요</li>
         <li>스피커를 켠 채 통화하는 주황이 아이콘이 생겼어요</li>
         <li>버튼 자동 누르기 권한이 꺼져 있으면 말로 알려 주고 설정을 열어요</li>
         <li>빅스비가 잘 찾도록 네비게이션 아이콘을 더했어요. 루틴 없이 말해요</li>
-        <li>노랑이로 연 피클이 뒤로 밀려 통화가 안 되던 문제와, 파랑이가 이어폰 대신 휴대폰 마이크로 듣던 문제를 고쳤어요</li>
-        <li>빅스비로 바로 통화와 내비를 시작할 수 있어요. 노랑이는 통화, 파랑이는 내비예요</li>
+        <li>노랑이로 연 피클이 뒤로 밀려 통화가 안 되던 문제와, 내비가 이어폰 대신 휴대폰 마이크로 듣던 문제를 고쳤어요</li>
+        <li>빅스비로 바로 통화와 내비를 시작할 수 있어요. 노랑이는 통화, 네비게이션은 내비예요</li>
         <li>내비가 목적지를 물을 때 “취소”나 “취소해”를 더 잘 알아듣고, 바로 처음으로 돌아가요</li>
         <li>“전화해”와 “내비”도 알아들으면 띵동, 못 알아들으면 삑 하고 “재시도”라고 말해요. 재시도는 세 번까지이고, 모두 실패하면 처음부터 다시 불러요</li>
         <li>알아들으면 띵동, 못 알아들으면 짧은 삑 소리가 나요</li>
@@ -759,6 +795,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>배터리</h2>
     <div class="row"><div><b>절전 듣기</b><div class="d">조용할 때는 인식을 쉬어 배터리를 아껴요</div></div>
       <label class="sw"><input type="checkbox" id="saver"><span></span></label></div>
+    </section>
+    <section class="card">
+      <h2>보관과 되돌리기</h2>
+    <div class="row"><div><b>보관하기</b><div class="d">내 목소리와 이어폰 목소리, 설정을 비밀번호로 잠근 파일 하나로 저장해요</div></div>
+      <button class="pri" id="kpSave">보관</button></div>
+    <div class="row"><div><b>되돌리기</b><div class="d">보관 파일을 골라 그때의 목소리와 설정으로 바꿔요</div></div>
+      <button class="ghost" id="kpLoad">고르기</button></div>
     </section>
     <section class="card">
     <h2>최근 기록 <small><a href="#" id="clr" style="color:var(--sub)">지우기</a></small></h2>
@@ -896,6 +939,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
   <ul class="apps" id="appList"></ul>
 </div>
 
+<!-- 보관과 되돌리기 -->
+<div class="sheet" id="shKeep">
+  <h3 id="kpT"></h3>
+  <p class="d" id="kpP"></p>
+  <input type="password" id="kpA" maxlength="40" autocomplete="off" placeholder="비밀번호 6자 이상">
+  <input type="password" id="kpB" maxlength="40" autocomplete="off" placeholder="한 번 더" style="margin-top:8px">
+  <div class="d" id="kpM" role="alert" style="min-height:20px;margin-top:8px;color:var(--bad)"></div>
+  <div class="btns"><button class="big stop" data-close>취소</button><button class="big" id="kpOk"></button></div>
+</div>
+
 <!-- 접근성 켜기 안내 -->
 <div class="sheet" id="shAccess">
   <h3>버튼 자동 누르기 켜기</h3>
@@ -918,7 +971,7 @@ const native = !!window.PK;
 if (!native) {
   document.getElementById('demo').style.display = 'block';
   const st = {name:'하이피클',callWord:'전화해',tapTexts:'통화하기',targetPkg:'ai.pickle.app',targetLabel:'피클',targetOk:true,
-    earMic:true,earOn:false,earNames:[],earMicDev:'미리보기 이어폰',earMicCan:true,threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',deviceSecure:true,keepOn:false,keepFrom:0,keepLast:0,keepNotify:true,inCall:false,micBlocked:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
+    earMic:true,earOn:false,earNames:[],earMicDev:'미리보기 이어폰',earMicCan:true,threshold:.4,beep:true,cmdWait:5,beepVol:100,beepBoost:9,saver:true,noiseStrong:false,nearDb:5,startOnly:true,learn:true,tapLearned:false,tapDesc:'',micLearned:false,micDesc:'',spkLearned:false,spkDesc:'',place:'',places:{},calibrating:false,endLearned:false,endDesc:'',hangupListen:false,beepRoute:'auto',spkBtn:true,earName:'',deviceSecure:true,keepOn:false,keepFrom:0,keepLast:0,keepNotify:true,inCall:false,micBlocked:false,redirCan:true,redirOn:false,geminiOn:true,geminiHasKey:false,geminiToday:0,geminiError:'',geminiModel:'gemini-3.5-flash-lite',voices:0,nameVariants:[],running:false,ready:true,enrolling:false,
     perms:{mic:false,notif:false,access:false,overlay:false,fullscreen:false,battery:false},log:[]};
   st.nav={app:'kakaonavi',label:'카카오내비',ok:false,confirm:true,autoTap:true,kakaoNative:false,kakaoRest:false,amapKey:false,keyHash:'(앱에서 표시)',pkg:'com.siwhan.picklecall',last:'',apps:[
     {id:'kakaonavi',label:'카카오내비',region:'kr',note:'안내까지 바로 시작 · 카카오 앱 키 필요',installed:true,ready:false},
@@ -975,7 +1028,9 @@ if (!native) {
     nameCandidates:()=>JSON.stringify(['하이피클','짱구야','하이추추','피클아','헤이피클','자비스','비서야','도우미야','친구야','오케이짱구','똘똘아','반디야','코코야'].map(n=>({name:n,score:PK.nameScore(n),trial:''}))),
     nameScore:(n)=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%997;return n.length<2?20:60+(h%35)},
     trialBegin:(n)=>{if(!st.perms.mic)return false;let i=0;const t=setInterval(()=>{if(i++>=3){clearInterval(t);return}fake({type:'trial',name:n,text:n,ok:Math.random()>.3})},1200);return true},
-    trialEnd:()=>{}
+    trialEnd:()=>{}, redirAsk:()=>{st.redirOn=true;fake({type:'refresh'})}, openDefaults:()=>{}, addContact:()=>{},
+    keepSave:()=>setTimeout(()=>fake({type:'keep',what:'save',ok:true,msg:'보관 파일을 저장했어요 (미리보기)'}),500), keepPick:()=>fake({type:'keep',what:'pick',ok:true,msg:''}),
+    keepLoad:(p)=>setTimeout(()=>fake(p==='123456'?{type:'keep',what:'load',ok:true,msg:'되돌렸어요. 목소리 5개, 이어폰 2개'}:{type:'keep',what:'load',ok:false,msg:'비밀번호가 다르거나 파일이 손상됐어요'}),400)
   };
 }
 
@@ -1121,6 +1176,7 @@ function steps(){
     {ok:p.overlay, t:'다른 앱 위에 표시', d:'화면이 꺼져 있을 때도 앱을 바로 열기', b:'허용', f:()=>PK.openOverlay()},
     {ok:p.fullscreen!==false, t:'잠금 화면에서 열기', d:'꺼진·잠긴 화면에서 부르면 화면을 켜고 띄우기 (전체 화면 알림)', b:'허용', f:()=>PK.openFullScreen()},
     {ok:p.battery, opt:true, t:'배터리 최적화 제외', d:'오래 두어도 듣기가 꺼지지 않게 (삼성: 앱 절전 예외)', b:'허용', f:()=>PK.openBattery()},
+    {ok:S.redirOn, opt:true, t:'빅스비로 피클에 전화', d:'“하이 빅스비, 피클한테 전화해줘”로 바로 통화하기', b:'설정', f:()=>openCallSet()},
   ];
 }
 let stepFns=[];
@@ -1148,7 +1204,7 @@ function render(){
     $('earEnroll').textContent = has ? '다시' : '등록'; $('earEnroll').className = has ? 'ghost' : 'pri'; $('earEnroll').disabled = !S.earMicDev;
     $('earList').innerHTML = S.earNames.map(n=>`<div class="row"><div><b>${esc(n)}</b><div class="d">목소리를 등록한 이어폰</div></div><button class="ghost" data-earx="${esc(n)}">지우기</button></div>`).join(''); }
   $('hpVer').textContent = S.version ? `지금 설치된 버전 ${S.version}` : '미리보기 화면';
-  drawPlaces(); setTimeout(fillAll,0);
+  renderRedir(); drawPlaces(); setTimeout(fillAll,0);
   { const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}), sp=m=>{m=Math.floor(m/6e4);return m>=60?`${Math.floor(m/60)}시간 ${m%60}분`:`${m}분`};
     $('keepT').textContent = !S.deviceSecure ? '휴대폰에 잠금이 없어요' : S.keepOn ? '지금 유지되고 있어요' : '아직 유지되지 않아요';
     $('keepD').textContent = !S.deviceSecure ? '부르면 바로 열려요' : (S.keepOn ? `${hm(S.keepFrom)}에 풀린 뒤로 이어지고 있어요` : '시계가 연결된 채로 휴대폰을 한 번 풀고, 화면을 30초쯤 꺼 두면 확인돼요') + (S.keepLast ? `. 지난번에는 ${sp(S.keepLast)} 유지됐어요` : '');
@@ -1396,6 +1452,41 @@ function closeSheets(silent){
 }
 $('dim').onclick = ()=>closeSheets();
 
+// ---------- 빅스비 전화 (연락처 '피클') ----------
+const openCallSet = ()=>{ go('call', true); setTimeout(()=>$('bxCall').scrollIntoView({block:'start'}),60); };
+$('rdAsk').onclick = ()=>{ if (S.redirOn) PK.openDefaults(); else PK.redirAsk(); };
+$('rdC1').onclick = ()=>PK.addContact(false); $('rdC2').onclick = ()=>PK.addContact(true);
+$('hpRd').onclick = openCallSet;
+function renderRedir(){
+  $('rdS').textContent = S.redirOn ? '켜짐' : '';
+  $('rdD').textContent = !S.redirCan ? '이 휴대폰은 이 기능을 지원하지 않아요' : S.redirOn ? '허용됐어요. 피클과 피클스피커 번호만 바꾸고, 다른 전화는 그대로 걸려요' : '허용하기 전에는 이 연락처로 전화하지 마세요. 진짜 전화가 걸려요';
+  $('rdAsk').textContent = S.redirOn ? '설정' : '허용'; $('rdAsk').className = S.redirOn ? 'ghost' : 'pri'; $('rdAsk').disabled = !S.redirCan;
+}
+// ---------- 보관과 되돌리기 ----------
+let kpMode='save', kpBusy=false;
+function openKeep(m){
+  kpMode=m; kpBusy=false; const s=m==='save';
+  $('kpT').textContent = s?'보관하기':'되돌리기';
+  $('kpP').textContent = s?'파일을 잠글 비밀번호를 정해 주세요. 잊으면 파일을 열 수 없어요. 제미나이와 카카오 키, 기록은 넣지 않아요.':'보관할 때 정한 비밀번호를 넣어 주세요. 지금의 목소리와 설정은 파일의 것으로 바뀌어요.';
+  $('kpA').value=$('kpB').value=''; $('kpB').style.display=s?'':'none'; $('kpM').textContent='';
+  $('kpOk').textContent=s?'저장할 곳 고르기':'되돌리기'; $('kpOk').disabled=false; show('shKeep');
+}
+$('kpSave').onclick = ()=>openKeep('save');
+$('kpLoad').onclick = ()=>PK.keepPick();
+$('kpOk').onclick = ()=>{
+  if (kpBusy) return; const a=$('kpA').value, s=kpMode==='save';
+  if (a.length<6) return void($('kpM').textContent='비밀번호는 6자 이상이어야 해요');
+  if (s && a!==$('kpB').value) return void($('kpM').textContent='두 비밀번호가 달라요');
+  kpBusy=true; $('kpOk').disabled=true; $('kpM').textContent='';
+  if (s) { PK.keepSave(a); closeSheets(); toast('저장할 곳을 골라 주세요'); $('kpA').value=$('kpB').value=''; } else { $('kpOk').textContent='확인하는 중'; PK.keepLoad(a); }
+};
+function onKeep(o){
+  if (o.what==='pick' && o.ok) return openKeep('load');
+  if (o.what==='load' && !o.ok) { kpBusy=false; $('kpOk').disabled=false; $('kpOk').textContent='되돌리기'; $('kpM').textContent=o.msg; return; }
+  if (o.what==='load') { $('kpA').value=''; closeSheets(true); load(); go('ready', true); toast(o.msg+'. 이제 준비하기를 확인해 주세요'); return; }
+  toast(o.msg); load();
+}
+
 let NAMES=[]; const trial={name:null,n:0,ok:0};
 function openName(){ $('nameIn').value=S.name; NAMES=JSON.parse(PK.nameCandidates()); drawNames(); nameScoreShow(); $('trialBox').style.display='none'; show('shName'); }
 function rank(x){ if(x.trial){ const [o,t]=x.trial.split('/').map(Number); return t? o/t*100+0.5 : x.score; } return x.score; }
@@ -1525,6 +1616,7 @@ window.onNative = (o)=>{
   if (o.type==='trial') return onTrial(o);
   if (o.type==='calib') return onCalib(o);
   if (o.type==='gemtest') { toast(o.msg==='ok' ? '✦ 제미나이 연결 성공! 이제 제미나이가 같이 알아들어요' : `제미나이 연결 실패: ${o.msg}`); load(); return; }
+  if (o.type==='keep') return onKeep(o);
   if (o.type==='navsay') { toast('🧭 '+o.text); return; }
   if (o.type==='keycheck') { $('keyCheckR').innerHTML = o.rows.map(r=>`<div style="padding:8px 0;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere;color:${r.ok?'var(--g2)':'var(--bad)'}">${r.ok?'✓':'✕'} ${esc(r.text)}</div>`).join(''); return; }
   if (o.type==='navtest') { toast(o.msg); load(); return; }

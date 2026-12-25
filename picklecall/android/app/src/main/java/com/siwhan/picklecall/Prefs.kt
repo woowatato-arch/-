@@ -262,6 +262,28 @@ class Prefs(ctx: Context) {
     fun logJson(): JSONArray = JSONArray(sp.getString("log", "[]"))
     fun clearLog() = sp.edit().putString("log", "[]").apply()
 
+    /** 보관 파일에 넣을 내용 */
+    fun export(): JSONObject = JSONObject().put("app", "picklecall").put("v", 1).put("t", System.currentTimeMillis()).put("set", Backup.pack(sp.all))
+    /** 보관 파일의 내용을 되돌린다. 모르는 이름이나 종류가 다른 값은 버리고, 읽어 보고 문제가 있으면 원래대로 둔다 */
+    fun import(o: JSONObject): Boolean {
+        if (o.optString("app") != "picklecall") return false
+        val s = o.optJSONObject("set") ?: return false
+        try {
+            listOf("nameVariants2", "callVariants2", "voiceVecs2", "earNames2").forEach { if (s.has(it)) JSONArray(s.getString(it)) }
+            listOf("earVoices2", "places", "trials").forEach { if (s.has(it)) JSONObject(s.getString(it)) }
+            if (s.optString("name", "하이피클").isBlank()) return false
+            val e = sp.edit()
+            Backup.KEYS.forEach { (k, t) ->
+                if (!s.has(k)) { e.remove(k); return@forEach }
+                when (t) {
+                    's' -> e.putString(k, s.getString(k)); 'b' -> e.putBoolean(k, s.getBoolean(k))
+                    'i' -> e.putInt(k, s.getInt(k)); else -> e.putFloat(k, s.getDouble(k).toFloat())
+                }
+            }
+            return e.commit()
+        } catch (_: Exception) { return false }
+    }
+
     private fun strList(k: String): List<String> {
         val a = JSONArray(sp.getString(k, "[]"))
         return (0 until a.length()).map { a.getString(it) }

@@ -198,9 +198,26 @@ object Match {
     /** "분홍이 (실행해줘)": 듣기를 끄라는 말. 듣는 중에는 빅스비가 깨어나지 못할 때가 있어 이 앱이 직접 알아듣는다 */
     fun isOff(raw: String) = "분홍" in norm(raw)
     /** "하이 빅스비 → 띵동" 뒤의 말이 끄는 말인지. 이때는 이미 듣는 중이라 "초록이"만 빼고 "실행해줘"면 끈다 */
-    /** 빅스비에게 하듯 한 말 가운데 이 앱이 바로 할 수 있는 것: "피클과 통화해줘"·"노랑이" → call, "네비게이션 켜줘"·"파랑이" → nav */
+    /** 연락처 '피클'(통화)·'피클스피커'(스피커 통화)에 넣는 번호. 010-0으로 시작하는 번호는 쓰는 사람이 없다 */
+    const val NUM_CALL = "01000000000"
+    const val NUM_SPK = "01000000001"
+    /** 이 앱이 가로챌 번호인지. 해외에서는 앞에 82나 0082가 붙으므로 끝 10자리를 본다 */
+    fun pickleNumber(raw: String): String? {
+        val d = raw.filter { it.isDigit() }
+        if (d.length !in 10..16) return null
+        return when (d.takeLast(10)) { NUM_CALL.drop(1) -> "call"; NUM_SPK.drop(1) -> "callSpk"; else -> null }
+    }
+    /** "엄마한테 전화해줘"처럼 피클이 아닌 사람에게 거는 말인지. 이런 말은 빅스비에게 맡긴다 */
+    fun toOther(raw: String): Boolean {
+        val t = norm(raw)
+        val i = listOf("한테", "에게").map { t.indexOf(it) }.filter { it > 0 }.minOrNull() ?: return false
+        val who = t.substring(0, i)
+        return "스피" !in who && (2..minOf(3, who.length)).none { nameLike(who.takeLast(it), "피클") >= 0.55f }
+    }
+    /** 빅스비에게 하듯 한 말 가운데 이 앱이 바로 할 수 있는 것: "피클과 통화해줘"·"노랑이" → call, "네비게이션 켜줘" → nav */
     fun direct(raw: String): String? {
         val t = norm(raw)
+        if (toOther(t)) return null
         return when {
             listOf("네비", "내비", "파랑", "파란", "바랑이").any { it in t } -> "nav"
             "주황" in t -> "callSpk"

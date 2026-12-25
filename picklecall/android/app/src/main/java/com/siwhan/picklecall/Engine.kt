@@ -143,7 +143,7 @@ object Engine {
     /** 끄는 말("분홍이 실행해줘")을 들을 때 쓰는 핫워드 (2026-12-24 시험: 휴대폰 10/10, 이어폰 흉내 9/10, 다른 말 64개 중 잘못 들음 0) */
     fun offWords(name: String, callWord: String): String =
         (listOf(hotwords(name, callWord, true)) + listOf("분홍이" to 3.0, "분홍이 실행해줘" to 2.5, "초록이 실행해줘" to 2.5,
-            "노랑이" to 3.0, "파랑이" to 3.0, "주황이" to 3.0, "피클과 통화해줘" to 2.5, "네비게이션 켜줘" to 2.5)
+            "노랑이" to 3.0, "주황이" to 3.0, "피클과 통화해줘" to 2.5, "피클한테 전화해줘" to 2.5, "피클스피커한테 전화해줘" to 2.5, "네비게이션 켜줘" to 2.5)
             .mapNotNull { (t, s) -> phrase(t)?.let { "$it :$s" } }).filter { it.isNotEmpty() }.joinToString("/")
 
     /** 소리 크기(dBFS, 0이 최대) */

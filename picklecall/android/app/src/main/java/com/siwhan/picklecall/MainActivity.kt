@@ -142,7 +142,99 @@ class MainActivity : Activity() {
 
     private fun has(perm: String) = checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
 
+    // ---------- 빅스비 전화 (연락처 '피클') ----------
+    private fun redirCan() = Build.VERSION.SDK_INT >= 29 &&
+        getSystemService(android.app.role.RoleManager::class.java)?.isRoleAvailable(android.app.role.RoleManager.ROLE_CALL_REDIRECTION) == true
+    private fun redirOn() = Build.VERSION.SDK_INT >= 29 &&
+        getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_CALL_REDIRECTION) == true
+
+    // ---------- 보관과 되돌리기 ----------
+    private var keepOut: ByteArray? = null
+    private var keepIn: ByteArray? = null
+    private fun keep(what: String, ok: Boolean, msg: String) = runOnUiThread { push(JSONObject().put("type", "keep").put("what", what).put("ok", ok).put("msg", msg)) }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(rc: Int, res: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(rc, res, data)
+        if (rc == 20) {
+            p.log("call", if (redirOn()) "연락처 ‘피클’ 전화를 피클 통화로 바꾸는 권한을 받았어요" else "연락처 ‘피클’ 전화를 바꾸는 권한이 아직 없어요", null, redirOn())
+            push(JSONObject().put("type", "refresh")); return
+        }
+        val uri = data?.data
+        if (rc == 21) {
+            val b = keepOut; keepOut = null
+            if (res != RESULT_OK || uri == null) return
+            Thread {
+                val ok = try { contentResolver.openOutputStream(uri, "w")!!.use { it.write(b!!) }; true } catch (_: Exception) { false }
+                p.log("open", if (ok) "보관 파일을 만들었어요 (${b!!.size / 1024}KB)" else "보관 파일을 저장하지 못했어요", null, ok)
+                keep("save", ok, if (ok) "보관 파일을 저장했어요" else "저장하지 못했어요. 다시 해 주세요")
+            }.start()
+        }
+        if (rc == 22 && res == RESULT_OK && uri != null) Thread {
+            val b = try { contentResolver.openInputStream(uri)!!.use { s ->
+                val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536)
+                while (out.size() <= Backup.MAX_SIZE) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                out.toByteArray() } } catch (_: Exception) { null }
+            if (b == null || b.size > Backup.MAX_SIZE || !Backup.isOurs(b)) keep("pick", false, "피클 호출의 보관 파일이 아니에요")
+            else { keepIn = b; keep("pick", true, "") }
+        }.start()
+    }
+
     inner class Bridge {
+        @JavascriptInterface fun redirAsk() = runOnUiThread {
+            if (redirCan()) try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(getSystemService(android.app.role.RoleManager::class.java).createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_REDIRECTION), 20)
+            } catch (_: Exception) { openDefaults() }
+        }
+        /** 휴대폰의 '기본 앱' 화면 (권한을 거두는 곳) */
+        @JavascriptInterface fun openDefaults() = runOnUiThread {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        }
+        /** 연락처 앱의 '새 연락처' 화면을 이름과 번호를 채워서 연다. 저장은 사용자가 누른다 (연락처 권한 없음) */
+        @JavascriptInterface fun addContact(spk: Boolean) = runOnUiThread {
+            try {
+                startActivity(Intent(Intent.ACTION_INSERT).setType(android.provider.ContactsContract.Contacts.CONTENT_TYPE)
+                    .putExtra(android.provider.ContactsContract.Intents.Insert.NAME, if (spk) "피클스피커" else "피클")
+                    .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, if (spk) Match.NUM_SPK else Match.NUM_CALL))
+            } catch (_: Exception) {}
+        }
+
+        /** 보관 파일 만들기: 비밀번호로 잠근 뒤 저장할 곳을 고르게 한다 */
+        @JavascriptInterface fun keepSave(pw: String) {
+            if (pw.length < Backup.MIN) { keep("save", false, "비밀번호는 ${Backup.MIN}자 이상이어야 해요"); return }
+            Thread {
+                try {
+                    keepOut = Backup.seal(p.export().toString(), pw)
+                    val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.KOREA).format(java.util.Date())
+                    runOnUiThread { try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "피클호출_보관_$day.pkcall"), 21)
+                    } catch (_: Exception) { keep("save", false, "파일 화면을 열지 못했어요") } }
+                } catch (_: Exception) { keep("save", false, "보관 파일을 만들지 못했어요") }
+            }.start()
+        }
+        @JavascriptInterface fun keepPick() = runOnUiThread {
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 22)
+            } catch (_: Exception) { keep("pick", false, "파일 화면을 열지 못했어요") }
+        }
+        @JavascriptInterface fun keepLoad(pw: String) {
+            val b = keepIn ?: run { keep("load", false, "파일을 다시 골라 주세요"); return }
+            Thread {
+                val o = try { JSONObject(Backup.open(b, pw)) } catch (_: Exception) { null }
+                if (o == null) { keep("load", false, "비밀번호가 다르거나 파일이 손상됐어요"); return@Thread }
+                val was = ListenService.alive && p.wantRunning
+                if (was) ListenService.send(this@MainActivity, ListenService.ACT_STOP)
+                val ok = p.import(o)
+                if (ok) keepIn = null
+                p.log("open", if (ok) "보관 파일로 되돌렸어요 · 내 목소리 ${p.voiceVecs.size}개 · 이어폰 ${p.earNames.size}개" else "보관 파일을 되돌리지 못했어요", null, ok)
+                keep("load", ok, if (ok) "되돌렸어요. 목소리 ${p.voiceVecs.size}개, 이어폰 ${p.earNames.size}개" else "내용을 읽을 수 없어 아무것도 바꾸지 않았어요")
+            }.start()
+        }
+
         @JavascriptInterface
         fun getState(): String {
             val pm = getSystemService(PowerManager::class.java)
@@ -174,6 +266,7 @@ class MainActivity : Activity() {
                 .put("geminiOn", p.geminiOn).put("geminiHasKey", p.geminiKey.isNotBlank())
                 .put("geminiToday", p.geminiToday).put("geminiError", Gemini.lastError).put("geminiModel", Gemini.MODEL)
                 .put("nav", Nav.state(this@MainActivity, p))
+                .put("redirCan", redirCan()).put("redirOn", redirOn())
                 .put("place", p.place).put("places", p.places()).put("calibrating", ListenService.calibrating)
                 .put("voices", p.voiceVecs.size).put("nameVariants", JSONArray(p.nameVariants))
                 .put("running", ListenService.alive && p.wantRunning)
