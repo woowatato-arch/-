@@ -564,7 +564,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <span class="hp-ver" id="hpVer"></span>
     </section>
     <div class="hp-toc">
-      <button data-hp="say">말하는 법</button><button data-hp="start">처음 준비</button><button data-hp="ear">이어폰</button><button data-hp="bix">빅스비</button>
+      <button data-hp="say">말하는 법</button><button data-hp="start">처음 준비</button><button data-hp="ear">이어폰</button><button data-hp="direct">바로 통화</button><button data-hp="bix">빅스비</button>
       <button data-hp="call">통화·스피커</button><button data-hp="nav">길 안내</button>
       <button data-hp="lock">잠금 해제</button><button data-hp="fix">안 될 때</button>
       <button data-hp="safe">개인정보</button><button data-hp="new">바뀐 것</button>
@@ -592,6 +592,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
         <li>첫 화면에서 <b>듣기 시작</b>을 눌러요. 화면을 꺼도 계속 들어요</li>
       </ol>
       <button class="hp-go" data-go="ready">준비하기 열기</button>
+    </section>
+    <section class="card hp" id="hp-direct">
+      <h2>빅스비로 바로 통화·내비</h2>
+      <div class="hp-say"><b>“하이 빅스비, 피클과 통화해줘”</b><span>이름을 부르는 단계 없이 피클에 바로 전화를 걸어요</span></div>
+      <div class="hp-say"><b>“하이 빅스비, 네비게이션 켜줘”</b><span>바로 “어디로 갈까요?”라고 물어요</span></div>
+      <h2 style="margin-top:22px">한 번만 준비해요</h2>
+      <ol>
+        <li>휴대폰 설정에서 <b>모드 및 루틴</b>을 열고 <b>루틴</b>의 더하기를 눌러요</li>
+        <li>언제 실행할까요에서 <b>수동으로 실행</b>을 골라요</li>
+        <li>무엇을 할까요에서 앱 열기로 <b>노랑이</b>를 골라요</li>
+        <li>루틴 이름을 <b>피클과 통화해줘</b>로 적고 저장해요</li>
+        <li>같은 방법으로 <b>파랑이</b>를 고르고 이름을 <b>네비게이션 켜줘</b>로 적어요</li>
+      </ol>
+      <ul style="margin-top:14px">
+        <li>듣기가 꺼져 있어도 돼요. 내비는 대화하는 동안만 듣고 다시 꺼져요</li>
+        <li>듣는 중에는 피클 호출이 직접 들어요. “하이 빅스비” 하고 띵동이 나면 나머지를 말해요</li>
+        <li>“하이 빅스비, 노랑이 실행해줘”나 아이콘을 눌러도 똑같아요</li>
+      </ul>
     </section>
     <section class="card hp" id="hp-bix">
       <h2>빅스비로 켜고 끄기</h2>
@@ -695,6 +713,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
         <li>“하이 빅스비” 띵동 뒤에 바로 말해서 “분홍이”가 잘려도 “실행해줘”만 들리면 꺼져요</li>
+        <li>빅스비로 바로 통화와 내비를 시작할 수 있어요. 노랑이는 통화, 파랑이는 내비예요</li>
         <li>내비가 목적지를 물을 때 “취소”나 “취소해”를 더 잘 알아듣고, 바로 처음으로 돌아가요</li>
         <li>“전화해”와 “내비”도 알아들으면 띵동, 못 알아들으면 삑 하고 “재시도”라고 말해요. 재시도는 세 번까지이고, 모두 실패하면 처음부터 다시 불러요</li>
         <li>알아들으면 띵동, 못 알아들으면 짧은 삑 소리가 나요</li>

@@ -198,8 +198,18 @@ object Match {
     /** "분홍이 (실행해줘)": 듣기를 끄라는 말. 듣는 중에는 빅스비가 깨어나지 못할 때가 있어 이 앱이 직접 알아듣는다 */
     fun isOff(raw: String) = "분홍" in norm(raw)
     /** "하이 빅스비 → 띵동" 뒤의 말이 끄는 말인지. 이때는 이미 듣는 중이라 "초록이"만 빼고 "실행해줘"면 끈다 */
+    /** 빅스비에게 하듯 한 말 가운데 이 앱이 바로 할 수 있는 것: "피클과 통화해줘"·"노랑이" → call, "네비게이션 켜줘"·"파랑이" → nav */
+    fun direct(raw: String): String? {
+        val t = norm(raw)
+        return when {
+            listOf("네비", "내비", "파랑", "파란", "바랑이").any { it in t } -> "nav"
+            listOf("노랑", "노란", "통화", "전화").any { it in t } -> "call"
+            else -> null
+        }
+    }
     fun offAfterBeep(raw: String): Boolean {
         val t = norm(raw)
+        if (direct(t) != null) return false
         return isOff(t) || (listOf("실행", "시래", "시행").any { it in t } && "초록" !in t && "조로" !in t)
     }
 

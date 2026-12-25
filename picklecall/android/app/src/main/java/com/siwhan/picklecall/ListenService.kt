@@ -32,6 +32,7 @@ class ListenService : Service() {
         const val ACT_STOP = "stop"
         const val ACT_ENROLL = "enroll"
         const val ACT_ENROLL_END = "enroll_end"
+        const val ACT_NAV = "nav"
         const val ACT_TRIAL = "trial"
         const val ACT_TRIAL_END = "trial_end"
         const val ACT_CALIB = "calib"
@@ -81,6 +82,12 @@ class ListenService : Service() {
         @Volatile private var cmdLoudest = 0.0
         /** 화면의 '말로 시험' 버튼: 다음 순간 내비 대화를 시작한다 */
         @Volatile var navRequest = false
+        /** 어디서 시작했는지 (파랑이 아이콘이면 그 이름, 말로 시험이면 null) */
+        @Volatile var navFrom: String? = null
+        /** 듣기가 꺼져 있을 때 내비 때문에만 잠깐 켠 것: 대화가 끝나면 다시 끈다 */
+        @Volatile var navOnce = false
+        /** 통화·내비를 마지막으로 시작한 시각. 빅스비와 이 앱이 같은 말을 함께 들었을 때 두 번 시작하지 않게 */
+        @Volatile var lastDirect = 0L
         val enrollSamples = mutableListOf<Pair<String, FloatArray?>>()
 
         /** 화면(WebView)으로 소식을 보내는 통로 */
@@ -174,6 +181,7 @@ class ListenService : Service() {
                 enrolling = false; enrollEar = false
                 if (!p.wantRunning && trialName == null && !calibrating) { shutdown(); status(); return START_NOT_STICKY }
             }
+            ACT_NAV -> { if (!p.wantRunning) navOnce = true; navRequest = true }
             ACT_TRIAL -> trialName = intent.getStringExtra("name")
             ACT_CALIB -> { synchronized(calibSamples) { calibSamples.clear() }; calibrating = true }
             ACT_CALIB_END -> {
@@ -194,7 +202,7 @@ class ListenService : Service() {
         }
         alive = true
         status()
-        return START_STICKY
+        return if (p.wantRunning) START_STICKY else START_NOT_STICKY
     }
 
     private fun goForeground() {
@@ -524,7 +532,14 @@ class ListenService : Service() {
                 vad.reset(); pn = 0; pre.clear(); quietFrames = 0; fed = 0L
             }
             if (busy) { navStage = 0; navRequest = false }
-            else if (navRequest) { navRequest = false; beginNav("말로 시험", null, null) }
+            else if (navRequest) {
+                navRequest = false
+                val f = navFrom; navFrom = null
+                if (f != null) act("nav", f) else beginNav("말로 시험", null, null)
+            } else if (navOnce && navStage == 0 && flushAt == 0L && ignoreUntil != Long.MAX_VALUE) {
+                navOnce = false
+                if (!p.wantRunning) { p.log("mic", "내비 대화가 끝나 듣기를 다시 껐어요", null, true); try { send(this, ACT_STOP) } catch (_: Exception) {} }
+            }
             val speaking = vad.isSpeechDetected()
             if (navStage > 0 && !speaking && audioNow > navUntil) endNav("대답이 없어서 내비를 취소했어요")
             if (!speaking) {
@@ -589,16 +604,27 @@ class ListenService : Service() {
      * "하이 빅스비 → 띵동" 뒤에는 "실행해줘"만 들려도 끄는 말로 본다. 띵동이 끝나기 전에 말하면 앞의 "분홍"이 잘린다
      * (2026-12-24 시험: 앞이 0.3초 잘리면 "분홍" 0/10, "실행" 9/10, 다른 말을 "실행"으로 들은 것 0/24)
      */
-    private fun heardOff(seg: FloatArray, dur: Float): Boolean {
+    private fun heardOff(seg: FloatArray, dur: Float, oneBreath: Boolean): String? {
         offText = ""
-        if (dur !in 0.4f..4f) return false
+        if (dur !in 0.4f..4f) return null
         val waiting = audioNow < bixbyUntil && commandUntil == 0L
-        val hit: (String) -> Boolean = if (waiting) Match::offAfterBeep else Match::isOff
+        val kind: (String) -> String? = { t ->
+            (if (waiting || oneBreath) Match.direct(t) else null) ?: if (if (waiting) Match.offAfterBeep(t) else Match.isOff(t)) "off" else null }
         val w = Engine.offWords(p.name, p.callWord)
+        val hit: (String) -> Boolean = { kind(it) != null }
         val full = uncut?.takeIf { waiting }?.let { Engine.recognizeName(it, w, hit) } ?: ""
         val t = if (full.isNotEmpty() && (hit(full) || "초록" in full)) full else Engine.recognizeName(seg, w, hit)
         offText = t
-        return hit(t) && voiceOk(seg, "mic", t, relaxed = true)
+        return kind(t)?.takeIf { voiceOk(seg, "mic", t, relaxed = true) }
+    }
+    /** 끄기·통화·내비 가운데 들은 대로 한다 */
+    private fun runHeard(kind: String, dest: String? = null, zh: String? = null) {
+        if (kind == "off") { turnOff(); return }
+        bixbyUntil = 0L
+        if (System.currentTimeMillis() - lastDirect < 12000) {
+            p.log("mic", "빅스비가 방금 시작한 일이라 넘어가요 (“$offText”)$via", null, true); emit(JSONObject().put("type", "log")); return
+        }
+        act(kind, "하이 빅스비 → “$offText”를 직접 들음", dest, zh)
     }
     /** 말로 듣기 끄기: 알려 주고 스스로 꺼진다 */
     private fun turnOff() {
@@ -625,8 +651,12 @@ class ListenService : Service() {
         val said = offText.ifEmpty { text }
         val what = if (said.isEmpty()) "빈칸" else "“$said”"
         val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
-        if (r != null && Match.offAfterBeep(r.heard)) { offText = "✦ ${r.heard}"; turnOff(); return true }
-        p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
+        if (r != null) {
+            offText = "✦ ${r.heard}"
+            val k = r.cmd?.takeIf { it == "call" || it == "callSpk" || it == "nav" } ?: Match.direct(r.heard) ?: if (Match.offAfterBeep(r.heard)) "off" else null
+            if (k != null) { runHeard(k, r.dest.ifBlank { null }, r.destZh); return true }
+        }
+        p.log("mic", "빅스비 뒤의 말을 못 알아들었어요: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
             (if (offTries < 2) " · 삑 하고 한 번 더 기다려요" else "") + via, null, false)
         emit(JSONObject().put("type", "log"))
         if (offTries < 2) offBeep(again = true) else { failSound(); bixbyUntil = 0L }
@@ -641,7 +671,7 @@ class ListenService : Service() {
         // 부른 것만으로 끝났으면 띵동으로 답한다. 조용히 기다리면 못 알아들은 것처럼 느껴진다 (2026-12-24)
         if (Match.bixby(heard, p.name) && !Match.norm(heard).contains("실행") && voiceOk(seg, "mic", heard, relaxed = true)) {
             offTries = 0; offBeep()
-            p.log("mic", "띵동 · “분홍이 실행해줘”를 기다려요 (10초)$via", lastScore, true)
+            p.log("mic", "띵동 · “통화해줘·네비 켜줘·분홍이”를 기다려요 (10초)$via", lastScore, true)
         }
         emit(JSONObject().put("type", "log"))
     }
@@ -740,7 +770,7 @@ class ListenService : Service() {
         // 끄는 말: "하이 빅스비" 뒤(이어서 한 말 포함)나 띵동 뒤에만 살핀다. 뚜렷한 명령(전화해·내비)이면 살피지 않는다
         if ((cmdMode && Match.exactCmd(text, p.callWord) == null) || audioNow < bixbyUntil ||
             Match.isOff(text) || (Match.bixby(text, p.name) && dur > 1.6f)) {
-            if (heardOff(seg, dur)) { turnOff(); return }
+            heardOff(seg, dur, oneBreath = !cmdMode && Match.bixby(text, p.name) && dur > 1.6f)?.let { runHeard(it); return }
             // 다른 대화일 수 있으므로 글자는 적지 않는다
             if (audioNow < bixbyUntil && !cmdMode && !Match.bixby(text, p.name) && !soundsName(text) && offByGemini(seg, dur, text)) return
         }
@@ -1101,6 +1131,7 @@ class ListenService : Service() {
     private fun act(kind: String, text: String, dest: String? = null, zh: String? = null) {
         ignoreFrom = 0L
         waitId++
+        if (kind == "nav" || kind == "call" || kind == "callSpk") lastDirect = System.currentTimeMillis()
         if (kind == "nav") {
             Actions.wakeBeep(this); ignoreUntil = Long.MAX_VALUE; Thread.sleep(Actions.WAKE_MS)   // 띵동이 끝난 뒤에 묻는다
             ignoreUntil = 0L; beginNav(text, dest, zh); return
