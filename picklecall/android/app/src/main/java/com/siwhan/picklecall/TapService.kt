@@ -134,6 +134,8 @@ class TapService : AccessibilityService() {
         private var offTried = false
         private var autoSeen = 0L
         private var autoTried = 0
+        /** 통화 화면이 처음 뜬 시각 */
+        private var spkBegan = 0L
 
         /** 잠금 해제 뒤 앱이 열리는 순간부터 다시 15초 동안 버튼을 찾는다 */
         fun restartClock() {
@@ -221,13 +223,14 @@ class TapService : AccessibilityService() {
         if (autoUntil == 0L) return
         if (now > autoUntil) { autoUntil = 0L; return }
         if (!spkMode() || teachPkg != null || targetInCall(Prefs(this).targetPkg) != true) { if (autoTried > 0) autoUntil = 0L; return }
-        if (autoSeen == 0L) { autoSeen = now; return }
+        if (autoSeen == 0L) { autoSeen = now; spkBegan = now; return }
         // 화면이 다 그려지고 소리가 붙을 시간을 준다. 두 번째는 첫 번째 결과(1.7초)를 본 뒤에
         // 블루투스 이어폰은 통화 소리가 옮겨 붙는 데 몇 초 걸리므로, 연결돼 있으면 더 기다렸다가 판단한다
         val ear = Actions.earDevice(this)
         if (now - autoSeen < if (autoTried > 0 || ear != null) 3500L else 1200L) return
         val b = routeButton()?.let { label(it) }
-        if (b in SPK_L) { autoUntil = 0L; spkLog("스피커로 전화해: 스피커가 켜져 있어요"); return }
+        // 피클은 통화 첫머리에 스피커 표시가 잠깐 켜졌다가 저절로 꺼진다 (2026-12-25 15:10) → 6초까지 지켜보고, 꺼지면 켠다
+        if (b in SPK_L) { if (now - spkBegan >= 6000L) { autoUntil = 0L; spkLog("스피커로 전화해: 스피커가 켜져 있어요 · 통화 소리: ${routeName()}") }; return }
         // 통화 화면이 막 뜬 때는 스피커 버튼이 아직 안 그려져 있을 수 있다 (2026-12-23 22:15 실제로 놓침) → 10초까지는 나타나기를 기다린다
         if (b == null && autoTried == 0 && now - autoSeen < 10_000L && findSpk() == null) return
         if (ear != null && autoTried == 0) {
@@ -240,8 +243,10 @@ class TapService : AccessibilityService() {
             }
             spkLog("스피커로 전화해: 이어폰($name)이 연결돼 있지만 소리는 휴대전화에서 나고 있어 스피커를 켜요 · $where")
         }
-        // 두 번째는 여전히 '휴대전화'이고 소리 길도 스피커가 아닐 때만 (켜진 것을 다시 눌러 끄지 않게)
-        if (autoTried >= 1 && !(autoTried == 1 && b in EAR_L && spkRoute() != true)) { autoUntil = 0L; return }
+        // 두 번째·세 번째는 여전히 '휴대전화'이고 소리 길도 스피커가 아닐 때만 (켜진 것을 다시 눌러 끄지 않게)
+        if (autoTried >= 1 && !(autoTried <= 2 && b in EAR_L && spkRoute() != true)) {
+            autoUntil = 0L; spkLog("스피커로 전화해: ${autoTried}번 눌렀어요 · 피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()}"); return
+        }
         autoTried++; autoSeen = now
         toggleSpk()
     }
@@ -256,7 +261,7 @@ class TapService : AccessibilityService() {
         if (offUntil == 0L) return
         if (now > offUntil) { offUntil = 0L; return }
         if (!spkMode() || teachPkg != null || targetInCall(Prefs(this).targetPkg) != true) { if (offTried) offUntil = 0L; return }
-        if (autoSeen == 0L) { autoSeen = now; return }
+        if (autoSeen == 0L) { autoSeen = now; spkBegan = now; return }
         val t = now - autoSeen
         if (t < 1200L) return
         val b = routeButton()?.let { label(it) }
@@ -271,6 +276,7 @@ class TapService : AccessibilityService() {
         }
         if (Actions.earDevice(this) != null) { offUntil = 0L; spkLog("이어폰이 연결돼 있어 소리 나오는 곳을 그대로 둬요 · $where"); return }
         if (b in SPK_L) {
+            if (t < 2500L) return   // 첫머리에 잠깐 켜진 것은 저절로 꺼진다
             offUntil = 0L; offTried = true
             spkLog("스피커가 켜진 채 시작돼 귀에 대고 듣는 쪽으로 바꿔요 · $where")
             toggleSpk(); return
