@@ -21,34 +21,6 @@ jobs:
         run: |
           mkdir -p picklecall/android/app/src/main/assets
           cp picklecall/web/index.html picklecall/android/app/src/main/assets/index.html
-      - name: sherpa-onnx (free, offline) - Kotlin API + native libs, same version
-        run: |
-          set -e
-          TAG=v2.0.4   # 확인된 버전으로 고정 (새 버전이 나와도 빌드가 흔들리지 않게)
-          echo "sherpa-onnx $TAG"
-          curl -fL --retry 3 -o so.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/$TAG/sherpa-onnx-$TAG-android.tar.bz2
-          tar xjf so.tar.bz2
-          J=picklecall/android/app/src/main/jniLibs/arm64-v8a
-          mkdir -p $J && cp jniLibs/arm64-v8a/*.so $J/ && ls -la $J
-          git clone -q --depth 1 --branch $TAG https://github.com/k2-fsa/sherpa-onnx so-src
-          K=picklecall/android/app/src/main/java/com/k2fsa/sherpa/onnx
-          mkdir -p $K && cp so-src/sherpa-onnx/kotlin-api/*.kt $K/ && ls $K
-      - name: Models (Korean ASR 2024, speaker ID, VAD)
-        run: |
-          set -e
-          A=picklecall/android/app/src/main/assets
-          B=https://github.com/k2-fsa/sherpa-onnx/releases/download
-          curl -fL --retry 3 -o ko.tar.bz2 $B/asr-models/sherpa-onnx-streaming-zipformer-korean-2024-06-16.tar.bz2
-          tar xjf ko.tar.bz2
-          M=sherpa-onnx-streaming-zipformer-korean-2024-06-16
-          mkdir -p $A/asr
-          cp $M/encoder-epoch-99-avg-1.int8.onnx $A/asr/encoder.int8.onnx
-          cp $M/decoder-epoch-99-avg-1.onnx $A/asr/decoder.onnx
-          cp $M/joiner-epoch-99-avg-1.int8.onnx $A/asr/joiner.int8.onnx
-          cp $M/tokens.txt $A/asr/tokens.txt
-          curl -fL --retry 3 -o $A/spk.onnx $B/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx
-          curl -fL --retry 3 -o $A/silero_vad.onnx $B/asr-models/silero_vad.onnx
-          ls -laR $A
       - name: 고정 서명 키 꺼내기 (저장소 비밀 값)
         env: { KS: '${{ secrets.PICKLECALL_KEYSTORE_B64 }}' }
         run: |

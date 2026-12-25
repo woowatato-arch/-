@@ -10,9 +10,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * 제미나이 3.5 플래시로 짧은 음성(호출 이름·명령)을 알아듣는다.
- * - 답은 정해진 명령 중 하나 또는 "none"만 (엉뚱한 실행 방지)
- * - 인터넷 끊김·횟수 초과·3초 넘으면 null → 휴대폰 엔진 결과로 대신 처리
+ * 제미나이로 내비 대화의 대답(목적지·응·아니·취소)을 알아듣는다.
+ * 인터넷 끊김·횟수 초과·6초 넘으면 null
  */
 object Gemini {
     /** 무료 하루 약 500회 (3.5 플래시는 약 20회라 부족) — 카메라이어폰 앱과 같은 모델 */
@@ -23,11 +22,6 @@ object Gemini {
     private const val TIMEOUT_MS = 6000L
     /** 마지막으로 답이 오기까지 걸린 시간(ms) — 기록에 표시 */
     @Volatile var lastMs = 0L
-    val CMDS = listOf("call", "callSpk", "nav")   // 녹음·끊어·스피커 명령은 뺐다 (2026-12-21)
-
-    /** heard: 제미나이가 들은 말, name: 맨 앞에 호출 이름을 불렀는지, cmd: 명령(없으면 null) */
-    data class Res(val heard: String, val name: Boolean, val cmd: String?, val dest: String = "", val destZh: String = "")
-
     /** 내비 대화 대답. kind: dest(목적지) / yes / no / cancel / none */
     data class NavRes(val heard: String, val kind: String, val dest: String, val destZh: String)
 
@@ -35,13 +29,6 @@ object Gemini {
     @Volatile var lastError = ""
 
     private val pool = Executors.newSingleThreadExecutor()
-
-    /** wake=true: '이름 + (명령)'을 판단, false: 띵동 뒤 명령만 판단. 실패하면 null */
-    fun ask(p: Prefs, seg: FloatArray, wake: Boolean): Res? {
-        val key = p.geminiKey.trim()
-        if (key.isEmpty()) { lastError = "키 없음"; return null }
-        return timed { call(p, key, seg, wake) }
-    }
 
     private fun <T> timed(work: () -> T?): T? {
         val t0 = System.currentTimeMillis()
@@ -67,13 +54,13 @@ object Gemini {
             - heard: 들린 말을 한글로 그대로
             - kind: 목적지를 말했으면 "dest", 그만두겠다는 말이면 "cancel", 그 밖이나 잡음이면 "none"
             - $DEST_RULE
-            들리지 않은 장소를 지어내지 마세요.
+            들리지 않은 장소를 지어내지 마세요. 사람 말이 없거나 멀리서 나는 안내 방송뿐이면 heard를 빈 글자로 두세요.
         """.trimIndent() else """
             한국어 사용자가 "$confirm, 맞나요?"라는 내비게이션 질문에 대답한 음성입니다.
             - heard: 들린 말을 한글로 그대로
             - kind: 맞다는 뜻이면 "yes", 아니라는 뜻이면 "no", 아니라면서 다른 목적지를 말했으면 "dest", 그만두겠다는 말이면 "cancel", 그 밖이나 잡음이면 "none"
             - $DEST_RULE
-            확실하지 않으면 "none"으로 답하세요.
+            확실하지 않으면 "none"으로 답하세요. 사람 말이 없거나 멀리서 나는 안내 방송뿐이면 heard를 빈 글자로 두세요.
         """.trimIndent()
         val str = JSONObject().put("type", "STRING")
         val schema = JSONObject().put("type", "OBJECT").put("properties", JSONObject()
@@ -85,47 +72,6 @@ object Gemini {
                 NavRes(it.optString("heard").trim(), it.optString("kind", "none"), it.optString("dest").trim(), it.optString("destZh").trim())
             }
         }
-    }
-
-    private fun prompt(p: Prefs, wake: Boolean): String {
-        val cmds = """
-            - call: "${p.callWord}" (전화해, 전화해줘, 전화줘, 전화 걸어)
-            - callSpk: "스피커로 ${p.callWord}" (스피커로 전화해, 스피커폰으로 전화해, 스피커 켜고 전화해). "스피커"라는 말이 실제로 들렸을 때만. 안 들렸으면 call
-            - nav: "내비" (내비, 네비 켜, 길 안내, "인천공항 안내해", "서울역으로 가자"처럼 길 안내를 시키는 말)
-            - $DEST_RULE
-        """.trimIndent()
-        return if (wake) """
-            짧은 한국어 음성입니다. 휴대폰 음성 비서를 부르는 소리인지 판단하세요.
-            호출 이름: "${p.name}" (발음이 조금 달라도 같은 이름이면 인정. 예: ${p.name.dropLast(1)}아, ${p.name.dropLast(1)}야)
-            - heard: 들린 말을 한글로 그대로
-            - "하이 빅스비"는 다른 비서를 부르는 말입니다. 그렇게 들리면 heard에 "하이 빅스비"라고 적고 name=false
-            - name: 말 맨 앞에서 호출 이름을 불렀으면 true. 이름이 없거나, 대화·방송 속에 섞여 나온 이름이면 false
-            - cmd: 이름 바로 뒤에 아래 명령이 있으면 그 값, 없으면 "none"
-            $cmds
-            확실하지 않으면 name=false, cmd="none"으로 답하세요.
-        """.trimIndent() else """
-            짧은 한국어 음성 명령입니다. 휴대폰 음성 비서에게 한 명령을 고르세요.
-            - heard: 들린 말을 한글로 그대로. 00:00 같은 시간 표시는 적지 마세요
-            - name: 호출 이름 "${p.name}"이(가) 들어 있으면 true
-            - cmd: 아래 명령 중 하나, 해당 없으면 "none"
-            $cmds
-            확실하지 않으면 cmd="none"으로 답하세요.
-        """.trimIndent()
-    }
-
-    private fun call(p: Prefs, key: String, seg: FloatArray, wake: Boolean): Res? {
-        val schema = JSONObject().put("type", "OBJECT")
-            .put("properties", JSONObject()
-                .put("heard", JSONObject().put("type", "STRING"))
-                .put("name", JSONObject().put("type", "BOOLEAN"))
-                .put("cmd", JSONObject().put("type", "STRING").put("enum", JSONArray(CMDS + "none")))
-                .put("dest", JSONObject().put("type", "STRING"))
-                .put("destZh", JSONObject().put("type", "STRING")))
-            .put("required", JSONArray(listOf("heard", "name", "cmd", "dest", "destZh")))
-        val o = json(p, request(p, key, seg, prompt(p, wake), schema)) ?: return null
-        val cmd = o.optString("cmd").takeIf { it in CMDS }
-        return Res(o.optString("heard").trim(), o.optBoolean("name", false), cmd,
-            if (cmd == "nav") o.optString("dest").trim() else "", if (cmd == "nav") o.optString("destZh").trim() else "")
     }
 
     /** 음성 + 지시문을 보내고 답 글을 받는다 */

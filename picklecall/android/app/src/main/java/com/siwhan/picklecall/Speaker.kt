@@ -60,7 +60,7 @@ object Speaker {
         // 이어폰 마이크로 듣는 동안에는 통화용 소리로 내야 이어폰에서 들린다
         try {
             tts?.setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(if (ListenService.earOn) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+                .setUsage(if (NavTalk.earOn) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         } catch (_: Exception) {}
         val r = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id.toString())

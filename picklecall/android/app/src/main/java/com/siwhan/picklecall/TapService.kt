@@ -24,9 +24,8 @@ import org.json.JSONObject
 
 /**
  * 음성 명령 직후에만, 고른 앱(피클) 화면의 버튼을 대신 눌러 준다.
- * - which = "call": 📞 통화 버튼 ('연락줘')
- * - which = "mic" : 🎤 음성 녹음 버튼 ('녹음 켜/꺼')
- * - which = "end" : 📵 통화 끊기 버튼 ('끊어')
+ * - which = "call": 피클의 통화 버튼
+ * - which = "nav" : 내비의 안내 시작 버튼
  * 찾는 순서: 직접 알려 준 버튼 → 자동 찾기(설명 글자, 입력창 줄 오른쪽 버튼) → 설정한 버튼 글자
  */
 class TapService : AccessibilityService() {
@@ -43,7 +42,6 @@ class TapService : AccessibilityService() {
         @Volatile private var shownAt = 0L
         private var appCtx: Context? = null
         @Volatile private var teachPkg: String? = null
-        @Volatile private var teachWhich = "call"
         /** 통화 화면에만 있는 버튼 글자 (채팅 화면의 '나가기' 같은 건 빼고 좁게) */
         private val CALL_UI_KW = Regex("통화\\s*종료|통화\\s*끊기|끊기|통화\\s*끝|끝내기|hang\\s*up|end\\s*call", RegexOption.IGNORE_CASE)
 
@@ -69,49 +67,33 @@ class TapService : AccessibilityService() {
             } catch (_: Exception) { null }
         }
 
-        /** 끊기 버튼 알려주기: 먼저 통화를 건 뒤, 통화 화면에서 안내를 띄운다 */
-        @Volatile private var teachEndAfterCall = false
-        @Volatile private var teachAfterWhich = "end"
-
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
         private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
         private val SPK_KW = Regex("스피커|확성|speaker|loud", RegexOption.IGNORE_CASE)
         /** 내비 앱의 안내 시작 버튼: 글자가 똑같을 때만 누른다 */
         private val NAV_KW = Regex("(바로\\s*|길\\s*)?안내(\\s*시작)?|(내비게이션|주행)\\s*시작|开始导航|開始導航")
-        private val MIC_KW = Regex("마이크|녹음|음성\\s*입력|받아쓰기|mic|record|dictat|speech", RegexOption.IGNORE_CASE)
-
         /** 버튼 알려주기: 대상 앱 위에 안내 막을 띄우고, 누른 자리를 기억 */
-        fun teach(ctx: Context, target: String, w: String): Boolean {
+        fun teach(ctx: Context, target: String): Boolean {
             appCtx = ctx.applicationContext
             if (inst == null) return false
-            pkg = null
-            if (w == "end" || w == "spk") { teachEndAfterCall = true; teachAfterWhich = w; return true }   // 통화를 건 뒤 안내
-            teachPkg = target; teachWhich = w
+            pkg = null; teachPkg = target
             inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 1800)
             return true
         }
 
-        /** w: "call" 또는 "mic" */
-        /** 녹음을 끈 뒤 받아쓰기 칸에서 '짱구야 녹음꺼' 글자를 지울 때의 이름 (없으면 안 지움) */
-        @Volatile private var cleanName: String? = null
-
-        /** 스피커: 켜야 하면 true, 꺼야 하면 false */
-        @Volatile private var spkWant: Boolean? = null
-
-        fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null, spkWant: Boolean? = null, speakerOn: Boolean = false) {
+        /** w: "call" 또는 "nav" */
+        fun arm(ctx: Context, target: String, w: String, texts: String, speakerOn: Boolean = false) {
             // '스피커로 전화해': 잠금을 푸는 시간까지 넉넉히 2분 안에 통화 화면이 뜨면 스피커를 켠다
             autoUntil = if (speakerOn) System.currentTimeMillis() + 120_000L else 0L
             offUntil = if (w == "call" && !speakerOn) System.currentTimeMillis() + 120_000L else 0L
             autoSeen = 0L; autoTried = 0; offTried = false
             appCtx = ctx.applicationContext
-            this.cleanName = cleanName
-            this.spkWant = spkWant
             which = w
-            label = when (w) { "mic" -> "🎤 녹음 버튼"; "end" -> "📵 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; "nav" -> "🧭 안내 시작 버튼"; else -> "📞 통화 버튼" }
+            label = if (w == "nav") "안내 시작 버튼" else "통화 버튼"
             steps = if (w != "call") listOf("") else
                 texts.split(',', '>', '→').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("") }
-            step = 0; lastTap = 0; shownAt = if (w == "spk") System.currentTimeMillis() - 1000 else 0
-            deadline = System.currentTimeMillis() + when (w) { "end" -> 15000; "spk" -> 8000; else -> 45000 }
+            step = 0; lastTap = 0; shownAt = 0
+            deadline = System.currentTimeMillis() + 45000
             reopened = false; goneAt = 0L; backTries = 0
             pkg = target
             if (inst == null) done(false, "접근성 '버튼 자동 누르기'가 꺼져 있어 $label 을(를) 누르지 못했어요")
@@ -154,23 +136,9 @@ class TapService : AccessibilityService() {
         private fun done(ok: Boolean, msg: String) {
             val wasCall = which == "call"
             if (wasCall && !ok) { autoUntil = 0L; offUntil = 0L }
-            val target = pkg
             pkg = null
-            // '녹음 꺼'로 끈 뒤: 받아쓰기로 들어간 명령 글자를 지운다 (글자가 늦게 들어올 수 있어 세 번 확인)
-            val cn = cleanName; cleanName = null
-            if (ok && cn != null && which == "mic" && target != null) {
-                inst?.let { s -> listOf(900L, 2200L, 4000L).forEach { d -> s.h.postDelayed({ s.stripCommand(target, cn) }, d) } }
-            }
-            if (teachEndAfterCall && wasCall) {
-                teachEndAfterCall = false
-                val t = appCtx?.let { Prefs(it).targetPkg }
-                if (ok && t != null) {
-                    teachPkg = t; teachWhich = teachAfterWhich
-                    inst?.h?.postDelayed({ inst?.showTeachOverlay() }, 3500)
-                }
-            }
             appCtx?.let { Prefs(it).log("tap", msg, null, ok) }
-            ListenService.emit(JSONObject().put("type", "log"))
+            Bus.emit(JSONObject().put("type", "log"))
         }
     }
 
@@ -195,7 +163,7 @@ class TapService : AccessibilityService() {
         if (e.packageName?.toString() == Prefs(this).targetPkg) watchSpk()
         if (teachPkg != null) return
         val target = pkg ?: return
-        if (e.packageName?.toString() == target || which == "spk") {
+        if (e.packageName?.toString() == target) {
             if (shownAt == 0L) shownAt = System.currentTimeMillis()
             tryTap()
         }
@@ -216,7 +184,7 @@ class TapService : AccessibilityService() {
         spkWatching = true
         h.postDelayed(spkTick, 300)
     }
-    private fun spkLog(t: String) { Prefs(this).log("tap", t, null, true); ListenService.emit(JSONObject().put("type", "log")) }
+    private fun spkLog(t: String) { Prefs(this).log("tap", t, null, true); Bus.emit(JSONObject().put("type", "log")) }
     /** '스피커로 전화해': 통화 화면이 뜨고 조금 뒤 스피커를 켠다. 안 켜졌으면 한 번만 더 해 본다 */
     private fun autoSpeaker() {
         val now = System.currentTimeMillis()
@@ -322,10 +290,8 @@ class TapService : AccessibilityService() {
 
     /** 피클 통화 화면의 스피커 버튼 찾기 (알려 준 버튼 → 이름으로 찾기) */
     private fun findSpk(): AccessibilityNodeInfo? {
-        val p = Prefs(this); val b = p.btn("spk")
+        val p = Prefs(this)
         for (r in roots(p.targetPkg)) {
-            if (b.id.isNotEmpty()) r.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { return it }
-            if (b.desc.isNotEmpty()) r.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { return it }
             autoFind(r, "spk")?.let { return it }
         }
         return null
@@ -333,7 +299,6 @@ class TapService : AccessibilityService() {
 
     private fun toggleSpk() {
         val p = Prefs(this)
-        val b = p.btn("spk")
         val rb = routeButton()
         if (rb != null) {
             val before = label(rb); val want = if (before in SPK_L) EAR_L else SPK_L
@@ -347,23 +312,19 @@ class TapService : AccessibilityService() {
                 val after = routeButton()?.let { label(it) }
                 val done = after != null && after in want
                 p.log("tap", "통화 스피커: $before → ${after ?: "글자 안 보임"}" + if (done) "" else " · 안 바뀜 (누르기 ${if (ok) "됨" else "안 됨"}) · 화면 아래 버튼: ${bottomButtons(p.targetPkg)}", null, done)
-                ListenService.emit(JSONObject().put("type", "log"))
+                Bus.emit(JSONObject().put("type", "log"))
             }, 1700)
             return
         }
         val node = findSpk()
         if (node != null && press(node)) {
             p.log("tap", "통화 스피커: 피클의 스피커 버튼을 눌렀어요 (${info(node).trim().ifEmpty { "설명 없음" }.take(30)})", null, true)
-        } else if (b.fx >= 0f) {
-            val (sw, sh) = screen()
-            tapAt(b.fx * sw, b.fy * sh)
-            p.log("tap", "통화 스피커: 알려 준 자리를 눌렀어요", null, true)
         } else {
             val want = spkRoute() != true
             val ok = setRoute(want)
             p.log("tap", "통화 스피커: 피클 화면에서 스피커 버튼을 못 찾아 소리 길을 직접 바꿔 봤어요 → ${if (ok) "휴대폰은 바뀌었다고 해요 (실제 소리 확인 필요)" else "안 바뀜 · 피클 화면의 스피커 버튼을 직접 눌러 주세요"}", null, ok)
         }
-        ListenService.emit(JSONObject().put("type", "log"))
+        Bus.emit(JSONObject().put("type", "log"))
     }
 
     /** 지금 통화 소리가 실제로 나오는 기기 종류 (알 수 없으면 null) */
@@ -466,12 +427,7 @@ class TapService : AccessibilityService() {
             if (n.className?.toString()?.contains("EditText") == true) edit = r
             if (n.isClickable) clicks += n to r
         }
-        val byWord = when (w) {
-            "mic" -> clicks.firstOrNull { MIC_KW.containsMatchIn(info(it.first)) && !CALL_KW.containsMatchIn(info(it.first)) }
-            "end" -> clicks.firstOrNull { END_KW.containsMatchIn(info(it.first)) }
-            "spk" -> clicks.firstOrNull { SPK_KW.containsMatchIn(info(it.first)) }
-            else -> null
-        }
+        if (w == "spk") return clicks.firstOrNull { SPK_KW.containsMatchIn(info(it.first)) }?.first
         if (w == "call") {
             // 대화 속의 통화 기록이나 '전화'가 들어간 메시지도 누를 수 있는 항목이라, 맨 처음 것을 고르면 엉뚱한 것을 누를 수 있다
             // (2026-12-25 07:17 접은 화면에서 두 번 안 됨) → 글 쓰는 칸과 같은 줄에서만 찾고, 칸이 없으면 화면 아래쪽의 짧은 이름 단추만 본다
@@ -484,13 +440,7 @@ class TapService : AccessibilityService() {
             val sh = screen(displayOf(root)).second
             return word.filter { it.second.centerY() > sh / 2 }.maxByOrNull { it.second.centerY() }?.first
         }
-        if (byWord != null) return byWord.first
-        if (w == "end" || w == "spk") return null   // 끊기·스피커 버튼은 자리로 짐작하지 않는다 (잘못 누르면 곤란)
-        val e = edit ?: return null
-        val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
-            .sortedByDescending { it.second.right }
-        // 맨 오른쪽 = 📞, 그 왼쪽 = 🎤
-        return if (w == "mic") row.getOrNull(1)?.first else row.firstOrNull()?.first
+        return null
     }
 
     /** 직접 알려 준 버튼: ID → 설명 → 같은 자리 */
@@ -510,12 +460,12 @@ class TapService : AccessibilityService() {
             val lk = "잠금 화면 ${if (lockUp) "뜸" else "안 뜸"}"
             if (tries >= 3) {
                 Prefs(this).log("open", "앱을 세 번 다시 띄웠지만 화면에 안 나와요 · $lk · 지금 보이는 것: ${seen.ifEmpty { "없음" }}", null, false)
-                ListenService.emit(JSONObject().put("type", "log")); return@postDelayed
+                Bus.emit(JSONObject().put("type", "log")); return@postDelayed
             }
             val on = try { getSystemService(android.hardware.display.DisplayManager::class.java).displays.filter { it.state == android.view.Display.STATE_ON }.map { it.displayId } } catch (_: Exception) { emptyList() }
             val d = if (display in on || on.isEmpty()) display else on.first()
             Prefs(this).log("open", "앱이 화면에 안 나와서 다시 띄워요 (${tries + 1}번째 · ${d}번 화면 · 켜진 화면 $on · $lk · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
-            ListenService.emit(JSONObject().put("type", "log"))
+            Bus.emit(JSONObject().put("type", "log"))
             // 앱만 거듭 띄워서는 안 나온다 (2026-12-24 15:12·15:21: 세 번 모두 실패, 커버 화면에 시스템 화면만 보임)
             // → 잠금 화면이 덮고 있거나 한 번 더 띄워도 안 되면, 호출 화면부터 다시 거친다 (30초에 한 번만)
             if ((lockUp || tries == 1) && System.currentTimeMillis() - lastRewake > 30000) {
@@ -545,7 +495,7 @@ class TapService : AccessibilityService() {
         // 통화 화면이 뜨고 통화 소리까지 붙어야 '시작된 통화'다. 예전에는 통화 화면처럼 보이기만 해도 성공으로 보고
         // 아무 기록도 남기지 않았다 (2026-12-25 07:17). 한 번이라도 시작됐으면, 그 뒤에 끊겼어도 다시 누르지 않는다
         val from = System.currentTimeMillis(); var seen = 0L; var end = 0L; var screen = false; var late = false
-        fun say(t: String, ok: Boolean) { p.log("tap", t, null, ok); ListenService.emit(JSONObject().put("type", "log")) }
+        fun say(t: String, ok: Boolean) { p.log("tap", t, null, ok); Bus.emit(JSONObject().put("type", "log")) }
         h.postDelayed(object : Runnable {
             override fun run() {
                 if (pkg != null) return
@@ -585,7 +535,7 @@ class TapService : AccessibilityService() {
         }, 500)
     }
     private fun learnedTap(root: AccessibilityNodeInfo, w: String, now: Long): Boolean {
-        val b = Prefs(this).btn(w)
+        val b = Prefs(this).btn
         if (!b.learned) return false
         if (b.id.isNotEmpty()) root.findAccessibilityNodeInfosByViewId(b.id).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) { tapHow = "이름표로 · ${where(displayOf(root))}"; return true } }
         if (b.desc.isNotEmpty()) root.findAccessibilityNodeInfosByText(b.desc).firstOrNull { it.isVisibleToUser }?.let { if (press(it)) { tapHow = "이름으로 · ${where(displayOf(root))}"; return true } }
@@ -627,7 +577,7 @@ class TapService : AccessibilityService() {
             return
         }
         if (now > deadline) {
-            done(false, "$label 을(를) 찾지 못했어요 · '${btnName(which)} 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
+            done(false, "$label 을(를) 찾지 못했어요 · '통화 버튼 알려주기'를 해 주세요 · 화면 아래 버튼: ${bottomButtons(target)}")
             return
         }
         if (now - lastTap < 1200) return
@@ -642,7 +592,7 @@ class TapService : AccessibilityService() {
                     backTries++; goneAt = 0L; shownAt = 0; deadline = now + 15000
                     val seen = try { allWindows().mapNotNull { w -> w.root?.packageName?.toString()?.substringAfterLast('.') }.distinct().take(5).joinToString(", ") } catch (_: Exception) { "" }
                     Prefs(this).log("open", "떴던 앱이 뒤로 밀려나 다시 띄워요 (${backTries}번째 · 지금 보이는 것: ${seen.ifEmpty { "없음" }})", null, false)
-                    ListenService.emit(JSONObject().put("type", "log"))
+                    Bus.emit(JSONObject().put("type", "log"))
                     packageManager.getLaunchIntentForPackage(target)?.let { li ->
                         li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                         try { startActivity(li) } catch (_: Exception) {}
@@ -655,7 +605,7 @@ class TapService : AccessibilityService() {
                 reopened = true
                 val d = displayOf(rs.first())
                 Prefs(this).log("tap", "통화 버튼이 없는 화면이라 앱을 새로 열어요 · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
-                ListenService.emit(JSONObject().put("type", "log"))
+                Bus.emit(JSONObject().put("type", "log"))
                 packageManager.getLaunchIntentForPackage(target)?.let { li ->
                     li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     shownAt = 0; deadline = now + 15000
@@ -665,38 +615,21 @@ class TapService : AccessibilityService() {
                 }
             }
             // 1) 직접 알려 준 버튼
-            if (Prefs(this).btn(which).learned) {
+            if (Prefs(this).btn.learned) {
                 for (r in rs) if (learnedTap(r, which, now)) { val how = tapHow; val call = which == "call"; finish(now, "알려 준 $label 을(를) 눌렀어요 · $how"); if (call) verifyCall(how); return }
                 return
             }
             // 2) 자동 찾기 (앱이 다 뜨도록 2초 뒤)
-            // 통화 화면은 이미 떠 있으니 끊기는 바로 찾는다
-            if (shownAt > 0 && now - shownAt > (if (which == "end" || which == "spk") 300 else 2000)) {
+            if (shownAt > 0 && now - shownAt > 2000) {
                 for (r in rs) {
                     val a = autoFind(r, which) ?: continue
-                    // 스피커 버튼이 켜짐/꺼짐 상태를 알려 주면, 이미 원하는 상태일 땐 누르지 않는다
-                    val want = spkWant
-                    if (which == "spk" && want != null && spkState(a) == want) {
-                        finish(now, if (want) "스피커가 이미 켜져 있어요" else "스피커가 이미 꺼져 있어요"); return
-                    }
                     if (press(a)) { val call = which == "call"; finish(now, "$label 을(를) 자동으로 찾아 눌렀어요 (${info(a).trim().ifEmpty { "설명 없음" }})"); if (call) verifyCall("자동으로 찾아"); return }
                 }
             }
-            // 3) 그래도 못 찾으면: 알려 준 통화 버튼 바로 왼쪽(🎤) 또는 피클 화면 기본 위치
-            // 휴대폰이 '통화 중' 상태면, 채팅 화면(메시지 입력 칸이 보임)일 때만 자리로 누른다 (통화 화면 오작동 방지)
-            val chatShown = !ListenService.callOn || rs.any { r -> var e = false; walk(r) { n -> if (n.isVisibleToUser && n.isEditable) e = true }; e }
-            if (which != "end" && which != "spk" && chatShown && shownAt > 0 && now - shownAt > 3500) {
+            // 3) 그래도 못 찾으면 피클 화면의 기본 위치
+            if (shownAt > 0 && now - shownAt > 3500 && target.contains("pickle", true)) {
                 val (sw, sh) = screen()
-                val callB = Prefs(this).btn("call")
-                val pt: Pair<Float, Float>? = when {
-                    which == "mic" && callB.fx >= 0f -> (callB.fx - 0.13f) to callB.fy
-                    target.contains("pickle", true) -> (if (which == "mic") 0.752f else 0.881f) to 0.842f
-                    else -> null
-                }
-                if (pt != null && tapAt(pt.first * sw, pt.second * sh)) {
-                    finish(now, "$label 을(를) 찾지 못해 기본 위치(${(pt.first * 100).toInt()}%, ${(pt.second * 100).toInt()}%)를 눌렀어요 · 안 맞으면 '버튼 알려주기'를 해 주세요")
-                    return
-                }
+                if (tapAt(0.881f * sw, 0.842f * sh)) { finish(now, "$label 을(를) 찾지 못해 기본 위치를 눌렀어요 · 안 맞으면 '통화 버튼 알려주기'를 해 주세요"); return }
             }
         }
         // 3) 버튼 글자 (여러 단계일 때 앞 단계들)
@@ -753,10 +686,9 @@ class TapService : AccessibilityService() {
         if (teachPkg == null || overlay != null) return
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
-        val what = when (teachWhich) { "mic" -> "🎤 녹음(마이크) 버튼"; "end" -> "📵 통화 끊기 버튼"; "spk" -> "🔊 스피커 버튼"; else -> "📞 통화 버튼" }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#55000000")) }
         val tip = TextView(this).apply {
-            text = "$what 자리를 눌러 주세요\n(이 글씨를 누르면 취소)"
+            text = "통화 버튼 자리를 눌러 주세요\n(이 글씨를 누르면 취소)"
             textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor("#E61F9D62"))
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
@@ -785,7 +717,6 @@ class TapService : AccessibilityService() {
 
     private fun saveTouch(x: Float, y: Float) {
         val target = teachPkg ?: return
-        val w = teachWhich
         hideOverlay(); teachPkg = null
         val (sw, sh) = screen()
         // 그 자리에 있는 가장 작은 버튼의 ID·설명도 함께 기억 (배치가 조금 바뀌어도 찾게)
@@ -799,86 +730,13 @@ class TapService : AccessibilityService() {
         }
         val p = Prefs(this)
         val desc = (best?.contentDescription ?: best?.text ?: "").toString().trim()
-        p.setBtn(w, Prefs.Btn(best?.viewIdResourceName ?: "", desc, x / sw, y / sh))
+        p.btn = Prefs.Btn(best?.viewIdResourceName ?: "", desc, x / sw, y / sh)
         val name = desc.ifEmpty { "아이콘 버튼" }
-        p.log("tap", "${btnName(w)} 버튼을 배웠어요: $name", null, true)
-        ListenService.emit(JSONObject().put("type", "taught").put("which", w).put("name", name))
+        p.log("tap", "통화 버튼을 배웠어요: $name", null, true)
+        Bus.emit(JSONObject().put("type", "taught").put("name", name))
         try {
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (_: Exception) {}
     }
-
-    /** 입력 칸 끝에 받아써진 '이름 녹음꺼'를 지운다 (녹음 내용에 명령이 남지 않게) */
-    fun stripCommand(target: String, name: String) {
-        val p = Prefs(this)
-        val keys = (listOf(name) + p.nameVariants).map { Match.norm(it) }.filter { it.isNotEmpty() }.distinct()
-            .flatMap { n -> listOf("${n}녹음꺼", "${n}녹음꺼줘", "${n}녹음") }
-        for (r in roots(target)) {
-            var edit: AccessibilityNodeInfo? = null
-            walk(r) { n -> if (edit == null && n.isVisibleToUser && n.isEditable) edit = n }
-            val e = edit ?: continue
-            val txt = e.text?.toString() ?: continue
-            if (e.hintText != null && txt == e.hintText.toString()) continue
-            if (txt.isBlank()) continue
-            // 끝에서부터 잘라 보며 명령과 가장 닮은 꼬리를 찾는다
-            var bestCut = -1; var bestS = 0f
-            val from = maxOf(0, txt.length - 30)
-            for (st in from until txt.length) {
-                val tail = Match.norm(txt.substring(st))
-                if (tail.length < 3) break
-                val tj = Match.jamo(tail)
-                for (k in keys) {
-                    val kj = Match.jamo(k)
-                    val s = 1f - lev(tj, kj).toFloat() / maxOf(tj.length, kj.length)
-                    if (s > bestS) { bestS = s; bestCut = st }
-                }
-            }
-            if (bestCut < 0 || bestS < 0.62f) return
-            val keep = txt.substring(0, bestCut).trimEnd(' ', ',', '.', '!', '?', '\n')
-            val args = android.os.Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, keep) }
-            if (e.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                p.log("tap", "녹음 내용에서 명령 ‘${txt.substring(bestCut).trim()}’을(를) 지웠어요", null, true)
-                ListenService.emit(JSONObject().put("type", "log"))
-            }
-            return
-        }
-    }
-
-    private fun lev(a: String, b: String): Int {
-        val d = IntArray(b.length + 1) { it }
-        for (i in 1..a.length) {
-            var prev = d[0]; d[0] = i
-            for (j in 1..b.length) {
-                val t = d[j]
-                d[j] = minOf(d[j] + 1, d[j - 1] + 1, prev + if (a[i - 1] == b[j - 1]) 0 else 1)
-                prev = t
-            }
-        }
-        return d[b.length]
-    }
-
-    /** 스피커 버튼이 지금 켜져 있는지: 버튼이 알려 주면 그 값, 아니면 휴대폰 소리 경로, 모르면 null */
-    private fun spkState(a: AccessibilityNodeInfo): Boolean? {
-        var n: AccessibilityNodeInfo? = a
-        while (n != null) {
-            if (n.isCheckable) return n.isChecked
-            if (n.isSelected) return true
-            val st = (if (android.os.Build.VERSION.SDK_INT >= 30) n.stateDescription?.toString() ?: "" else "") +
-                " " + (n.contentDescription?.toString() ?: "")
-            if (Regex("켜짐|사용 중|on\\b", RegexOption.IGNORE_CASE).containsMatchIn(st)) return true
-            if (Regex("꺼짐|사용 안|off\\b", RegexOption.IGNORE_CASE).containsMatchIn(st)) return false
-            if (n.isClickable) break
-            n = n.parent
-        }
-        return try {
-            val am = getSystemService(android.media.AudioManager::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= 31)
-                am.communicationDevice?.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-            else { @Suppress("DEPRECATION") val v = am.isSpeakerphoneOn; v }
-        } catch (_: Exception) { null }
-    }
-
-    private fun btnName(w: String) = when (w) { "mic" -> "녹음"; "end" -> "끊기"; "spk" -> "스피커"; else -> "통화" }
 }

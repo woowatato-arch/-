@@ -29,49 +29,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 아이콘이 셋이어도 '피클 호출 열기'는 늘 이 화면을 연다 -->
+            <!-- 아이콘이 둘이어도 '피클 호출 열기'는 늘 이 화면을 연다 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.INFO" />
             </intent-filter>
         </activity>
 
-        <!-- 듣기 켜기(초록이)·끄기(분홍이): 아이콘이나 빅스비로 연다 -->
+        <!-- '네비게이션' 아이콘: 아이콘이나 빅스비로 연다 -->
         <activity android:name=".SwitchActivity" android:exported="false"
             android:showWhenLocked="true" android:turnScreenOn="true"
             android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity-alias android:name=".SwitchOn" android:targetActivity=".SwitchActivity" android:exported="true"
-            android:label="초록이" android:icon="@mipmap/ic_on" android:roundIcon="@mipmap/ic_on">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".SwitchOff" android:targetActivity=".SwitchActivity" android:exported="true"
-            android:label="분홍이" android:icon="@mipmap/ic_off" android:roundIcon="@mipmap/ic_off">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".SwitchCall" android:targetActivity=".SwitchActivity" android:exported="true"
-            android:label="노랑이" android:icon="@mipmap/ic_call" android:roundIcon="@mipmap/ic_call">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <!-- 같은 일을 하는 다른 이름: 빅스비는 루틴 이름보다 앱 이름을 잘 찾는다. 단, "피클"이 든 이름은 못 찾는다 (2026-12-25 피클통화·피클스피커통화 실패) -->
+        <!-- 별명 이름(.SwitchNavName)은 바꾸지 않는다. 바꾸면 홈 화면에 둔 아이콘이 사라진다 -->
         <activity-alias android:name=".SwitchNavName" android:targetActivity=".SwitchActivity" android:exported="true"
             android:label="네비게이션" android:icon="@mipmap/ic_nav" android:roundIcon="@mipmap/ic_nav">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".SwitchCallSpk" android:targetActivity=".SwitchActivity" android:exported="true"
-            android:label="주황이" android:icon="@mipmap/ic_callspk" android:roundIcon="@mipmap/ic_callspk">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -87,7 +59,7 @@
             android:launchMode="singleInstance"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <service android:name=".ListenService" android:exported="false"
+        <service android:name=".NavTalk" android:exported="false"
             android:foregroundServiceType="microphone" />
 
         <!-- 피클 앱의 '통화하기' 버튼을 대신 눌러 주는 접근성 서비스 -->

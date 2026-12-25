@@ -59,7 +59,7 @@ class WakeActivity : Activity() {
         t0 = System.currentTimeMillis()
         h.postDelayed({ if (!opened) {
             Prefs(this).log("open", "45초 동안 잠금이 풀리지 않아 멈췄어요 · 해제 요청 ${asks}번 · 취소 ${cancels}번 · 오류 ${errors}번 · 휴대폰 잠금 화면 ${if (covered) "뜸" else "안 뜸"} · ${if (folded()) "접힘" else "펼침"} · [$steps]", null, false)
-            ListenService.emit(org.json.JSONObject().put("type", "log"))
+            Bus.emit(org.json.JSONObject().put("type", "log"))
             finish()
         } }, 45000)
         val km1 = getSystemService(KeyguardManager::class.java)

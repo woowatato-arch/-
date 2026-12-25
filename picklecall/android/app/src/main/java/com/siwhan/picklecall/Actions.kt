@@ -20,7 +20,7 @@ import org.json.JSONObject
 object Actions {
     const val NOTI_ID = 7
 
-    /** kind: "open"(앱 열기) / "call"(📞) / "callSpk"(📞 연결되면 스피커 켜기) / "micOn"·"micOff"(🎤) / "hangup"(📵 끊기) */
+    /** kind: "open"(피클 열기) / "call"(통화) / "callSpk"(통화, 연결되면 스피커 켜기) / "nav"(내비 열기) */
     fun fire(ctx: Context, asked: String) {
         val withSpk = asked == "callSpk"
         val kind = if (withSpk) "call" else asked
@@ -28,20 +28,16 @@ object Actions {
         val p = Prefs(ctx)
         // 통화 명령은 이름을 알아들었을 때와 같은 띵동으로 답한다 (2026-12-25)
         if (call) wakeBeep(ctx) else if (p.beep) feedback(ctx)
-        if (kind == "spkOn" || kind == "spkOff") { speaker(ctx, kind == "spkOn"); return }
         val nav = if (kind == "nav") Nav.current(ctx, p) else null
         if (nav == null && (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null)) {
             p.log("error", "실행할 앱이 정해지지 않았어요", null, false)
-            ListenService.emit(JSONObject().put("type", "log"))
+            Bus.emit(JSONObject().put("type", "log"))
             return
         }
         when (kind) {
             "call" -> TapService.arm(ctx, p.targetPkg, "call", p.tapTexts, speakerOn = withSpk)
             // 카카오내비·구글 지도는 스스로 안내를 시작한다. 나머지는 '안내 시작' 버튼을 찾아 눌러 준다
             "nav" -> if (p.navAutoTap && nav!!.id !in listOf("kakaonavi", "google") && TapService.enabled(ctx)) TapService.arm(ctx, nav.pkg, "nav", "")
-            "micOn" -> TapService.arm(ctx, p.targetPkg, "mic", "")
-            "micOff" -> TapService.arm(ctx, p.targetPkg, "mic", "", cleanName = p.name)
-            "hangup" -> TapService.arm(ctx, p.targetPkg, "end", "")
         }
 
         // 꺼진 화면도 잠깐 켠다
@@ -58,10 +54,12 @@ object Actions {
         // 보조 통로: 바로 열지 못하는 기기에서는 알림(전체 화면)으로 연다
         val pi = PendingIntent.getActivity(ctx, 3, wake,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        ctx.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(android.app.NotificationChannel("alert", "호출 실행", NotificationManager.IMPORTANCE_HIGH))
         val n = Notification.Builder(ctx, "alert")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("${nav?.label ?: p.targetLabel.ifEmpty { "앱" }} " + when (kind) {
-                "call" -> "통화하기"; "micOn" -> "녹음 켜기"; "micOff" -> "녹음 끄기"; "hangup" -> "통화 끊기"; else -> "열기" })
+                "call" -> "통화하기"; else -> "열기" })
             .setContentText("눌러서 열기")
             .setCategory(Notification.CATEGORY_CALL)
             .setContentIntent(pi)
@@ -94,15 +92,6 @@ object Actions {
         try { ctx.startActivity(wake) } catch (_: Exception) {}
     }
 
-    /**
-     * 통화 스피커 켜기/끄기: ① 휴대폰 소리 경로를 직접 바꿔 보고 ② 안 바뀌면 피클 통화 화면의 🔊 버튼을 누른다
-     */
-    fun speaker(ctx: Context, on: Boolean) {
-        // 휴대폰 소리 경로를 직접 바꾸면 '바뀌었다'고만 하고 실제 통화 소리는 안 바뀌는 경우가 있어,
-        // 지금 떠 있는 통화 화면(피클 또는 전화 앱)의 🔊 스피커 버튼을 바로 누른다
-        TapService.arm(ctx, Prefs(ctx).targetPkg, "spk", "", spkWant = on)
-    }
-
     private val EAR_TYPES = setOf(
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
         AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* BLE_HEADSET */)
@@ -111,11 +100,6 @@ object Actions {
     fun earDevice(ctx: Context): AudioDeviceInfo? = try {
         ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .firstOrNull { it.type in EAR_TYPES }
-    } catch (_: Exception) { null }
-
-    private fun speakerDevice(ctx: Context): AudioDeviceInfo? = try {
-        ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
     } catch (_: Exception) { null }
 
     /** '띵동' 길이(ms). 이 시간 동안은 마이크가 자기 소리를 듣지 않게 한다 */
@@ -189,7 +173,7 @@ object Actions {
             (x * vol * 32000f).toInt().coerceIn(-32767, 32767).toShort()
         }
         // 이어폰 마이크로 듣는 동안에는 통화용 소리로 내야 이어폰에서 들린다
-        val viaEar = ListenService.earOn && p.beepRoute != "phone"
+        val viaEar = NavTalk.earOn
         Thread {
             var track: AudioTrack? = null; var le: LoudnessEnhancer? = null
             try {
@@ -203,11 +187,6 @@ object Actions {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .setBufferSizeInBytes(pcm.size * 2).build()
                 track.write(pcm, 0, pcm.size)
-                // 호출음 나오는 곳 고르기
-                if (!viaEar) when (p.beepRoute) {
-                    "phone" -> speakerDevice(ctx)?.let { track.setPreferredDevice(it) }
-                    "ear" -> (earDevice(ctx) ?: speakerDevice(ctx))?.let { track.setPreferredDevice(it) }
-                }
                 if (boostDb > 0) try {
                     le = LoudnessEnhancer(track.audioSessionId).apply {
                         setTargetGain(boostDb * 100); enabled = true }
