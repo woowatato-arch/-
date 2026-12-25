@@ -69,6 +69,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- 같은 일을 하는 다른 이름: 빅스비는 루틴 이름보다 앱 이름을 잘 찾는다 (2026-12-25) -->
+        <activity-alias android:name=".SwitchCallName" android:targetActivity=".SwitchActivity" android:exported="true"
+            android:label="피클통화" android:icon="@mipmap/ic_call" android:roundIcon="@mipmap/ic_call">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".SwitchNavName" android:targetActivity=".SwitchActivity" android:exported="true"
+            android:label="네비게이션" android:icon="@mipmap/ic_nav" android:roundIcon="@mipmap/ic_nav">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 이름을 부르면 잠깐 떠서 화면을 켜고 대상 앱(피클)을 연다 -->
         <activity android:name=".WakeActivity" android:exported="false"

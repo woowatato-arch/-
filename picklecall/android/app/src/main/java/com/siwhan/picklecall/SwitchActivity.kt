@@ -27,8 +27,12 @@ class SwitchActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private var done = false
     private val cls get() = intent?.component?.className.orEmpty()
-    private val call get() = cls.endsWith("SwitchCall")
-    private val nav get() = cls.endsWith("SwitchNav")
+    private val call get() = "SwitchCall" in cls
+    private val nav get() = "SwitchNav" in cls
+    /** 어느 이름으로 열었는지 (기록용) */
+    private val label get() = when { cls.endsWith("SwitchCallName") -> "피클통화"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
+    /** 누가 열었는지: 빅스비인지 홈 화면에서 누른 것인지 (기록용) */
+    private val by get() = try { referrer?.host?.let { h -> if ("bixby" in h) " · 빅스비로" else if ("launcher" in h) " · 아이콘을 눌러" else if ("routine" in h) " · 루틴으로" else " · ${h.substringAfterLast('.')}에서" } ?: "" } catch (_: Exception) { "" }
     private val on get() = !cls.endsWith("SwitchOff")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,16 +73,16 @@ class SwitchActivity : Activity() {
     /** 이 앱이 같은 말을 직접 듣고 방금 시작했으면 두 번 하지 않는다 */
     private fun again(name: String): Boolean {
         val now = System.currentTimeMillis()
-        if (now - ListenService.lastDirect < 12000) { note("open", "${name}를 열었지만 방금 시작한 일이라 넘어가요", true); finish(); return true }
+        if (now - ListenService.lastDirect < 12000) { note("open", "$name 아이콘을 열었지만 방금 시작한 일이라 넘어가요$by", true); finish(); return true }
         ListenService.lastDirect = now
         return false
     }
 
     private fun startCall() {
         val p = Prefs(this)
-        if (TapService.targetInCall(p.targetPkg) == true) { note("call", "노랑이를 열었지만 이미 통화 중이에요", true); say("이미 통화 중이에요", ""); h.postDelayed({ finish() }, 1200); return }
-        if (again("노랑이")) return
-        note("call", "노랑이로 통화를 시작해요", true)
+        if (TapService.targetInCall(p.targetPkg) == true) { note("call", "$label 아이콘을 열었지만 이미 통화 중이에요$by", true); say("이미 통화 중이에요", ""); h.postDelayed({ finish() }, 1200); return }
+        if (again(label)) return
+        note("call", "$label 아이콘으로 통화를 시작해요$by", true)
         ListenService.pausedUntil = System.currentTimeMillis() + 8000L   // 듣는 중이면 마이크를 내려놓는다
         // 이 안내 창을 먼저 닫고 나서 띄운다. 함께 하면 창이 닫힐 때 피클까지 뒤로 밀릴 수 있다 (2026-12-25 10:27)
         val app = applicationContext
@@ -87,12 +91,12 @@ class SwitchActivity : Activity() {
     }
 
     private fun startNav() {
-        if (again("파랑이")) return
-        ListenService.navFrom = "파랑이로 시작"
+        if (again(label)) return
+        ListenService.navFrom = "$label 아이콘으로 시작$by"
         ListenService.navAt = System.currentTimeMillis()
         ListenService.pausedUntil = 0L
         val ok = try { ListenService.send(this, ListenService.ACT_NAV); true } catch (_: Exception) { false }
-        if (!ok) { Actions.failBeep(applicationContext, force = true); note("nav", "파랑이로 내비를 시작하지 못했어요", false); say("시작하지 못했어요", "피클 호출을 열어 주세요"); h.postDelayed({ finish() }, 3000); return }
+        if (!ok) { Actions.failBeep(applicationContext, force = true); note("nav", "$label 아이콘으로 내비를 시작하지 못했어요$by", false); say("시작하지 못했어요", "피클 호출을 열어 주세요"); h.postDelayed({ finish() }, 3000); return }
         val from = System.currentTimeMillis()
         h.postDelayed(object : Runnable {
             override fun run() {
