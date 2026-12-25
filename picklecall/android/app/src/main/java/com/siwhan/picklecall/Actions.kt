@@ -26,7 +26,8 @@ object Actions {
         val kind = if (withSpk) "call" else asked
         val call = kind == "call"
         val p = Prefs(ctx)
-        if (p.beep) feedback(ctx)
+        // 통화 명령은 이름을 알아들었을 때와 같은 띵동으로 답한다 (2026-12-25)
+        if (call) wakeBeep(ctx) else if (p.beep) feedback(ctx)
         if (kind == "spkOn" || kind == "spkOff") { speaker(ctx, kind == "spkOn"); return }
         val nav = if (kind == "nav") Nav.current(ctx, p) else null
         if (nav == null && (p.targetPkg.isEmpty() || ctx.packageManager.getLaunchIntentForPackage(p.targetPkg) == null)) {
