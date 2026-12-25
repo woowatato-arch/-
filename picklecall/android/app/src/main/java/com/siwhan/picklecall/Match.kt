@@ -159,6 +159,9 @@ object Match {
         return t.removeSuffix("까지").let { if (it.length > 3) it.removeSuffix("으로") else it }
     }
 
+    private val CANCEL_ONLY = Regex("취소(해|해줘|해라|요|할게|하자)?")
+    /** 말 전체가 "취소"·"취소해"인지 */
+    fun saidCancel(raw: String) = CANCEL_ONLY.matches(norm(raw))
     fun isCancel(raw: String) = norm(raw).let { t -> t.length <= 8 && CANCEL.any { t.contains(it) } }
 
     /** '맞나요?'에 대한 대답: yes / no / cancel / null(모름) */

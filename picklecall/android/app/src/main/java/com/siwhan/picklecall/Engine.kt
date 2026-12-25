@@ -137,6 +137,9 @@ object Engine {
         return lines.joinToString("/")
     }
 
+    /** 목적지를 물을 때 "취소"만 골라 듣는 핫워드 */
+    fun cancelWords(): String = listOf("취소", "취소해").mapNotNull { t -> phrase(t)?.let { "$it :3.0" } }.joinToString("/")
+
     /** 끄는 말("분홍이 실행해줘")을 들을 때 쓰는 핫워드 (2026-12-24 시험: 휴대폰 10/10, 이어폰 흉내 9/10, 다른 말 64개 중 잘못 들음 0) */
     fun offWords(name: String, callWord: String): String =
         (listOf(hotwords(name, callWord, true)) + listOf("분홍이" to 3.0, "분홍이 실행해줘" to 2.5, "초록이 실행해줘" to 2.5)

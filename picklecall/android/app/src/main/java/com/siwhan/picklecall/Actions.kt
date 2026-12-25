@@ -120,6 +120,8 @@ object Actions {
 
     /** '띵동' 길이(ms). 이 시간 동안은 마이크가 자기 소리를 듣지 않게 한다 */
     const val WAKE_MS = 560L
+    /** '삑' 길이(ms) */
+    const val FAIL_MS = 180L
 
     /** 실행할 때 짧은 '띡' */
     private fun feedback(ctx: Context) {
@@ -134,23 +136,21 @@ object Actions {
         vibrate(ctx, longArrayOf(0, 70, 80, 70))
     }
 
-    /** 못 알아들었을 때 길게 이어지는 '삐이익' (2026-12-25 사용자 선택). 띵동은 두 음이 울리다 사라지고, 이것은 한 음이 끊기지 않는다. 길이는 WAKE_MS 안쪽 */
+    /** 못 알아들었을 때 짧은 '삑' (2026-12-25 사용자 선택). 띵동은 두 음이 울리다 사라지고, 이것은 한 음이 딱 끊긴다 */
     fun failBeep(ctx: Context, force: Boolean = false) {
         if (!force && !Prefs(ctx).beep) return
         play(ctx, buzz())
-        vibrate(ctx, longArrayOf(0, 320))
+        vibrate(ctx, longArrayOf(0, 200))
     }
 
     private const val SR = 44100
 
-    /** 삐이익: 0.52초 동안 크기가 줄지 않고, 끝에서 살짝 내려가며 끊긴다 */
+    /** 삑: 한 음이 0.16초 만에 딱 끊긴다 */
     private fun buzz(): FloatArray {
-        val n = (SR * 0.52).toInt(); var w = 0.0
+        val sec = 0.16; val n = (SR * sec).toInt()
         return FloatArray(n) { i ->
-            val t = i.toDouble() / SR
-            val f = if (t < 0.36) 880.0 else 880.0 - (t - 0.36) / 0.16 * 190.0
-            w += 2 * Math.PI * f / SR
-            val env = minOf(1.0, t / 0.012, (0.52 - t) / 0.02).coerceAtLeast(0.0)
+            val t = i.toDouble() / SR; val w = 2 * Math.PI * 988.0 * t
+            val env = minOf(1.0, t / 0.006, (sec - t) / 0.008).coerceAtLeast(0.0)
             // 홀수 배음을 섞어 종소리와 다른 '삐' 소리로
             ((kotlin.math.sin(w) + 0.38 * kotlin.math.sin(3 * w) + 0.16 * kotlin.math.sin(5 * w)) / 1.4 * 0.8 * env).toFloat()
         }

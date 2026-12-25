@@ -614,7 +614,7 @@ class ListenService : Service() {
     private fun offBeep(again: Boolean = false) {
         if (again) Actions.failBeep(this) else Actions.wakeBeep(this)
         ignoreFrom = System.currentTimeMillis()
-        ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+        ignoreUntil = ignoreFrom + (if (again) Actions.FAIL_MS else Actions.WAKE_MS) + (if (earOn) 450 else 200)
         bixbyUntil = ignoreUntil + 10000
     }
     /** 띵동 뒤의 끄는 말을 휴대폰이 놓쳤을 때: 내 목소리면 제미나이에게 한 번 더 확인한다 (한 번 부를 때 두 번까지) */
@@ -627,7 +627,7 @@ class ListenService : Service() {
         val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
         if (r != null && Match.offAfterBeep(r.heard)) { offText = "✦ ${r.heard}"; turnOff(); return true }
         p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
-            (if (offTries < 2) " · 삐이익 하고 한 번 더 기다려요" else "") + via, null, false)
+            (if (offTries < 2) " · 삑 하고 한 번 더 기다려요" else "") + via, null, false)
         emit(JSONObject().put("type", "log"))
         if (offTries < 2) offBeep(again = true) else { failSound(); bixbyUntil = 0L }
         return true
@@ -922,11 +922,11 @@ class ListenService : Service() {
         commandUntil = maxOf(commandUntil, System.currentTimeMillis() + 3000)
     }
 
-    /** 못 알아들었다는 '삐이익'. 그 소리는 듣지 않는다 */
+    /** 못 알아들었다는 '삑'. 그 소리는 듣지 않는다 */
     private fun failSound() {
         Actions.failBeep(this)
         ignoreFrom = System.currentTimeMillis()
-        ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+        ignoreUntil = ignoreFrom + Actions.FAIL_MS + (if (earOn) 450 else 200)
     }
     /** 이름은 또렷했는데 목소리 일치가 조금 모자라 넘겼을 때도 알린다. 많이 다르면 다른 사람이므로 조용히 넘긴다 */
     private fun nearMiss(text: String) {
@@ -938,7 +938,7 @@ class ListenService : Service() {
     @Volatile private var waitId = 0
     /**
      * 띵동 뒤의 명령(전화해·내비)을 못 알아들었을 때 (2026-12-25 사용자 지정):
-     * 삐이익 → "재시도" → 다시 기다림. 재시도 세 번도 실패하면 "호출 실패"를 알리고 처음(이름 부르기)으로 돌아간다. 피클은 열지 않는다
+     * 삑 → "재시도" → 다시 기다림. 재시도 세 번도 실패하면 "호출 실패"를 알리고 처음(이름 부르기)으로 돌아간다. 피클은 열지 않는다
      */
     private fun missed(why: String) {
         if (!pendingOpen) return
@@ -951,7 +951,7 @@ class ListenService : Service() {
         p.log("cmd", "$why · " + (if (last) "재시도 ${MAX_RETRY}번 모두 실패 → 처음부터" else "재시도 $retries/$MAX_RETRY (${wait}초)") + via, null, false)
         emit(JSONObject().put("type", "log"))
         Actions.failBeep(this)
-        Thread.sleep(Actions.WAKE_MS + 60)
+        Thread.sleep(Actions.FAIL_MS + 120)
         Speaker.say(this, if (last) "호출 실패. 처음부터 다시 호출해 주세요" else "재시도") {
             if (id != waitId) return@say
             val now = System.currentTimeMillis()
@@ -1029,6 +1029,16 @@ class ListenService : Service() {
         navLog(msg, false); say(msg)
     }
 
+    /** "취소"·"취소해": 내비를 그만두고 이름 부르기를 기다리는 처음 상태로 돌아간다 */
+    private fun cancelNav(heard: String) {
+        navStage = 0; navFound = null; navTries = 0
+        pendingOpen = false; commandUntil = 0; waitId++
+        navLog("내비를 취소했어요 (“$heard”) → ‘${p.name}’ 부르기를 기다려요$via", true, lastScore)
+        ignoreFrom = 0L; ignoreUntil = Long.MAX_VALUE
+        Actions.wakeBeep(this); Thread.sleep(Actions.WAKE_MS)
+        say("취소했어요")
+    }
+
     /** 못 알아들었으면 두 번까지 다시 묻는다 */
     private fun again(q: String) {
         if (++navTries > 2) endNav("잘 못 알아들어서 내비를 취소했어요") else say(q) { navListen() }
@@ -1060,7 +1070,10 @@ class ListenService : Service() {
     }
 
     private fun handleNav(seg: FloatArray, dur: Float) {
-        val local = Engine.recognize(seg, "")
+        // "취소"는 짧아서 이어폰으로는 자주 놓친다 → 취소만 따로 세 가지 방식으로 듣는다
+        // (2026-12-25 시험: 이어폰 흉내 6/20 → 19/20, 휴대폰 17/20 → 20/20, 장소 이름을 취소로 들은 것 0/40)
+        val off = if (dur in 0.3f..2.5f) Engine.recognizeName(seg, Engine.cancelWords(), Match::saidCancel) else ""
+        val local = if (Match.saidCancel(off)) off else Engine.recognize(seg, "")
         // '응'처럼 아주 짧은 대답은 목소리 특징을 잴 수 없어 확인을 건너뛴다
         if (dur >= 1.0f && !voiceOk(seg, "nav", "내비 대답", relaxed = true)) return
         navUntil = Long.MAX_VALUE
@@ -1072,14 +1085,14 @@ class ListenService : Service() {
                 "yes" -> goNav()
                 "no" -> askDest("그럼 어디로 갈까요?")
                 "dest" -> if (ko.isNotBlank()) findPlace(ko, zh) else askDest("그럼 어디로 갈까요?")
-                "cancel" -> endNav("내비를 취소했어요")
+                "cancel" -> cancelNav(local.ifEmpty { "✦ 취소" })
                 else -> again("맞으면 응, 아니면 아니라고 말해 주세요")
             }
             return
         }
-        if (Match.isCancel(local)) { endNav("내비를 취소했어요"); return }
+        if (Match.isCancel(local)) { cancelNav(local); return }
         val r = if (p.geminiReady) Gemini.askNav(p, seg, null) else null
-        if (r?.kind == "cancel") { endNav("내비를 취소했어요"); return }
+        if (r?.kind == "cancel") { cancelNav("✦ ${r.heard}"); return }
         // 제미나이가 '목적지 없음'이라고 하면 믿고, 연결이 안 됐을 때만 휴대폰 엔진이 들은 말을 쓴다
         val ko = if (r != null) r.dest else Match.cleanDest(local)
         if (ko.length < 2) again("다시 한 번 말해 주세요") else findPlace(ko, r?.destZh)
