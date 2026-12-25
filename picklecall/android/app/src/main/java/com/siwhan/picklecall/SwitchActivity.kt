@@ -31,7 +31,7 @@ class SwitchActivity : Activity() {
     private val spk get() = cls.endsWith("SwitchCallSpk")
     private val nav get() = "SwitchNav" in cls
     /** 어느 이름으로 열었는지 (기록용) */
-    private val label get() = when { spk -> "피클스피커통화"; cls.endsWith("SwitchCallName") -> "피클통화"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
+    private val label get() = when { spk -> "주황이"; call -> "노랑이"; cls.endsWith("SwitchNavName") -> "네비게이션"; nav -> "파랑이"; else -> "" }
     /** 누가 열었는지: 빅스비인지 홈 화면에서 누른 것인지 (기록용) */
     private val by get() = try { referrer?.host?.let { h -> if ("bixby" in h) " · 빅스비로" else if ("launcher" in h) " · 아이콘을 눌러" else if ("routine" in h) " · 루틴으로" else " · ${h.substringAfterLast('.')}에서" } ?: "" } catch (_: Exception) { "" }
     private val on get() = !cls.endsWith("SwitchOff")

@@ -203,6 +203,7 @@ object Match {
         val t = norm(raw)
         return when {
             listOf("네비", "내비", "파랑", "파란", "바랑이").any { it in t } -> "nav"
+            "주황" in t -> "callSpk"
             listOf("노랑", "노란", "통화", "전화").any { it in t } -> if ("스피" in t) "callSpk" else "call"
             else -> null
         }
