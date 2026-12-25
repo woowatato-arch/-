@@ -288,6 +288,7 @@ class MainActivity : Activity() {
             samples.forEachIndexed { i, (text, vec) ->
                 when (kinds.optString(i, "skip")) {
                     "name" -> { nameVars += Match.norm(text); vec?.let { vecs += it } }
+                    "voice" -> vec?.let { vecs += it }   // 글자는 틀렸지만 같은 목소리
                     "call" -> {
                         val (a, b) = Match.splitCall(text, p.callWord)
                         if (a.isNotEmpty()) nameVars += a
@@ -299,7 +300,9 @@ class MainActivity : Activity() {
             if (ListenService.enrollEar) {
                 // 이어폰 목소리는 따로 두고, 이름 발음은 휴대폰에서 배운 것에 더한다
                 val n = ListenService.enrollEarName
-                if (vecs.isNotEmpty() && n.isNotEmpty()) p.setEarVecs(n, vecs)
+                val saved = vecs.isNotEmpty() && n.isNotEmpty()
+                if (saved) p.setEarVecs(n, vecs)
+                p.log("mic", if (saved) "이어폰 목소리를 저장했어요 ($n · ${vecs.size}개) · 등록한 이어폰: ${p.earNames.joinToString(", ")}" else "이어폰 목소리를 저장하지 못했어요 (${n.ifEmpty { "이름 모름" }})", null, saved)
                 p.nameVariants = (p.nameVariants + nameVars.filter { it.isNotEmpty() }).distinct().takeLast(12)
                 p.callVariants = (p.callVariants + callVars.filter { it.isNotEmpty() }).distinct().takeLast(12)
             } else {

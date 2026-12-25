@@ -601,7 +601,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>이어폰으로 부르기</h2>
       <ol>
         <li>이어폰을 끼고 휴대폰에 연결해요. 음악은 꺼 둬요</li>
-        <li>인식 정확도에서 <b>이어폰 목소리 등록</b>을 눌러 화면의 말을 다섯 번 해요. 이어폰마다 한 번씩만 하면 돼요</li>
+        <li>인식 정확도에서 <b>이어폰 목소리 등록</b>을 눌러 호출 이름만 다섯 번 말해요. 이어폰이 여러 개면 <b>하나씩 끼고 각각</b> 한 번씩 해요. 끝난 이어폰은 아래 목록에 이름이 나와요</li>
         <li>알아들은 말만 한 칸씩 채워지고, 다섯 칸이 다 차면 저절로 저장돼요</li>
         <li>듣기를 켜 두면 휴대폰이 주머니에 있어도 이어폰으로 들어요</li>
       </ol>
@@ -685,6 +685,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
         <li>“하이 빅스비” 띵동 뒤에 바로 말해서 “분홍이”가 잘려도 “실행해줘”만 들리면 꺼져요</li>
+        <li>이어폰 목소리 등록은 이름만 다섯 번 말하면 돼요. 여러 이어폰을 바꿔 끼면 알아서 맞춰요</li>
         <li>접은 화면에서 연결된 통화를 다시 누르던 문제를 고쳤어요</li>
         <li>접은 화면에서 통화 버튼 대신 다른 것을 누를 수 있던 문제를 고쳤어요. 통화가 연결됐는지도 확인해요</li>
         <li>듣기를 켠 직후에 명령을 놓치던 문제를 줄였어요</li>
@@ -1423,10 +1424,11 @@ $('appQ').oninput = drawApps;
 $('appList').onclick = e=>{ const li=e.target.closest('li[data-p]'); if(!li)return; save({targetPkg:li.dataset.p,targetLabel:li.dataset.l}); closeSheets(); toast(`‘${li.dataset.l}’ 앱으로 정했어요`); };
 
 // ---------- 목소리 등록 (Voice Match 처럼 여러 번) ----------
-const PLAN=['name','name','name','call','call'];
+const PLAN_ME=['name','name','name','call','call'], PLAN_EAR=['name','name','name','name','name'];   // 이어폰은 이어 말하기를 잘 못 알아들어 이름만 받는다
+let PLAN=PLAN_ME;
 const enroll={active:false,kinds:[],lastIdx:-1,ear:false};
 function openEnroll(ear){
-  enroll.ear = ear===true;
+  enroll.ear = ear===true; PLAN = enroll.ear ? PLAN_EAR : PLAN_ME;
   if (!S.perms.mic) { PK.requestMic(); toast('마이크를 허용한 뒤 다시 눌러 주세요'); return; }
   clearTimeout(enroll.auto); enroll.kinds=[]; enroll.lastIdx=-1; enroll.miss=0;
   if (!(enroll.ear ? PK.enrollEarBegin() : PK.enrollBegin())) { toast('마이크 권한이 필요해요'); return; }
@@ -1455,12 +1457,16 @@ function onEnroll(o){
   if (k >= PLAN.length) { enroll.kinds.push('skip'); return; }   // 다 찬 뒤에 한 말은 세지 않는다
   // 못 알아들은 말은 세지 않는다 (예전에는 빈칸도 등록돼 알아듣는 힘이 떨어졌다)
   const empty = o.text==='(알아듣지 못함)';
-  if (empty || !o.spk || (enroll.ear && o.hit===false)) {
+  if (enroll.ear && o.same && o.spk) {
+    enroll.miss=0; enroll.kinds.push('voice'); enroll.lastIdx=o.idx; drawEnroll('목소리를 잘 들었어요');
+  } else if (empty || !o.spk || (enroll.ear && o.hit===false)) {
     enroll.kinds.push('skip'); enroll.miss=(enroll.miss||0)+1;
-    drawEnroll((empty?'잘 안 들렸어요':!o.spk?'너무 짧아요':`다르게 들렸어요: “${o.text}”`) + '. 한 번 더 말해 주세요' + (enroll.miss>=4?' · 계속 안 되면 취소하고 개발자 화면의 로그를 보내 주세요':'')); return; }
+    drawEnroll((empty?'잘 안 들렸어요':!o.spk?'너무 짧아요':`다르게 들렸어요: “${o.text}”`) + '. 한 번 더 말해 주세요' + (enroll.miss>=4?' · 계속 안 되면 취소하고 개발자 화면의 로그를 보내 주세요':'')); return;
+  } else {
   enroll.miss=0; enroll.kinds.push(PLAN[k]); enroll.lastIdx=o.idx;
   const quiet = o.db!=null && o.db < -40;
   drawEnroll(`들은 말: “${o.text}”` + (o.db!=null?` · 소리 ${o.db}dB`:'') + (quiet?(enroll.ear?' · 소리가 작아요, 조금 더 크게':' · 소리가 작아요, 폰에 조금 더 가까이'):''));
+  }
   // 다섯 번이 차면 스스로 저장한다 (완료를 누르지 않아 사라지는 일이 없게)
   if (k+1 >= PLAN.length) { $('enH').textContent='저장하는 중이에요. 그만 말해도 돼요'; enroll.auto=setTimeout(()=>{ if (enroll.active) $('enDone').click(); },1800); }
 }

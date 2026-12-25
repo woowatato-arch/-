@@ -209,8 +209,11 @@ object Match {
      */
     fun cleanVars(vars: List<String>, word: String): List<String> {
         val w = norm(word)
-        return vars.map(::norm).distinct().filter { it.length in maxOf(2, w.length - 1)..w.length + 2 && nameLike(it, w) >= 0.5f && !bixby(it, w) }
+        // 이름이 길면 더 엄격하게. "하이튼"처럼 평소 쓰는 말이 이름으로 저장되면 대화 중에 반응한다 (2026-12-25 이어폰 등록 로그)
+        val min = if (w.length >= 4) 0.6f else 0.5f
+        return vars.map(::norm).distinct().filter { it.length in maxOf(2, w.length - 1)..w.length + 2 && nameLike(it, w) >= min && it !in COMMON && !bixby(it, w) }
     }
+    private val COMMON = setOf("하이튼", "하이트", "하이힐", "하이킥", "하이킹", "하이패스", "하이라이트", "하이닉스", "마이클", "바이클", "사이클")
 
     /** 말 전체가 이름과 비슷한지 (0~1). "에피클"·"아이비클"처럼 휴대폰 엔진이 늘 조금 다르게 듣는 발음용 */
     fun nameLike(raw: String, name: String): Float {

@@ -26,10 +26,21 @@ class EarMic(private val ctx: Context, private val p: Prefs, private val log: (S
         fun find(ctx: Context, p: Prefs, any: Boolean): AudioDeviceInfo? = try {
             if (Build.VERSION.SDK_INT < 31) null else {
                 val l = ctx.getSystemService(AudioManager::class.java).availableCommunicationDevices.filter { it.type in TYPES }
-                if (any) { val out = Actions.earDevice(ctx)?.productName?.toString(); l.firstOrNull { it.productName?.toString() == out } ?: l.firstOrNull() }
-                else { val reg = p.earNames; l.firstOrNull { nameOf(it) in reg } }
+                // 이어폰이 여러 개 연결돼 있으면 지금 소리가 나오는 것을 먼저 고른다
+                val out = playing(ctx)
+                val c = if (any) l else p.earNames.let { reg -> l.filter { nameOf(it) in reg } }
+                c.firstOrNull { it.productName?.toString() == out } ?: c.firstOrNull()
             }
         } catch (_: Exception) { null }
+
+        /** 지금 음악·영상 소리가 나가는 이어폰 이름 */
+        private fun playing(ctx: Context): String? {
+            if (Build.VERSION.SDK_INT >= 33) try {
+                val a = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build()
+                ctx.getSystemService(AudioManager::class.java).getAudioDevicesForAttributes(a).firstOrNull()?.productName?.toString()?.let { return it }
+            } catch (_: Exception) {}
+            return Actions.earDevice(ctx)?.productName?.toString()
+        }
     }
 
     private enum class St { OFF, LINK, ON }
@@ -83,6 +94,8 @@ class EarMic(private val ctx: Context, private val p: Prefs, private val log: (S
             }
             St.ON -> when {
                 found == null -> { val n = name; release(); if (!enroll) log(if (p.earMic && find(ctx, p, true)?.let { nameOf(it) } == n) "$n 목소리 등록을 마치지 않아 휴대폰 마이크로 들어요" else if (p.earMic) "$n 연결이 끊겨 휴대폰 마이크로 들어요" else "이어폰 마이크를 꺼서 휴대폰 마이크로 들어요", true); return true }
+                // 다른 이어폰으로 바꿔 꼈다 → 놓고 새 이어폰으로 다시 연결한다
+                !hold && nameOf(found) != name -> { release(); lastSwap = 0L; return true }
                 !linked() -> { fail("이어폰이 통화 연결을 끊음"); return true }
                 !want && !hold -> { release(); swap(if (music) "음악이나 영상이 나와서 휴대폰 마이크로 들어요" else "다른 앱이 소리를 써서 휴대폰 마이크로 들어요"); return true }
             }

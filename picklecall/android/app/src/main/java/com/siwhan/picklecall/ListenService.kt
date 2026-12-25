@@ -701,11 +701,15 @@ class ListenService : Service() {
             val vec = if (dur >= 0.5f) Engine.embed(seg) else null
             // 이름이 비슷하게라도 들렸는지. 화면은 이 값이 거짓이면 세지 않는다
             val hit = text.isNotEmpty() && soundsName(text)
-            if (enrollEar) p.log("mic", "이어폰 등록 · 들은 말: “${text.ifEmpty { "-" }}” · ${soundInfo(seg, dur)}", null, hit)
+            // 글자는 다르게 들렸어도, 앞서 알아들은 말과 같은 목소리면 목소리로는 쓸 수 있다
+            val same = enrollEar && !hit && vec != null && dur in 0.7f..3f && Engine.levelDb(seg) > -32 && Engine.highDb(seg) < -10 &&
+                synchronized(enrollSamples) { enrollSamples.mapNotNull { (t, v) -> v?.takeIf { soundsName(t) } } }
+                    .let { l -> l.size >= 2 && l.map { Match.cosine(vec, it) }.sortedDescending().take(3).average() >= 0.5 }
+            if (enrollEar) p.log("mic", "이어폰 등록(${ear.name}) · 들은 말: “${text.ifEmpty { "-" }}”${if (same) " · 같은 목소리" else ""} · ${soundInfo(seg, dur)}", null, hit || same)
             val idx: Int
             synchronized(enrollSamples) { enrollSamples.add(text to vec); idx = enrollSamples.size - 1 }
             emit(JSONObject().put("type", "enroll").put("idx", idx).put("text", text.ifEmpty { "(알아듣지 못함)" })
-                .put("spk", vec != null).put("hit", hit).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
+                .put("spk", vec != null).put("hit", hit).put("same", same).put("db", Engine.levelDb(seg).toInt()).put("sec", (dur * 10).toInt() / 10.0))
             return
         }
         if (navStage > 0) {
