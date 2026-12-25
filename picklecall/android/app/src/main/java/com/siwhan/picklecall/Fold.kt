@@ -43,15 +43,15 @@ object Fold : SensorEventListener {
     fun byScreen(ctx: Context): Boolean? = try {
         val dm = ctx.getSystemService(DisplayManager::class.java)
         if (dm.getDisplay(Display.DEFAULT_DISPLAY)?.state == Display.STATE_ON) false
-        else if (coverId(ctx)?.let { dm.getDisplay(it) }?.state == Display.STATE_ON) true else null
+        else if (dm.displays.any { it.displayId != Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON }) true else null
     } catch (_: Exception) { null }
 
     /**
      * 접혀 있으면 true. 모르면 false. 켜진 화면을 먼저 믿고, 화면이 모두 꺼졌을 때만 각도를 쓴다.
-     * (2026-12-25 15:08: 듣기가 꺼져 있으면 휴대폰이 각도를 새로 알려 주지 않아, 접었는데도 예전 각도로 '펼침'이라고 판단함)
+     * (2026-12-25 16:42: 각도 0°, 켜진 화면 1번인데도 '펼침'이라고 판단함. coverId가 이 휴대폰의 커버 화면을 걸러 내 null이었다
+     *  → 접힘을 볼 때는 coverId를 쓰지 않는다)
      */
     fun folded(ctx: Context): Boolean {
-        if (coverId(ctx) == null) return false
         return byScreen(ctx) ?: (angle in 0f..60f)
     }
     /** 기록용 */
