@@ -133,14 +133,27 @@ object Actions {
         vibrate(ctx, longArrayOf(0, 70, 80, 70))
     }
 
-    /** 못 알아들었을 때 낮은 '뚜뚜'. 띵동과 높낮이·박자·진동이 모두 달라 헷갈리지 않는다. 길이는 WAKE_MS 안쪽 */
+    /** 못 알아들었을 때 길게 이어지는 '삐이익' (2026-12-25 사용자 선택). 띵동은 두 음이 울리다 사라지고, 이것은 한 음이 끊기지 않는다. 길이는 WAKE_MS 안쪽 */
     fun failBeep(ctx: Context, force: Boolean = false) {
         if (!force && !Prefs(ctx).beep) return
-        play(ctx, chime(listOf(370.0 to 0.17, 0.0 to 0.09, 370.0 to 0.26)))
+        play(ctx, buzz())
         vibrate(ctx, longArrayOf(0, 320))
     }
 
     private const val SR = 44100
+
+    /** 삐이익: 0.52초 동안 크기가 줄지 않고, 끝에서 살짝 내려가며 끊긴다 */
+    private fun buzz(): FloatArray {
+        val n = (SR * 0.52).toInt(); var w = 0.0
+        return FloatArray(n) { i ->
+            val t = i.toDouble() / SR
+            val f = if (t < 0.36) 880.0 else 880.0 - (t - 0.36) / 0.16 * 190.0
+            w += 2 * Math.PI * f / SR
+            val env = minOf(1.0, t / 0.012, (0.52 - t) / 0.02).coerceAtLeast(0.0)
+            // 홀수 배음을 섞어 종소리와 다른 '삐' 소리로
+            ((kotlin.math.sin(w) + 0.38 * kotlin.math.sin(3 * w) + 0.16 * kotlin.math.sin(5 * w)) / 1.4 * 0.8 * env).toFloat()
+        }
+    }
 
     /** 종소리 같은 음 만들기: (주파수, 길이초) 차례로. 배음을 섞어 작은 스피커에서도 또렷하게 */
     private fun chime(notes: List<Pair<Double, Double>>): FloatArray {

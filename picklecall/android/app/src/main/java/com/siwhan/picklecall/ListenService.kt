@@ -624,7 +624,7 @@ class ListenService : Service() {
         val r = if (p.geminiReady && voiceOk(seg, "mic", "띵동 뒤의 말", relaxed = true)) Gemini.ask(p, uncut ?: seg, wake = false) else null
         if (r != null && Match.offAfterBeep(r.heard)) { offText = "✦ ${r.heard}"; turnOff(); return true }
         p.log("mic", "“분홍이”로 안 들림: $what · ${soundInfo(seg, dur)}" + (if (r != null) " · 제미나이: “${r.heard}”" else "") + cutNote() +
-            (if (offTries < 2) " · 뚜뚜 하고 한 번 더 기다려요" else "") + via, null, false)
+            (if (offTries < 2) " · 삐이익 하고 한 번 더 기다려요" else "") + via, null, false)
         emit(JSONObject().put("type", "log"))
         if (offTries < 2) offBeep(again = true) else { failSound(); bixbyUntil = 0L }
         return true
@@ -796,7 +796,7 @@ class ListenService : Service() {
                     p.log("cmd", "말이 아닌 소리라 계속 기다려요 (${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB)$via", null, false)
                     giveMore(); emit(JSONObject().put("type", "log")); return
                 }
-                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)" + (if (pendingOpen && !moreGiven) " · 뚜뚜 하고 한 번 더 기다려요" else ""), null, false)
+                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)" + (if (pendingOpen && !moreGiven) " · 삐이익 하고 한 번 더 기다려요" else ""), null, false)
                 askAgain()
                 emit(JSONObject().put("type", "log")); return
             }
@@ -917,7 +917,7 @@ class ListenService : Service() {
         commandUntil = maxOf(commandUntil, System.currentTimeMillis() + 3000)
     }
 
-    /** 못 알아들었다는 '뚜뚜'. 그 소리는 듣지 않는다 */
+    /** 못 알아들었다는 '삐이익'. 그 소리는 듣지 않는다 */
     private fun failSound() {
         Actions.failBeep(this)
         ignoreFrom = System.currentTimeMillis()
@@ -929,7 +929,7 @@ class ListenService : Service() {
         val s = lastScore ?: return
         if (p.threshold > 0f && s >= p.threshold - 0.15f && Match.exactName(text, p.name, p.nameVariants)) failSound()
     }
-    /** 말은 했는데 못 알아들었으면 뚜뚜로 알리고 처음만큼 다시 기다린다 (한 번만). 조용히 기다리면 다시 말해야 하는지 알 수 없다 */
+    /** 말은 했는데 못 알아들었으면 삐이익로 알리고 처음만큼 다시 기다린다 (한 번만). 조용히 기다리면 다시 말해야 하는지 알 수 없다 */
     private fun askAgain() {
         if (!pendingOpen) return
         if (moreGiven) { if (!missTold) { missTold = true; failSound() }; return }
