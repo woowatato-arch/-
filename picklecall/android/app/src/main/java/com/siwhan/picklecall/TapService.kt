@@ -260,7 +260,7 @@ class TapService : AccessibilityService() {
         val t = now - autoSeen
         if (t < 1200L) return
         val b = routeButton()?.let { label(it) }
-        val where = "피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()}"
+        val where = "피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()} · ${Fold.note(this)}"
         // 접으면 귀에 대는 스피커가 안쪽에 갇힌다 → '스피커로 전화해'와 똑같이 스피커를 켠다 (이어폰으로 듣는 중인지는 그쪽에서 확인)
         // (2026-12-25 14:41: 앞 통화에서 끈 상태를 피클이 기억해, 접은 채 걸면 스피커가 꺼진 채 연결됨)
         if (Fold.folded(this)) {

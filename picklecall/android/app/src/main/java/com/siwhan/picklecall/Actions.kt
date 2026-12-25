@@ -74,8 +74,8 @@ object Actions {
         Fold.start(ctx)
         val cover = Fold.coverId(ctx)
         if (cover == null) { startWake(ctx, wake, null); return }
-        // 경첩 각도를 모르면 화면이 켜질 때까지 잠깐 기다렸다가 어느 화면이 켜졌는지 보고 정한다
-        val delay = if (Fold.angle >= 0f) 0L else 400L
+        // 켜진 화면이 없으면 화면이 켜질 때까지 잠깐 기다렸다가 어느 화면이 켜졌는지 보고 정한다
+        val delay = if (Fold.byScreen(ctx) != null) 0L else 400L
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             startWake(ctx, wake, if (Fold.folded(ctx)) cover else null)
         }, delay)

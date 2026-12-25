@@ -39,15 +39,21 @@ object Fold : SensorEventListener {
             ?.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && (it.flags and Display.FLAG_PRESENTATION) == 0 }?.displayId
     } catch (_: Exception) { null }
 
-    /** 접혀 있으면 true. 모르면 false */
+    /** 켜진 화면으로 본 상태: 안쪽이 켜졌으면 false(펼침), 커버만 켜졌으면 true(접힘), 둘 다 꺼졌으면 null */
+    fun byScreen(ctx: Context): Boolean? = try {
+        val dm = ctx.getSystemService(DisplayManager::class.java)
+        if (dm.getDisplay(Display.DEFAULT_DISPLAY)?.state == Display.STATE_ON) false
+        else if (coverId(ctx)?.let { dm.getDisplay(it) }?.state == Display.STATE_ON) true else null
+    } catch (_: Exception) { null }
+
+    /**
+     * 접혀 있으면 true. 모르면 false. 켜진 화면을 먼저 믿고, 화면이 모두 꺼졌을 때만 각도를 쓴다.
+     * (2026-12-25 15:08: 듣기가 꺼져 있으면 휴대폰이 각도를 새로 알려 주지 않아, 접었는데도 예전 각도로 '펼침'이라고 판단함)
+     */
     fun folded(ctx: Context): Boolean {
         if (coverId(ctx) == null) return false
-        if (angle >= 0f) return angle < 60f
-        return try {
-            val dm = ctx.getSystemService(DisplayManager::class.java)
-            val main = dm.getDisplay(Display.DEFAULT_DISPLAY)
-            val cover = coverId(ctx)?.let { dm.getDisplay(it) }
-            (main == null || main.state != Display.STATE_ON) && cover?.state == Display.STATE_ON
-        } catch (_: Exception) { false }
+        return byScreen(ctx) ?: (angle in 0f..60f)
     }
+    /** 기록용 */
+    fun note(ctx: Context) = "${if (folded(ctx)) "접힘" else "펼침"}(켜진 화면 ${when (byScreen(ctx)) { true -> "커버"; false -> "안쪽"; else -> "없음" }}, 각도 ${if (angle >= 0f) "${angle.toInt()}°" else "모름"})"
 }
