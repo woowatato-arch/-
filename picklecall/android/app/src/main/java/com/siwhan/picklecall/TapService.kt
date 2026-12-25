@@ -101,7 +101,8 @@ class TapService : AccessibilityService() {
         fun arm(ctx: Context, target: String, w: String, texts: String, cleanName: String? = null, spkWant: Boolean? = null, speakerOn: Boolean = false) {
             // '스피커로 전화해': 잠금을 푸는 시간까지 넉넉히 2분 안에 통화 화면이 뜨면 스피커를 켠다
             autoUntil = if (speakerOn) System.currentTimeMillis() + 120_000L else 0L
-            autoSeen = 0L; autoTried = 0
+            offUntil = if (w == "call" && !speakerOn) System.currentTimeMillis() + 120_000L else 0L
+            autoSeen = 0L; autoTried = 0; offTried = false
             appCtx = ctx.applicationContext
             this.cleanName = cleanName
             this.spkWant = spkWant
@@ -128,6 +129,9 @@ class TapService : AccessibilityService() {
 
         /** '스피커로 전화해': 이때까지 피클 통화 화면이 뜨면 스피커를 한 번 켜 준다 (0 = 안 함) */
         @Volatile private var autoUntil = 0L
+        /** 그냥 '전화해': 이때까지 통화 화면이 떴는데 피클이 스피커를 켠 채 시작했으면 한 번 끈다 (0 = 안 함) */
+        @Volatile private var offUntil = 0L
+        private var offTried = false
         private var autoSeen = 0L
         private var autoTried = 0
 
@@ -147,7 +151,7 @@ class TapService : AccessibilityService() {
 
         private fun done(ok: Boolean, msg: String) {
             val wasCall = which == "call"
-            if (wasCall && !ok) autoUntil = 0L
+            if (wasCall && !ok) { autoUntil = 0L; offUntil = 0L }
             val target = pkg
             pkg = null
             // '녹음 꺼'로 끈 뒤: 받아쓰기로 들어간 명령 글자를 지운다 (글자가 늦게 들어올 수 있어 세 번 확인)
@@ -200,13 +204,13 @@ class TapService : AccessibilityService() {
     private var spkWatching = false
     private val spkTick = object : Runnable {
         override fun run() {
-            try { autoSpeaker() } catch (_: Exception) {}
-            if (autoUntil != 0L && spkMode()) h.postDelayed(this, 1000) else spkWatching = false
+            try { autoSpeaker(); autoEarpiece() } catch (_: Exception) {}
+            if ((autoUntil != 0L || offUntil != 0L) && spkMode()) h.postDelayed(this, 1000) else spkWatching = false
         }
     }
     private fun spkMode() = getSystemService(android.media.AudioManager::class.java).mode == android.media.AudioManager.MODE_IN_COMMUNICATION
     private fun watchSpk() {
-        if (autoUntil == 0L || spkWatching || !spkMode()) return
+        if ((autoUntil == 0L && offUntil == 0L) || spkWatching || !spkMode()) return
         spkWatching = true
         h.postDelayed(spkTick, 300)
     }
@@ -240,6 +244,32 @@ class TapService : AccessibilityService() {
         if (autoTried >= 1 && !(autoTried == 1 && b in EAR_L && spkRoute() != true)) { autoUntil = 0L; return }
         autoTried++; autoSeen = now
         toggleSpk()
+    }
+
+    /**
+     * 그냥 '전화해'인데 피클이 스피커를 켠 채 시작하면 귀에 대고 듣는 쪽으로 바꾼다.
+     * (2026-12-25 14:20: 연락처 '피클'로 걸었고 이 앱은 스피커를 누르지 않았는데 켜진 채 연결됨. 직전에 접은 채 스피커로 통화했다)
+     * 접은 상태에서는 귀에 댈 수 없으니 그대로 두고, 이어폰이 연결돼 있으면 건드리지 않는다. 한 통화에 한 번만 누른다
+     */
+    private fun autoEarpiece() {
+        val now = System.currentTimeMillis()
+        if (offUntil == 0L) return
+        if (now > offUntil) { offUntil = 0L; return }
+        if (!spkMode() || teachPkg != null || targetInCall(Prefs(this).targetPkg) != true) { if (offTried) offUntil = 0L; return }
+        if (autoSeen == 0L) { autoSeen = now; return }
+        val t = now - autoSeen
+        if (t < 1200L) return
+        val b = routeButton()?.let { label(it) }
+        val where = "피클 표시: ${b ?: "안 보임"} · 통화 소리: ${routeName()}"
+        if (Fold.folded(this)) { offUntil = 0L; spkLog("접은 채 통화라 스피커를 그대로 둬요 · $where"); return }
+        if (Actions.earDevice(this) != null) { offUntil = 0L; spkLog("이어폰이 연결돼 있어 소리 나오는 곳을 그대로 둬요 · $where"); return }
+        if (b in SPK_L) {
+            offUntil = 0L; offTried = true
+            spkLog("스피커가 켜진 채 시작돼 귀에 대고 듣는 쪽으로 바꿔요 · $where")
+            toggleSpk(); return
+        }
+        // 글자가 늦게 바뀔 수 있어 조금 더 지켜본다. 그 뒤에 켜는 것은 사용자가 누른 것으로 본다
+        if (b != null && t >= 3000L || t >= 10_000L) { offUntil = 0L; spkLog("통화 소리 확인 · $where") }
     }
 
     /** 피클의 소리 나오는 곳 글자: '휴대전화'(귀에 대고) / '스피커' */
