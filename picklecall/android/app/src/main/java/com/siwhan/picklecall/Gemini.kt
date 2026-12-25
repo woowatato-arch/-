@@ -105,7 +105,7 @@ object Gemini {
             확실하지 않으면 name=false, cmd="none"으로 답하세요.
         """.trimIndent() else """
             짧은 한국어 음성 명령입니다. 휴대폰 음성 비서에게 한 명령을 고르세요.
-            - heard: 들린 말을 한글로 그대로
+            - heard: 들린 말을 한글로 그대로. 00:00 같은 시간 표시는 적지 마세요
             - name: 호출 이름 "${p.name}"이(가) 들어 있으면 true
             - cmd: 아래 명령 중 하나, 해당 없으면 "none"
             $cmds
@@ -143,7 +143,9 @@ object Gemini {
             .put("responseSchema", schema)
         if (!noThinking) gc.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
         body.put("generationConfig", gc)
-        val first = post(p, key, body)
+        var first = post(p, key, body)
+        // 구글 쪽이 잠깐 붐빌 때(500번대)는 한 번만 바로 다시 보낸다
+        if (first == null && lastError.startsWith("오류 5")) { Thread.sleep(250); first = post(p, key, body) }
         if (first == "RETRY_NO_THINKING") { gc.remove("thinkingConfig"); return post(p, key, body) }
         return first
     }

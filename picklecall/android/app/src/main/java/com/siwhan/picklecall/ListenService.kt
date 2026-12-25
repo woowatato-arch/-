@@ -796,8 +796,8 @@ class ListenService : Service() {
                     p.log("cmd", "말이 아닌 소리라 계속 기다려요 (${Math.round(dur * 10) / 10.0}초 · 소리 ${Engine.levelDb(seg).toInt()}dB)$via", null, false)
                     giveMore(); emit(JSONObject().put("type", "log")); return
                 }
-                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)", null, false)
-                giveMore()
+                p.log("cmd", "명령을 못 알아들었어요 (제미나이: “${r.heard.ifEmpty { "들리지 않음" }}”, ${Gemini.lastMs / 100 / 10.0}초)" + (if (pendingOpen && !moreGiven) " · 띵동 하고 한 번 더 기다려요" else ""), null, false)
+                askAgain()
                 emit(JSONObject().put("type", "log")); return
             }
             p.log("cmd", "제미나이 없이 처리 (${Gemini.lastError})", null, false); emit(JSONObject().put("type", "log"))
@@ -848,7 +848,7 @@ class ListenService : Service() {
             return
         }
         if (text.isEmpty()) {
-            if (cmdMode) { giveMore(); p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
+            if (cmdMode) { if (dur >= 0.5f && Engine.levelDb(seg) > -35) askAgain() else giveMore(); p.log("cmd", "명령을 못 알아들었어요 (소리 ${Engine.levelDb(seg).toInt()}dB)", null, false); emit(JSONObject().put("type", "log")) }
             return
         }
         lastHeard = text
@@ -871,7 +871,7 @@ class ListenService : Service() {
         val hit = Match.find(text, p.name, p.nameVariants, p.callWord, p.callVariants)
         emit(JSONObject().put("type", "heard").put("text", text).put("hit", hit.nameFound))
         if (!hit.nameFound) {
-            if (cmdMode) { giveMore(); p.log("cmd", "명령을 못 알아들었어요: “$text”", null, false); emit(JSONObject().put("type", "log")) }
+            if (cmdMode) { askAgain(); p.log("cmd", "명령을 못 알아들었어요: “$text”", null, false); emit(JSONObject().put("type", "log")) }
             return
         }
         val kind = hit.cmd ?: "open"
@@ -915,6 +915,16 @@ class ListenService : Service() {
         if (!pendingOpen || moreGiven) return
         moreGiven = true
         commandUntil = maxOf(commandUntil, System.currentTimeMillis() + 3000)
+    }
+
+    /** 말은 했는데 못 알아들었으면 띵동으로 알리고 처음만큼 다시 기다린다 (한 번만). 조용히 기다리면 다시 말해야 하는지 알 수 없다 */
+    private fun askAgain() {
+        if (!pendingOpen || moreGiven) return
+        moreGiven = true
+        Actions.wakeBeep(this)
+        ignoreFrom = System.currentTimeMillis()
+        ignoreUntil = ignoreFrom + Actions.WAKE_MS + (if (earOn) 450 else 200)
+        commandUntil = ignoreFrom + Actions.WAKE_MS + (p.cmdWaitSec + if (earOn) 2 else 0) * 1000L
     }
 
     private var lastScore: Float? = null

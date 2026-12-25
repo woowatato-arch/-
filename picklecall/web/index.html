@@ -568,7 +568,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
     </div>
     <section class="card hp" id="hp-say">
       <h2>말하는 법</h2>
-      <div class="hp-say"><b>“<span data-nm>하이피클</span>”</b><span>띵동 소리가 나고 명령을 기다려요. 아무 말이 없으면 피클만 열어요</span></div>
+      <div class="hp-say"><b>“<span data-nm>하이피클</span>”</b><span>띵동 소리가 나고 명령을 기다려요. 아무 말이 없으면 피클만 열어요. 띵동이 한 번 더 나면 못 알아들은 것이니 다시 말해요</span></div>
       <div class="hp-say"><b>“<span data-nm>하이피클</span> <span data-cw>전화해</span>”</b><span>피클에 바로 전화를 걸어요</span></div>
       <div class="hp-say"><b>“<span data-nm>하이피클</span> 스피커로 <span data-cw>전화해</span>”</b><span>전화를 걸고, 연결되면 외부 스피커를 켜요</span></div>
       <div class="hp-say"><b>“<span data-nm>하이피클</span> 내비”</b><span>어디로 갈지 물어보고 길 안내를 시작해요</span></div>
@@ -685,6 +685,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{o
       <h2>이번에 바뀐 것 <small>2026.12.24</small></h2>
       <ul>
         <li>“하이 빅스비” 띵동 뒤에 바로 말해서 “분홍이”가 잘려도 “실행해줘”만 들리면 꺼져요</li>
+        <li>명령을 못 알아들으면 띵동 하고 한 번 더 기다려요. 그때 다시 말해 주세요</li>
+        <li>목소리 일치 기준을 끌 때는 한 번 더 물어봐요</li>
         <li>이어폰 목소리 등록은 이름만 다섯 번 말하면 돼요. 여러 이어폰을 바꿔 끼면 알아서 맞춰요</li>
         <li>접은 화면에서 연결된 통화를 다시 누르던 문제를 고쳤어요</li>
         <li>접은 화면에서 통화 버튼 대신 다른 것을 누를 수 있던 문제를 고쳤어요. 통화가 연결됐는지도 확인해요</li>
@@ -1209,7 +1211,10 @@ $('earMic').onchange = e=>save({earMic:e.target.checked});
 $('earEnroll').onclick = ()=>openEnroll(true);
 $('earList').onclick = e=>{ const b=e.target.closest('[data-earx]'); if (!b) return;
   if (confirm(`${b.dataset.earx}에 등록한 목소리를 지울까요? 이 이어폰은 다시 휴대폰 마이크로 들어요`)) { PK.earForget(b.dataset.earx); load(); toast('지웠어요'); } };
-$('th').onchange = e=>save({threshold:+e.target.value});
+$('th').onchange = e=>{ const v=+e.target.value;
+  // 화면을 밀다가 막대가 0으로 움직이는 일이 있다 (2026-12-25)
+  if (v<=0 && S.threshold>0 && !confirm('목소리 확인을 끌까요? 끄면 누구 목소리에도 반응해요.')) { e.target.value=S.threshold; e.target.dispatchEvent(new Event('input')); return; }
+  save({threshold:v}); };
 $('callWord').onchange = e=>save({callWord:e.target.value});
 $('tapTexts').onchange = e=>save({tapTexts:e.target.value});
 $('beep').onchange = e=>save({beep:e.target.checked});
