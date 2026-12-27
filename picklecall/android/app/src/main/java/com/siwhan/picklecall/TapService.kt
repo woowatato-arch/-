@@ -68,6 +68,10 @@ class TapService : AccessibilityService() {
         }
 
         private val CALL_KW = Regex("통화|전화|call|phone", RegexOption.IGNORE_CASE)
+        /** 피클의 통화 버튼 이름 (2026-12-25 확인) */
+        private val TALK_KW = Regex("^음성\\s*대화$|^voice\\s*(chat|mode)$", RegexOption.IGNORE_CASE)
+        /** 통화 버튼 옆의 다른 버튼. 자리가 맞아도 절대 누르지 않는다 (2026-12-27 16:01: 통화 버튼 자리에 '받아쓰기'가 있어 그것을 눌렀다) */
+        private val OTHER_KW = Regex("받아쓰기|녹음|마이크|보내기|전송|취소|첨부|추가|사진|카메라|dictat|record|microphone|send|cancel|attach|camera", RegexOption.IGNORE_CASE)
         private val END_KW = Regex("끊기|끊어|종료|끝내기|통화\\s*끝|나가기|hang\\s*up|end\\s*call|leave|disconnect", RegexOption.IGNORE_CASE)
         private val SPK_KW = Regex("스피커|확성|speaker|loud", RegexOption.IGNORE_CASE)
         /** 내비 앱의 안내 시작 버튼: 글자가 똑같을 때만 누른다 */
@@ -434,11 +438,13 @@ class TapService : AccessibilityService() {
             val word = clicks.filter { (n, _) -> val t = info(n); CALL_KW.containsMatchIn(t) && !END_KW.containsMatchIn(t) && label(n).length <= 12 && label(n).none { it.isDigit() } }
             val e = edit
             if (e != null) {
-                val row = clicks.filter { (_, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() }
+                val row = clicks.filter { (n, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() && !OTHER_KW.containsMatchIn(info(n)) }
+                row.firstOrNull { TALK_KW.containsMatchIn(label(it.first).trim()) }?.let { return it.first }
                 return (row.firstOrNull { x -> word.any { it.first == x.first } } ?: row.maxByOrNull { it.second.right })?.first
             }
             val sh = screen(displayOf(root)).second
-            return word.filter { it.second.centerY() > sh / 2 }.maxByOrNull { it.second.centerY() }?.first
+            clicks.firstOrNull { it.second.centerY() > sh / 2 && TALK_KW.containsMatchIn(label(it.first).trim()) }?.let { return it.first }
+            return word.filter { it.second.centerY() > sh / 2 && !OTHER_KW.containsMatchIn(info(it.first)) }.maxByOrNull { it.second.centerY() }?.first
         }
         return null
     }
@@ -547,11 +553,17 @@ class TapService : AccessibilityService() {
             if (b.fx < 0f || now - shownAt < 4000) return false
             val (sw, sh) = screen(d); val dp = metrics(d).density
             tapHow = "오른쪽 아래에서의 거리로 · ${where(d)}"
-            return tapAt((sw - (1 - b.fx) * 411 * dp).coerceIn(1f, sw - 1f), (sh - (1 - b.fy) * 1005 * dp).coerceIn(1f, sh - 1f), d)
+            val x = (sw - (1 - b.fx) * 411 * dp).coerceIn(1f, sw - 1f); val y = (sh - (1 - b.fy) * 1005 * dp).coerceIn(1f, sh - 1f)
+            return !otherAt(root, x, y) && tapAt(x, y, d)
         }
         if (b.fx >= 0f && shownAt > 0 && now - shownAt > 2500) {
             val (sw, sh) = screen(d)
             tapHow = "배운 자리로 · ${where(d)}"
+            if (otherAt(root, b.fx * sw, b.fy * sh)) {
+                val n = autoFind(root, w) ?: return false
+                val at = spot(n); tapHow = "자동 찾기로 · ${where(d)} · $at"
+                return press(n)
+            }
             return tapAt(b.fx * sw, b.fy * sh, d)
         }
         return false
@@ -629,7 +641,7 @@ class TapService : AccessibilityService() {
             // 3) 그래도 못 찾으면 피클 화면의 기본 위치
             if (shownAt > 0 && now - shownAt > 3500 && target.contains("pickle", true)) {
                 val (sw, sh) = screen()
-                if (tapAt(0.881f * sw, 0.842f * sh)) { finish(now, "$label 을(를) 찾지 못해 기본 위치를 눌렀어요 · 안 맞으면 '통화 버튼 알려주기'를 해 주세요"); return }
+                if (rs.none { otherAt(it, 0.881f * sw, 0.842f * sh) } && tapAt(0.881f * sw, 0.842f * sh)) { finish(now, "$label 을(를) 찾지 못해 기본 위치를 눌렀어요 · 안 맞으면 '통화 버튼 알려주기'를 해 주세요"); return }
             }
         }
         // 3) 버튼 글자 (여러 단계일 때 앞 단계들)
@@ -673,6 +685,16 @@ class TapService : AccessibilityService() {
         val r = Rect(); node.getBoundsInScreen(r)
         if (r.isEmpty) return false
         return tapAt(r.exactCenterX(), r.exactCenterY(), displayOf(node))
+    }
+
+    /** 그 자리의 가장 작은 버튼이 통화 버튼이 아닌 다른 버튼인지 */
+    private fun otherAt(root: AccessibilityNodeInfo, x: Float, y: Float): Boolean {
+        var best: AccessibilityNodeInfo? = null; var area = Int.MAX_VALUE
+        walk(root) { n ->
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (n.isVisibleToUser && n.isClickable && r.contains(x.toInt(), y.toInt()) && r.width() * r.height() in 1 until area) { best = n; area = r.width() * r.height() }
+        }
+        return best?.let { OTHER_KW.containsMatchIn(info(it)) } ?: false
     }
 
     private fun tapAt(x: Float, y: Float, d: Int = 0): Boolean {
