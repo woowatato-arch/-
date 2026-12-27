@@ -262,13 +262,14 @@ a.btn,a.recv{text-decoration:none}
 
 <script>
 'use strict';
-const VERSION='v0.6.2 (2026-12-23)';
+const VERSION='v0.6.3 (2026-12-27)';
 const CHECK_TRIGGER='trig_01SSxo4thXKp1kwHJPsDuUN6'; // '스킬 지금 확인' 작업 (정해진 시간 없음, 단추로만 실행)
 const SB='https://mzhratkvmopaeoimprcv.supabase.co',KEY='sb_publishable_MS8dwSo_Q8lD81CrCwGs2w_-PoDEO3D',SCHEMA='skills';
 const N=window.SM||null; // 안드로이드 앱 연결
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let LINK=!window.SM&&window.claude&&window.claude.use?'wait':'off'; // Claude 안: wait 연결 중 · on 연결됨 · fail 실패 / 그 밖: off
 let MCP=null; // Claude 안에서 열면 슈퍼베이스 커넥터로 읽음
 const S={tab:'own',filter:'all',q:'',sort:'my',ses:ls.get('sm_session',null),d:ls.get('sm_cache',{owned:[],picks:[],scores:[],reqs:[],runs:[]}),busy:false};
 
@@ -349,6 +350,7 @@ function render(){
  drawTabs();drawBar();
  const v=$('view');
  const titles={own:'보유 스킬',picks:'이번 주 추천',reqs:'받기함',set:'설정'};$('title').textContent=titles[S.tab];
+ if(!signedIn()&&LINK!=='off'&&S.tab!=='set'){const w=LINK==='wait';$('meta').textContent=w?'메인서버에 연결하는 중':'연결하지 못했어요';v.innerHTML=`<div class="card empty"><img src="${LOGO}" alt="" style="width:88px;height:88px;display:block;margin:0 auto 12px"><b>${w?'<span class="loading"></span> 연결하는 중이에요':'메인서버에 연결하지 못했어요'}</b>${w?'로그인하지 않아도 돼요. 잠시만 기다려 주세요':'Claude 설정에서 슈퍼베이스 커넥터가 켜져 있는지 확인한 뒤 이 화면을 닫았다가 다시 열어 주세요'}</div>`;return}
  if(!signedIn()&&S.tab!=='set'){ $('meta').textContent='로그인하면 내 스킬이 보여요';v.innerHTML=`<div class="card empty"><img src="${LOGO}" alt="" style="width:88px;height:88px;display:block;margin:0 auto 12px"><b>로그인이 필요해요</b>스킬 목록과 추천은 본인 계정에서만 볼 수 있어요<div style="margin-top:16px"><button class="btn pri" id="goLogin">이메일로 로그인</button></div></div>`;$('goLogin').onclick=()=>loginSheet();return}
  const lc=lastCheck();$('meta').textContent=lc?`검색일 ${fmtD(lc)}`:'아직 확인 기록이 없어요';
  if(S.tab==='own')renderOwn(v);else if(S.tab==='picks')renderPicks(v);else if(S.tab==='reqs')renderReqs(v);else renderSet(v);
@@ -514,6 +516,7 @@ function manual(){openSheet(`<h3>기능 설명서</h3><p class="note" style="pad
  <div class="box"><h4>갱신</h4><p>정해진 시간에 자동으로 확인하지 않아요. 보유 탭의 '지금 확인하기'를 누를 때만 Claude가 업데이트 여부를 확인하고, 그 주 추천을 채워요. 파일은 '한 번에 받기'로만 와요. Claude 안에서는 바로 실행되고, 휴대폰 앱에서는 Claude 앱이 문장이 채워진 채로 열려요(보내기만 누르면 돼요). 끝나면 이 앱이 저절로 새 결과를 불러와요. 오른쪽 위 둥근 화살표는 서버에서 결과를 다시 불러와요.</p></div>`)}
 const KMSG={invalid_credentials:'이메일이나 비밀번호가 맞지 않아요',email_not_confirmed:'메일함에서 가입 확인 메일의 링크를 먼저 눌러 주세요',over_request_rate_limit:'시도가 너무 많아요. 잠시 뒤 다시 해 주세요'};
 function loginSheet(){
+ if(LINK!=='off'){toast(LINK==='wait'?'연결하는 중이에요. 로그인하지 않아도 돼요':'여기서는 이메일 로그인을 쓸 수 없어요. 화면을 닫았다가 다시 열어 주세요',3500);return}
  openSheet(`<div style="text-align:center;margin-bottom:8px"><img src="${LOGO}" alt="" style="width:72px;height:72px;display:block;margin:0 auto 8px"><h3>로그인</h3><p style="margin:4px 0 0;color:var(--sub);font-size:15px">다른 앱들과 같은 메인서버 계정이에요</p></div>
  <div class="field"><label for="le">이메일</label><input id="le" type="email" autocomplete="email" inputmode="email" value="${esc(ls.get('sm_last_email',''))}"></div>
  <div class="field"><label for="lp">비밀번호</label><input id="lp" type="password" autocomplete="current-password"></div>
@@ -595,7 +598,7 @@ log('앱 시작 '+VERSION+(N?' (안드로이드)':' (웹)'));
 render();if(S.ses)load(true);if(checking())startPoll();if(ls.get('sm_recv',null))startRecvPoll();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&signedIn()&&ls.get('sm_recv',null))load(true)});
 // Claude 안(아티팩트)에서는 이메일 로그인 대신 슈퍼베이스 커넥터를 쓴다
-if(!N&&window.claude&&window.claude.use){window.claude.use('mcp').then(m=>{if(!m)return;MCP=m;log('Claude 커넥터 연결');load(true)}).catch(e=>log('커넥터 없음: '+(e.message||e)))}
+if(LINK==='wait'){window.claude.use('mcp').then(m=>{if(!m)throw new Error('응답 없음');MCP=m;LINK='on';log('Claude 커넥터 연결');render();load(true)}).catch(e=>{LINK='fail';log('커넥터 없음: '+(e.message||e));render()})}
 </script>
 </body>
 </html>
