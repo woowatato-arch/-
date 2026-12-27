@@ -57,7 +57,8 @@ class TapService : AccessibilityService() {
                 s.roots(target).forEach { r -> s.walk(r) { n ->
                     if (n.isVisibleToUser) {
                         // 통화가 끝난 뒤에도 예전 화면 정보가 남아 있을 수 있어, 찾은 버튼이 지금도 있는지 다시 확인한다
-                        if (!hit && CALL_UI_KW.containsMatchIn(s.info(n)) && n.refresh() && n.isVisibleToUser) hit = true
+                        // 지난 통화 기록 화면의 '통화 종료 · 오늘 오전 4:18' 은 버튼이 아니다 (2026-12-28 04:26: 통화 중으로 착각했다)
+                        if (!hit && (n.isClickable || n.parent?.isClickable == true) && s.label(n).length <= 10 && s.label(n).none { it.isDigit() } && CALL_UI_KW.containsMatchIn(s.info(n)) && n.refresh() && n.isVisibleToUser) hit = true
                         val t = s.label(n)
                         if (!end && t == "종료" && n.refresh() && n.isVisibleToUser) end = true
                         if (t.startsWith("음소거")) mute = true
@@ -440,13 +441,38 @@ class TapService : AccessibilityService() {
             if (e != null) {
                 val row = clicks.filter { (n, r) -> r.centerY() in (e.top - 40)..(e.bottom + 40) && r.centerX() > e.centerX() && !OTHER_KW.containsMatchIn(info(n)) }
                 row.firstOrNull { TALK_KW.containsMatchIn(label(it.first).trim()) }?.let { return it.first }
-                return (row.firstOrNull { x -> word.any { it.first == x.first } } ?: row.maxByOrNull { it.second.right })?.first
+                return (row.firstOrNull { x -> word.any { it.first == x.first } } ?: row.maxByOrNull { it.second.right })?.first ?: topCall(root, clicks)
             }
             val sh = screen(displayOf(root)).second
             clicks.firstOrNull { it.second.centerY() > sh / 2 && TALK_KW.containsMatchIn(label(it.first).trim()) }?.let { return it.first }
             return word.filter { it.second.centerY() > sh / 2 && !OTHER_KW.containsMatchIn(info(it.first)) }.maxByOrNull { it.second.centerY() }?.first
         }
         return null
+    }
+
+    /**
+     * 2026-12-27 무렵 피클이 바뀌어 통화 버튼이 글 쓰는 칸 옆에서 화면 오른쪽 위로 옮겨 갔다 (글 쓰는 칸 옆에는 받아쓰기만 있다).
+     * 이름이 없는 버튼이라, 오른쪽 위에서부터 잰 자리에 가장 가까운 버튼을 고른다. 접은 화면과 펼친 화면 모두 같은 거리다
+     */
+    private fun topSpot(d: Int): Pair<Float, Float> {
+        val b = Prefs(this).btn; val top = b.fy in 0f..0.35f
+        val (sw, _) = screen(d); val dp = metrics(d).density
+        return (sw - (1 - (if (top) b.fx else 0.888f)) * 411 * dp).coerceIn(1f, sw - 1f) to (if (top) b.fy else 0.069f) * 1005 * dp
+    }
+    private fun topCall(root: AccessibilityNodeInfo, clicks: List<Pair<AccessibilityNodeInfo, Rect>>): AccessibilityNodeInfo? {
+        val d = displayOf(root); val (x, y) = topSpot(d); val near = 44 * metrics(d).density; val sh = screen(d).second
+        return clicks.filter { (n, r) -> r.centerY() < sh * 0.35f && r.width() < near * 3 && r.height() < near * 3 && !OTHER_KW.containsMatchIn(info(n)) }
+            .map { it.first to Math.hypot((it.second.exactCenterX() - x).toDouble(), (it.second.exactCenterY() - y).toDouble()) }
+            .filter { it.second < near }.minByOrNull { it.second }?.first
+    }
+    /** 지난 통화 기록 화면: 글 쓰는 칸이 없고 '통화 종료 · 시각' 이 적혀 있다. 오른쪽 위에 다른 버튼(⋯)이 있어 누르면 안 된다 */
+    private fun isRecord(root: AccessibilityNodeInfo): Boolean {
+        var edit = false; var end = false
+        walk(root) { n -> if (n.isVisibleToUser) {
+            if (n.isEditable) edit = true
+            val t = label(n); if (t.startsWith("통화 종료") && t.any { it.isDigit() }) end = true
+        } }
+        return end && !edit
     }
 
     /** 직접 알려 준 버튼: ID → 설명 → 같은 자리 */
@@ -550,13 +576,18 @@ class TapService : AccessibilityService() {
             // 커버 화면: 안쪽 화면에서 배운 자리는 맞지 않는다 → 버튼을 다시 찾고, 없으면 오른쪽 아래에서부터의 거리로 누른다
             if (shownAt == 0L || now - shownAt < 1500) return false
             autoFind(root, w)?.let { val at = spot(it); if (press(it)) { tapHow = "자동 찾기로 · ${where(d)} · $at"; return true } }
-            if (b.fx < 0f || now - shownAt < 4000) return false
+            if (b.fx < 0f || now - shownAt < 4000 || isRecord(root)) return false
+            if (b.fy <= 0.35f) {
+                val (tx, ty) = topSpot(d)
+                tapHow = "오른쪽 위에서의 거리로 · ${where(d)} · 위쪽 버튼: ${topButtons(root)}"
+                return !otherAt(root, tx, ty) && tapAt(tx, ty, d)
+            }
             val (sw, sh) = screen(d); val dp = metrics(d).density
             tapHow = "오른쪽 아래에서의 거리로 · ${where(d)}"
             val x = (sw - (1 - b.fx) * 411 * dp).coerceIn(1f, sw - 1f); val y = (sh - (1 - b.fy) * 1005 * dp).coerceIn(1f, sh - 1f)
             return !otherAt(root, x, y) && tapAt(x, y, d)
         }
-        if (b.fx >= 0f && shownAt > 0 && now - shownAt > 2500) {
+        if (b.fx >= 0f && shownAt > 0 && now - shownAt > 2500 && !isRecord(root)) {
             val (sw, sh) = screen(d)
             tapHow = "배운 자리로 · ${where(d)}"
             if (otherAt(root, b.fx * sw, b.fy * sh)) {
@@ -616,7 +647,7 @@ class TapService : AccessibilityService() {
             if (which == "call" && !reopened && shownAt > 0 && now - shownAt > 3500 && rs.isNotEmpty() && !spkMode() && rs.all { autoFind(it, "call") == null }) {
                 reopened = true
                 val d = displayOf(rs.first())
-                Prefs(this).log("tap", "통화 버튼이 없는 화면이라 앱을 새로 열어요 · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
+                Prefs(this).log("tap", "통화 버튼이 없는 화면이라 앱을 새로 열어요 · 위쪽 버튼: ${rs.joinToString(" / ") { topButtons(it) }} · 화면 아래 버튼: ${bottomButtons(target)}", null, false)
                 Bus.emit(JSONObject().put("type", "log"))
                 packageManager.getLaunchIntentForPackage(target)?.let { li ->
                     li.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -641,7 +672,7 @@ class TapService : AccessibilityService() {
             // 3) 그래도 못 찾으면 피클 화면의 기본 위치
             if (shownAt > 0 && now - shownAt > 3500 && target.contains("pickle", true)) {
                 val (sw, sh) = screen()
-                if (rs.none { otherAt(it, 0.881f * sw, 0.842f * sh) } && tapAt(0.881f * sw, 0.842f * sh)) { finish(now, "$label 을(를) 찾지 못해 기본 위치를 눌렀어요 · 안 맞으면 '통화 버튼 알려주기'를 해 주세요"); return }
+                if (rs.none { isRecord(it) || otherAt(it, 0.881f * sw, 0.842f * sh) } && tapAt(0.881f * sw, 0.842f * sh)) { finish(now, "$label 을(를) 찾지 못해 기본 위치를 눌렀어요 · 안 맞으면 '통화 버튼 알려주기'를 해 주세요"); return }
             }
         }
         // 3) 버튼 글자 (여러 단계일 때 앞 단계들)
@@ -656,6 +687,14 @@ class TapService : AccessibilityService() {
                 return
             }
         }
+    }
+
+    /** 진단용: 화면 위쪽 누를 수 있는 것들 */
+    private fun topButtons(root: AccessibilityNodeInfo): String {
+        val (sw, sh) = screen(displayOf(root)); val out = mutableListOf<String>()
+        walk(root) { n -> val b = Rect(); n.getBoundsInScreen(b)
+            if (n.isVisibleToUser && n.isClickable && b.centerY() < sh * 0.35f) out += "${label(n).ifEmpty { "이름 없음" }.take(10)}(${b.centerX() * 100 / sw},${b.centerY() * 100 / sh})" }
+        return if (out.isEmpty()) "없음" else out.take(6).joinToString(" ")
     }
 
     /** 진단용: 화면 아래쪽 누를 수 있는 것들 (설명·위치) */
