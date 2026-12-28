@@ -1,0 +1,40 @@
+name: daebon-apk
+# 시험판만 만든다. 정식 배포(릴리즈)는 사용자가 지시한 뒤에 따로 넣는다.
+on:
+  push:
+    branches: [daebon-dev]
+    paths: ['daebon/**', '.github/workflows/daebon-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Web app
+        run: mkdir -p daebon/android/app/src/main/assets && cp daebon/web/index.html daebon/android/app/src/main/assets/index.html
+      - name: Prepare signing key
+        env: { KS_B64: "${{ secrets.SIGNING_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/siwhan.jks"; echo "SIGN_STORE_FILE=$RUNNER_TEMP/siwhan.jks" >> "$GITHUB_ENV"; echo "고정 서명 사용"; else echo "디버그 서명(비밀값 없음)"; fi
+      - name: Build APK
+        working-directory: daebon/android
+        env:
+          SIGN_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: gradle assembleDebug --no-daemon
+      # 휴대폰에서 받을 수 있게 daebon-apk 가지에 보관 (릴리즈 아님)
+      - name: Save APK to daebon-apk branch
+        run: |
+          mkdir -p /tmp/out && cp daebon/android/app/build/outputs/apk/debug/app-debug.apk /tmp/out/daebon.apk
+          cd /tmp/out && git init -q -b daebon-apk
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add daebon.apk && git commit -q -m "daebon APK ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" daebon-apk
