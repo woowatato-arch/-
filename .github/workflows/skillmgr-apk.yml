@@ -1,0 +1,46 @@
+name: skillmgr-apk
+# 개발 갈래(skillmgr-dev)에서는 빌드만 하고 skillmgr-apk 갈래에 보관, 릴리즈는 main일 때만
+on:
+  push:
+    branches: [main, skillmgr-dev]
+    paths: ['skillmgr/**', '.github/workflows/skillmgr-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Copy web app into assets
+        run: mkdir -p skillmgr/android/app/src/main/assets && cp skillmgr/web/index.html skillmgr/android/app/src/main/assets/index.html
+      - name: Prepare signing key
+        env: { KS_B64: "${{ secrets.SIGNING_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/siwhan.jks"; echo "SIGN_STORE_FILE=$RUNNER_TEMP/siwhan.jks" >> "$GITHUB_ENV"; echo "고정 서명 사용"; else echo "디버그 서명(비밀값 없음)"; fi
+      - name: Build APK
+        working-directory: skillmgr/android
+        env:
+          SIGN_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: gradle assembleDebug --no-daemon
+      - run: cp skillmgr/android/app/build/outputs/apk/debug/app-debug.apk skillmgr.apk
+      - name: Keep APK on skillmgr-apk branch (dev builds)
+        if: github.ref == 'refs/heads/skillmgr-dev'
+        run: |
+          mkdir out && cp skillmgr.apk out/ && cd out
+          git init -q && git checkout -q -b skillmgr-apk
+          git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add skillmgr.apk && git commit -q -m "스킬 관리 APK ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" skillmgr-apk
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: skillmgr
+          name: 스킬 관리 APK
+          files: skillmgr.apk
