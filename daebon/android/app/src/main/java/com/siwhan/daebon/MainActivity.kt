@@ -183,7 +183,7 @@ class MainActivity : Activity() {
             if (key.isEmpty()) return tell("end", rid, 401)
             val call = Call(); calls[rid] = call
             thread {
-                var code: Int; var err = ""
+                var code = 0; var err = ""
                 try {
                     val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:streamGenerateContent?alt=sse").openConnection() as HttpURLConnection
                     call.conn = c
