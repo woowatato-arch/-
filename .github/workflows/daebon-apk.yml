@@ -39,7 +39,7 @@ jobs:
           git add daebon.apk && git commit -q -m "daebon APK ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" daebon-apk
 
-  # 안드로이드 가상 휴대폰에서 음성 꺼내기와 화면 뜨는지 시험
+  # 안드로이드 가상 휴대폰에서 화면과 저장이 되는지 시험
   phone-test:
     runs-on: ubuntu-latest
     steps:

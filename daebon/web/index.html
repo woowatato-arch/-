@@ -30,10 +30,6 @@ header h1{font-size:19px;font-weight:700;flex:1;letter-spacing:-.02em}
 .btn:active{background:var(--main-d)}
 .btn.lite{background:var(--tint);color:var(--main-d)}
 .btn.red{background:#FBECEC;color:var(--red)}
-.pick{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:14px;padding:4px;margin-top:12px}
-.pick button{border-radius:11px;font-weight:700;color:var(--sub);min-height:50px}
-.pick button[aria-checked=true]{background:var(--main);color:#fff}
-.prog{height:8px;border-radius:4px;background:#CFE0DD;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--main)}
 .hint{color:var(--sub);font-size:15px;margin-top:10px}
 .note{background:var(--warn-bg);color:var(--warn);border-radius:14px;padding:14px 16px;margin-top:18px;font-size:16px}
 .note b{display:block}
@@ -345,50 +341,6 @@ function listEl() {
   if (!f.length) box.append(h('p', { cls: 'empty' }, k ? '찾는 말이 들어 있는 대본이 없습니다.' : '아직 뽑은 대본이 없습니다. 위에 주소를 넣으면 여기에 쌓입니다.'));
   return box;
 }
-/* ---------- 대본 / 음성 고르기 ---------- */
-let kind = 'text';
-try { kind = localStorage.getItem('kind') === 'audio' ? 'audio' : 'text'; } catch (e) {}
-function setKind(k) { kind = k; try { localStorage.setItem('kind', k); } catch (e) {} if (k !== 'audio') D.audioPlay(false); aud.play = false; draw(); }
-function pickEl() {
-  const b = (k, t) => h('button', { role: 'radio', 'aria-checked': String(kind === k), on: () => setKind(k) }, t);
-  return h('div', { cls: 'pick', role: 'radiogroup', 'aria-label': '무엇을 뽑을지 고르기' }, b('text', '대본'), b('audio', '음성'));
-}
-/* ---------- 영상 파일에서 음성 꺼내기 ---------- */
-let aud = { st: '' };
-const AERR = { none: '이 영상에는 소리가 없습니다.', kind: '이 영상의 소리 형식은 꺼낼 수 없습니다.', space: '휴대폰 저장 공간이 부족합니다.', read: '파일을 읽지 못했습니다. 다른 영상을 골라 주세요.' };
-const mmss = t => (t >= 3600 ? Math.floor(t / 3600) + '시간 ' : '') + (t >= 60 ? Math.floor(t % 3600 / 60) + '분 ' : '') + Math.floor(t % 60) + '초';
-const mb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + '킬로바이트' : (n / 1048576).toFixed(1) + '메가바이트';
-/* 휴대폰 쪽 소식: run(진행), done(끝), err(실패), stop(멈춤), saved(저장), played(듣기 끝) */
-window.onAudio = m => {
-  if (m.st === 'played') aud.play = false;
-  else if (m.st === 'saved') { log('음성', m.ok ? '파일 저장함' : '파일 저장 실패', m.ok); toast(m.ok ? '음성 파일을 저장했습니다.' : '음성 파일을 저장하지 못했습니다.'); return; }
-  else if (m.st === 'run' && aud.st === 'run') { aud.pct = m.pct; const i = $('.prog i'); if (i) i.style.width = m.pct + '%'; return; }
-  else {
-    aud = m.st === 'stop' ? { st: '' } : m;
-    if (m.st === 'done') log('음성', '꺼냄 · ' + m.mime + ' · ' + mmss(m.sec));
-    if (m.st === 'err') log('음성', '실패 · ' + m.why + ' · ' + (m.mime || ''), false);
-  }
-  if (cur.v === 'home' && kind === 'audio') draw();
-};
-function audioEl() {
-  const pickBtn = (t, lite) => h('button', { cls: 'btn' + (lite ? ' lite' : ''), on: () => D.audioPick() }, t), a = aud;
-  const out = [h('p', { cls: 'ask' }, '어떤 영상에서 음성을 꺼낼까요?')];
-  if (a.st === 'run') out.push(h('div', { cls: 'run' }, h('div', null, '음성을 꺼내는 중', h('small', null, a.name), h('div', { cls: 'prog' }, h('i', { style: 'width:' + (a.pct || 0) + '%' }))), h('button', { on: () => D.audioStop() }, '멈추기')));
-  else if (a.st === 'done') out.push(h('section', { cls: 'sum' }, h('h2', null, '음성을 꺼냈습니다'), h('p', null, a.name), h('p', { cls: 'meta' }, mmss(a.sec) + ' · ' + mb(a.size)),
-    h('button', { cls: 'btn', on: () => D.audioSave() }, '음성 파일 저장'), h('button', { cls: 'btn', style: 'background:#fff;color:var(--main-d)', on: () => { aud.play = !aud.play; D.audioPlay(aud.play); draw(); } }, a.play ? '그만 듣기' : '들어 보기')), pickBtn('다른 영상 고르기', true));
-  else {
-    if (a.st === 'err') out.push(h('div', { cls: 'note', style: 'margin:0 0 6px' }, h('b', null, '음성을 꺼내지 못했습니다'), AERR[a.why] || AERR.read));
-    out.push(pickBtn('영상 파일 고르기'));
-  }
-  out.push(h('p', { cls: 'hint' }, '직접 만든 영상이나 써도 된다고 허락받은 영상만 골라 주세요. 음질은 그대로이고, 인터넷 없이 됩니다.'),
-    h('div', { cls: 'lh' }, h('h2', null, '유튜브에 올린 내 영상')), h('p', null, '유튜브 스튜디오에서 영상을 파일로 받은 뒤 위에서 고르세요.'),
-    h('button', { cls: 'btn lite', on: () => D.open('https://studio.youtube.com/') }, '유튜브 스튜디오 열기'),
-    h('div', { cls: 'lh' }, h('h2', null, '영상에 넣을 음악')), h('p', null, '유튜브 오디오 보관함의 음악은 저작권 문제 없이 영상에 쓸 수 있습니다. 출처를 적어야 하는 곡도 있으니 곡마다 확인하세요.'),
-    h('button', { cls: 'btn lite', on: () => D.open('https://www.youtube.com/audiolibrary') }, '무료 음악 찾기'),
-    h('div', { cls: 'lh' }, h('h2', null, '음악 듣기')), h('p', null, '유튜브 뮤직에서 듣고, 그 앱 안에 저장해 인터넷 없이 들을 수 있습니다.'),
-    h('button', { cls: 'btn lite', on: () => D.openMusic() }, '유튜브 뮤직 열기'));
-  return out;
-}
 const VIEWS = {
   home() {
     const inp = h('input', { type: 'url', id: 'url', placeholder: '유튜브 주소', 'aria-label': '유튜브 주소', autocomplete: 'off', enterkeyhint: 'go' });
@@ -397,14 +349,13 @@ const VIEWS = {
     s.addEventListener('input', () => { q = s.value; $('#list').replaceWith(listEl()); });
     return [
       h('header', null, h('h1', null, '시환이의 대본노트'), ic('gear', '설정', () => show('set'))),
-      pickEl(),
-      ...(kind === 'audio' ? audioEl() : [h('p', { cls: 'ask' }, '어떤 영상의 대본을 뽑을까요?'),
+      h('p', { cls: 'ask' }, '어떤 영상의 대본을 뽑을까요?'),
       h('div', { cls: 'field' }, inp, h('button', { on: () => { const t = D.paste(); if (t) inp.value = t.slice(0, 500); else toast('복사해 둔 주소가 없습니다.'); } }, '붙여넣기')),
       h('button', { cls: 'btn', id: 'go', on: () => start(inp.value) }, '대본 뽑기'),
       !info().hasKey ? h('div', { cls: 'note' }, h('b', null, '제미나이 열쇠가 필요합니다'), '처음 한 번만 넣으면 됩니다.', h('button', { cls: 'btn', on: () => show('set') }, '열쇠 넣으러 가기'))
         : h('p', { cls: 'hint' }, '유튜브에서 공유를 누르고 대본노트를 골라도 됩니다.'),
-      ...[h('div', { cls: 'lh' }, h('h2', null, '뽑아 둔 대본'), notes.length ? h('span', { cls: 'meta' }, notes.length + '개') : null),
-      notes.length > 3 ? s : null, listEl()]])
+      h('div', { cls: 'lh' }, h('h2', null, '뽑아 둔 대본'), notes.length ? h('span', { cls: 'meta' }, notes.length + '개') : null),
+      notes.length > 3 ? s : null, listEl()
     ];
   },
   note() {
@@ -460,8 +411,7 @@ const VIEWS = {
       s('2. 영상 주소 넣기', '유튜브에서 공유를 누르고 대본노트를 고르면 바로 시작합니다. 주소를 복사해 첫 화면에서 붙여넣어도 됩니다.'),
       s('3. 기다리기', '받아쓰는 동안 이 화면을 켜 두세요. 긴 영상은 몇 분 걸립니다. 다른 앱으로 가면 멈출 수 있고, 그때는 이어서 받아쓰기를 누르면 됩니다.'),
       s('4. 쓰기', '대본이 끝나면 위쪽에 핵심 요약이 나옵니다. 복사는 대본만, 공유와 파일 저장은 요약과 대본을 함께 내보냅니다.'),
-      s('음성 꺼내기', '첫 화면 맨 위에서 음성을 고르고 영상 파일을 고릅니다. 들어 본 뒤 음성 파일 저장을 누르면 됩니다. 유튜브에 올린 내 영상은 유튜브 스튜디오에서 먼저 파일로 받으세요.', '유튜브 주소만으로는 음성이나 음악을 꺼낼 수 없습니다. 영상에 넣을 음악은 무료 음악 찾기를, 음악을 듣고 싶을 때는 유튜브 뮤직 열기를 쓰세요.'),
-      s('대본을 뽑을 수 없는 영상', '비공개, 일부 공개, 나이 제한 영상과 말이 없는 영상은 뽑을 수 없습니다. 노래처럼 저작권이 있는 내용은 제미나이가 중간에 멈출 수 있습니다.'),
+      s('뽑을 수 없는 영상', '비공개, 일부 공개, 나이 제한 영상과 말이 없는 영상은 뽑을 수 없습니다. 노래처럼 저작권이 있는 내용은 제미나이가 중간에 멈출 수 있습니다.'),
       s('꼭 확인하세요', '듣고 받아쓴 글이라 이름과 숫자가 틀릴 수 있습니다. 다른 사람의 대본은 참고만 하고 그대로 올리지 마세요.'),
       s('내 기록', '대본은 이 휴대폰 안에만 있습니다. 앱을 지우면 함께 사라지니, 필요한 대본은 파일로 저장해 두세요.')];
   },
@@ -471,7 +421,7 @@ const VIEWS = {
     const row = (a, b) => h('div', { cls: 'row' }, h('span', null, a), h('span', null, b));
     const res = h('p', { cls: 'hint', id: 'res', role: 'status' }, '단추를 누르면 결과가 여기에 나옵니다.');
     return [top_('개발자 화면'),
-      h('section', { cls: 'sec' }, h('h2', null, '상태'), row('앱 판 번호', i.ver), row('휴대폰', i.phone), row('인터넷', i.online ? '연결됨' : '끊김'), row('제미나이 열쇠', i.hasKey ? '있음' : '없음'), row('받아쓰기 방식', MODELS[mode].id), row('보관한 대본', notes.length + '개'), row('지금 하는 일', job ? '받아쓰는 중' : aud.st === 'run' ? '음성 꺼내는 중' : '없음')),
+      h('section', { cls: 'sec' }, h('h2', null, '상태'), row('앱 판 번호', i.ver), row('휴대폰', i.phone), row('인터넷', i.online ? '연결됨' : '끊김'), row('제미나이 열쇠', i.hasKey ? '있음' : '없음'), row('받아쓰기 방식', MODELS[mode].id), row('보관한 대본', notes.length + '개'), row('지금 하는 일', job ? '받아쓰는 중' : '없음')),
       h('section', { cls: 'sec' }, h('h2', null, '점검'), res, h('div', { cls: 'two' },
         h('button', { cls: 'btn lite', on: () => checkKey(say) }, '열쇠 확인'), h('button', { cls: 'btn lite', on: checkYt }, '유튜브 연결'),
         h('button', { cls: 'btn lite', on: checkStore }, '저장 확인'), h('button', { cls: 'btn lite', on: checkReal }, '짧은 영상 시험'))),
@@ -523,7 +473,7 @@ function pin(make) {
 }
 
 /* 유튜브 공유로 들어온 주소 */
-window.onShared = () => { const t = D.takeShared(); if (!t) return; if ($('#dlg').open) $('#dlg').close(); kind = 'text'; show('home'); const v = videoId(t); if (v) { $('#url').value = watchUrl(v); start(watchUrl(v)); } else toast('공유받은 내용에 유튜브 영상 주소가 없습니다.'); };
+window.onShared = () => { const t = D.takeShared(); if (!t) return; if ($('#dlg').open) $('#dlg').close(); show('home'); const v = videoId(t); if (v) { $('#url').value = watchUrl(v); start(watchUrl(v)); } else toast('공유받은 내용에 유튜브 영상 주소가 없습니다.'); };
 window.onSaved = ok => toast(ok ? '파일을 저장했습니다.' : '파일을 저장하지 못했습니다.');
 if (D) { loadNotes(); draw(); onShared(); }
 else $('#app').replaceChildren(h('div', { cls: 'view' }, h('p', { cls: 'ask' }, '이 화면은 안드로이드 앱 안에서만 쓸 수 있습니다.')));

@@ -16,7 +16,7 @@ window.Droid={
      fromPhone('line',r,JSON.stringify({candidates:[{content:{parts:[{text:c}]},finishReason:c===p.chunks.at(-1)?p.fin:undefined}]}))}
      setTimeout(()=>fromPhone('end',r,p.code??200,p.err||''),5)})()},
  cancel:r=>T.cancelled.push(r), takeShared:()=>{const s=T.share_in;T.share_in='';return s},
- openMusic(){T.music=1}, audioPick(){T.pick=1}, audioStop(){onAudio({st:'stop'})}, audioSave(){T.asave=1;onAudio({st:'saved',ok:true})}, audioPlay(b){T.play=b}, bio(){}, pinSet:p=>/^\d{4,6}$/.test(p)&&(T.pin=p,true), pinCheck:p=>JSON.stringify({ok:p===T.pin,wait:0,left:4}), devClose(){}
+ bio(){}, pinSet:p=>/^\d{4,6}$/.test(p)&&(T.pin=p,true), pinCheck:p=>JSON.stringify({ok:p===T.pin,wait:0,left:4}), devClose(){}
 };"""
 SUM = json.dumps({"lines": ["육수가 맛의 대부분을 정합니다.", "떡은 미리 물에 불려 둡니다.", "양념은 하루 숙성합니다."], "points": ["멸치와 다시마로 40분 끓이기", "고추장 2, 고춧가루 1 비율", "마지막에 불을 줄여 졸이기"]}, ensure_ascii=False)
 A = "안녕하세요, 골목 부엌입니다. 오늘은 시장 떡볶이의 비밀을 알려 드리겠습니다.\n\n"
@@ -71,15 +71,6 @@ with sync_playwright() as pw:
     c = p.locator('.item').count(); p.locator('.item').first.click(); p.click('[aria-label="이 대본 지우기"]'); p.click('#dlg >> text=지우기'); ok(p.locator('.item').count() == c - 1, '지우기'); ok(p.evaluate('goBack()') is False, '첫 화면에서 뒤로는 앱 닫기')
     # 유튜브 공유
     p.evaluate("T.share_in='https://youtu.be/iiiiiiiiiii?si=1';T.plan=[{chunks:['가나다\\n[끝]'],fin:'STOP'}," + json.dumps({'chunks': [SUM], 'fin': 'STOP'}) + "];onShared()"); until(p, '핵심 요약'); ok(p.evaluate('notes[0].vid') == 'iiiiiiiiiii', '공유로 바로 시작')
-    # 음성 고르기
-    p.evaluate("show('home')"); p.get_by_role('radio', name='음성').click(); ok(p.locator('#url').count() == 0 and p.locator('text=영상 파일 고르기').count() == 1, '음성 화면으로 바뀜'); fits(p, '음성'); shot(p, '9-audio', True)
-    p.click('text=영상 파일 고르기'); ok(p.evaluate('T.pick') == 1, '파일 고르기'); p.evaluate("onAudio({st:'run',name:'내 영상.mp4',pct:0});onAudio({st:'run',name:'내 영상.mp4',pct:40})"); ok(p.evaluate("$('.prog i').style.width") == '40%', '진행 표시')
-    p.click('text=멈추기'); ok(p.locator('text=영상 파일 고르기').count() == 1, '음성 멈추기')
-    p.evaluate("onAudio({st:'err',why:'none'})"); ok(p.locator('text=이 영상에는 소리가 없습니다.').count() == 1, '소리 없는 영상 안내')
-    p.evaluate("onAudio({st:'done',name:'내 영상.m4a',sec:201,size:3355443,mime:'audio/mp4a-latm'})"); p.wait_for_timeout(3200); fits(p, '음성 결과'); shot(p, '10-audio-done', True); ok('3분 21초 · 3.2메가바이트' in p.inner_text('.sum'), '길이와 크기')
-    p.click('text=들어 보기'); ok(p.evaluate('T.play') is True, '들어 보기'); p.evaluate("onAudio({st:'played'})"); ok(p.locator('text=들어 보기').count() == 1, '듣기 끝'); p.click('text=음성 파일 저장'); ok(p.evaluate('T.asave') == 1, '음성 저장')
-    p.click('text=무료 음악 찾기'); ok(p.evaluate('T.opened').endswith('/audiolibrary'), '무료 음악'); p.click('text=유튜브 뮤직 열기'); ok(p.evaluate('T.music') == 1, '유튜브 뮤직 열기'); p.reload(); ok(p.locator('text=영상 파일 고르기').count() == 1, '고른 쪽을 기억')
-    p.get_by_role('radio', name='대본').click(); ok(p.locator('#url').count() == 1, '대본 화면으로 돌아옴')
     # 개발자 화면
     p.evaluate("show('set')"); p.click('text=개발자 화면'); p.fill('#dlg input', '2580'); p.click('#dlg >> text=정하기'); until(p, '점검'); fits(p, '개발자 화면'); shot(p, '7-dev', True)
     p.click('text=저장 확인'); until(p, '저장과 지우기가 잘 됩니다.'); p.click('text=유튜브 연결'); until(p, '유튜브 연결이 잘 됩니다.')

@@ -7,14 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.media.MediaPlayer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.provider.OpenableColumns
 import android.util.AtomicFile
 import android.view.View
 import android.view.WindowManager
@@ -83,7 +81,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        pulling?.stop = true; stopPlay()
         calls.values.forEach { c -> c.stop = true; thread { c.conn?.disconnect() } }
         web.destroy()
         super.onDestroy()
@@ -97,8 +94,6 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
-        if (req == 8) { data?.data?.takeIf { res == RESULT_OK }?.let { pull(it) }; return }
-        if (req == 9) { data?.data?.takeIf { res == RESULT_OK }?.let { saveAudio(it) }; return }
         if (req != 7) return
         val text = pendingFile; pendingFile = null
         val uri = data?.data
@@ -107,49 +102,6 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }; true
         } catch (e: Exception) { false }
         js("onSaved($ok)")
-    }
-
-    // ---------- 영상 파일에서 음성 꺼내기 ----------
-    @Volatile private var audio: AudioPull.Result? = null
-    private var audioName = "음성"
-    private var pulling: AudioPull.Job? = null
-    private var player: MediaPlayer? = null
-    private fun audioTell(o: JSONObject) = js("onAudio($o)")
-
-    private fun pull(uri: Uri) {
-        if (pulling != null) return
-        stopPlay()
-        val name = try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-        } catch (e: Exception) { null } ?: "영상"
-        val job = AudioPull.Job(); pulling = job; audio = null
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        audioTell(JSONObject().put("st", "run").put("name", name).put("pct", 0))
-        thread {
-            val r = AudioPull.pull(this, uri, File(cacheDir, "audio"), job) { p -> audioTell(JSONObject().put("st", "run").put("name", name).put("pct", p)) }
-            runOnUiThread {
-                pulling = null
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                val o = JSONObject().put("mime", r.mime)
-                if (r.file != null) {
-                    audio = r; audioName = name.substringBeforeLast('.').ifBlank { "음성" } + "." + r.ext
-                    o.put("st", "done").put("name", audioName).put("sec", r.sec).put("size", r.file.length())
-                } else if (r.why == "stop") o.put("st", "stop") else o.put("st", "err").put("why", r.why)
-                audioTell(o)
-            }
-        }
-    }
-    private fun saveAudio(uri: Uri) {
-        val f = audio?.file ?: return
-        thread {
-            val ok = try { contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; true } catch (e: Exception) { false }
-            audioTell(JSONObject().put("st", "saved").put("ok", ok))
-        }
-    }
-    private fun stopPlay() { player?.release(); player = null }
-    override fun onStop() {
-        super.onStop()
-        if (player != null) { stopPlay(); audioTell(JSONObject().put("st", "played")) }
     }
 
     // ---------- 인터넷 연결 ----------
@@ -253,50 +205,13 @@ class MainActivity : Activity() {
             } catch (e: Exception) { pendingFile = null; js("onSaved(false)") }
         }
         @JavascriptInterface fun open(url: String) = runOnUiThread {
-            if (url == "https://www.youtube.com/audiolibrary" || url == "https://studio.youtube.com/") {
-                // 유튜브 앱이 가로채지 않게 인터넷 앱으로 연다
-                try { startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).setData(Uri.parse(url))) }
-                catch (e: Exception) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { js("toast('열 수 있는 앱이 없습니다.')") } }
-            } else if (url.startsWith("https://www.youtube.com/") || url.startsWith("https://aistudio.google.com/"))
+            if (url.startsWith("https://www.youtube.com/") || url.startsWith("https://aistudio.google.com/"))
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { js("toast('열 수 있는 앱이 없습니다.')") }
-        }
-        /** 유튜브 뮤직 앱을 열고, 없으면 인터넷 화면으로 연다 */
-        @JavascriptInterface fun openMusic() = runOnUiThread {
-            try {
-                startActivity(packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
-                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/")))
-            } catch (e: Exception) { js("toast('유튜브 뮤직을 열지 못했습니다.')") }
         }
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         @JavascriptInterface fun takeShared(): String { val s = shared ?: ""; shared = null; return s }
-
-        // ---------- 음성 ----------
-        @JavascriptInterface fun audioPick() = runOnUiThread {
-            if (pulling == null) try {
-                @Suppress("DEPRECATION")
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), 8)
-            } catch (e: Exception) { js("toast('파일을 고르는 화면을 열지 못했습니다.')") }
-        }
-        @JavascriptInterface fun audioStop() = runOnUiThread { pulling?.stop = true }
-        @JavascriptInterface fun audioSave() = runOnUiThread {
-            val a = audio
-            if (a != null) try {
-                @Suppress("DEPRECATION")
-                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(a.fileType).putExtra(Intent.EXTRA_TITLE, audioName), 9)
-            } catch (e: Exception) { audioTell(JSONObject().put("st", "saved").put("ok", false)) }
-        }
-        @JavascriptInterface fun audioPlay(on: Boolean) = runOnUiThread {
-            stopPlay()
-            val f = audio?.file
-            if (on && f != null) try {
-                player = MediaPlayer().apply {
-                    setDataSource(f.path); setOnCompletionListener { stopPlay(); audioTell(JSONObject().put("st", "played")) }
-                    prepare(); start()
-                }
-            } catch (e: Exception) { stopPlay(); audioTell(JSONObject().put("st", "played")); js("toast('들어 볼 수 없는 파일입니다.')") }
-        }
 
         // ---------- 개발자 화면 ----------
         @JavascriptInterface fun bio() = runOnUiThread { askBio() }

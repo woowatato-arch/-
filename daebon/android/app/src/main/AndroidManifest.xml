@@ -3,9 +3,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <queries>
-        <package android:name="com.google.android.apps.youtube.music" />
-    </queries>
     <application
         android:label="대본노트"
         android:icon="@mipmap/ic_launcher"
