@@ -3,6 +3,8 @@
 if (!window.Droid) return;
 const $ = i => document.getElementById(i), G = SK.game, ui = SK.ui, info = () => { try { return JSON.parse(Droid.info()); } catch (e) { return {}; } };
 document.body.classList.add('app');
+/* 펜·마우스가 연결돼 있어도 앱은 손가락 조작(자동 가속, 큰 단추)으로 시작 */
+const init = G.init, finger = () => { G.setTouch(true); if (G.r) G.resize(); }; if (G.r) finger(); else G.init = function () { init.call(G); finger(); };
 G.fullscreen = () => {};                       // 앱은 처음부터 전체 화면
 G.wake = on => Droid.keepOn(!!on);             // 경기 중 화면이 꺼지지 않게
 /* 다른 앱으로 나가면 경기와 소리를 멈춤 */
