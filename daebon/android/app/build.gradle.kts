@@ -9,8 +9,9 @@ android {
         applicationId = "com.siwhan.daebon"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // 고정 서명: 저장소 비밀값이 있을 때만 쓴다. 없으면 임시 서명
     val ks = System.getenv("SIGN_STORE_FILE")
@@ -33,4 +34,7 @@ android {
 }
 dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
