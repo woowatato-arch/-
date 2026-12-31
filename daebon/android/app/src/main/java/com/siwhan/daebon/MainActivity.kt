@@ -260,6 +260,13 @@ class MainActivity : Activity() {
             } else if (url.startsWith("https://www.youtube.com/") || url.startsWith("https://aistudio.google.com/"))
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { js("toast('열 수 있는 앱이 없습니다.')") }
         }
+        /** 유튜브 뮤직 앱을 열고, 없으면 인터넷 화면으로 연다 */
+        @JavascriptInterface fun openMusic() = runOnUiThread {
+            try {
+                startActivity(packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
+                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/")))
+            } catch (e: Exception) { js("toast('유튜브 뮤직을 열지 못했습니다.')") }
+        }
         @JavascriptInterface fun keepOn(on: Boolean) = runOnUiThread {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }

@@ -60,7 +60,8 @@ class PhoneTest {
             assertTrue(t, t.contains("대본"))
             assertTrue(js("setKind('audio');document.querySelector('.ask').textContent").contains("음성"))
             assertEquals("true", js("Droid.noteSave('t1','{\"id\":\"t1\",\"at\":1}')&&Droid.notes().includes('t1')&&Droid.noteDelete('t1')"))
-            assertTrue(js("Droid.info()").contains("0.2"))
+            assertEquals("\"function\"", js("typeof Droid.openMusic"))
+            assertTrue(js("Droid.info()").contains("0.3"))
         }
     }
 }
