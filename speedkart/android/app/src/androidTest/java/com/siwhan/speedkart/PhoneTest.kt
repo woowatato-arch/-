@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,20 +25,28 @@ class PhoneTest {
             fun until(code: String, sec: Int = 90) {
                 var t = ""
                 for (i in 0 until sec * 2) { t = js(code); if (t == "true") return; Thread.sleep(500) }
-                fail("$code → $t / ${js("SK.logs.join(' | ')")}")
+                fail("$code → $t / ${js("SK.logs.join(' | ')+' 상태 '+SK.game.state+' 화면수 '+SK.game.fps.toFixed(2)+' 손가락 '+SK.game.isTouch+(SK.game.race?' 카운트 '+SK.game.race.count+' 시속 '+SK.game.race.player.kmh:'')")}")
             }
             until("!!(window.SK&&SK.game&&SK.game.show&&!document.getElementById('menu').hidden)")
             println("KART " + js("Droid.info()") + js("innerWidth+'x'+innerHeight"))
             assertEquals("true", js("innerWidth>innerHeight&&!SK.game.rot"))
             s.onActivity { assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, it.requestedOrientation) }
+            fun shot(n: String) { InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /sdcard/$n.png").close(); Thread.sleep(4000) }
+            shot("kart_menu")
             js("SK.game.q=3;SK.game.resize();document.getElementById('go').click()")
+            // 실제로 그려지는지 확인하고, 그래픽 장치가 없는 가상 휴대폰은 매우 느리므로 그 뒤에는 그리기를 가끔만 한다
+            js("window.fr=0;(()=>{const r=SK.game.r,o=r.render.bind(r);r.render=(a,b)=>{fr++;if(fr<4||fr%150===0){const t=performance.now();o(a,b);window.lastMs=performance.now()-t}}})()")
+            until("fr>=4&&SK.game.r.info.render.triangles>50000")
+            println("KART 그리기 " + js("fr+'장, 삼각형 '+SK.game.r.info.render.triangles+', '+SK.game.r.getContext().getError()"))
             until("SK.game.race.state==='race'&&SK.game.race.player.kmh>60")
+            shot("kart_race")
             s.onActivity { @Suppress("DEPRECATION") it.onBackPressed() }
             until("SK.game.state==='paused'")
             s.onActivity { @Suppress("DEPRECATION") it.onBackPressed() }
             until("SK.game.state==='race'")
             js("(()=>{const r=SK.game.race;r.auto=true;while(!r.player.finish)r.step(1/60)})()")
             until("!document.getElementById('result').hidden")
+            shot("kart_result")
             js("document.getElementById('r-menu').click()")
             until("!document.getElementById('menu').hidden")
             assertEquals("true", js("!!JSON.parse(localStorage.getItem('speedkart.v1')).best.coast_speed.total"))

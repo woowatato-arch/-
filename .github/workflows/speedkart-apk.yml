@@ -69,4 +69,7 @@ jobs:
           arch: x86_64
           working-directory: speedkart/android
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: gradle connectedDebugAndroidTest --no-daemon; R=$?; adb logcat -d | grep -E "KART|chromium.*(Error|error)" | tail -30; exit $R
+          script: gradle connectedDebugAndroidTest --no-daemon; R=$?; for n in menu race result; do adb pull /sdcard/kart_$n.png /tmp/kart_$n.png; done; adb logcat -d | grep -E "KART|chromium.*(Error|error)" | tail -30; exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone-screens, path: /tmp/kart_*.png }
