@@ -40,7 +40,7 @@ const ui = SK.ui = {
     $('go').onclick = $('r-again').onclick = () => G.start(); $('p-again').onclick = () => { SK.audio.hold(false); G.start(); }; $('p-go').onclick = () => G.pause(false); $('r-menu').onclick = () => G.menu(); $('p-menu').onclick = () => { SK.audio.hold(false); G.menu(); };
     $('b-pause').innerHTML = IC.pause; $('b-reset').innerHTML = IC.reset; $('b-pause').onclick = () => G.pause(true); $('b-reset').onclick = () => { G.resetKart(); $('b-reset').blur(); }; document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { clearInterval(timer); this.show(back); });
     $('p-l').innerHTML = IC.l; $('p-r').innerHTML = IC.r; this.touchPad();
-    $('help-a').innerHTML = '<h3>컴퓨터</h3><p><kbd>방향키</kbd> 또는 <kbd>W A S D</kbd> 달리기·방향<br><kbd>Shift</kbd> 누른 채 방향 = 드리프트<br><kbd>Space</kbd> 또는 <kbd>Ctrl</kbd> 부스터·아이템<br><kbd>R</kbd> 코스로 복귀, <kbd>Esc</kbd> 일시정지, <kbd>M</kbd> 소리</p><h3>휴대폰</h3><p>앞으로는 저절로 달립니다. 왼손은 방향, 오른손은 드리프트와 부스터·아이템입니다.<br><b>스타트 부스터:</b> GO! 전에 파란 단추<br><b>순간 부스터:</b> 드리프트를 뗀 직후 드리프트 단추를 다시 톡</p>';
+    $('help-a').innerHTML = '<div class="pc"><h3>컴퓨터</h3><p><kbd>방향키</kbd> 또는 <kbd>W A S D</kbd> 달리기·방향<br><kbd>Shift</kbd> 누른 채 방향 = 드리프트<br><kbd>Space</kbd> 또는 <kbd>Ctrl</kbd> 부스터·아이템<br><kbd>R</kbd> 코스로 복귀, <kbd>Esc</kbd> 일시정지, <kbd>M</kbd> 소리</p></div><h3>휴대폰</h3><p>앞으로는 저절로 달립니다. 왼손은 방향, 오른손은 드리프트와 부스터·아이템입니다.<br><b>스타트 부스터:</b> GO! 전에 파란 단추<br><b>순간 부스터:</b> 드리프트를 뗀 직후 드리프트 단추를 다시 톡</p>';
     $('help-b').innerHTML = '<h3>빠르게 달리는 법 </h3><p><b>스타트 부스터:</b> GO! 직전에 가속(↑/W) 또는 부스터를 누르면 강하게 출발합니다.<br><b>순간 부스터(순부):</b> 0.4초 이상 드리프트 후 손을 떼고 0.35초 안에 가속을 한 번 더 누르면 콤보 부스터!<br><b>부스터 패드 &amp; 드래프트:</b> 바닥의 빛나는 화살표를 밟거나, 스피드전에서 앞 차 뒤를 바짝 따라가면 자동 가속됩니다.</p>';
     this.icons(); this.menu();
   },
