@@ -8,7 +8,10 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-14, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -22,13 +25,13 @@ jobs:
           [ -f out/done ] || xcrun simctl io booted screenshot out/stuck.png
           for f in out/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 $f --out ${f%.png}.jpg > /dev/null; echo "PIC $(basename $f .png) $(base64 -i ${f%.png}.jpg | tr -d '\n')"; done
           grep -q 성공 out/done
-  landscape:
-    runs-on: macos-15
+  safari-engine:
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: 사파리 엔진 가로 화면 시험
+      - name: 사파리 엔진 가로 화면 시험 (가로·세로)
         run: |
-          mkdir -p out && npm i playwright --no-save > /dev/null && npx playwright install webkit > /dev/null
+          mkdir -p out && npm i playwright --no-save > /dev/null && npx playwright install --with-deps webkit > /dev/null 2>&1
           python3 speedkart/test/iphone_server.py out & 
-          sleep 2; node speedkart/test/landscape.mjs
+          sleep 2; for v in 가로 세로; do rm -f out/done; xvfb-run -a node speedkart/test/safari.mjs $v || F=1; done; [ -z "$F" ]
