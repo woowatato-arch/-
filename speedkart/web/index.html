@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14264d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>스피드 카트</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+  <canvas id="lines"></canvas>
+  <div id="ui">
+    <!-- 시작 화면 -->
+    <section id="menu" class="screen" hidden>
+      <div class="left">
+        <h1>스피드 <b>카트</b></h1>
+        <div class="row" id="o-mode"></div>
+        <div class="row" id="o-track"></div>
+        <div class="row duo"><div><h3>난이도</h3><div class="seg" id="o-level"></div></div><div><h3>경쟁 카트</h3><div class="seg" id="o-rivals"></div></div></div>
+        <p id="best"></p>
+      </div>
+      <div class="tools" id="tools"></div>
+      <div class="right">
+        <div class="seg" id="o-char"></div>
+        <div class="dots" id="o-color"></div>
+        <button id="go" class="go">출발!</button>
+      </div>
+    </section>
+
+    <!-- 경기 화면 -->
+    <section id="hud" class="screen" hidden>
+      <div class="rank"><b id="h-rank">1</b><span>위<i id="h-total">/ 4</i></span></div>
+      <div class="lap">바퀴 <b id="h-lap">1</b>/3</div>
+      <div class="time"><b id="h-time">0:00.00</b><span id="h-best"></span></div>
+      <div class="corner"><canvas id="map" width="260" height="260"></canvas><div class="mini"><button id="b-pause" aria-label="일시정지"></button><button id="b-reset" aria-label="코스로 복귀"></button></div></div>
+      <div class="dash">
+        <div class="slots" id="slots"></div>
+        <div class="gauge" id="gaugeBox"><i id="gauge"></i><em>드리프트 게이지</em></div>
+        <div class="speed"><b id="h-speed">0</b><span>km/h</span></div>
+      </div>
+      <div id="cornerWarn" hidden></div><div id="driftChip" hidden></div>
+      <div id="toast"></div><div id="big"></div><div id="wrong" hidden>반대 방향이에요!</div>
+      <div class="pad" id="pad"><i id="p-l"></i><i id="p-r"></i></div>
+      <button class="tbtn brake" id="t-brake">감속</button>
+      <button class="tbtn act" id="t-act"><span id="t-act-ic"></span><em id="t-act-n"></em></button>
+      <button class="tbtn drift" id="t-drift">드리프트</button>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="result" class="screen dim" hidden><div class="card"><header><h2 id="r-title"></h2><p id="r-sub"></p></header><ol id="r-list"></ol><div id="r-rec"></div><footer><button class="go" id="r-again">다시 하기</button><button class="go home" id="r-menu">메인 메뉴<small>트랙·모드 변경</small></button></footer></div></section>
+
+    <!-- 일시정지 -->
+    <section id="pause" class="screen dim" hidden><div class="card small"><h2>잠깐 멈춤</h2><button class="go" id="p-go">계속하기</button><button class="sub" id="p-again">처음부터 다시</button><button class="sub" id="p-menu">메인 메뉴로</button><div class="tools" id="tools2"></div></div></section>
+
+    <!-- 도움말 -->
+    <section id="help" class="screen dim" hidden><div class="card wide"><h2>조작 방법</h2><div class="cols"><div id="help-a"></div><div id="help-b"></div></div><footer><button class="go" data-close>알겠어요</button></footer></div></section>
+
+    <!-- 개발자 화면 -->
+    <section id="dev" class="screen dim" hidden><div class="card wide dev"><header><h2>개발자 화면</h2><button class="sub" data-close>닫기</button></header><div id="dev-body"></div></div></section>
+  </div>
+  <div id="nogl" hidden>이 기기의 브라우저에서 3차원 화면을 열 수 없습니다. 브라우저를 최신판으로 바꾸거나 하드웨어 가속을 켜 주세요.</div>
+</div>
+<script src="lib/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/track.js"></script>
+<script src="js/kart.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/items.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+<script src="js/phone.js"></script>
+</body>
+</html>

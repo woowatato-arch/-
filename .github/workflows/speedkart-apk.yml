@@ -1,0 +1,72 @@
+name: speedkart-apk
+# speedkart-dev는 시험판만, main은 정식 배포(릴리즈). 가상 휴대폰 시험을 통과해야 만든다.
+on:
+  push:
+    branches: [main, speedkart-dev]
+    paths: ['speedkart/**', '.github/workflows/speedkart-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    needs: phone-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Web app
+        run: mkdir -p speedkart/android/app/src/main/assets && cp -r speedkart/web/. speedkart/android/app/src/main/assets/
+      - name: Prepare signing key
+        env: { KS_B64: "${{ secrets.SIGNING_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/siwhan.jks"; echo "SIGN_STORE_FILE=$RUNNER_TEMP/siwhan.jks" >> "$GITHUB_ENV"; echo "고정 서명 사용"; else echo "디버그 서명(비밀값 없음)"; fi
+      - name: Build APK
+        working-directory: speedkart/android
+        env:
+          SIGN_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: gradle assembleDebug --no-daemon
+      # 휴대폰에서 받을 수 있게 speedkart-apk 가지에 보관 (릴리즈 아님)
+      - name: Save APK to speedkart-apk branch
+        if: github.ref == 'refs/heads/speedkart-dev'
+        run: |
+          mkdir -p /tmp/out && cp speedkart/android/app/build/outputs/apk/debug/app-debug.apk /tmp/out/speedkart.apk
+          cd /tmp/out && git init -q -b speedkart-apk
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add speedkart.apk && git commit -q -m "speedkart APK ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" speedkart-apk
+      - run: cp speedkart/android/app/build/outputs/apk/debug/app-debug.apk speedkart.apk
+        if: github.ref == 'refs/heads/main'
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: speedkart
+          name: 스피드 카트 APK
+          files: speedkart.apk
+
+  # 안드로이드 가상 휴대폰에서 경기·뒤로 가기·저장이 되는지 시험
+  phone-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: mkdir -p speedkart/android/app/src/main/assets && cp -r speedkart/web/. speedkart/android/app/src/main/assets/
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          working-directory: speedkart/android
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: gradle connectedDebugAndroidTest --no-daemon; R=$?; adb logcat -d | grep -E "KART|chromium.*(Error|error)" | tail -30; exit $R
