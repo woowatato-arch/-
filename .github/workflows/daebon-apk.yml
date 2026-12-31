@@ -1,14 +1,15 @@
 name: daebon-apk
-# 시험판만 만든다. 정식 배포(릴리즈)는 사용자가 지시한 뒤에 따로 넣는다.
+# daebon-dev는 시험판만, main은 정식 배포(릴리즈). 가상 휴대폰 시험을 통과해야 만든다.
 on:
   push:
-    branches: [daebon-dev]
+    branches: [main, daebon-dev]
     paths: ['daebon/**', '.github/workflows/daebon-apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
+    needs: phone-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +32,7 @@ jobs:
         run: gradle assembleDebug --no-daemon
       # 휴대폰에서 받을 수 있게 daebon-apk 가지에 보관 (릴리즈 아님)
       - name: Save APK to daebon-apk branch
+        if: github.ref == 'refs/heads/daebon-dev'
         run: |
           mkdir -p /tmp/out && cp daebon/android/app/build/outputs/apk/debug/app-debug.apk /tmp/out/daebon.apk
           cd /tmp/out && git init -q -b daebon-apk
@@ -38,6 +40,14 @@ jobs:
           git config user.email github-actions@users.noreply.github.com
           git add daebon.apk && git commit -q -m "daebon APK ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" daebon-apk
+      - run: cp daebon/android/app/build/outputs/apk/debug/app-debug.apk daebon.apk
+        if: github.ref == 'refs/heads/main'
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: daebon
+          name: 시환이의 대본노트 APK
+          files: daebon.apk
 
   # 안드로이드 가상 휴대폰에서 화면과 저장이 되는지 시험
   phone-test:
