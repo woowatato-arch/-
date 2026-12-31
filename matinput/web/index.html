@@ -133,6 +133,12 @@ textarea.in{height:84px;padding:12px 14px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#191F28;color:#fff;padding:11px 18px;border-radius:999px;font-size:15px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:.94}
 .banner{background:var(--warnBg);color:#C2410C;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.log{font-size:13px;padding:8px 10px;border-radius:10px;background:#F2F4F6;margin-top:6px;overflow-wrap:anywhere}
+.log.bad{background:var(--dangerBg);color:var(--danger)}
+.setrow{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;width:100%;text-align:left}
+.setrow:last-child{border-bottom:0}.setrow span:last-child{color:var(--sub);text-align:right}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2 .btn{height:50px;font-size:15px}
 .banner button{margin-left:auto;font-weight:800;color:#C2410C;white-space:nowrap}
 </style>
 </head>
@@ -151,13 +157,13 @@ function openDB(){return new Promise(res=>{try{const r=indexedDB.open(DBN,1);r.o
 function dbGet(k){return new Promise(res=>{if(!idb){try{res(JSON.parse(localStorage.getItem(DBN+':'+k)))}catch(e){res(null)}return}
   try{const q=idb.transaction(ST).objectStore(ST).get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 function dbPut(k,v){return new Promise(res=>{if(!idb){try{localStorage.setItem(DBN+':'+k,JSON.stringify(v))}catch(e){toast('저장 공간이 부족합니다')}res();return}
-  try{const t=idb.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=()=>res();t.onerror=()=>{toast('저장 실패');res()}}catch(e){res()}})}
+  try{const t=idb.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=()=>res();t.onerror=()=>{toast('저장 실패');dlog('저장','실패',false);res()}}catch(e){res()}})}
 function dbDel(k){return new Promise(res=>{if(!idb){try{localStorage.removeItem(DBN+':'+k)}catch(e){}res();return}
   try{const t=idb.transaction(ST,'readwrite');t.objectStore(ST).delete(k);t.oncomplete=()=>res();t.onerror=()=>res()}catch(e){res()}})}
 
 let S={products:[],logs:[]};      // 사진은 'ph:<id>' 키로 따로 저장
 const photoCache={};
-async function load(){await openDB();const d=await dbGet('state');if(d&&d.products)S=d;if(!S.logs)S.logs=[]}
+async function load(){await openDB();if(!idb)dlog('저장소','기본 저장소를 못 열어 예비 저장소 사용',false);const d=await dbGet('state');if(d&&d.products)S=d;if(!S.logs)S.logs=[]}
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{dbPut('state',S);syncNative()},150)}
 async function getPhoto(id){if(!id)return null;if(photoCache[id])return photoCache[id];const v=await dbGet('ph:'+id);if(v)photoCache[id]=v;return v}
@@ -174,6 +180,11 @@ function fmtLeft(ms){const neg=ms<0;ms=Math.abs(ms);const s=Math.floor(ms/1000),
   return (neg?'+':'')+(h?h+':'+pad(m):m)+':'+pad(x)}
 function fmtIv(min){min=+min||0;const h=Math.floor(min/60),m=min%60;return h&&m?`${h}시간 ${m}분`:h?`${h}시간`:`${m}분`}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+const BR=window.MatAndroid||null;
+const has=f=>!!(BR&&typeof BR[f]==='function');
+function dlog(k,x,ok=true){if(has('log'))try{BR.log(k,String(x),ok)}catch(e){}}
+function info(){try{return JSON.parse(BR.info())}catch(e){return{}}}
+let devOpen=false;
 const P=id=>S.products.find(p=>p.id===id);
 const M=(p,id)=>p&&p.materials.find(m=>m.id===id);
 function isDue(m){return m.nextAt&&!m.paused&&Date.now()>=m.nextAt}
@@ -186,13 +197,14 @@ function shrink(file){return new Promise((res,rej)=>{const r=new FileReader();r.
 let stack=[{v:'home'}];
 const cur=()=>stack[stack.length-1];
 function go(v,a={}){if(v==='material')draftPhoto=undefined;stack.push({v,...a});render();scrollTo(0,0)}
-function back(){if(closeOverlay())return 1;if(stack.length>1){stack.pop();render();return 1}return 0}
+function back(){if(closeOverlay())return 1;if(stack.length>1){if(cur().v==='dev'){devOpen=false;if(has('devClose'))BR.devClose()}stack.pop();render();return 1}return 0}
 window.goBack=()=>back();
 history.pushState(null,'');addEventListener('popstate',()=>{back();history.pushState(null,'')});
 
 function renderLive(){if(['home','sheet','logs'].includes(cur().v))render()}
 function render(){
-  const c=cur();const f={home,sheet,product,material,logs,settings}[c.v]||home;
+  const c=cur();if(c.v==='dev'&&!devOpen){stack.pop();return render()}
+  const f={home,sheet,product,material,logs,settings,dev}[c.v]||home;
   $('#app').innerHTML=f(c);hydratePhotos();
 }
 function topbar(title,{backBtn=true,right=''}={}){
@@ -268,7 +280,7 @@ function timerHtml(p,m){
 /* ---------- 타이머 동작 ---------- */
 function upd(pid,mid,fn){const p=P(pid),m=M(p,mid);if(!m)return;fn(m,p);save();refreshRow(p,m)}
 function refreshRow(p,m){const el=document.getElementById('r_'+m.id);if(el){el.innerHTML=mrowInner(p,m,p.materials.indexOf(m));el.classList.toggle('due',isDue(m));hydratePhotos()}else if(cur().v==='home')render();checkAlarm()}
-function startT(pid,mid){unlockAudio();askNotify();upd(pid,mid,m=>{m.nextAt=Date.now()+m.interval*60000;m.paused=false;m.snoozed=0});toast('타이머 시작')}
+function startT(pid,mid){unlockAudio();askNotify();upd(pid,mid,m=>{m.nextAt=Date.now()+m.interval*60000;m.paused=false;m.snoozed=0});dlog('타이머 시작',M(P(pid),mid).name);toast('타이머 시작')}
 function stopT(pid,mid){upd(pid,mid,m=>{m.nextAt=null;m.paused=false})}
 function pauseT(pid,mid){upd(pid,mid,m=>{m.pausedLeft=Math.max(0,m.nextAt-Date.now());m.paused=true})}
 function resume(pid,mid){upd(pid,mid,m=>{m.nextAt=Date.now()+(m.pausedLeft||0);m.paused=false})}
@@ -276,10 +288,11 @@ function doneT(pid,mid,silent){
   upd(pid,mid,(m,p)=>{S.logs.unshift({id:uid(),pid:p.id,mid:m.id,name:m.name,qty:m.qty,unit:m.unit,at:Date.now(),late:m.nextAt?Math.round((Date.now()-m.nextAt)/60000):null});
     if(S.logs.length>3000)S.logs.length=3000;
     m.nextAt=Date.now()+m.interval*60000;m.paused=false;m.snoozed=0});
+  dlog('투입 완료',M(P(pid),mid).name);
   if(cur().v==='sheet')render();
   if(!silent)toast('투입 기록 완료 · 다음 '+hhmm(M(P(pid),mid).nextAt));
 }
-function startAll(pid){unlockAudio();askNotify();const p=P(pid);p.materials.forEach(m=>{if(m.interval&&!m.nextAt){m.nextAt=Date.now()+m.interval*60000;m.paused=false}else if(m.paused){m.nextAt=Date.now()+(m.pausedLeft||0);m.paused=false}});save();render();toast('전체 타이머 시작')}
+function startAll(pid){unlockAudio();askNotify();const p=P(pid);p.materials.forEach(m=>{if(m.interval&&!m.nextAt){m.nextAt=Date.now()+m.interval*60000;m.paused=false}else if(m.paused){m.nextAt=Date.now()+(m.pausedLeft||0);m.paused=false}});save();render();dlog('전체 시작',p.name);toast('전체 타이머 시작')}
 function stopAll(pid){const p=P(pid);if(!p.materials.some(m=>m.nextAt))return;ask('이 품목의 타이머를 모두 정지할까요?','전체 정지',()=>{p.materials.forEach(m=>{m.nextAt=null;m.paused=false});save();render()})}
 function editNext(pid,mid){
   const p=P(pid),m=M(p,mid);const base=m.nextAt&&!m.paused?m.nextAt:Date.now()+m.interval*60000;
@@ -326,7 +339,7 @@ function checkAlarm(){
   else if(alarmOn){if(!d.length)hideAlarm();else drawAlarm()}
   d.forEach(({p,m})=>{if(lastNotified[m.id]!==m.nextAt){lastNotified[m.id]=m.nextAt;webNotify(p,m)}});
 }
-function showAlarm(){alarmOn=true;let el=document.createElement('div');el.className='alarm';el.id='alarm';document.body.appendChild(el);drawAlarm();
+function showAlarm(){alarmOn=true;dlog('알람 화면',dueList().map(x=>x.m.name).join(', '));let el=document.createElement('div');el.className='alarm';el.id='alarm';document.body.appendChild(el);drawAlarm();
   unlockAudio();beep();try{navigator.vibrate&&navigator.vibrate([500,300,500,300,500])}catch(e){}
   clearInterval(ringT);ringT=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}},1600)}
 function hideAlarm(){alarmOn=false;clearInterval(ringT);const el=$('#alarm');if(el)el.remove();try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
@@ -339,7 +352,7 @@ function drawAlarm(){const el=$('#alarm');if(!el)return;const d=dueList();
   `</div><div class="row" style="margin-top:10px"><button class="btn g" onclick="snoozeAll()">5분 뒤 다시</button><button class="btn w" onclick="doneAll()">모두 투입 완료</button></div>`;
   hydratePhotos()}
 function doneAll(){dueList().forEach(({p,m})=>doneT(p.id,m.id,1));toast('투입 기록 완료')}
-function snoozeAll(){dueList().forEach(({p,m})=>{m.nextAt=Date.now()+5*60000;m.snoozed=(m.snoozed||0)+1});save();hideAlarm();renderLive();toast('5분 뒤 다시 알립니다')}
+function snoozeAll(){dueList().forEach(({p,m})=>{m.nextAt=Date.now()+5*60000;m.snoozed=(m.snoozed||0)+1});dlog('5분 뒤 다시','');save();hideAlarm();renderLive();toast('5분 뒤 다시 알립니다')}
 function askNotify(){
   if(window.MatAndroid){try{MatAndroid.askPermission()}catch(e){}return}
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().then(()=>renderLive())}catch(e){}}
@@ -445,9 +458,63 @@ function settings(){
     <div class="chips" style="margin-top:10px"><span class="chip">제품 ${S.products.length}개</span><span class="chip">자재 ${n}개</span><span class="chip">기록 ${S.logs.length}건</span></div></div>`;
   h+=`<div class="card"><b>알람</b><div class="muted" style="margin-top:4px">${window.MatAndroid?'안드로이드 앱은 화면이 꺼져 있어도 휴대폰 알림으로 울립니다. 알림이 오지 않으면 휴대폰 설정에서 이 앱의 알림을 켜 주세요.':'웹앱은 이 화면이 열려 있을 때 확실하게 울립니다. 화면을 끄고 쓰려면 안드로이드 앱(APK)을 쓰세요.'}</div>
     <div style="height:10px"></div><button class="btn sec" style="height:46px" onclick="unlockAudio();beep();toast('알람 소리 시험')">🔊 알람 소리 시험</button></div>`;
-  h+=`<div class="card"><b>버전</b><div class="muted">자재투입관리 1.0</div></div>`;
+  const i=has('info')?info():{};
+  h+=`<div class="card">${has('info')?`<button class="setrow" onclick="enterDev()"><span><b>개발자 화면</b></span><span>지문 또는 비밀번호 ›</span></button>`:''}
+    <div class="setrow"><span>앱 판 번호</span><span>${BR?esc(i.ver||'-'):'웹 화면'}</span></div></div>`;
   return h+'</div>';
 }
+
+/* ---------- 개발자 화면 (안드로이드 앱에서만) ---------- */
+function enterDev(){if(!has('info'))return;const i=info();if(i.canBio)BR.bio();else pin(!i.hasPin)}
+window.onBio=ok=>{const i=info();if(ok){devOpen=true;go('dev')}else pin(!i.hasPin)};
+function pin(make){
+  openModal(`<h3>${make?'새 비밀번호':'비밀번호'}</h3><div class="muted" style="margin-bottom:12px">${make?'개발자 화면에 들어갈 숫자 4~6자리를 정해 주세요.':'개발자 화면 비밀번호를 넣어 주세요.'}</div>
+   <input class="in" id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="비밀번호">
+   <div class="muted" id="pinMsg" role="status" style="min-height:22px;margin:8px 0 12px;color:var(--danger)"></div>
+   <div class="row"><button class="btn sec" onclick="closeOverlay()">취소</button><button class="btn pri" id="pinGo">${make?'정하기':'들어가기'}</button></div>`);
+  const a=$('#pinIn'),m=$('#pinMsg'),goPin=()=>{
+    if(make){if(BR.pinSet(a.value)){closeOverlay();toast('비밀번호를 정했습니다');devOpen=true;if(cur().v!=='dev')go('dev')}else m.textContent='숫자 4~6자리로 정해 주세요.';return}
+    const r=JSON.parse(BR.pinCheck(a.value));a.value='';
+    if(r.ok){closeOverlay();devOpen=true;go('dev')}else m.textContent=r.wait?r.wait+'초 뒤에 다시 해 주세요.':'비밀번호가 맞지 않습니다. '+r.left+'번 남았습니다.'};
+  $('#pinGo').onclick=goPin;a.onkeydown=e=>{if(e.key==='Enter')goPin()};setTimeout(()=>a.focus(),50);
+}
+function dev(){
+  const i=info(),row=(a,b,bad)=>`<div class="setrow"><span>${a}</span><span${bad?' style="color:var(--danger);font-weight:700"':''}>${esc(b)}</span></div>`;
+  const nM=S.products.reduce((a,p)=>a+p.materials.length,0),run=S.products.reduce((a,p)=>a+p.materials.filter(m=>m.nextAt&&!m.paused).length,0);
+  let L=[];try{L=JSON.parse(BR.logs())}catch(e){}
+  let h=topbar('개발자 화면')+'<div class="wrap">';
+  h+=`<div class="card"><b>상태</b>`+row('앱 판 번호',i.ver||'-')+row('휴대폰',i.model||'-')+row('안드로이드 판',i.sdk||'-')
+    +row('알림 권한',i.notif?'허용':'꺼짐',!i.notif)+row('정확한 시각 알람',i.exact?'허용':'꺼짐 (몇 분 늦을 수 있음)',!i.exact)
+    +row('예약된 알람',(i.count||0)+'개')+row('가장 가까운 알람',i.next?new Date(i.next).toLocaleString('ko-KR'):'없음')
+    +row('작동 중인 타이머',run+'개')+row('제품 / 자재',S.products.length+'개 / '+nM+'개')+row('투입 기록',S.logs.length+'건')
+    +row('저장소',idb?'휴대폰 안 저장소 (정상)':'예비 저장소 (용량 작음)',!idb)+`</div>`;
+  h+=`<div class="card"><b>점검</b><div class="muted" id="dRes" role="status" style="margin:6px 0 10px">단추를 누르면 결과가 여기에 나옵니다.</div>
+    <div class="grid2"><button class="btn sec" onclick="devAct('notify')">시험 알림 (바로)</button><button class="btn sec" onclick="devAct('alarm')">시험 알람 (30초 뒤)</button>
+    <button class="btn sec" onclick="devAct('sound')">화면 알람 소리</button><button class="btn sec" onclick="devAct('store')">저장 확인</button>
+    <button class="btn sec" onclick="devAct('resched')">알람 다시 예약</button><button class="btn sec" onclick="devAct('notifSet')">알림 설정 열기</button>
+    <button class="btn sec" onclick="devAct('exactSet')">정확 알람 설정</button><button class="btn sec" onclick="devAct('perm')">알림 권한 요청</button></div></div>`;
+  h+=`<div class="card"><b>기록</b><div class="row" style="margin-top:10px"><button class="btn sec" style="height:46px" onclick="devCopy()">기록 복사</button><button class="btn sec" style="height:46px" onclick="devClear()">기록 지우기</button></div>
+    ${L.length?L.map(l=>`<div class="log${l.ok?'':' bad'}">${new Date(l.t).toLocaleString('ko-KR')} · ${esc(l.k)} · ${esc(l.x)}</div>`).join(''):'<div class="muted" style="margin-top:10px">기록이 없습니다.</div>'}</div>`;
+  h+=`<button class="btn sec" onclick="pin(true)">비밀번호 바꾸기</button><div style="height:20px"></div></div>`;
+  return h;
+}
+function devAct(k){
+  const say=t=>{const e=$('#dRes');if(e)e.textContent=t};let msg='';
+  if(k==='notify')msg=BR.notifyTest();
+  else if(k==='alarm')msg=BR.alarmTest(30);
+  else if(k==='sound'){unlockAudio();beep();try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}msg='화면이 켜져 있을 때 나는 알람 소리입니다. 안 들리면 휴대폰 소리 크기를 확인해 주세요.';dlog('화면 알람 소리','시험')}
+  else if(k==='store'){(async()=>{await dbPut('selftest','가나다');const ok=(await dbGet('selftest'))==='가나다';await dbDel('selftest');dlog('저장 확인',ok?'정상':'실패',ok);render();say(ok?'저장과 지우기가 잘 됩니다.':'저장에 문제가 있습니다.')})();return}
+  else if(k==='resched'){syncNative();msg=BR.reschedule()}
+  else if(k==='notifSet'){BR.openNotifySettings();msg='알림 설정 화면을 열었습니다.'}
+  else if(k==='exactSet'){BR.openExactSettings();msg='정확한 시각 알람 설정 화면을 열었습니다.'}
+  else if(k==='perm'){BR.askPermission();msg='알림 권한을 요청했습니다. 창이 안 뜨면 이미 정해진 것이니 \'알림 설정 열기\'로 바꿔 주세요.'}
+  render();say(msg);
+}
+function devCopy(){let L=[];try{L=JSON.parse(BR.logs())}catch(e){}
+  const t=L.map(l=>new Date(l.t).toLocaleString('ko-KR')+' '+l.k+' '+l.x).join('\n');
+  const fb=()=>{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'기록을 복사했습니다':'복사하지 못했습니다')}catch(e){toast('복사하지 못했습니다')}};
+  try{navigator.clipboard.writeText(t).then(()=>toast('기록을 복사했습니다'),fb)}catch(e){fb()}}
+function devClear(){ask('개발자 화면 기록을 모두 지울까요?','지우기',()=>{BR.clearLogs();render()})}
 
 /* ---------- 모달·사진 보기 ---------- */
 function openModal(html){closeOverlay();const el=document.createElement('div');el.className='modal';el.id='ov';el.innerHTML=`<div class="sheet">${html}</div>`;

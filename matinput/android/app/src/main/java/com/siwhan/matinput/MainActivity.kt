@@ -3,6 +3,10 @@ package com.siwhan.matinput
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.provider.Settings
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +19,7 @@ import android.webkit.WebViewClient
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 import java.io.File
 
 // 자재투입관리: 화면은 전부 웹앱(assets/index.html). 여기서는 카메라·앨범 열기와 알람 예약만 맡는다.
@@ -24,6 +29,7 @@ class MainActivity : Activity() {
     private var photoUri: Uri? = null
     private val reqPhoto = 41
     private val reqNotify = 42
+    @Volatile private var devOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,13 +122,100 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface
-        fun setAlarms(json: String) { Alarms.save(this@MainActivity, json) }
+        fun setAlarms(json: String) {
+            val before = Alarms.scheduledCount(this@MainActivity)
+            Alarms.save(this@MainActivity, json)
+            val after = Alarms.scheduledCount(this@MainActivity)
+            if (before != after) Alarms.log(this@MainActivity, "알람 예약", "${after}개 예약됨", true)
+        }
+
+        // ----- 개발자 화면 -----
+        @JavascriptInterface fun info(): String {
+            val c = this@MainActivity
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            return JSONObject().put("ver", pi.versionName).put("model", Build.MANUFACTURER + " " + Build.MODEL)
+                .put("sdk", Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + ")")
+                .put("notif", NotificationManagerCompat.from(c).areNotificationsEnabled())
+                .put("exact", Alarms.exactOk(c)).put("count", Alarms.scheduledCount(c)).put("next", Alarms.nextAt(c))
+                .put("hasPin", DevLock.hasPin(c)).put("canBio", canBio()).toString()
+        }
+        @JavascriptInterface fun bio() = runOnUiThread { askBio() }
+        @JavascriptInterface fun pinSet(p: String): Boolean {
+            if (DevLock.hasPin(this@MainActivity) && !devOpen) return false
+            return DevLock.setPin(this@MainActivity, p).also { if (it) devOpen = true }
+        }
+        @JavascriptInterface fun pinCheck(p: String): String {
+            val (ok, wait, left) = DevLock.check(this@MainActivity, p)
+            if (ok) devOpen = true
+            return JSONObject().put("ok", ok).put("wait", wait).put("left", left).toString()
+        }
+        @JavascriptInterface fun devClose() { devOpen = false }
+        @JavascriptInterface fun notifyTest(): String {
+            if (!devOpen) return "개발자 화면에서만 쓸 수 있습니다"
+            if (!NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()) {
+                Alarms.log(this@MainActivity, "시험 알림", "알림 권한 꺼짐", false); return "알림 권한이 꺼져 있습니다. '알림 설정 열기'로 켜 주세요."
+            }
+            Alarms.notifyNow(this@MainActivity, "시험 알림", "자재투입관리 알림이 잘 옵니다.")
+            return "시험 알림을 보냈습니다. 소리·진동과 알림창을 확인해 주세요."
+        }
+        @JavascriptInterface fun alarmTest(sec: Int): String {
+            if (!devOpen) return "개발자 화면에서만 쓸 수 있습니다"
+            Alarms.testIn(this@MainActivity, sec.coerceIn(5, 600))
+            return "${sec}초 뒤에 시험 알람이 울립니다. 지금 화면을 끄고 기다려 주세요."
+        }
+        @JavascriptInterface fun reschedule(): String {
+            if (!devOpen) return "개발자 화면에서만 쓸 수 있습니다"
+            Alarms.scheduleAll(this@MainActivity)
+            val n = Alarms.scheduledCount(this@MainActivity)
+            Alarms.log(this@MainActivity, "알람 다시 예약", "${n}개", true)
+            return "알람 ${n}개를 다시 예약했습니다."
+        }
+        @JavascriptInterface fun openNotifySettings() = runOnUiThread {
+            try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+            catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        }
+        @JavascriptInterface fun openExactSettings() = runOnUiThread {
+            try {
+                if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+                else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (e: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        }
+        @JavascriptInterface fun log(k: String, x: String, ok: Boolean) = Alarms.log(this@MainActivity, k, x, ok)
+        @JavascriptInterface fun logs(): String = if (devOpen) Alarms.logs(this@MainActivity).toString() else "[]"
+        @JavascriptInterface fun clearLogs() { if (devOpen) Alarms.clearLogs(this@MainActivity) }
 
         @JavascriptInterface
         fun askPermission() { runOnUiThread { askNotifyPermission() } }
 
         @JavascriptInterface
         fun notifyEnabled(): Boolean = NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled()
+    }
+
+    private fun canBio(): Boolean = when {
+        Build.VERSION.SDK_INT >= 30 -> getSystemService(BiometricManager::class.java).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+        Build.VERSION.SDK_INT == 29 -> @Suppress("DEPRECATION") (getSystemService(BiometricManager::class.java).canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS)
+        else -> false
+    }
+    private fun askBio() {
+        if (Build.VERSION.SDK_INT < 29) { js("onBio(false)"); return }
+        // 지문을 취소하거나 '비밀번호로'를 누르면 비밀번호 창으로 넘어간다
+        BiometricPrompt.Builder(this).setTitle("개발자 화면").setSubtitle("지문으로 들어갑니다")
+            .setNegativeButton("비밀번호로", mainExecutor) { _, _ -> js("onBio(false)") }.build()
+            .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) { devOpen = true; js("onBio(true)") }
+                override fun onAuthenticationError(code: Int, msg: CharSequence?) {
+                    if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) js("onBio(false)")
+                }
+            })
+    }
+    private fun js(s: String) = runOnUiThread { web.evaluateJavascript(s, null) }
+
+    override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(req, perms, res)
+        if (req == reqNotify) {
+            val ok = res.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            Alarms.log(this, "알림 권한", if (ok) "허용" else "거부", ok)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
