@@ -84,6 +84,30 @@ object Reminder {
         log(c, "점검 알림", r, true); return r
     }
 
+    const val API = "https://mzhratkvmopaeoimprcv.supabase.co/functions/v1/batterycheck"
+
+    /** 서버에서 가장 최근에 받은 날짜를 읽어 ipadLast 를 앞으로만 옮긴다 (원본 파일은 없음, 숫자 기록만) */
+    fun syncLast(c: Context) {
+        val k = sp(c).getString("key", null) ?: return
+        val con = java.net.URL("$API?k=$k").openConnection() as java.net.HttpURLConnection
+        con.connectTimeout = 15000; con.readTimeout = 15000
+        try {
+            if (con.responseCode != 200) { log(c, "서버 확인", "응답 ${con.responseCode}", false); return }
+            val rs = JSONObject(con.inputStream.bufferedReader().readText()).optJSONArray("records") ?: JSONArray()
+            var best = ""
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.KOREA)
+            val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            for (n in 0 until rs.length()) {
+                val ca = rs.getJSONObject(n).optString("created_at", "")
+                val d = try { fmt.format(iso.parse(ca.take(19))!!) } catch (e: Exception) { "" }
+                if (d > best) best = d
+            }
+            val cur = sp(c).getString("ipadLast", "") ?: ""
+            if (best > cur) sp(c).edit().putString("ipadLast", best).apply()
+            log(c, "서버 확인", "기록 ${rs.length()}개, 마지막 업데이트 ${if (best > cur) best else cur}", true)
+        } finally { con.disconnect() }
+    }
+
     @Synchronized fun log(c: Context, k: String, x: String, ok: Boolean) {
         val old = logs(c)
         val out = JSONArray().put(JSONObject().put("t", System.currentTimeMillis()).put("k", k.take(40)).put("x", x.take(400)).put("ok", ok))
@@ -94,9 +118,16 @@ object Reminder {
     fun clearLogs(c: Context) { sp(c).edit().remove("logs").apply() }
 }
 
-/** 매일 오전 9시 알람 (외부 앱이 부를 수 없게 exported=false) */
+/** 매일 오전 9시 알람 (외부 앱이 부를 수 없게 exported=false)
+ *  단축어로 보낸 기록이 있는지 먼저 서버에서 확인한 뒤 알릴지 정한다 */
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Reminder.check(c, false) }
+    override fun onReceive(c: Context, i: Intent) {
+        val pr = goAsync()
+        Thread {
+            try { Reminder.syncLast(c) } catch (e: Exception) { Reminder.log(c, "서버 확인", e.javaClass.simpleName, false) }
+            try { Reminder.check(c, false) } finally { pr.finish() }
+        }.start()
+    }
 }
 
 /** 휴대폰을 켜거나 앱을 업데이트하면 알람을 다시 건다 */

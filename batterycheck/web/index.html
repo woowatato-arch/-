@@ -19,6 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 h1,h2,h3{margin:0;font-weight:800;line-height:1.2;letter-spacing:-.01em}
 .num,.big{font-family:Outfit,"Noto Sans KR",sans-serif;font-weight:600;letter-spacing:-.02em}
@@ -190,7 +191,10 @@ main{max-width:640px;margin:0 auto;padding:12px 16px}
     <div class="note" id="iDue" style="margin-top:12px">한 달에 두 번, 파일 하나만 넣으면 끝나요.</div>
     <div class="slots" id="slots"></div>
     <div class="legend"><span><i style="background:var(--g)"></i>업데이트함</span><span><i style="background:var(--amb)"></i>이번 점검</span><span><i style="background:var(--red)"></i>빠짐</span></div>
-    <label style="display:block;margin-top:16px"><span class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>분석 파일 넣기</span><input id="iFile" type="file" multiple hidden></label>
+    <div class="note ok" id="scHint" hidden style="margin-top:14px"><b>아이패드에서 한 번에:</b> 분석 데이터 → 최신 Analytics- 파일 → 공유 → <b>배터리 건강검진</b>. 휴대폰에는 자동으로 들어와요.<br><span id="syncTxt" class="muted"></span></div>
+    <button class="btn" id="syncBtn" hidden style="margin-top:12px" onclick="syncServer(true)"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>지금 새로 받기</button>
+    <button class="btn lite" id="scSetup" hidden style="margin-top:12px" onclick="go('set')">아이패드 단축어 연결하기 (처음 한 번)</button>
+    <label style="display:block;margin-top:10px"><span class="btn" id="fileBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>분석 파일 넣기</span><input id="iFile" type="file" multiple hidden></label>
     <p id="iFileMsg" role="status" style="font-weight:700;margin:10px 0 0;font-size:14px"></p>
     <button class="btn lite" style="margin-top:10px" onclick="openGuide()">아이패드 자료 꺼내는 방법</button>
     <p class="muted" id="iAlarm" style="margin:10px 0 0"></p>
@@ -229,8 +233,27 @@ main{max-width:640px;margin:0 auto;padding:12px 16px}
   <div class="card" id="iGuide">
     <h2>아이패드 자료 꺼내는 방법</h2>
     <p class="muted" style="margin-top:0">3분이면 끝나요. 처음 한 번만 천천히 따라 해 보세요.</p>
-    <div class="seg" id="gSeg"><button data-g="a" class="on">① 아이패드</button><button data-g="b">② 휴대폰으로</button><button data-g="c">막힐 때</button></div>
-    <div class="gpane" data-g="a">
+    <div class="seg" id="gSeg"><button data-g="s" class="on">단축어</button><button data-g="a">파일로</button><button data-g="b">휴대폰으로</button><button data-g="c">막힐 때</button></div>
+    <div class="gpane" data-g="s">
+      <p class="muted" style="margin-top:0">처음 한 번만 아이패드에 단축어를 만들면, 그다음부터는 <b>파일을 열고 공유 → 배터리 건강검진</b>만 누르면 끝이에요. 저장·전송·파일 고르기가 필요 없어요.</p>
+      <h3 style="font-size:15px;margin:14px 0 4px">처음 한 번: 단축어 만들기</h3>
+      <ol class="gs">
+        <li>휴대폰 앱 <b>설정 → 아이패드 단축어 연결</b>에서 <b>주소 보내기</b>를 눌러 카카오톡 <b>나와의 채팅</b>으로 보내요.<small>아이패드 카카오톡에서 그 주소를 길게 눌러 <b>복사</b>해 두세요.</small></li>
+        <li>아이패드 <b>단축어</b> 앱을 열고 오른쪽 위 <b>＋</b>를 눌러요. 맨 위 이름을 <b>배터리 건강검진</b>으로 바꿔요.</li>
+        <li>오른쪽 검색 칸에 <b>URL 콘텐츠 가져오기</b>를 찾아 눌러 넣어요.<span class="path">동작 검색 › URL 콘텐츠 가져오기</span></li>
+        <li>파란 <b>URL</b> 칸을 눌러 복사한 주소를 <b>붙여넣기</b> 해요.</li>
+        <li>그 동작의 <b>›</b>(펼치기)를 눌러 <b>방법: POST</b>, <b>요청 본문: 파일</b>로 바꾸고, <b>파일</b> 칸을 눌러 <b>단축어 입력</b>을 골라요.<span class="path">방법 POST · 요청 본문 파일 · 파일 = 단축어 입력</span></li>
+        <li>검색 칸에서 <b>결과 표시</b>를 찾아 아래에 넣어요. 내용은 <b>URL의 콘텐츠</b> 그대로 두면 돼요.</li>
+        <li>위쪽 <b>ⓘ</b>(세부 정보)를 눌러 <b>공유 시트에서 보기</b>를 켜고 <b>완료</b>.</li>
+      </ol>
+      <h3 style="font-size:15px;margin:14px 0 4px">매번: 이것만 하면 끝</h3>
+      <ol class="gs">
+        <li>설정 → 개인정보 보호 및 보안 → 분석 및 향상 → <b>분석 데이터</b></li>
+        <li><b>Analytics-</b>로 시작하는 가장 최근 날짜 파일을 눌러요.</li>
+        <li>오른쪽 위 <b>공유</b> → <b>배터리 건강검진</b>. “✅ 저장했어요”가 뜨면 끝!<small>처음 한 번은 ‘접근을 허용할까요?’가 떠요. <b>항상 허용</b>을 눌러 주세요.</small></li>
+      </ol>
+    </div>
+    <div class="gpane" data-g="a" hidden>
       <ol class="gs">
         <li><b>설정</b> 앱을 열어요.<span class="path">설정</span></li>
         <li>왼쪽 목록에서 <b>개인정보 보호 및 보안</b>을 눌러요.<span class="path">설정 › 개인정보 보호 및 보안</span></li>
@@ -238,7 +261,7 @@ main{max-width:640px;margin:0 auto;padding:12px 16px}
         <li><b>분석 데이터</b>를 눌러요. 파일 목록이 길게 나와요.<span class="path">› 분석 데이터</span></li>
         <li>이름이 <b>Analytics-</b>로 시작하는 파일 중 <b>날짜가 가장 최근</b>인 것을 눌러요.<span class="path file">Analytics-2026-12-13-090003.ips.ca.synced</span><small>이름 뒤에 붙은 글자는 신경 쓰지 않아도 돼요. 날짜만 보세요.</small></li>
         <li>글자가 가득한 화면이 열리면 오른쪽 위 <b>공유 단추</b>(네모에 위쪽 화살표)를 눌러요.<span class="path">공유</span></li>
-        <li>아이패드에서 이 화면을 쓰면 <b>파일에 저장</b> → <b>나의 iPad</b> → <b>저장</b>.<br>삼성폰 앱에서 쓰려면 <b>② 휴대폰으로</b>로 넘어가요.</li>
+        <li>아이패드에서 이 화면을 쓰면 <b>파일에 저장</b> → <b>나의 iPad</b> → <b>저장</b>.<br>삼성폰 앱에서 쓰려면 <b>휴대폰으로</b> 탭을 보세요.</li>
         <li>위의 <b>분석 파일 넣기</b>를 누르고 방금 저장한 파일을 고르면 끝!</li>
       </ol>
     </div>
@@ -297,6 +320,22 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <p class="muted" style="margin-top:0" id="nState"></p>
     <button class="btn lite" id="nBtn" onclick="BR&&BR.openNotifSettings&&BR.openNotifSettings()">알림 설정 열기</button>
   </div>
+  <div class="card" id="scCard" hidden>
+    <h2>아이패드 단축어 연결</h2>
+    <p class="muted" style="margin-top:0" id="scState"></p>
+    <div id="scHas" hidden>
+      <label class="f">단축어에 넣을 주소</label>
+      <pre class="raw" id="scUrl" style="margin:0"></pre>
+      <div class="row2" style="margin-top:10px"><button class="btn" onclick="scSend()">주소 보내기</button><button class="btn lite" onclick="scCopy()">주소 복사</button></div>
+      <p class="muted">연결 열쇠: <b id="scKey" class="num"></b> — 앱을 다시 설치하면 이 열쇠를 아래에 넣어 이어서 쓸 수 있어요.</p>
+      <button class="btn line" onclick="go('ipad');openGuide()">단축어 만드는 방법 보기</button>
+    </div>
+    <div id="scNo">
+      <button class="btn" onclick="scMake()">연결 열쇠 만들기</button>
+      <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--g2);font-weight:700;padding:6px 0">전에 쓰던 열쇠가 있어요</summary>
+        <div style="display:flex;gap:10px;margin-top:8px"><input id="scIn" placeholder="예: ABCD-EFGH-JKMN-PQRS" autocomplete="off" aria-label="연결 열쇠"><button class="btn sm" onclick="scRestore()">넣기</button></div></details>
+    </div>
+  </div>
   <div class="card">
     <button class="setrow" onclick="go('ipad');openGuide()"><span>아이패드 자료 꺼내는 방법</span><span>보기</span></button>
     <button class="setrow" id="devRow" onclick="enterDev()"><span>개발자 화면</span><span>지문 또는 비밀번호</span></button>
@@ -314,6 +353,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <button class="btn lite" onclick="devAct('check')">오늘 점검 판단</button>
       <button class="btn lite" onclick="devAct('read')">배터리 원시값</button>
       <button class="btn lite" onclick="devAct('store')">저장 확인</button>
+      <button class="btn lite" onclick="devAct('sync')">서버 연결 확인</button>
     </div>
     <pre class="raw" id="dRaw" hidden></pre>
   </div>
@@ -381,7 +421,7 @@ function go(p){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.pg===p));
   $('ttl').textContent=TT[p];if(p!=='dev'&&devOpen&&has('devClose')){BR.devClose();devOpen=false;}
   window.scrollTo(0,0);
-  if(p==='log')drawLog();if(p==='ipad')renderIpad();if(p==='health')renderHealth();if(p==='set')renderSet();if(p==='dev')renderDev();
+  if(p==='log')drawLog();if(p==='ipad'){renderIpad();syncServer(false);}if(p==='health')renderHealth();if(p==='set')renderSet();if(p==='dev')renderDev();
 }
 window.go=go;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.pg));
@@ -508,6 +548,9 @@ function renderSched(){
   for(let i=0;i<6;i++){if(i>0&&ymd(s)<slotStr(first))break;out.unshift(s);s=prevSlot(s);}
   $('slots').innerHTML=out.map(s=>{const ok=slotStatus(s,nextSlot(s)),isCur=+s===+cur,cls=ok?'ok':isCur?'now':'miss';
     return`<div class="slot ${cls}"><b>${ok?'✓':isCur?'!':'–'}</b>${s.getMonth()+1}/${s.getDate()}</div>`}).join('');
+  const conn=!!(BR&&key);$('scHint').hidden=!conn;$('syncBtn').hidden=!conn;$('scSetup').hidden=!BR||conn;
+  $('fileBtn').className='btn '+(conn||BR?'line':'');
+  if(conn){const so=store.get('syncOk','');$('syncTxt').textContent=so?'마지막으로 받은 때: '+new Date(so).toLocaleString('ko-KR'):'';}
   $('iAlarm').textContent=BR?'점검일 오전 9시에 휴대폰으로 알려 드려요. 업데이트 전까지 다음 날에도 다시 알려요(최대 3일).':'점검일 알림은 삼성폰 앱에서 와요. 이 화면에서는 위 날짜를 보고 챙겨 주세요.';
 }
 const slotStr=d=>ymd(slotOf(pd(d)));
@@ -592,13 +635,45 @@ $('iFile').onchange=async e=>{
 /* ---------- 자료 꺼내기 안내 ---------- */
 function showG(g){[...$('gSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===g));document.querySelectorAll('.gpane').forEach(p=>p.hidden=p.dataset.g!==g);}
 $('gSeg').onclick=e=>{const b=e.target.closest('button');if(b)showG(b.dataset.g);};
-window.openGuide=()=>{showG('a');setTimeout(()=>$('iGuide').scrollIntoView({behavior:'smooth',block:'start'}),50);};
+window.openGuide=()=>{showG('s');setTimeout(()=>$('iGuide').scrollIntoView({behavior:'smooth',block:'start'}),50);};
 if(!BR)$('gSeg').querySelector('[data-g=b]').hidden=true;
+
+/* ---------- 메인서버 연동 (아이패드 단축어) ---------- */
+const API='https://mzhratkvmopaeoimprcv.supabase.co/functions/v1/batterycheck';
+const fmtKey=k=>k.match(/.{1,4}/g).join('-');
+const scURL=k=>API+'?k='+fmtKey(k);
+let key=store.get('key',''),syncAt=0;
+function newKey(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=new Uint8Array(16);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('');}
+function setKey(k){key=k;store.set('key',k);if(has('setSync'))try{BR.setSync(k)}catch(e){};renderSet();renderSched();}
+window.scMake=()=>{setKey(newKey());dlog('연결 열쇠','새로 만듦');toast('연결 열쇠를 만들었어요. 이제 주소를 아이패드로 보내 주세요.');};
+window.scRestore=()=>{const k=$('scIn').value.replace(/[-\s]/g,'').toUpperCase();if(!/^[A-Z0-9]{16,64}$/.test(k)){toast('열쇠를 다시 확인해 주세요.');return;}setKey(k);syncServer(true);};
+window.scCopy=()=>{const t=scURL(key);if(has('copy')){BR.copy(t);toast('주소를 복사했어요.');}else{try{navigator.clipboard.writeText(t).then(()=>toast('주소를 복사했어요.'))}catch(e){toast('복사하지 못했어요.')}}};
+window.scSend=()=>{if(has('share'))BR.share('배터리 건강검진 단축어 주소',scURL(key));else scCopy();};
+const kstDate=iso=>ymd(new Date(iso));
+window.syncServer=async loud=>{
+  if(!key||!BR){if(loud)toast('먼저 설정에서 연결 열쇠를 만들어 주세요.');return false;}
+  if(!loud&&Date.now()-syncAt<60000)return true;syncAt=Date.now();
+  try{
+    const r=await fetch(API+'?k='+key,{cache:'no-store'});if(!r.ok)throw new Error('응답 '+r.status);
+    const j=await r.json(),rs=j.records||[];let n=0;
+    rs.forEach(x=>{const ent={d:x.d,p:x.p,c:x.c,u:kstDate(x.created_at),src:'단축어'};const k=ip.findIndex(e=>e.d===x.d);
+      if(k<0){ip.push(ent);n++;}else if(ip[k].p!==ent.p||ip[k].c!==ent.c||ip[k].src!=='단축어'){ip[k]=ent;n++;}});
+    if(n){ip.sort((a,b)=>a.d<b.d?-1:1);store.set('ipad',ip);}
+    const L=rs[rs.length-1];if(L){const cur=store.get('ipadLast',null);if(!cur||cur.d<=L.d){const b={d:L.d,p:L.p,c:L.c,ncc:L.ncc,maxT:L.max_t!=null?+L.max_t:null,avgT:L.avg_t,socMin:L.soc_min,socMax:L.soc_max,hours:L.hours};store.set('ipadLast',b);showBattery(b);}}
+    store.set('syncOk',new Date().toISOString());if(has('setIpadUpdated'))BR.setIpadUpdated(lastUpd());
+    dlog('서버 동기화',`${rs.length}개 중 새로 ${n}개`);if(loud)toast(n?`새 기록 ${n}개를 받았어요.`:L?`최신 상태예요. 마지막 자료 ${L.d}`:'아직 받은 기록이 없어요. 아이패드에서 공유 → 배터리 건강검진을 해 주세요.');
+    if($('pg-ipad').classList.contains('on'))renderIpad();return true;
+  }catch(e){dlog('서버 동기화',e.message,false);if(loud)toast('서버에 연결하지 못했어요. 인터넷을 확인해 주세요.');return false;}
+};
 
 /* ---------- 설정 ---------- */
 function info(){try{return JSON.parse(BR.info())}catch(e){return{}}}
 function renderSet(){
   const i=BR?info():{};$('ver').textContent=BR?(i.ver||'-'):'웹 화면';$('devRow').hidden=!has('info');
+  $('scCard').hidden=!BR;
+  if(BR){$('scHas').hidden=!key;$('scNo').hidden=!!key;
+    $('scState').textContent=key?'연결돼 있어요. 아이패드 단축어로 보낸 자료가 이 휴대폰에 자동으로 들어와요.':'열쇠를 만들고, 그 주소로 아이패드에 단축어를 한 번만 만들면 돼요.';
+    if(key){$('scUrl').textContent=scURL(key);$('scKey').textContent=fmtKey(key);}}
   if(!BR){$('nState').textContent='알림은 삼성폰 앱에서만 와요. 아이패드에서는 ‘아이패드’ 탭의 다음 점검 날짜를 확인해 주세요.';$('nBtn').hidden=true;return;}
   $('nState').textContent=i.notif?'켜져 있어요. 매월 1일·15일 오전 9시에 아이패드 자료 업데이트를 알려 드려요. 업데이트 전까지 최대 3일 다시 알려요.':'알림이 꺼져 있어요. 아래 단추로 알림을 허용해 주세요.';
   $('nBtn').textContent=i.notif?'알림 설정 열기':'알림 허용하러 가기';$('nBtn').className='btn '+(i.notif?'lite':'');
@@ -619,7 +694,7 @@ window.pin=pin;
 function renderDev(){
   const i=info(),row=(a,b)=>`<div class="setrow"><span>${a}</span><span>${esc(b)}</span></div>`;
   $('dState').innerHTML=row('앱 판 번호',i.ver||'-')+row('휴대폰',i.model||'-')+row('안드로이드 판',i.sdk||'-')+row('알림 권한',i.notif?'허용':'꺼짐')+row('다음 점검 확인',i.nextCheck||'-')+row('앱이 아는 마지막 업데이트',i.ipadLast||'없음')
-    +row('잔량 기록',log.length+'개')+row('충전 측정',sess.length+'회')+row('아이패드 기록',ip.length+'개');
+    +row('잔량 기록',log.length+'개')+row('충전 측정',sess.length+'회')+row('아이패드 기록',ip.length+'개')+row('단축어 연결',key?'연결됨':'안 됨')+row('마지막 서버 받기',store.get('syncOk','')?new Date(store.get('syncOk','')).toLocaleString('ko-KR'):'없음');
   let L=[];try{L=JSON.parse(BR.logs())}catch(e){}
   $('dLogs').innerHTML=L.length?L.map(l=>`<div class="log${l.ok?'':' bad'}">${new Date(l.t).toLocaleString('ko-KR')} · ${esc(l.k)} · ${esc(l.x)}</div>`).join(''):'<p class="muted">기록이 없어요.</p>';
 }
@@ -628,6 +703,7 @@ window.devAct=k=>{
   if(k==='test'){say(BR.notifyTest());}
   else if(k==='check'){say(BR.checkNow());}
   else if(k==='read'){raw.hidden=false;try{raw.textContent=JSON.stringify(JSON.parse(BR.read()),null,1)}catch(e){raw.textContent='읽기 실패'};say('배터리 원시값을 읽었어요.');dlog('원시값 읽기','정상');}
+  else if(k==='sync'){say('서버에 묻는 중이에요…');syncServer(false).then(ok=>{say(ok?'서버 연결이 잘 돼요. 기록 '+ip.filter(e=>e.src==='단축어').length+'개가 단축어로 들어왔어요.':key?'서버에 연결하지 못했어요.':'연결 열쇠가 없어요.');renderDev();});syncAt=0;return;}
   else if(k==='store'){store.set('selftest','가나다');const ok=store.get('selftest','')==='가나다';try{localStorage.removeItem('bc_selftest')}catch(e){}say(ok?'저장과 지우기가 잘 돼요.':'저장에 문제가 있어요.');dlog('저장 확인',ok?'정상':'실패',ok);}
   renderDev();};
 window.devCopy=()=>{let L=[];try{L=JSON.parse(BR.logs())}catch(e){}const t=L.map(l=>new Date(l.t).toLocaleString('ko-KR')+' '+l.k+' '+l.x).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('기록을 복사했어요.'),()=>toast('복사하지 못했어요.'))}catch(e){toast('복사하지 못했어요.')}};
@@ -646,9 +722,10 @@ async function init(){
     else{$('devname').textContent='이 브라우저는 배터리를 읽을 수 없어요';$('live').hidden=true;$('noBridge').hidden=false;$('noBridgeMsg').textContent='삼성폰은 앱을 설치하면 자동으로 측정돼요. 아이패드는 분석 파일로 기록할 수 있어요.';}
     renderHealth();}
   if(location.hash==='#ipad')go('ipad');
+  if(BR&&key){if(has('setSync'))try{BR.setSync(key)}catch(e){};syncServer(false);}
 }
 addEventListener('resize',()=>{if($('pg-log').classList.contains('on'))drawLog();if($('pg-ipad').classList.contains('on'))drawIpad();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if($('pg-ipad').classList.contains('on'))renderSched();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();syncServer(false);if($('pg-ipad').classList.contains('on'))renderSched();}});
 init();
 }
 </script>

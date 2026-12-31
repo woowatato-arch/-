@@ -67,7 +67,7 @@ class MainActivity : Activity() {
             val sp = Reminder.sp(this@MainActivity)
             return JSONObject().put("ver", ver).put("model", Build.MANUFACTURER + " " + Build.MODEL).put("sdk", Build.VERSION.SDK_INT)
                 .put("notif", Reminder.enabled(this@MainActivity)).put("nextCheck", sp.getString("nextCheck", "-"))
-                .put("ipadLast", sp.getString("ipadLast", "")).put("hasPin", DevLock.hasPin(this@MainActivity)).put("canBio", canBio()).toString()
+                .put("ipadLast", sp.getString("ipadLast", "")).put("hasKey", sp.contains("key")).put("hasPin", DevLock.hasPin(this@MainActivity)).put("canBio", canBio()).toString()
         }
 
         /** 웹앱에서 아이패드 자료를 넣으면 마지막 업데이트 날짜를 알려 준다 → 알림이 이미 한 점검을 건너뛴다 */
@@ -76,6 +76,17 @@ class MainActivity : Activity() {
                 Reminder.sp(this@MainActivity).edit().putString("ipadLast", d).apply()
         }
 
+        /** 아이패드 단축어 연결 열쇠 (알림이 서버 기록을 확인할 때 씀) */
+        @JavascriptInterface fun setSync(k: String) {
+            if (Regex("^[A-Z0-9]{16,64}$").matches(k)) Reminder.sp(this@MainActivity).edit().putString("key", k).apply()
+        }
+        @JavascriptInterface fun copy(t: String) = runOnUiThread {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("배터리 건강검진", t))
+        }
+        @JavascriptInterface fun share(title: String, t: String) = runOnUiThread {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), title))
+        }
         @JavascriptInterface fun openNotifSettings() = runOnUiThread {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) && !asked()) {
