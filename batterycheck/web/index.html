@@ -4,242 +4,398 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>배터리 건강검진</title>
-<meta name="claude:search" content="휴대폰과 태블릿 배터리 상태를 살펴보는 모바일 앱 화면. 잔량·온도·전압·전류를 보여 주고, 잔량과 온도 기록 그래프, 충전량으로 추정한 배터리 건강도, 직접 입력한 성능 상태 추세를 보여 준다. 초록 검진표 느낌의 카드형 화면. 배터리 진단 앱, 배터리 수명 체크 도구.">
-
+<meta name="claude:search" content="휴대폰과 태블릿 배터리 상태를 살펴보는 모바일 앱 화면. 잔량·온도·전압·전류를 원형 계기로 보여 주고, 잔량과 온도 기록 그래프, 충전량으로 추정한 배터리 건강도, 아이패드 분석 파일로 읽은 최대 용량과 사이클 추세, 매월 1일·15일 정기 점검 일정을 보여 준다. 밝은 회색 바탕에 흰 카드와 초록 강조색. 배터리 진단 앱, 배터리 수명 체크 도구.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* IDEA: 병원 건강검진표처럼 — 큰 숫자 하나, 판정 도장, 아래에 세부 수치.
-   COLOUR: 검진 그린 + 주의 앰버 + 위험 레드. TYPE: Black Han Sans 숫자 + Noto Sans KR. */
-:root{color-scheme:light dark;--bg:light-dark(#f2f6f4,#0d1412);--card:light-dark(#fff,#16201d);--ink:light-dark(#14211c,#eaf3ef);--mute:light-dark(#62736c,#93a69e);--line:light-dark(#e1eae6,#25332e);--g:#0e8a5f;--g2:#0a6b49;--amb:#e59a12;--red:#d4433b;--soft:light-dark(#e5f4ed,#14302a)}
+/* 참고: 삼성 디바이스 케어(넓은 제목·둥근 카드), 애플 건강(원형 계기·차분한 회색 바탕), 배터리 진단 앱들(상태 색 3단계).
+   색: 바탕 회색 + 흰 카드, 주색 에메랄드, 주의 호박색, 위험 빨강, 충전 파랑. 숫자는 Outfit, 글은 Noto Sans KR. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f2f4f7,#0b0f14);--card:light-dark(#ffffff,#151b22);--ink:light-dark(#111827,#f3f4f6);--mute:light-dark(#6b7280,#9ca3af);
+ --line:light-dark(#e8ebf0,#232b35);--soft:light-dark(#eef1f5,#1c242d);
+ --g:#0fa36b;--g2:light-dark(#0b7a50,#34d399);--gs:light-dark(#e6f6ee,#10291f);
+ --amb:#f59e0b;--amb2:light-dark(#b45309,#fbbf24);--ambs:light-dark(#fff4e0,#2d2210);
+ --red:#ef4444;--reds:light-dark(#fdecec,#2e1515);--blue:#3b82f6;--blues:light-dark(#e8f0fe,#13203a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-h1,h2,.dsp{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;margin:0;line-height:1.1}
-header{background:var(--g);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
-header h1{font-size:26px}header p{margin:4px 0 0;opacity:.85;font-size:14px}
-main{max-width:600px;margin:0 auto;padding:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
-.card h2{font-size:19px;margin-bottom:12px}
-.big{display:flex;align-items:center;gap:18px}
-.batt{position:relative;width:86px;height:150px;border:5px solid var(--ink);border-radius:14px;flex:none}
-.batt:before{content:"";position:absolute;top:-14px;left:26px;width:24px;height:9px;background:var(--ink);border-radius:4px 4px 0 0}
-.batt i{position:absolute;left:5px;right:5px;bottom:5px;border-radius:7px;background:var(--g);transition:height .6s}
-.batt b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:#fff;mix-blend-mode:difference}
-.num{font-size:56px;font-family:"Black Han Sans",sans-serif}.unit{font-size:20px;color:var(--mute)}
-.stamp{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#fff;background:var(--g)}
-.stamp.amb{background:var(--amb)}.stamp.red{background:var(--red)}.stamp.gray{background:var(--mute)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cell{background:var(--soft);border-radius:14px;padding:12px}
-.cell small{display:block;color:var(--mute);font-size:13px}.cell strong{font-size:22px;font-family:"Black Han Sans",sans-serif;font-weight:400}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+h1,h2,h3{margin:0;font-weight:800;line-height:1.2;letter-spacing:-.01em}
+.num,.big{font-family:Outfit,"Noto Sans KR",sans-serif;font-weight:600;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+button:focus-visible,label:focus-within{outline:3px solid color-mix(in srgb,var(--g) 50%,transparent);outline-offset:2px}
+.card{background:var(--card);border-radius:24px;padding:20px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.card>h2{font-size:18px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .muted{color:var(--mute);font-size:14px}
-.note{background:var(--soft);border-left:4px solid var(--g);padding:10px 12px;border-radius:8px;font-size:14px}
-.note.amb{border-color:var(--amb)}
-button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:13px 16px;font-weight:700;background:var(--g);color:#fff;width:100%}
-button.ghost{background:transparent;color:var(--g);border:2px solid var(--g)}
-button.sm{width:auto;padding:8px 12px;font-size:14px}
-button.del{background:transparent;color:var(--red);padding:4px 8px;width:auto;font-weight:500}
-label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
-input,textarea{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
-.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
-canvas{width:100%;height:200px;display:block}
-.list{list-style:none;padding:0;margin:0}.list li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
-.list li:last-child{border:0}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{background:none;color:var(--mute);border-radius:0;padding:10px 4px 12px;font-size:13px;font-weight:500}
-nav button span{display:block;font-size:22px;line-height:1.2}
-nav button.on{color:var(--g);font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:700;background:var(--gs);color:var(--g2)}
+.chip.amb{background:var(--ambs);color:var(--amb2)}.chip.red{background:var(--reds);color:var(--red)}.chip.blue{background:var(--blues);color:var(--blue)}.chip.gray{background:var(--soft);color:var(--mute)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 16px;border-radius:16px;background:var(--g);color:#fff;font-weight:700;font-size:16px}
+.btn.lite{background:var(--gs);color:var(--g2)}.btn.line{background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
+.btn.sm{flex:none;white-space:nowrap;width:auto;min-height:40px;padding:8px 14px;font-size:14px;border-radius:12px}
+.del{color:var(--red);font-size:14px;padding:6px 8px}
+.note{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14px}
+.note.amb{background:var(--ambs);color:var(--amb2)}.note.ok{background:var(--gs);color:var(--g2)}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 6px}
+input{font:inherit;font-size:16px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+input:focus{outline:none;border-color:var(--g)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{background:var(--soft);border-radius:18px;padding:14px}
+.tile small{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+.tile strong{display:block;font-family:Outfit,"Noto Sans KR",sans-serif;font-weight:600;font-size:24px;margin-top:4px}
+.tile strong.k{font-family:"Noto Sans KR";font-size:18px;font-weight:700}
+.list{list-style:none;padding:0;margin:0}.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}.list li:last-child{border:0}
+.seg{display:flex;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;padding:9px 4px;border-radius:11px;font-size:14px;font-weight:500;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+canvas{width:100%;height:210px;display:block}
 .pg{display:none}.pg.on{display:block}
-.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:12px}
-.seg button{background:none;color:var(--mute);padding:8px;font-size:14px}.seg button.on{background:var(--card);color:var(--g)}
-.btnlike{display:block;text-align:center;background:var(--g);color:#fff;border-radius:14px;padding:13px;font-weight:700;cursor:pointer}
-.bar{margin:8px 0}.bar div{display:flex;justify-content:space-between;font-size:14px}.bar i{display:block;height:10px;border-radius:5px;background:var(--g);margin-top:3px}
-.steps{padding-left:22px;margin:10px 0}.steps li{margin:6px 0}
-code{font-size:13px;background:var(--soft);padding:1px 4px;border-radius:4px}
+svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
-<header><h1>🔋 배터리 건강검진</h1><p id="devname">기기 확인 중…</p></header>
+
+<style>
+header{padding:calc(20px + env(safe-area-inset-top)) 20px 8px;max-width:640px;margin:0 auto;display:flex;align-items:flex-start;gap:12px}
+header div{flex:1}header h1{font-size:28px}header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.gear{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--card);color:var(--mute)}
+.gear svg{width:22px;height:22px}
+main{max-width:640px;margin:0 auto;padding:12px 16px}
+</style>
+<header>
+  <div><h1 id="ttl">배터리 건강검진</h1><p id="devname">기기 확인 중…</p></div>
+  <button class="gear" aria-label="설정" onclick="go('set')"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
 <main>
 
-<!-- 지금 -->
+<!-- ===== 지금 ===== -->
+<style>
+.hero{display:flex;align-items:center;gap:20px}
+.ring{position:relative;width:148px;height:148px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12;stroke-linecap:round}
+.ring .bg{stroke:var(--soft)}.ring .fg{transition:stroke-dashoffset .8s ease,stroke .3s}
+.ring b{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b span{font-family:Outfit,sans-serif;font-weight:600;font-size:44px;line-height:1}
+.ring b small{font-size:13px;color:var(--mute);font-weight:500;margin-top:4px}
+.hero .side{flex:1;display:grid;gap:8px;align-content:center}
+.hero .side p{margin:0}
+</style>
 <section class="pg on" id="pg-now">
   <div class="card" id="noBridge" hidden>
     <h2>자동 측정이 안 되는 기기예요</h2>
-    <p class="muted" id="noBridgeMsg"></p>
-    <button onclick="go('ipad')">아이패드 성능 상태 기록하러 가기</button>
+    <p class="muted" id="noBridgeMsg" style="margin-top:0"></p>
+    <button class="btn" onclick="go('ipad')">아이패드 배터리 보러 가기</button>
   </div>
   <div id="live">
     <div class="card">
-      <div class="big">
-        <div class="batt"><i id="fill" style="height:0"></i><b id="lvlTxt">--</b></div>
-        <div>
-          <div><span class="num" id="lvl">--</span><span class="unit">%</span></div>
-          <div id="stState" class="stamp gray">확인 중</div>
-          <p class="muted" id="rateTxt" style="margin:8px 0 0"></p>
+      <div class="hero">
+        <div class="ring" id="rNow"></div>
+        <div class="side">
+          <span id="stState" class="chip gray" style="width:fit-content">확인 중</span>
+          <p class="muted" id="rateTxt"></p>
         </div>
       </div>
     </div>
     <div class="card">
       <h2>실시간 수치</h2>
-      <div class="grid">
-        <div class="cell"><small>온도</small><strong id="tmp">--</strong></div>
-        <div class="cell"><small>전압</small><strong id="vol">--</strong></div>
-        <div class="cell"><small>전류</small><strong id="cur">--</strong></div>
-        <div class="cell"><small>충전 방식</small><strong id="plg">--</strong></div>
+      <div class="row2">
+        <div class="tile"><small><svg class="ic" viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>온도</small><strong id="tmp">--</strong></div>
+        <div class="tile"><small><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>전압</small><strong id="vol">--</strong></div>
+        <div class="tile"><small><svg class="ic" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>전류</small><strong id="cur">--</strong></div>
+        <div class="tile"><small><svg class="ic" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></svg>전원</small><strong class="k" id="plg">--</strong></div>
       </div>
-      <p class="muted" id="tmpNote" style="margin:10px 0 0"></p>
+      <p class="muted" id="tmpNote" style="margin:12px 0 0"></p>
     </div>
   </div>
 </section>
 
-<!-- 기록 -->
+<!-- ===== 기록 ===== -->
 <section class="pg" id="pg-log">
   <div class="card">
     <h2>잔량 기록</h2>
     <div class="seg" id="rangeSeg"><button data-h="6" class="on">6시간</button><button data-h="24">하루</button><button data-h="72">3일</button></div>
     <canvas id="cLvl"></canvas>
-    <p class="muted">앱을 켜 둔 동안 1분마다 기록돼요. 초록 띠는 충전 중인 구간이에요.</p>
+    <p class="muted" style="margin-bottom:0">앱을 켜 둔 동안 1분마다 기록돼요. 연한 초록 띠는 충전 중이던 구간이에요.</p>
   </div>
-  <div class="card">
-    <h2>온도 기록</h2>
-    <canvas id="cTmp"></canvas>
-  </div>
+  <div class="card"><h2>온도 기록</h2><canvas id="cTmp"></canvas></div>
   <div class="card">
     <h2>속도 요약</h2>
-    <div class="grid">
-      <div class="cell"><small>최근 소모 속도</small><strong id="sDis">--</strong></div>
-      <div class="cell"><small>최근 충전 속도</small><strong id="sChg">--</strong></div>
+    <div class="row2">
+      <div class="tile"><small>최근 소모 속도</small><strong id="sDis">--</strong></div>
+      <div class="tile"><small>최근 충전 속도</small><strong id="sChg">--</strong></div>
     </div>
-    <button class="ghost" style="margin-top:12px" onclick="clearLog(this)">기록 지우기</button>
+    <button class="btn line" style="margin-top:12px" onclick="clearLog(this)">기록 지우기</button>
   </div>
 </section>
 
-<!-- 건강 -->
+<!-- ===== 건강(삼성폰) ===== -->
 <section class="pg" id="pg-health">
   <div class="card">
-    <h2>배터리 건강도</h2>
-    <div class="row" style="align-items:flex-end">
-      <div><span class="num" id="hPct">--</span><span class="unit">%</span></div>
-      <div style="text-align:right"><span class="stamp gray" id="hStamp">측정 중</span></div>
+    <div class="hero">
+      <div class="ring" id="rHealth"></div>
+      <div class="side">
+        <h2 style="font-size:18px">휴대폰 건강도</h2>
+        <span class="chip gray" id="hStamp" style="width:fit-content">측정 중</span>
+      </div>
     </div>
     <p class="muted" id="hDesc"></p>
-    <div class="grid">
-      <div class="cell"><small>새 제품 용량</small><strong id="hDesign">--</strong></div>
-      <div class="cell"><small>추정 실제 용량</small><strong id="hReal">--</strong></div>
-      <div class="cell"><small>충전 사이클</small><strong id="hCyc">--</strong></div>
-      <div class="cell"><small>시스템 판정</small><strong id="hSys">--</strong></div>
+    <div class="row2">
+      <div class="tile"><small>새 제품 용량</small><strong id="hDesign">--</strong></div>
+      <div class="tile"><small>추정 실제 용량</small><strong id="hReal">--</strong></div>
+      <div class="tile"><small>충전 사이클</small><strong id="hCyc">--</strong></div>
+      <div class="tile"><small>시스템 판정</small><strong class="k" id="hSys">--</strong></div>
     </div>
   </div>
   <div class="card">
-    <h2>새 제품 용량 설정</h2>
-    <p class="muted" style="margin-top:0">자동으로 못 읽으면 직접 넣어 주세요. 예: 갤럭시 S24 4000, S24+ 4900, S24 울트라 5000, A35 5000 (mAh)</p>
-    <div class="row"><input id="designIn" type="number" inputmode="numeric" placeholder="mAh"><button class="sm" onclick="saveDesign()">저장</button></div>
+    <h2>새 제품 용량</h2>
+    <p class="muted" style="margin-top:0">자동으로 못 읽으면 직접 넣어 주세요. 예: 갤럭시 S24 4000, S24 울트라 5000, Z 플립6 4000 (mAh)</p>
+    <div style="display:flex;gap:10px"><input id="designIn" type="number" inputmode="numeric" placeholder="mAh" aria-label="새 제품 용량"><button class="btn sm" onclick="saveDesign()">저장</button></div>
   </div>
   <div class="card">
     <h2>충전 측정 기록</h2>
     <p class="muted" style="margin-top:0">10% 이상 이어서 충전하면 실제로 들어간 전기량으로 용량을 계산해 남겨요. 20%→80%처럼 길게 충전할수록 정확해요.</p>
     <ul class="list" id="sessList"></ul>
   </div>
-  <div class="note amb">추정값은 기기 센서를 바탕으로 한 참고용이에요. 삼성 공식 진단은 <b>Samsung Members → 진단 → 배터리 상태</b>에서 볼 수 있어요.</div>
+  <div class="note">추정값은 기기 센서로 계산한 참고용이에요. 삼성 공식 진단은 <b>삼성 멤버스 → 진단 → 배터리 상태</b>에서 볼 수 있어요.</div>
 </section>
 
-<!-- 아이패드 -->
+<!-- ===== 아이패드 ===== -->
+<style>
+.sched{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sched .big{font-size:30px}
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:14px 0 4px}
+.slot{display:grid;justify-items:center;gap:2px;padding:8px 6px;border-radius:14px;background:var(--soft);font-size:12px;color:var(--mute)}
+.slot b{font-size:16px;line-height:1}
+.slot.ok{background:var(--gs);color:var(--g2)}.slot.miss{background:var(--reds);color:var(--red)}.slot.now{background:var(--ambs);color:var(--amb2);box-shadow:inset 0 0 0 1.5px var(--amb)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.bar{margin:10px 0}.bar div{display:flex;justify-content:space-between;font-size:14px}.bar i{display:block;height:8px;border-radius:4px;background:var(--g);margin-top:5px}
+</style>
 <section class="pg" id="pg-ipad">
   <div class="card">
-    <h2>아이패드 성능 상태</h2>
-    <div class="row" style="align-items:flex-end">
-      <div><span class="num" id="iLast">--</span><span class="unit">%</span></div>
-      <div style="text-align:right"><span class="stamp gray" id="iStamp">기록 없음</span></div>
+    <div class="hero">
+      <div class="ring" id="rIpad"></div>
+      <div class="side">
+        <h2 style="font-size:18px" id="iName">아이패드 최대 용량</h2>
+        <span class="chip gray" id="iStamp" style="width:fit-content">기록 없음</span>
+        <p id="iDiff" style="font-weight:700;font-size:14px"></p>
+      </div>
     </div>
-    <p id="iDiff" style="margin:6px 0 0;font-weight:700"></p>
-    <p class="muted" id="iPred"></p>
-    <canvas id="cIpad"></canvas>
+    <p class="muted" id="iPred" style="margin-bottom:0"></p>
   </div>
+
   <div class="card" id="iUpd">
-    <h2>🔄 배터리 업데이트</h2>
-    <div class="note" id="iDue">한 달에 한 번, 파일 하나만 넣으면 끝나요.</div>
-    <label for="iFile" style="margin-top:12px"><span class="btnlike">📂 Analytics 파일 넣기</span></label>
-    <input id="iFile" type="file" multiple style="display:none">
-    <p id="iFileMsg" style="font-weight:700;margin:8px 0 0"></p>
-    <details style="margin-top:10px" id="iHow">
-      <summary style="cursor:pointer;color:var(--g);font-weight:700">파일 꺼내는 방법 (처음 한 번만 읽어 보세요)</summary>
-      <ol class="steps">
-        <li><b>설정</b> 앱 → <b>개인정보 보호 및 보안</b></li>
-        <li>맨 아래 <b>분석 및 향상</b> → <b>분석 데이터</b></li>
-        <li><b>Analytics-</b>로 시작하는 파일 중 <b>가장 최근 날짜</b>를 눌러요 (<code>.synced</code>가 붙어도 괜찮아요)</li>
-        <li>오른쪽 위 <b>공유</b> → <b>파일에 저장</b> → 저장</li>
-        <li>이 화면에서 <b>Analytics 파일 넣기</b> → 방금 저장한 파일 선택</li>
-      </ol>
-      <p class="muted">‘분석 데이터’ 목록이 비어 있으면 같은 화면의 <b>iPad 분석 공유</b>를 켜고 하루 지나면 생겨요. <b>log-power</b> 파일을 넣으면 어떤 앱이 배터리를 먹는지도 보여 줘요.</p>
-      <p class="muted">💡 Safari에서 공유 → <b>홈 화면에 추가</b>를 해 두면 앱처럼 바로 열려요.</p>
-    </details>
+    <h2><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>정기 점검 · 매월 1일, 15일</h2>
+    <div class="sched"><span class="big" id="nxtDate">--</span><span class="chip" id="nxtLeft"></span></div>
+    <div class="note" id="iDue" style="margin-top:12px">한 달에 두 번, 파일 하나만 넣으면 끝나요.</div>
+    <div class="slots" id="slots"></div>
+    <div class="legend"><span><i style="background:var(--g)"></i>업데이트함</span><span><i style="background:var(--amb)"></i>이번 점검</span><span><i style="background:var(--red)"></i>빠짐</span></div>
+    <label style="display:block;margin-top:16px"><span class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>분석 파일 넣기</span><input id="iFile" type="file" multiple hidden></label>
+    <p id="iFileMsg" role="status" style="font-weight:700;margin:10px 0 0;font-size:14px"></p>
+    <button class="btn lite" style="margin-top:10px" onclick="openGuide()">아이패드 자료 꺼내는 방법</button>
+    <p class="muted" id="iAlarm" style="margin:10px 0 0"></p>
   </div>
+
+  <div class="card">
+    <h2>건강 상태 그래프</h2>
+    <div class="seg" id="gKind"><button data-k="p" class="on">최대 용량</button><button data-k="c">충전 사이클</button></div>
+    <canvas id="cIpad" style="height:230px"></canvas>
+    <p class="muted" id="cIpadNote" style="margin-bottom:0"></p>
+  </div>
+
   <div class="card" id="iDetailCard" hidden>
-    <h2>파일에서 읽은 배터리 정보</h2>
+    <h2>최근 파일에서 읽은 정보</h2>
     <p class="muted" id="iDetailDate" style="margin-top:0"></p>
-    <div class="grid" id="iDetail"></div>
+    <div class="row2" id="iDetail"></div>
     <p class="muted" id="iDetailNote" style="margin-bottom:0"></p>
   </div>
+
   <div class="card" id="iAppsCard" hidden>
     <h2>대기 중 배터리를 쓴 앱</h2>
     <p class="muted" id="iAppsSub" style="margin-top:0"></p>
     <div id="iApps"></div>
   </div>
+
+<style>
+.gs{list-style:none;counter-reset:g;padding:0;margin:4px 0}
+.gs li{counter-increment:g;position:relative;padding:12px 0 12px 44px;border-bottom:1px solid var(--line);font-size:15px}
+.gs li:last-child{border:0}
+.gs li:before{content:counter(g);position:absolute;left:0;top:10px;width:30px;height:30px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;font-family:Outfit,sans-serif}
+.gs .path{display:block;width:fit-content;max-width:100%;margin-top:6px;padding:4px 10px;border-radius:8px;background:var(--gs);color:var(--g2);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.gs .path.file{font-family:ui-monospace,monospace;font-weight:500}
+.gs small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+.faq dt{font-weight:700;margin-top:14px}.faq dt:first-child{margin-top:0}.faq dd{margin:4px 0 0;color:var(--mute);font-size:14px}
+</style>
+  <div class="card" id="iGuide">
+    <h2>아이패드 자료 꺼내는 방법</h2>
+    <p class="muted" style="margin-top:0">3분이면 끝나요. 처음 한 번만 천천히 따라 해 보세요.</p>
+    <div class="seg" id="gSeg"><button data-g="a" class="on">① 아이패드</button><button data-g="b">② 휴대폰으로</button><button data-g="c">막힐 때</button></div>
+    <div class="gpane" data-g="a">
+      <ol class="gs">
+        <li><b>설정</b> 앱을 열어요.<span class="path">설정</span></li>
+        <li>왼쪽 목록에서 <b>개인정보 보호 및 보안</b>을 눌러요.<span class="path">설정 › 개인정보 보호 및 보안</span></li>
+        <li>오른쪽 화면 <b>맨 아래</b>까지 내려서 <b>분석 및 향상</b>을 눌러요.<span class="path">› 분석 및 향상</span></li>
+        <li><b>분석 데이터</b>를 눌러요. 파일 목록이 길게 나와요.<span class="path">› 분석 데이터</span></li>
+        <li>이름이 <b>Analytics-</b>로 시작하는 파일 중 <b>날짜가 가장 최근</b>인 것을 눌러요.<span class="path file">Analytics-2026-12-13-090003.ips.ca.synced</span><small>이름 뒤에 붙은 글자는 신경 쓰지 않아도 돼요. 날짜만 보세요.</small></li>
+        <li>글자가 가득한 화면이 열리면 오른쪽 위 <b>공유 단추</b>(네모에 위쪽 화살표)를 눌러요.<span class="path">공유</span></li>
+        <li>아이패드에서 이 화면을 쓰면 <b>파일에 저장</b> → <b>나의 iPad</b> → <b>저장</b>.<br>삼성폰 앱에서 쓰려면 <b>② 휴대폰으로</b>로 넘어가요.</li>
+        <li>위의 <b>분석 파일 넣기</b>를 누르고 방금 저장한 파일을 고르면 끝!</li>
+      </ol>
+    </div>
+    <div class="gpane" data-g="b" hidden>
+      <p class="muted" style="margin-top:0">가장 쉬운 방법은 카카오톡 <b>나와의 채팅</b>으로 보내는 거예요.</p>
+      <ol class="gs">
+        <li>아이패드에서 ①의 6번(공유 단추)까지 해요.</li>
+        <li>공유 목록에서 <b>카카오톡</b> → <b>나와의 채팅</b>을 골라 보내요.<span class="path">공유 › 카카오톡 › 나와의 채팅</span></li>
+        <li>삼성폰 카카오톡 <b>나와의 채팅</b>에서 받은 파일을 눌러 <b>저장</b>해요.<small>휴대폰 ‘내 파일 › 다운로드’ 폴더에 저장돼요.</small></li>
+        <li>이 앱 → <b>아이패드</b> 탭 → <b>분석 파일 넣기</b>.</li>
+        <li>‘최근 파일’이나 <b>다운로드</b> 폴더에서 그 파일을 고르면 끝!</li>
+      </ol>
+      <p class="muted">카카오톡 대신 <b>구글 드라이브</b>에 올려도 돼요. 파일 고르기 화면 왼쪽 메뉴에서 ‘드라이브’를 고르세요.</p>
+    </div>
+    <div class="gpane" data-g="c" hidden>
+      <dl class="faq">
+        <dt>‘분석 데이터’ 목록이 비어 있어요</dt><dd>‘분석 및 향상’ 화면의 <b>iPad 분석 공유</b>를 켜 주세요. 하루쯤 지나면 파일이 생겨요.</dd>
+        <dt>“배터리 정보가 없는 파일”이라고 나와요</dt><dd>날마다 배터리 정보가 담기지는 않아요. 하루 전이나 이틀 전 날짜의 <b>Analytics-</b> 파일을 넣어 보세요. 여러 개를 한꺼번에 골라도 돼요.</dd>
+        <dt>파일이 너무 많아 헷갈려요</dt><dd><b>Analytics-</b>로 시작하는 것만 보면 돼요. <b>log-power</b>로 시작하는 파일을 넣으면 ‘어떤 앱이 배터리를 썼는지’ 순위를 보여 줘요.</dd>
+        <dt>공유 단추에 카카오톡이 없어요</dt><dd>공유 목록 맨 오른쪽 <b>더 보기</b>를 눌러 카카오톡을 켜 주세요.</dd>
+        <dt>개인정보는 괜찮나요?</dt><dd>파일은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 다만 기기 정보가 들어 있으니 다른 사람에게는 보내지 마세요.</dd>
+        <dt>아이패드에서 앱처럼 쓰고 싶어요</dt><dd>사파리에서 이 화면을 연 뒤 공유 → <b>홈 화면에 추가</b>를 누르세요.</dd>
+      </dl>
+    </div>
+  </div>
+
   <div class="card">
     <h2>지난 기록</h2>
     <ul class="list" id="iList"></ul>
     <details style="margin-top:12px">
-      <summary style="cursor:pointer;color:var(--g);font-weight:700">숫자로 직접 입력하기</summary>
-      <p class="muted">설정 → 배터리 → 배터리 성능 상태에 나오는 최대 용량 %와 사이클 수를 적어요.</p>
-      <label>기기 이름</label><input id="iDev" placeholder="예: 아이패드 미니">
-      <div class="row">
-        <div><label>최대 용량 (%)</label><input id="iPct" type="number" inputmode="numeric" min="1" max="110"></div>
-        <div><label>사이클 수 (선택)</label><input id="iCyc" type="number" inputmode="numeric" min="0"></div>
+      <summary style="cursor:pointer;color:var(--g2);font-weight:700;padding:6px 0">숫자로 직접 입력하기</summary>
+      <p class="muted">아이패드 설정 → 배터리 → 배터리 성능 상태에 나오는 최대 용량 %와 사이클 수를 적어요.</p>
+      <label class="f" for="iDev">기기 이름</label><input id="iDev" placeholder="예: 아이패드 미니">
+      <div class="row2">
+        <div><label class="f" for="iPct">최대 용량 (%)</label><input id="iPct" type="number" inputmode="numeric" min="1" max="110"></div>
+        <div><label class="f" for="iCyc">사이클 수 (선택)</label><input id="iCyc" type="number" inputmode="numeric" min="0"></div>
       </div>
-      <label>날짜</label><input id="iDate" type="date">
-      <button style="margin-top:14px" onclick="addIpad()">기록 저장</button>
+      <label class="f" for="iDate">날짜</label><input id="iDate" type="date">
+      <button class="btn" style="margin-top:14px" onclick="addIpad()">기록 저장</button>
     </details>
   </div>
 </section>
 
+<!-- ===== 설정 ===== -->
+<style>
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:14px 0;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.setrow:last-child{border:0}.setrow span:last-child{color:var(--mute);font-size:14px;text-align:right}
+.log{font-size:13px;padding:8px 10px;border-radius:10px;background:var(--soft);margin-top:6px;overflow-wrap:anywhere}.log.bad{background:var(--reds);color:var(--red)}
+pre.raw{font-size:12px;background:var(--soft);border-radius:12px;padding:10px;overflow-x:auto;margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{border:0;border-radius:24px;padding:22px;width:min(92vw,360px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+</style>
+<section class="pg" id="pg-set">
+  <div class="card">
+    <h2>정기 점검 알림</h2>
+    <p class="muted" style="margin-top:0" id="nState"></p>
+    <button class="btn lite" id="nBtn" onclick="BR&&BR.openNotifSettings&&BR.openNotifSettings()">알림 설정 열기</button>
+  </div>
+  <div class="card">
+    <button class="setrow" onclick="go('ipad');openGuide()"><span>아이패드 자료 꺼내는 방법</span><span>보기</span></button>
+    <button class="setrow" id="devRow" onclick="enterDev()"><span>개발자 화면</span><span>지문 또는 비밀번호</span></button>
+    <div class="setrow"><span>앱 판 번호</span><span id="ver">웹 화면</span></div>
+  </div>
+</section>
+
+<section class="pg" id="pg-dev">
+  <div class="card"><h2>상태</h2><div id="dState"></div></div>
+  <div class="card">
+    <h2>점검</h2>
+    <p class="muted" id="dRes" role="status" style="margin-top:0">단추를 누르면 결과가 여기에 나와요.</p>
+    <div class="row2">
+      <button class="btn lite" onclick="devAct('test')">시험 알림</button>
+      <button class="btn lite" onclick="devAct('check')">오늘 점검 판단</button>
+      <button class="btn lite" onclick="devAct('read')">배터리 원시값</button>
+      <button class="btn lite" onclick="devAct('store')">저장 확인</button>
+    </div>
+    <pre class="raw" id="dRaw" hidden></pre>
+  </div>
+  <div class="card">
+    <h2>기록</h2>
+    <div class="row2"><button class="btn line" onclick="devCopy()">기록 복사</button><button class="btn line" onclick="devClear(this)">기록 지우기</button></div>
+    <div id="dLogs"></div>
+  </div>
+  <button class="btn line" onclick="pin(true)">비밀번호 바꾸기</button>
+</section>
+
 </main>
-<div id="toast" hidden style="position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;text-align:center;z-index:9"></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden style="position:fixed;left:16px;right:16px;bottom:calc(100px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:16px;text-align:center;z-index:9;font-size:15px"></div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;max-width:150px;display:grid;justify-items:center;gap:2px;padding:4px 0;font-size:12px;font-weight:500;color:var(--mute)}
+nav button i{display:grid;place-items:center;width:58px;height:30px;border-radius:15px;transition:background .2s}
+nav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--g2);font-weight:700}nav button.on i{background:var(--gs)}
+</style>
 <nav>
-  <button class="on" data-pg="now"><span>⚡</span>지금</button>
-  <button data-pg="log"><span>📈</span>기록</button>
-  <button data-pg="health"><span>🩺</span>건강</button>
-  <button data-pg="ipad"><span>📱</span>아이패드</button>
+  <button class="on" data-pg="now"><i><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2M10.5 9.5 8.5 12h3l-2 2.5"/></svg></i>지금</button>
+  <button data-pg="log"><i><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></i>기록</button>
+  <button data-pg="health"><i><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/></svg></i>건강</button>
+  <button data-pg="ipad"><i><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M11 18h2"/></svg></i>아이패드</button>
 </nav>
 
 <script>
+{
 const $=id=>document.getElementById(id);
-function toast(m){let t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2600);}
-function twice(b,m){if(b.dataset.arm){return true}const o=b.textContent;b.dataset.arm=1;b.textContent=m;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=o}},3000);return false;}
+window.$=$;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,2800);}
+function twice(b,m){if(b.dataset.arm)return true;const o=b.textContent;b.dataset.arm=1;b.textContent=m;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=o}},3000);return false;}
 const store={get(k,d){try{const v=localStorage.getItem('bc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('bc_'+k,JSON.stringify(v))}catch(e){}}};
-const BR=window.BatteryBridge||null;
+const BR=window.BatteryBridge||null; window.BR=BR;
+const has=f=>!!(BR&&typeof BR[f]==='function');
+const dlog=(k,x,ok=true)=>{if(has('log'))try{BR.log(k,String(x),ok)}catch(e){}};
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let webBatt=null, last=null, range=6;
-let log=store.get('log',[]), sess=store.get('sess',[]), chgStart=store.get('chgStart',null);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const WD='일월화수목금토';
+let webBatt=null,last=null,range=6,gk='p',devOpen=false;
+let log=store.get('log',[]),sess=store.get('sess',[]),chgStart=store.get('chgStart',null);
+let ip=store.get('ipad',[]);
 
-/* ---------- 탭 ---------- */
-function go(p){document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
+/* ---------- 원형 계기 ---------- */
+function ring(el,pct,color,sub){
+  const r=62,c=2*Math.PI*r,v=pct==null?0:Math.max(0,Math.min(100,pct));
+  if(!el.firstChild)el.innerHTML=`<svg viewBox="0 0 148 148"><circle class="bg" cx="74" cy="74" r="${r}"/><circle class="fg" cx="74" cy="74" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c}"/></svg><b><span></span><small></small></b>`;
+  const fg=el.querySelector('.fg');fg.style.stroke=color;requestAnimationFrame(()=>fg.style.strokeDashoffset=c*(1-v/100));
+  el.querySelector('span').textContent=pct==null?'--':Math.round(pct);el.querySelector('small').textContent=sub||'';
+}
+const col=p=>p==null?'var(--line)':p>=80?'var(--g)':p>=70?'var(--amb)':'var(--red)';
+
+/* ---------- 화면 이동 ---------- */
+const TT={now:'배터리 건강검진',log:'기록',health:'휴대폰 건강',ipad:'아이패드 배터리',set:'설정',dev:'개발자 화면'};
+function go(p){
+  if(p==='dev'&&!devOpen)p='set';
+  document.querySelectorAll('.pg').forEach(e=>e.classList.toggle('on',e.id==='pg-'+p));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.pg===p));
-  window.scrollTo(0,0); if(p==='log')drawLog(); if(p==='ipad')renderIpad(); if(p==='health')renderHealth();}
+  $('ttl').textContent=TT[p];if(p!=='dev'&&devOpen&&has('devClose')){BR.devClose();devOpen=false;}
+  window.scrollTo(0,0);
+  if(p==='log')drawLog();if(p==='ipad')renderIpad();if(p==='health')renderHealth();if(p==='set')renderSet();if(p==='dev')renderDev();
+}
+window.go=go;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.pg));
-$('rangeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.h;
-  [...$('rangeSeg').children].forEach(x=>x.classList.toggle('on',x===b));drawLog();};
+$('rangeSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.h;[...$('rangeSeg').children].forEach(x=>x.classList.toggle('on',x===b));drawLog();};
 
 /* ---------- 읽기 ---------- */
-const STATUS={1:'알 수 없음',2:'충전 중',3:'사용 중',4:'충전 안 됨',5:'완충'};
 const HEALTH={1:'알 수 없음',2:'좋음',3:'과열',4:'수명 다함',5:'과전압',6:'이상',7:'저온'};
-const PLUG={0:'배터리',1:'충전기',2:'USB',4:'무선',8:'독'};
-function norm(r){ // 안드로이드 원시값 → 보기 좋은 단위
+const PLUG={0:'배터리',1:'충전기',2:'USB',4:'무선',8:'거치대'};
+function norm(r){
   const o={lvl:Math.round(r.level*100/(r.scale||100)),status:r.status,plugged:r.plugged,health:r.health,
-    temp:r.temperature>-1000?r.temperature/10:null, volt:r.voltage>0?(r.voltage>100?r.voltage/1000:r.voltage):null, cycle:r.cycle>=0?r.cycle:null};
-  let c=r.currentNow; if(c==null||c<=-2147483000||c===0)c=null; else c=Math.abs(c)>20000?c/1000:c; o.cur=c==null?null:Math.round(Math.abs(c));
-  let cc=r.chargeCounter; o.cc=(cc&&cc>0&&cc<2147483000)?(cc>50000?cc/1000:cc):null;
-  o.chg=r.status===2||(r.plugged>0&&r.status!==5);
-  o.design=r.design>500?Math.round(r.design):null; o.model=r.model; return o;}
+    temp:r.temperature>-1000?r.temperature/10:null,volt:r.voltage>0?(r.voltage>100?r.voltage/1000:r.voltage):null,cycle:r.cycle>=0?r.cycle:null};
+  let c=r.currentNow;if(c==null||c<=-2147483000||c===0)c=null;else c=Math.abs(c)>20000?c/1000:c;o.cur=c==null?null:Math.round(Math.abs(c));
+  const cc=r.chargeCounter;o.cc=(cc&&cc>0&&cc<2147483000)?(cc>50000?cc/1000:cc):null;
+  o.chg=r.status===2||(r.plugged>0&&r.status!==5);o.design=r.design>500?Math.round(r.design):null;o.model=r.model;return o;}
 function read(){
   if(BR){try{return norm(JSON.parse(BR.read()))}catch(e){return null}}
   if(webBatt)return{lvl:Math.round(webBatt.level*100),chg:webBatt.charging,status:webBatt.charging?2:3,web:true};
@@ -247,148 +403,176 @@ function read(){
 
 /* ---------- 지금 ---------- */
 function paint(o){
-  if(!o)return; last=o;
-  $('lvl').textContent=o.lvl;$('lvlTxt').textContent=o.lvl;
-  const f=$('fill');f.style.height=`calc(${o.lvl}% - 10px*${o.lvl/100})`;f.style.background=o.lvl<=15?'var(--red)':o.lvl<=30?'var(--amb)':'var(--g)';
-  const st=$('stState');st.textContent=o.status===5?'완충':o.chg?'⚡ 충전 중':'사용 중';st.className='stamp '+(o.chg||o.status===5?'':'gray');
-  if(o.web){['tmp','vol','cur','plg'].forEach(k=>$(k).textContent='–');
-    $('tmpNote').textContent='브라우저에서는 잔량만 보여요. 온도·전류·건강도는 안드로이드 앱(APK)에서 측정돼요.';return;}
+  if(!o)return;last=o;
+  const full=o.status===5,cc=o.chg?'var(--blue)':o.lvl<=15?'var(--red)':o.lvl<=30?'var(--amb)':'var(--g)';
+  ring($('rNow'),o.lvl,cc,'% 남음');
+  const st=$('stState');st.textContent=full?'완충':o.chg?'충전 중':'사용 중';st.className='chip '+(full?'':o.chg?'blue':'gray');
+  if(o.web){['tmp','vol','cur','plg'].forEach(k=>$(k).textContent='–');$('tmpNote').textContent='브라우저에서는 잔량만 보여요. 온도·전류·건강도는 삼성폰 앱에서 측정돼요.';return;}
   $('tmp').textContent=o.temp!=null?o.temp.toFixed(1)+'℃':'--';
   $('vol').textContent=o.volt!=null?o.volt.toFixed(2)+'V':'--';
   $('cur').textContent=o.cur!=null?(o.chg?'+':'−')+o.cur+'mA':'--';
   $('plg').textContent=PLUG[o.plugged]||'기타';
-  $('tmpNote').textContent=o.temp==null?'':o.temp>=45?'🔥 많이 뜨거워요. 충전을 멈추고 식혀 주세요.':o.temp>=40?'조금 따뜻해요. 게임·고속충전을 잠시 쉬면 수명에 좋아요.':o.temp<5?'너무 차가워요. 추운 곳에선 잔량이 빨리 떨어질 수 있어요.':'온도 정상이에요.';
-  const r=rates();$('rateTxt').textContent=o.chg&&r.chg?`시간당 +${r.chg.toFixed(0)}% · 완충까지 약 ${fmtH((100-o.lvl)/r.chg)}`:!o.chg&&r.dis?`시간당 −${r.dis.toFixed(1)}% · 약 ${fmtH(o.lvl/r.dis)} 사용 가능`:'';
+  $('tmpNote').textContent=o.temp==null?'':o.temp>=45?'많이 뜨거워요. 충전을 멈추고 식혀 주세요.':o.temp>=40?'조금 따뜻해요. 게임·고속충전을 잠시 쉬면 수명에 좋아요.':o.temp<5?'너무 차가워요. 추운 곳에선 잔량이 빨리 떨어질 수 있어요.':'온도 정상이에요.';
+  const r=rates();$('rateTxt').textContent=o.chg&&r.chg?`시간당 +${r.chg.toFixed(0)}%\n완충까지 약 ${fmtH((100-o.lvl)/r.chg)}`:!o.chg&&r.dis?`시간당 −${r.dis.toFixed(1)}%\n약 ${fmtH(o.lvl/r.dis)} 더 쓸 수 있어요`:full?'충전기를 빼도 좋아요.':'잠시 쓰면 속도를 계산해요.';
+  $('rateTxt').style.whiteSpace='pre-line';
 }
-function fmtH(h){if(!isFinite(h)||h<=0)return'-';const m=Math.round(h*60);return m<60?m+'분':Math.floor(m/60)+'시간 '+(m%60?m%60+'분':'');}
+function fmtH(h){if(!isFinite(h)||h<=0)return'-';const m=Math.round(h*60);return m<60?m+'분':Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'');}
 
-/* ---------- 기록·충전 세션 ---------- */
+/* ---------- 기록·충전 측정 ---------- */
 function record(o){
-  if(!o)return; const t=Date.now(), p=log[log.length-1];
+  if(!o)return;const t=Date.now(),p=log[log.length-1];
   if(!p||t-p.t>=60000||p.chg!==o.chg){log.push({t,l:o.lvl,c:o.chg?1:0,chg:o.chg,tp:o.temp??null,v:o.volt??null});
-    const cut=t-4*86400000; while(log.length&&log[0].t<cut)log.shift(); store.set('log',log);}
+    const cut=t-4*86400000;while(log.length&&log[0].t<cut)log.shift();store.set('log',log);}
   if(o.web||o.cc==null)return;
   if(o.chg&&!chgStart){chgStart={t,l:o.lvl,cc:o.cc};store.set('chgStart',chgStart);}
   if(chgStart&&(!o.chg||o.status===5)){
-    const dl=o.lvl-chgStart.l, dm=o.cc-chgStart.cc;
-    if(dl>=10&&dm>0){sess.unshift({t,from:chgStart.l,to:o.lvl,mah:Math.round(dm),est:Math.round(dm/dl*100),h:(t-chgStart.t)/3600000});sess=sess.slice(0,30);store.set('sess',sess);}
+    const dl=o.lvl-chgStart.l,dm=o.cc-chgStart.cc;
+    if(dl>=10&&dm>0){sess.unshift({t,from:chgStart.l,to:o.lvl,mah:Math.round(dm),est:Math.round(dm/dl*100),h:(t-chgStart.t)/3600000});sess=sess.slice(0,30);store.set('sess',sess);dlog('충전 측정',`${chgStart.l}→${o.lvl}% ${Math.round(dm/dl*100)}mAh`);}
     chgStart=null;store.set('chgStart',null);}
 }
-function rates(){ // 최근 40분 같은 상태 구간의 %/시간
-  const now=Date.now(), seg=c=>{const a=log.filter(x=>x.t>now-40*60000&&!!x.chg===c);if(a.length<3)return null;const d=a[a.length-1],s=a[0],h=(d.t-s.t)/3600000;if(h<.15)return null;const v=(d.l-s.l)/h;return c?(v>0?v:null):(v<0?-v:null);};
+function rates(){
+  const now=Date.now(),seg=c=>{const a=log.filter(x=>x.t>now-40*60000&&!!x.chg===c);if(a.length<3)return null;const d=a[a.length-1],s=a[0],h=(d.t-s.t)/3600000;if(h<.15)return null;const v=(d.l-s.l)/h;return c?(v>0?v:null):(v<0?-v:null);};
   return{chg:seg(true),dis:seg(false)};}
-function clearLog(b){if(!twice(b,'한 번 더 누르면 기록을 지워요'))return;log=[];store.set('log',log);drawLog();}
+window.clearLog=b=>{if(!twice(b,'한 번 더 누르면 지워요'))return;log=[];store.set('log',log);drawLog();};
 
 /* ---------- 그래프 ---------- */
-function chart(cv,pts,{min,max,unit,color,bands,fmtX}){
-  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+function cssColor(v){const e=document.createElement('i');e.style.color=v;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c;}
+function chart(cv,pts,o){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;cv.width=W*dpr;cv.height=H*dpr;
   const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
-  const pr=document.createElement('i');document.body.append(pr);pr.style.color='var(--mute)';const mute=getComputedStyle(pr).color;pr.style.color='var(--line)';const line=getComputedStyle(pr).color;pr.remove();
-  const L=34,R=8,T=10,B=22,pw=W-L-R,ph=H-T-B;
-  x.font='11px Noto Sans KR,sans-serif';x.fillStyle=mute;
-  if(pts.length<2){x.textAlign='center';x.fillText('기록이 더 쌓이면 그래프가 보여요',W/2,H/2);return;}
-  const x0=pts[0].x,x1=pts[pts.length-1].x||x0+1,sx=v=>L+(v-x0)/((x1-x0)||1)*pw,sy=v=>T+(1-(v-min)/(max-min))*ph;
-  if(bands){x.fillStyle='rgba(14,138,95,.13)';bands.forEach(([a,b])=>x.fillRect(sx(a),T,Math.max(2,sx(b)-sx(a)),ph));}
-  x.strokeStyle=line;x.lineWidth=1;x.fillStyle=mute;x.textAlign='right';
-  for(let i=0;i<=4;i++){const v=min+(max-min)*i/4,y=sy(v);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(Math.round(v)+unit,L-4,y+4);}
-  x.textAlign='left';x.fillText(fmtX(x0),L,H-6);x.textAlign='right';x.fillText(fmtX(x1),W-R,H-6);
-  x.strokeStyle=color;x.lineWidth=2.5;x.lineJoin='round';x.beginPath();
-  pts.forEach((p,i)=>{const X=sx(p.x),Y=sy(p.y);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
-  if(pts.length<15)pts.forEach(p=>{x.fillStyle=color;x.beginPath();x.arc(sx(p.x),sy(p.y),4,0,7);x.fill();});
+  const mute=cssColor('var(--mute)'),line=cssColor('var(--line)'),color=cssColor(o.color),ink=cssColor('var(--ink)');
+  const L=38,R=12,T=14,B=26,pw=W-L-R,ph=H-T-B;
+  x.font='12px Outfit,Noto Sans KR,sans-serif';x.fillStyle=mute;
+  if(pts.length<(o.minPts||2)){x.textAlign='center';x.font='14px Noto Sans KR,sans-serif';x.fillText(o.empty||'기록이 더 쌓이면 그래프가 보여요',W/2,H/2);return;}
+  let x0=pts[0].x,x1=pts[pts.length-1].x;if(x1===x0){x0-=86400000*7;x1+=86400000*7;}
+  const sx=v=>L+(v-x0)/(x1-x0)*pw,sy=v=>T+(1-(v-o.min)/(o.max-o.min))*ph;
+  if(o.bands){x.fillStyle='rgba(15,163,107,.12)';o.bands.forEach(([a,b])=>x.fillRect(sx(a),T,Math.max(2,sx(b)-sx(a)),ph));}
+  if(o.zone!=null){x.fillStyle='rgba(239,68,68,.07)';x.fillRect(L,sy(o.zone),pw,sy(o.min)-sy(o.zone));}
+  x.strokeStyle=line;x.lineWidth=1;x.textAlign='right';x.fillStyle=mute;
+  for(let i=0;i<=4;i++){const v=o.min+(o.max-o.min)*i/4,y=sy(v);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillText(Math.round(v)+o.unit,L-6,y+4);}
+  if(o.zone!=null){const y=sy(o.zone);x.strokeStyle='rgba(239,68,68,.8)';x.setLineDash([5,4]);x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.setLineDash([]);
+    x.fillStyle='rgba(239,68,68,.9)';x.textAlign='left';x.font='bold 11px Noto Sans KR,sans-serif';x.fillText('교체 기준 '+o.zone+o.unit,L+6,y-5);x.font='12px Outfit,Noto Sans KR,sans-serif';}
+  x.fillStyle=mute;x.textAlign='left';x.fillText(o.fmtX(pts[0].x),L,H-6);x.textAlign='right';x.fillText(o.fmtX(pts[pts.length-1].x),W-R,H-6);
+  const g=x.createLinearGradient(0,T,0,T+ph);g.addColorStop(0,color.replace('rgb','rgba').replace(')',',.22)'));g.addColorStop(1,color.replace('rgb','rgba').replace(')',',0)'));
+  x.beginPath();pts.forEach((p,i)=>{const X=sx(p.x),Y=sy(p.y);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.lineTo(sx(pts[pts.length-1].x),T+ph);x.lineTo(sx(pts[0].x),T+ph);x.closePath();x.fillStyle=g;x.fill();
+  x.strokeStyle=color;x.lineWidth=2.5;x.lineJoin='round';x.beginPath();pts.forEach((p,i)=>{const X=sx(p.x),Y=sy(p.y);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+  if(o.dots){const cv2=cssColor('var(--card)');pts.forEach((p,i)=>{const X=sx(p.x),Y=sy(p.y);x.fillStyle=cv2;x.beginPath();x.arc(X,Y,5.5,0,7);x.fill();x.strokeStyle=color;x.lineWidth=2.5;x.stroke();
+    if(o.labels&&(pts.length<=8||i===pts.length-1)){x.fillStyle=ink;x.textAlign='center';x.font='600 12px Outfit,sans-serif';x.fillText(p.y+o.unit,Math.min(Math.max(X,L+14),W-R-14),Y-11);x.font='12px Outfit,Noto Sans KR,sans-serif';}});}
 }
-const hm=t=>{const d=new Date(t);return(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+const hm=t=>{const d=new Date(t);return(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+pad(d.getMinutes())};
 function drawLog(){
-  const a=log.filter(p=>p.t>Date.now()-range*3600000), bands=[];let s=null;
+  const a=log.filter(p=>p.t>Date.now()-range*3600000),bands=[];let s=null;
   a.forEach(p=>{if(p.chg&&s==null)s=p.t;if(!p.chg&&s!=null){bands.push([s,p.t]);s=null}});if(s!=null&&a.length)bands.push([s,a[a.length-1].t]);
-  chart($('cLvl'),a.map(p=>({x:p.t,y:p.l})),{min:0,max:100,unit:'%',color:'#0e8a5f',bands,fmtX:hm});
+  chart($('cLvl'),a.map(p=>({x:p.t,y:p.l})),{min:0,max:100,unit:'%',color:'var(--g)',bands,fmtX:hm});
   const tp=a.filter(p=>p.tp!=null).map(p=>({x:p.t,y:p.tp})),mx=Math.max(45,...tp.map(p=>p.y)),mn=Math.min(15,...tp.map(p=>p.y));
-  chart($('cTmp'),tp,{min:Math.floor(mn/5)*5,max:Math.ceil(mx/5)*5,unit:'°',color:'#e59a12',fmtX:hm});
-  const r=rates();$('sDis').textContent=r.dis?r.dis.toFixed(1)+'%/시간':'--';$('sChg').textContent=r.chg?r.chg.toFixed(0)+'%/시간':'--';}
+  chart($('cTmp'),tp,{min:Math.floor(mn/5)*5,max:Math.ceil(mx/5)*5,unit:'°',color:'var(--amb)',fmtX:hm});
+  const r=rates();$('sDis').textContent=r.dis?r.dis.toFixed(1)+'%/시':'--';$('sChg').textContent=r.chg?r.chg.toFixed(0)+'%/시':'--';}
 
-/* ---------- 건강 ---------- */
+/* ---------- 휴대폰 건강 ---------- */
 function verdict(p){return p>=90?['아주 좋음','']:p>=80?['좋음','']:p>=70?['주의','amb']:['교체 고려','red'];}
-function saveDesign(){const v=+$('designIn').value;if(v<1000||v>20000){toast('1000~20000 사이 mAh로 넣어 주세요.');return;}store.set('design',v);renderHealth();}
+window.saveDesign=()=>{const v=+$('designIn').value;if(v<1000||v>20000){toast('1000~20000 사이로 넣어 주세요.');return;}store.set('design',v);renderHealth();toast('저장했어요.');};
 function renderHealth(){
-  const o=last||{}, design=store.get('design',null)||o.design||null;
+  const o=last||{},design=store.get('design',null)||o.design||null;
   $('designIn').value=design||'';$('hDesign').textContent=design?design+'mAh':'--';
   $('hCyc').textContent=o.cycle!=null?o.cycle+'회':BR?'지원 안 함':'--';
   $('hSys').textContent=o.health?HEALTH[o.health]:'--';
-  // 추정 용량: 충전 측정(최근 5회 중앙값) 우선, 없으면 순간 추정
-  let est=null,src='';
-  const ss=sess.slice(0,5).map(s=>s.est).sort((a,b)=>a-b);
-  if(ss.length){est=ss[Math.floor(ss.length/2)];src=`충전 측정 ${ss.length}회 기준`;}
-  else if(o.cc&&o.lvl>=20){est=Math.round(o.cc/(o.lvl/100));src='지금 남은 전기량으로 계산한 대략값 (충전 측정이 쌓이면 더 정확해져요)';}
+  let est=null,src='';const ss=sess.slice(0,5).map(s=>s.est).sort((a,b)=>a-b);
+  if(ss.length){est=ss[Math.floor(ss.length/2)];src=`충전 측정 ${ss.length}회 기준이에요.`;}
+  else if(o.cc&&o.lvl>=20){est=Math.round(o.cc/(o.lvl/100));src='지금 남은 전기량으로 계산한 대략값이에요. 충전 측정이 쌓이면 더 정확해져요.';}
   $('hReal').textContent=est?est+'mAh':'--';
   const st=$('hStamp');
-  if(est&&design){const p=Math.min(100,Math.round(est/design*100)),[t,c]=verdict(p);$('hPct').textContent=p;st.textContent=t;st.className='stamp '+c;
-    $('hDesc').textContent=src+(p<80?' · 80% 아래면 사용 시간이 눈에 띄게 줄어요.':'');}
-  else{$('hPct').textContent='--';st.textContent=BR?'측정 중':'앱에서 측정';st.className='stamp gray';
-    $('hDesc').textContent=!BR?'건강도 자동 측정은 삼성폰 앱(APK)에서만 돼요. 아이패드는 ‘아이패드’ 탭에서 기록하세요.':!design?'새 제품 용량을 넣어 주면 건강도 %를 계산해요.':'충전기를 꽂고 10% 이상 충전하면 측정돼요.';}
-  $('sessList').innerHTML=sess.length?sess.map(s=>`<li><span>${new Date(s.t).toLocaleDateString('ko-KR')} · ${s.from}→${s.to}%</span><b>${s.est}mAh</b></li>`).join(''):'<li class="muted">아직 없어요</li>';
+  if(est&&design){const p=Math.min(100,Math.round(est/design*100)),[t,c]=verdict(p);ring($('rHealth'),p,col(p),'% 건강');st.textContent=t;st.className='chip '+c;$('hDesc').textContent=src+(p<80?' 80% 아래면 사용 시간이 눈에 띄게 줄어요.':'');}
+  else{ring($('rHealth'),null,col(null),'측정 전');st.textContent=BR?'측정 중':'앱에서 측정';st.className='chip gray';
+    $('hDesc').textContent=!BR?'휴대폰 건강도 자동 측정은 삼성폰 앱에서만 돼요.':!design?'새 제품 용량을 넣어 주면 건강도를 계산해요.':'충전기를 꽂고 10% 이상 충전하면 측정돼요.';}
+  $('sessList').innerHTML=sess.length?sess.map(s=>`<li><span>${new Date(s.t).toLocaleDateString('ko-KR')} · ${s.from}→${s.to}%</span><b class="num">${s.est}mAh</b></li>`).join(''):'<li class="muted">아직 없어요</li>';
 }
 
+/* ---------- 정기 점검 (매월 1일·15일) ---------- */
+const slotOf=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()>=15?15:1);
+const nextSlot=d=>d.getDate()<15?new Date(d.getFullYear(),d.getMonth(),15):new Date(d.getFullYear(),d.getMonth()+1,1);
+const prevSlot=s=>s.getDate()===15?new Date(s.getFullYear(),s.getMonth(),1):new Date(s.getFullYear(),s.getMonth()-1,15);
+const upd=e=>e.u||e.d;
+function slotStatus(s,nx){const a=ymd(s),b=ymd(nx);return ip.some(e=>upd(e)>=a&&upd(e)<b);}
+function lastUpd(){return ip.reduce((m,e)=>upd(e)>m?upd(e):m,'');}
+function renderSched(){
+  const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),cur=slotOf(t0),done=slotStatus(cur,nextSlot(cur));
+  const nx=done?nextSlot(t0):cur,left=Math.round((nx-t0)/86400000);
+  $('nxtDate').textContent=`${nx.getMonth()+1}월 ${nx.getDate()}일 (${WD[nx.getDay()]})`;
+  const ch=$('nxtLeft');ch.textContent=left>0?left+'일 남음':'오늘';ch.className='chip '+(left>0?'gray':'amb');
+  const due=$('iDue'),since=Math.round((t0-cur)/86400000);
+  if(!ip.length){due.textContent='첫 기록부터 시작해요. 아래 ‘아이패드 자료 꺼내는 방법’을 따라 분석 파일을 넣어 주세요.';due.className='note';}
+  else if(!done){due.textContent=since===0?'오늘은 점검일이에요. 새 분석 파일을 넣어 주세요.':`점검일(${cur.getMonth()+1}월 ${cur.getDate()}일)이 ${since}일 지났어요. 지금 넣어 주세요!`;due.className='note amb';}
+  else{due.textContent=`이번 점검은 끝났어요. 마지막 업데이트 ${lastUpd()}.`;due.className='note ok';}
+  // 최근 6번의 점검일 (첫 기록 이후만)
+  const first=ip.length?ip.map(upd).sort()[0]:ymd(cur),out=[];let s=cur;
+  for(let i=0;i<6;i++){if(i>0&&ymd(s)<slotStr(first))break;out.unshift(s);s=prevSlot(s);}
+  $('slots').innerHTML=out.map(s=>{const ok=slotStatus(s,nextSlot(s)),isCur=+s===+cur,cls=ok?'ok':isCur?'now':'miss';
+    return`<div class="slot ${cls}"><b>${ok?'✓':isCur?'!':'–'}</b>${s.getMonth()+1}/${s.getDate()}</div>`}).join('');
+  $('iAlarm').textContent=BR?'점검일 오전 9시에 휴대폰으로 알려 드려요. 업데이트 전까지 다음 날에도 다시 알려요(최대 3일).':'점검일 알림은 삼성폰 앱에서 와요. 이 화면에서는 위 날짜를 보고 챙겨 주세요.';
+}
+const slotStr=d=>ymd(slotOf(pd(d)));
+
 /* ---------- 아이패드 ---------- */
-let ip=store.get('ipad',[]);
-function addIpad(){
+window.addIpad=()=>{
   const p=+$('iPct').value,d=$('iDate').value,c=$('iCyc').value;
   if(!(p>0&&p<=110)){toast('최대 용량 %를 넣어 주세요.');return;}if(!d){toast('날짜를 골라 주세요.');return;}
   store.set('ipadDev',$('iDev').value.trim());
-  ip.push({d,p,c:c===''?null:+c});ip.sort((a,b)=>a.d<b.d?-1:1);store.set('ipad',ip);$('iPct').value='';$('iCyc').value='';renderIpad();}
-function delIpad(i,b){if(twice(b,'한 번 더')){ip.splice(i,1);store.set('ipad',ip);renderIpad();}}
+  saveIpad({d,p,c:c===''?null:+c,u:today(),src:'직접'});$('iPct').value='';$('iCyc').value='';toast('기록했어요.');};
+function saveIpad(ent){const k=ip.findIndex(x=>x.d===ent.d);k>=0?ip[k]=ent:ip.push(ent);ip.sort((a,b)=>a.d<b.d?-1:1);store.set('ipad',ip);
+  if(has('setIpadUpdated'))try{BR.setIpadUpdated(lastUpd())}catch(e){}dlog('아이패드 기록',`${ent.d} ${ent.p}% ${ent.c??'-'}회`);renderIpad();}
+window.delIpad=(i,b)=>{if(twice(b,'한 번 더')){ip.splice(i,1);store.set('ipad',ip);if(has('setIpadUpdated'))BR.setIpadUpdated(lastUpd());renderIpad();}};
 function renderIpad(){
-  $('iDev').value=store.get('ipadDev','');if(!$('iDate').value)$('iDate').value=new Date().toISOString().slice(0,10);
-  const st=$('iStamp'),pts=ip.map(e=>({x:Date.parse(e.d),y:e.p}));
-  if(!ip.length){$('iLast').textContent='--';st.textContent='기록 없음';st.className='stamp gray';$('iPred').textContent='첫 기록을 남겨 보세요.';}
-  else{const l=ip[ip.length-1],[t,c]=verdict(l.p);$('iLast').textContent=l.p;st.textContent=t;st.className='stamp '+c;$('iPred').textContent=predict(pts,l);}
-  const l=ip[ip.length-1],pv=ip[ip.length-2],df=$('iDiff');
-  if(l&&pv){const dp=l.p-pv.p,dc=(l.c!=null&&pv.c!=null)?l.c-pv.c:null;df.textContent=`지난 기록(${pv.d})보다 ${dp<0?'▼ '+(-dp):dp>0?'▲ '+dp:'변화 없음 '}${dp?'%p':''}${dc!=null?' · 사이클 +'+dc+'회':''}`;df.style.color=dp<0?'var(--amb)':'var(--g)';}
-  else df.textContent='';
-  const due=$('iDue');
-  if(!l){due.textContent='처음이면 아래 ‘파일 꺼내는 방법’을 한 번 읽고 Analytics 파일을 넣어 주세요.';due.className='note';$('iHow').open=true;}
-  else{const days=Math.floor((Date.now()-Date.parse(l.d))/86400000),nx=new Date(Date.parse(l.d)+30*86400000);
-    if(days>=30){due.textContent=`마지막 업데이트가 ${days}일 전이에요. 지금 새 파일을 넣어 주세요!`;due.className='note amb';}
-    else{due.textContent=`마지막 업데이트 ${l.d}${days?' ('+days+'일 전)':' (오늘)'} · 다음은 ${nx.getMonth()+1}월 ${nx.getDate()}일쯤이면 돼요.`;due.className='note';}}
-  $('cIpad').style.display=pts.length<2?'none':'block';
-  const mn=Math.min(70,...ip.map(e=>e.p));
-  chart($('cIpad'),pts,{min:Math.floor(mn/5)*5,max:100,unit:'%',color:'#0e8a5f',fmtX:t=>{const d=new Date(t);return d.getFullYear()%100+'.'+(d.getMonth()+1)}});
-  $('iList').innerHTML=ip.length?ip.map((e,i)=>`<li><span>${e.d}${e.c!=null?' · '+e.c+'회':''}</span><span><b>${e.p}%</b><button class="del" onclick="delIpad(${i},this)">지우기</button></span></li>`).reverse().join(''):'<li class="muted">아직 없어요</li>';
+  $('iDev').value=store.get('ipadDev','');if(!$('iDate').value)$('iDate').value=today();
+  const nm=store.get('ipadDev','');$('iName').textContent=(nm||'아이패드')+' 최대 용량';
+  const st=$('iStamp'),l=ip[ip.length-1],pv=ip[ip.length-2],df=$('iDiff');
+  if(!l){ring($('rIpad'),null,col(null),'기록 없음');st.textContent='기록 없음';st.className='chip gray';$('iPred').textContent='분석 파일을 넣으면 최대 용량과 사이클을 기록해요.';}
+  else{const[t,c]=verdict(l.p);ring($('rIpad'),l.p,col(l.p),'% · '+(l.c!=null?l.c+'회':'사이클 -'));st.textContent=t;st.className='chip '+c;$('iPred').textContent=predict(ip.map(e=>({x:+pd(e.d),y:e.p})),l);}
+  if(l&&pv){const dp=l.p-pv.p,dc=(l.c!=null&&pv.c!=null)?l.c-pv.c:null;df.textContent=`지난번보다 ${dp<0?'▼ '+(-dp)+'%p':dp>0?'▲ '+dp+'%p':'그대로'}${dc!=null?' · 사이클 +'+dc:''}`;df.style.color=dp<0?'var(--amb2)':'var(--g2)';}else df.textContent='';
+  renderSched();drawIpad();
+  $('iList').innerHTML=ip.length?ip.map((e,i)=>{const p=ip[i-1],dp=p?e.p-p.p:null;return`<li><span><b class="num">${e.d}</b><br><span class="muted">${e.c!=null?'사이클 '+e.c+'회':'사이클 -'}${dp?` · ${dp<0?'▼':'▲'} ${Math.abs(dp)}%p`:''}${e.src==='직접'?' · 직접 입력':''}</span></span><span style="display:flex;align-items:center;gap:4px"><b class="num" style="font-size:18px">${e.p}%</b><button class="del" onclick="delIpad(${i},this)">지우기</button></span></li>`}).reverse().join(''):'<li class="muted">아직 없어요</li>';
 }
-function predict(pts,l){ // 직선 추세로 80% 도달 시점
+function drawIpad(){
+  [...$('gKind').children].forEach(b=>b.classList.toggle('on',b.dataset.k===gk));
+  const fx=t=>{const d=new Date(t);return(d.getFullYear()%100)+'.'+(d.getMonth()+1)+'.'+d.getDate()};
+  if(gk==='p'){const pts=ip.map(e=>({x:+pd(e.d),y:e.p})),mn=Math.min(75,...pts.map(p=>p.y));
+    chart($('cIpad'),pts,{min:Math.floor((mn-3)/5)*5,max:100,unit:'%',color:'var(--g)',zone:80,dots:true,labels:true,minPts:1,empty:'분석 파일을 넣으면 그래프가 그려져요',fmtX:fx});
+    $('cIpadNote').textContent='빨간 점선(80%) 아래로 내려가면 배터리 교체를 생각할 때예요.';}
+  else{const pts=ip.filter(e=>e.c!=null).map(e=>({x:+pd(e.d),y:e.c})),mx=Math.max(100,...pts.map(p=>p.y));
+    chart($('cIpad'),pts,{min:0,max:Math.ceil(mx*1.15/100)*100,unit:'',color:'var(--blue)',dots:true,labels:true,minPts:1,empty:'사이클 기록이 아직 없어요',fmtX:fx});
+    const a=pts[0],b=pts[pts.length-1],days=b&&a?(b.x-a.x)/86400000:0;
+    $('cIpadNote').textContent=days>=10?`하루 평균 ${((b.y-a.y)/days).toFixed(2)}회 충전 사이클을 쓰고 있어요. 보통 500~1000회가 수명 기준이에요.`:'보통 500~1000회가 수명 기준이에요.';}
+}
+$('gKind').onclick=e=>{const b=e.target.closest('button');if(b){gk=b.dataset.k;drawIpad();}};
+function predict(pts,l){
   if(pts.length<2)return'두 번 이상 기록하면 80%까지 남은 기간을 알려 드려요.';
   const n=pts.length,mx=pts.reduce((a,p)=>a+p.x,0)/n,my=pts.reduce((a,p)=>a+p.y,0)/n;
   const sl=pts.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/(pts.reduce((a,p)=>a+(p.x-mx)**2,0)||1);
-  const perMonth=sl*30*86400000, span=(pts[n-1].x-pts[0].x)/86400000;
-  if(span<20)return'기록 간격이 짧아요. 한 달쯤 뒤에 다시 기록하면 추세를 볼 수 있어요.';
-  if(perMonth>=-0.05)return'최근엔 거의 줄지 않았어요. 👍';
-  if(l.p<=80)return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 이미 80% 이하라 사용 시간이 짧다면 배터리 교체를 고려해 보세요.`;
-  const months=(l.p-80)/(-perMonth);
-  return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 지금 속도면 약 ${months<12?Math.round(months)+'개월':(months/12).toFixed(1)+'년'} 뒤 80%에 닿아요.`;
+  const perMonth=sl*30*86400000,span=(pts[n-1].x-pts[0].x)/86400000;
+  if(span<20)return'기록 간격이 짧아요. 몇 번 더 쌓이면 추세를 알려 드려요.';
+  if(perMonth>=-0.05)return'최근엔 거의 줄지 않았어요.';
+  if(l.p<=80)return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 이미 80% 이하라 사용 시간이 짧다면 교체를 고려해 보세요.`;
+  const m=(l.p-80)/(-perMonth);return`한 달에 약 ${(-perMonth).toFixed(1)}%씩 줄고 있어요. 지금 속도면 약 ${m<12?Math.round(m)+'개월':(m/12).toFixed(1)+'년'} 뒤 80%에 닿아요.`;
 }
 
 /* ---------- 아이패드 분석 파일 ---------- */
-const APPS={'com.symantec.mobilesecurity':'Norton 모바일 보안','com.symantec.securewifi':'Norton Secure VPN','com.apple.AppStore':'App Store','com.tencent.xin':'위챗','com.google.GoogleMobile':'Google','com.google.ios.youtube':'유튜브','com.facebook.hatch':'메타 앱','com.apple.MobileAddressBook':'연락처','com.apple.mobilecal':'캘린더','com.SKTelecom.TMap':'티맵','com.coupang.play':'쿠팡플레이','com.netflix.Netflix':'넷플릭스','com.tving.iphone001':'티빙','com.ss.iphone.ugc.Ame':'틱톡','com.apple.shortcuts':'단축어','com.apple.camera':'카메라','com.iwilab.KakaoTalk':'카카오톡','com.apple.mobilesafari':'Safari','com.apple.mobilemail':'메일'};
-const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APPS={'com.symantec.mobilesecurity':'노턴 모바일 보안','com.symantec.securewifi':'노턴 보안 VPN','com.apple.AppStore':'앱스토어','com.tencent.xin':'위챗','com.google.GoogleMobile':'구글','com.google.ios.youtube':'유튜브','com.facebook.hatch':'메타 앱','com.apple.MobileAddressBook':'연락처','com.apple.mobilecal':'캘린더','com.SKTelecom.TMap':'티맵','com.coupang.play':'쿠팡플레이','com.netflix.Netflix':'넷플릭스','com.tving.iphone001':'티빙','com.ss.iphone.ugc.Ame':'틱톡','com.apple.shortcuts':'단축어','com.apple.camera':'카메라','com.iwilab.KakaoTalk':'카카오톡','com.apple.mobilesafari':'사파리','com.apple.mobilemail':'메일'};
 function parseLines(txt){const out=[];txt.split('\n').forEach(l=>{l=l.trim();if(l[0]!=='{')return;try{out.push(JSON.parse(l))}catch(e){}});return out;}
 function readBattery(txt){
-  const L=parseLines(txt), b=L.find(o=>o&&/^BatteryConfigValueHistogram/.test(o.name||'')&&o.message&&o.message.last_value_MaximumCapacityPercent!=null);
-  if(!b)return null; const m=b.message, head=L[0]||{};
-  const ts=(head.timestamp||'').slice(0,10)||new Date().toLocaleDateString('sv');
-  const lpm=L.find(o=>o.name==='CcSimInfo');
-  return{d:ts,p:m.last_value_MaximumCapacityPercent,c:m.last_value_CycleCount,ncc:m.last_value_NominalChargeCapacity,
-    maxT:m.last_value_MaximumTemperature!=null?m.last_value_MaximumTemperature/10:null,minT:m.last_value_MinimumTemperature!=null?m.last_value_MinimumTemperature/10:null,
-    avgT:m.last_value_AverageTemperature,socMin:m.last_value_DailyMinSoc,socMax:m.last_value_DailyMaxSoc,ra:m.last_value_WeightedRa,
-    hours:m.last_value_TotalOperatingTime,lpm:lpm&&lpm.message?lpm.message.isLowPowerModeEnabled:null};}
+  const L=parseLines(txt),b=L.find(o=>o&&/^BatteryConfigValueHistogram/.test(o.name||'')&&o.message&&o.message.last_value_MaximumCapacityPercent!=null);
+  if(!b)return null;const m=b.message,head=L[0]||{};
+  return{d:(head.timestamp||'').slice(0,10)||today(),p:m.last_value_MaximumCapacityPercent,c:m.last_value_CycleCount,ncc:m.last_value_NominalChargeCapacity,
+    maxT:m.last_value_MaximumTemperature!=null?m.last_value_MaximumTemperature/10:null,avgT:m.last_value_AverageTemperature,
+    socMin:m.last_value_DailyMinSoc,socMax:m.last_value_DailyMaxSoc,hours:m.last_value_TotalOperatingTime};}
 function readPower(txt){
   const i=txt.indexOf('\n');let o;try{o=JSON.parse(txt.slice(i+1))}catch(e){return null}
   if(!o||!Array.isArray(o.metrics))return null;
   const apps={};o.metrics.forEach(a=>{const e=a.power_metrics&&a.power_metrics.app_energy&&a.power_metrics.app_energy.total;if(!e)return;
     const v=Object.values(e).reduce((x,y)=>x+(+y||0),0);if(v>0)apps[a.app_bundleid]=(apps[a.app_bundleid]||0)+v;});
-  return{t:o.log_timestamp,drain:o.total_drain,model:o.machine_config,apps};}
+  return{t:o.log_timestamp,drain:o.total_drain,apps};}
 function showBattery(r){
-  $('iDetailCard').hidden=false;$('iDetailDate').textContent=r.d+' 기록 · 운영 시간 약 '+(r.hours?Math.round(r.hours/24)+'일':'-');
-  const cells=[['최대 용량',r.p+'%'],['충전 사이클',r.c!=null?r.c+'회':'-'],['실제 용량',r.ncc?r.ncc+'mAh':'-'],['평균 온도',r.avgT!=null?r.avgT+'℃':'-'],
-    ['지금까지 최고 온도',r.maxT!=null?r.maxT.toFixed(1)+'℃':'-'],['하루 잔량 범위',r.socMin!=null?r.socMin+'~'+r.socMax+'%':'-']];
-  $('iDetail').innerHTML=cells.map(([a,b])=>`<div class="cell"><small>${a}</small><strong>${esc(b)}</strong></div>`).join('');
+  $('iDetailCard').hidden=false;$('iDetailDate').textContent=r.d+' 파일 · 써 온 시간 약 '+(r.hours?Math.round(r.hours/24)+'일':'-');
+  const cells=[['최대 용량',r.p+'%'],['충전 사이클',r.c!=null?r.c+'회':'-'],['실제 용량',r.ncc?r.ncc+'mAh':'-'],['평균 온도',r.avgT!=null?r.avgT+'℃':'-'],['최고 온도 기록',r.maxT!=null?r.maxT.toFixed(1)+'℃':'-'],['하루 잔량 범위',r.socMin!=null?r.socMin+'~'+r.socMax+'%':'-']];
+  $('iDetail').innerHTML=cells.map(([a,b])=>`<div class="tile"><small>${a}</small><strong>${esc(b)}</strong></div>`).join('');
   const n=[];if(r.p<80)n.push('최대 용량이 80% 아래라 교체를 고려할 때예요.');else if(r.p<85)n.push('최대 용량이 80%에 가까워지고 있어요.');
   if(r.c>=500)n.push('사이클이 500회를 넘었어요.');if(r.maxT>=45)n.push(`한때 ${r.maxT.toFixed(0)}℃까지 뜨거워진 적이 있어요. 충전하며 게임하거나 햇볕 아래 두는 건 피하세요.`);
   if(r.socMax!=null&&r.socMax<30)n.push('이날은 잔량이 하루 종일 30% 아래였어요. 너무 낮게 오래 두면 배터리가 빨리 늙어요.');
@@ -396,30 +580,77 @@ function showBattery(r){
 function showPower(r){
   const arr=Object.entries(r.apps).sort((a,b)=>b[1]-a[1]),tot=arr.reduce((a,x)=>a+x[1],0);if(!tot)return;
   $('iAppsCard').hidden=false;$('iAppsSub').textContent=(r.t?r.t.slice(0,10)+' · ':'')+(r.drain!=null?'이 구간 배터리 약 '+r.drain+'% 감소':'');
-  $('iApps').innerHTML=arr.slice(0,10).map(([k,v])=>{const p=v/tot*100;return`<div class="bar"><div><span>${esc(APPS[k]||k.split('.').pop())}</span><b>${p.toFixed(0)}%</b></div><i style="width:${Math.max(2,p)}%"></i></div>`}).join('');}
+  $('iApps').innerHTML=arr.slice(0,10).map(([k,v])=>{const p=v/tot*100;return`<div class="bar"><div><span>${esc(APPS[k]||k.split('.').pop())}</span><b class="num">${p.toFixed(0)}%</b></div><i style="width:${Math.max(2,p)}%"></i></div>`}).join('');}
 $('iFile').onchange=async e=>{
-  const msgs=[];for(const f of e.target.files){let t='';try{t=await f.text()}catch(x){msgs.push(f.name+': 읽지 못했어요');continue}
-    const b=readBattery(t);if(b){const k=ip.findIndex(x=>x.d===b.d);const ent={d:b.d,p:b.p,c:b.c};k>=0?ip[k]=ent:ip.push(ent);ip.sort((x,y)=>x.d<y.d?-1:1);store.set('ipad',ip);store.set('ipadLast',b);showBattery(b);msgs.push(`✅ ${b.d} 배터리 상태 업데이트 완료 (${b.p}% · ${b.c}회)`);continue;}
+  const msgs=[];for(const f of e.target.files){let t='';try{t=await f.text()}catch(x){msgs.push(f.name+': 읽지 못했어요');dlog('파일 읽기',f.name,false);continue}
+    const b=readBattery(t);if(b){saveIpad({d:b.d,p:b.p,c:b.c,u:today(),src:'파일'});store.set('ipadLast',b);showBattery(b);msgs.push(`✅ ${b.d} 업데이트 완료 (${b.p}% · ${b.c}회)`);continue;}
     const p=readPower(t);if(p){store.set('ipadPower',p);showPower(p);msgs.push('앱별 소모 순위를 읽었어요');continue;}
-    msgs.push(/Analytics/i.test(f.name)?f.name+': 이 날짜 파일엔 배터리 정보가 없어요. 다른 날짜의 Analytics 파일을 넣어 보세요.':f.name+': 배터리 정보가 없는 파일이에요');}
+    msgs.push(/Analytics/i.test(f.name)?'이 날짜 파일엔 배터리 정보가 없어요. 다른 날짜의 분석 파일을 넣어 보세요.':f.name+': 배터리 정보가 없는 파일이에요');dlog('파일 읽기','배터리 정보 없음 '+f.name,false);}
   $('iFileMsg').textContent=msgs.join(' · ');e.target.value='';renderIpad();};
 {const b=store.get('ipadLast',null),p=store.get('ipadPower',null);if(b)showBattery(b);if(p)showPower(p);}
 
+/* ---------- 자료 꺼내기 안내 ---------- */
+function showG(g){[...$('gSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.g===g));document.querySelectorAll('.gpane').forEach(p=>p.hidden=p.dataset.g!==g);}
+$('gSeg').onclick=e=>{const b=e.target.closest('button');if(b)showG(b.dataset.g);};
+window.openGuide=()=>{showG('a');setTimeout(()=>$('iGuide').scrollIntoView({behavior:'smooth',block:'start'}),50);};
+if(!BR)$('gSeg').querySelector('[data-g=b]').hidden=true;
+
+/* ---------- 설정 ---------- */
+function info(){try{return JSON.parse(BR.info())}catch(e){return{}}}
+function renderSet(){
+  const i=BR?info():{};$('ver').textContent=BR?(i.ver||'-'):'웹 화면';$('devRow').hidden=!has('info');
+  if(!BR){$('nState').textContent='알림은 삼성폰 앱에서만 와요. 아이패드에서는 ‘아이패드’ 탭의 다음 점검 날짜를 확인해 주세요.';$('nBtn').hidden=true;return;}
+  $('nState').textContent=i.notif?'켜져 있어요. 매월 1일·15일 오전 9시에 아이패드 자료 업데이트를 알려 드려요. 업데이트 전까지 최대 3일 다시 알려요.':'알림이 꺼져 있어요. 아래 단추로 알림을 허용해 주세요.';
+  $('nBtn').textContent=i.notif?'알림 설정 열기':'알림 허용하러 가기';$('nBtn').className='btn '+(i.notif?'lite':'');
+}
+
+/* ---------- 개발자 화면 ---------- */
+window.enterDev=()=>{if(!has('info'))return;const i=info();if(i.canBio)BR.bio();else pin(!i.hasPin);};
+window.onBio=ok=>{const i=info();if(ok){devOpen=true;go('dev');}else pin(!i.hasPin);};
+function pin(make){
+  const d=$('dlg');d.innerHTML=`<h2 style="font-size:20px">${make?'새 비밀번호':'비밀번호'}</h2><input id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="비밀번호" style="margin-top:14px"><p class="muted" id="pinMsg" role="status">${make?'숫자 4~6자리로 정해 주세요.':''}</p><div class="row2"><button class="btn line" id="pinNo">취소</button><button class="btn" id="pinGo">${make?'정하기':'들어가기'}</button></div>`;
+  const a=$('pinIn'),m=$('pinMsg'),goPin=()=>{
+    if(make){if(BR.pinSet(a.value)){toast('비밀번호를 정했어요.');d.close();devOpen=true;go('dev');}else m.textContent='숫자 4~6자리로 정해 주세요.';return;}
+    const r=JSON.parse(BR.pinCheck(a.value));a.value='';
+    if(r.ok){d.close();devOpen=true;go('dev');}else m.textContent=r.wait?r.wait+'초 뒤에 다시 해 주세요.':'비밀번호가 맞지 않아요. '+r.left+'번 남았어요.';};
+  $('pinNo').onclick=()=>d.close();$('pinGo').onclick=goPin;a.onkeydown=e=>{if(e.key==='Enter')goPin();};d.showModal();a.focus();
+}
+window.pin=pin;
+function renderDev(){
+  const i=info(),row=(a,b)=>`<div class="setrow"><span>${a}</span><span>${esc(b)}</span></div>`;
+  $('dState').innerHTML=row('앱 판 번호',i.ver||'-')+row('휴대폰',i.model||'-')+row('안드로이드 판',i.sdk||'-')+row('알림 권한',i.notif?'허용':'꺼짐')+row('다음 점검 확인',i.nextCheck||'-')+row('앱이 아는 마지막 업데이트',i.ipadLast||'없음')
+    +row('잔량 기록',log.length+'개')+row('충전 측정',sess.length+'회')+row('아이패드 기록',ip.length+'개');
+  let L=[];try{L=JSON.parse(BR.logs())}catch(e){}
+  $('dLogs').innerHTML=L.length?L.map(l=>`<div class="log${l.ok?'':' bad'}">${new Date(l.t).toLocaleString('ko-KR')} · ${esc(l.k)} · ${esc(l.x)}</div>`).join(''):'<p class="muted">기록이 없어요.</p>';
+}
+window.devAct=k=>{
+  const say=t=>{$('dRes').textContent=t;},raw=$('dRaw');raw.hidden=true;
+  if(k==='test'){say(BR.notifyTest());}
+  else if(k==='check'){say(BR.checkNow());}
+  else if(k==='read'){raw.hidden=false;try{raw.textContent=JSON.stringify(JSON.parse(BR.read()),null,1)}catch(e){raw.textContent='읽기 실패'};say('배터리 원시값을 읽었어요.');dlog('원시값 읽기','정상');}
+  else if(k==='store'){store.set('selftest','가나다');const ok=store.get('selftest','')==='가나다';try{localStorage.removeItem('bc_selftest')}catch(e){}say(ok?'저장과 지우기가 잘 돼요.':'저장에 문제가 있어요.');dlog('저장 확인',ok?'정상':'실패',ok);}
+  renderDev();};
+window.devCopy=()=>{let L=[];try{L=JSON.parse(BR.logs())}catch(e){}const t=L.map(l=>new Date(l.t).toLocaleString('ko-KR')+' '+l.k+' '+l.x).join('\n');try{navigator.clipboard.writeText(t).then(()=>toast('기록을 복사했어요.'),()=>toast('복사하지 못했어요.'))}catch(e){toast('복사하지 못했어요.')}};
+window.devClear=b=>{if(twice(b,'한 번 더')){BR.clearLogs();renderDev();}};
+
 /* ---------- 시작 ---------- */
 function tick(){const o=read();if(o){paint(o);record(o);}}
+window.goTab=p=>go(p);
 async function init(){
-  if(BR){const o=read();$('devname').textContent=(o&&o.model?o.model+' · ':'')+'자동 측정 중';setInterval(tick,5000);tick();renderHealth();return;}
-  if(isIOS){$('devname').textContent='아이패드 · 직접 입력 모드';$('live').hidden=true;$('noBridge').hidden=false;
-    $('noBridgeMsg').textContent='애플은 앱이 배터리 정보를 읽지 못하게 막아 두었어요. 설정에서 본 성능 상태를 기록하면 추세와 교체 시기를 알려 드려요.';go('ipad');return;}
-  if(navigator.getBattery){try{webBatt=await navigator.getBattery();['levelchange','chargingchange'].forEach(e=>webBatt.addEventListener(e,tick));}catch(e){}}
-  if(webBatt){$('devname').textContent='브라우저 · 잔량만 측정 (전체 기능은 안드로이드 앱)';setInterval(tick,30000);tick();}
-  else{$('devname').textContent='이 브라우저는 배터리를 읽을 수 없어요';$('live').hidden=true;$('noBridge').hidden=false;
-    $('noBridgeMsg').textContent='삼성폰은 안드로이드 앱(APK)을 설치하면 자동으로 측정돼요. 아이패드는 성능 상태를 직접 기록할 수 있어요.';}
-  renderHealth();
+  if(has('setIpadUpdated'))try{BR.setIpadUpdated(lastUpd())}catch(e){}
+  if(BR){const o=read();$('devname').textContent=(o&&o.model?o.model+' · ':'')+'자동 측정 중';setInterval(tick,5000);tick();renderHealth();}
+  else if(isIOS){$('devname').textContent='아이패드 · 분석 파일로 기록';$('live').hidden=true;$('noBridge').hidden=false;
+    $('noBridgeMsg').textContent='애플은 앱이 배터리 정보를 바로 읽지 못하게 막아 두었어요. 대신 분석 파일을 넣으면 최대 용량과 사이클을 기록해요.';go('ipad');}
+  else{if(navigator.getBattery){try{webBatt=await navigator.getBattery();['levelchange','chargingchange'].forEach(e=>webBatt.addEventListener(e,tick));}catch(e){}}
+    if(webBatt){$('devname').textContent='브라우저 · 잔량만 측정';setInterval(tick,30000);tick();}
+    else{$('devname').textContent='이 브라우저는 배터리를 읽을 수 없어요';$('live').hidden=true;$('noBridge').hidden=false;$('noBridgeMsg').textContent='삼성폰은 앱을 설치하면 자동으로 측정돼요. 아이패드는 분석 파일로 기록할 수 있어요.';}
+    renderHealth();}
+  if(location.hash==='#ipad')go('ipad');
 }
-addEventListener('resize',()=>{if($('pg-log').classList.contains('on'))drawLog();if($('pg-ipad').classList.contains('on'))renderIpad();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
+addEventListener('resize',()=>{if($('pg-log').classList.contains('on'))drawLog();if($('pg-ipad').classList.contains('on'))drawIpad();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if($('pg-ipad').classList.contains('on'))renderSched();}});
 init();
+}
 </script>
 </body>
 </html>
