@@ -98,7 +98,10 @@ const G = SK.game = {
   /* 휴대폰을 세로로 들어도 화면을 돌려 항상 가로로 보여 줌 */
   resize() {
     const w = innerWidth, h = innerHeight, rot = this.rot = this.isTouch && h > w, app = document.getElementById('app'); this.W = rot ? h : w; this.H = rot ? w : h;
-    app.style.width = this.W + 'px'; app.style.height = this.H + 'px'; app.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : ''; if (!this.r) return;
+    app.style.width = this.W + 'px'; app.style.height = this.H + 'px'; app.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : '';
+    /* 카메라 구멍·아래 막대를 피해 글자와 단추를 안쪽에 놓음 */
+    const q = getComputedStyle(document.getElementById('safe')), v = n => parseFloat(q['padding' + n]) || 0, [T, R, B, L] = [v('Top'), v('Right'), v('Bottom'), v('Left')], ui = document.getElementById('ui').style;
+    [ui.top, ui.right, ui.bottom, ui.left] = (rot ? [R, B, L, T] : [T, R, B, L]).map(x => x + 'px'); if (!this.r) return;
     const base = Math.min(devicePixelRatio || 1, this.isTouch ? 1.75 : 2); this.pr = Math.max(.6, base * [1, .8, .62, .62][this.q]); this.r.setPixelRatio(this.pr); this.r.setSize(this.W, this.H, false); this.r.shadowMap.enabled = this.q < 3; if (this.world) this.world.sun.castShadow = this.q < 3; this.cam.aspect = this.W / this.H; this.cam.updateProjectionMatrix();
     const l = document.getElementById('lines'); l.width = 480; l.height = Math.round(480 * this.H / this.W);
   },

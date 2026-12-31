@@ -5,7 +5,7 @@
 window.SK = window.SK || {};
 
 SK.CFG = {
-  VERSION: '0.1.3',
+  VERSION: '0.1.4',
   LAPS: 3,
 
   /* ---------- 주행 물리 (가장 자주 바꾸는 값) ---------- */

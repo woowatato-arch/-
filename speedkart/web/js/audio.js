@@ -5,7 +5,7 @@ const au = SK.audio = {
   muted: false,
   bgmMuted: false,
   init() {
-    if (A) { if (A.state === 'suspended') A.resume(); return; }
+    if (A) { if (A.state !== 'running') A.resume(); return; }
     try {
       A = new (window.AudioContext || window.webkitAudioContext)();
       out = A.createGain(); out.gain.value = au.muted ? 0 : .8;
@@ -28,6 +28,7 @@ const au = SK.audio = {
     au.bgmMuted = m;
     if (A && bgmOut) bgmOut.gain.setTargetAtTime((au.muted || m) ? 0 : .22, A.currentTime, .05);
   },
+  wake() { if (A && A.state !== 'running') A.resume(); },
   hold(p) { if (!A) return; if (p) A.suspend(); else A.resume(); },
   startBGM(night) {
     if (!A) return;

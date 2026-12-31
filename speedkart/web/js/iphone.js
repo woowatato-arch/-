@@ -1,0 +1,22 @@
+/* 아이폰·아이패드 사파리와 홈 화면 앱을 위한 처리 (안드로이드 앱에서는 쓰지 않음) */
+(() => {
+if (window.Droid) return;
+const D = document, G = SK.game;
+if (!navigator.vibrate) D.body.classList.add('nobuzz');                      // 아이폰 웹에는 진동 기능이 없음
+if (!D.documentElement.requestFullscreen) D.body.classList.add('nofull');    // 아이폰은 홈 화면에 추가해야 전체 화면
+/* 화면이 끌려가거나 확대되는 것 막기 (글 목록·막대는 그대로 움직임) */
+const free = e => e.target.closest && e.target.closest('.card, input');
+D.addEventListener('touchmove', e => { if (e.touches.length > 1 || !free(e)) e.preventDefault(); }, { passive: false });
+D.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+for (const s of ['#pad', '.tbtn']) D.querySelectorAll(s).forEach(b => b.addEventListener('touchstart', e => e.preventDefault(), { passive: false })); // 길게 눌러도 돋보기·뒤로 가기가 나오지 않게
+/* 전화·다른 앱을 다녀와 소리가 끊겼으면 화면을 건드릴 때 되살림 */
+for (const n of ['touchend', 'click']) D.addEventListener(n, () => { if (G.state !== 'paused') SK.audio.wake(); }, { passive: true });
+addEventListener('pagehide', () => G.pause(true));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.scale === 1) G.resize(); });
+/* 홈 화면 앱은 인터넷이 없어도 열림 */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => SK.log('오프라인 저장을 쓸 수 없음'));
+/* 아이폰 사파리에서만 홈 화면 추가 안내 */
+const ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), home = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+if (ios) { const p = D.createElement('p'); p.innerHTML = (home ? '' : '<b>전체 화면으로 하려면:</b> 사파리 공유 단추 → 홈 화면에 추가<br>') + '<b>소리가 안 나면:</b> 무음 모드를 꺼 주세요.'; const go = () => D.getElementById('help-b').append(p); if (SK.game.show) go(); else { const f = SK.ui.init; SK.ui.init = function () { f.call(SK.ui); go(); }; } }
+SK.log('기기: ' + (ios ? '아이폰·아이패드' : '브라우저') + (home ? ' (홈 화면 앱)' : ''));
+})();
