@@ -174,7 +174,10 @@ const G = SK.game = {
     const run = this.state === 'race' || this.state === 'result'; this.t = (this.t || 0) + dt; let a = 1;
     if (this.race && run) { this.readInput(); this.acc += dt; let n = 0; while (this.acc >= DT && n++ < 7) { this.race.step(DT); this.acc -= DT; } if (n > 6) this.acc = 0; a = this.acc / DT; if (this.endT > 0 && (this.endT -= dt) <= 0) { this.state = 'result'; SK.ui.results(this.race); } }
     const vdt = this.state === 'paused' ? 0 : dt, ks = this.race ? this.race.karts : this.show ? [this.show] : []; for (const k of ks) k.mesh.userData.update(k, vdt, a, this.cam); if (this.race && this.race.items) this.race.items.draw(this.t);
-    if (this.state !== 'paused') this.camera(dt); const f = ks[ks.length - 1]; if (this.race) for (const k of ks) if (k !== f) { const d = k.mesh.position.distanceTo(this.cam.position); k.mesh.visible = d > 4.2; if (k.mesh.userData.tag) k.mesh.userData.tag.visible = d > 9; } // 카메라에 바짝 붙은 카트는 앞을 가리지 않게 if (vdt > 0) this.fx.streaks(f, this.race && this.state === 'race' ? (this.fast || 0) * C.CAM.wind : 0); this.fx.update(vdt, ks, f, this.H * this.pr / (2 * Math.tan(this.cam.fov * Math.PI / 360))); this.world.update(vdt, this.cam, f.mesh.position); this.r.render(this.scene, this.cam);
+    if (this.state !== 'paused') this.camera(dt);
+    /* 카메라에 바짝 붙은 카트는 앞을 가리지 않게 숨김 */
+    const f = ks[ks.length - 1]; if (this.race) for (const k of ks) if (k !== f) { const d = k.mesh.position.distanceTo(this.cam.position); k.mesh.visible = d > 4.2; if (k.mesh.userData.tag) k.mesh.userData.tag.visible = d > 9; }
+    if (vdt > 0) this.fx.streaks(f, this.race && this.state === 'race' ? (this.fast || 0) * C.CAM.wind : 0); this.fx.update(vdt, ks, f, this.H * this.pr / (2 * Math.tan(this.cam.fov * Math.PI / 360))); this.world.update(vdt, this.cam, f.mesh.position); this.r.render(this.scene, this.cam);
     if (this.race) { const p = this.race.player; SK.audio.drive(p, this.state === 'race'); SK.ui.hud(this.race); const fast = this.state !== 'race' ? 0 : p.boostT > 0 ? (p.boostKind === 'mini' ? .7 : p.boostKind === 'instant' ? .85 : 1) : Math.max(p.drafting ? .55 : 0, U.clamp((p.kmh - 120) / 130, 0, .46)); this.fast = (this.fast || 0) + (fast - (this.fast || 0)) * Math.min(1, dt * 6); SK.drawLines(document.getElementById('lines'), this.fast * C.CAM.lines); }
   },
   camera(dt) {
