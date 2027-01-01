@@ -58,7 +58,7 @@ SK.Race = class {
     for (let i = 0; i < this.karts.length; i++) for (let j = i + 1; j < this.karts.length; j++) {
       const a = this.karts[i], b = this.karts[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d < 2.35 && d > .01) {
-        const q = (2.35 - d) / 2, nx = dx / d, nz = dz / d;
+        const q = (2.35 - d) / 2, nx = dx / d, nz = dz / d; if (Math.abs(a.y - b.y) > 1.6) continue; // 점프로 머리 위를 지나감
         a.x -= nx * q; a.z -= nz * q; b.x += nx * q; b.z += nz * q;
         const avx = Math.sin(a.m) * a.v, avz = Math.cos(a.m) * a.v, bvx = Math.sin(b.m) * b.v, bvz = Math.cos(b.m) * b.v;
         const rvn = (bvx - avx) * nx + (bvz - avz) * nz;
@@ -118,7 +118,7 @@ const G = SK.game = {
     SK.audio.init(); if (document.activeElement) document.activeElement.blur(); this.saveOpt(); this.loadTrack(this.opt.track); this.clearRace(); this.fx.dispose(); this.fx = new SK.Effects(this.scene, this.world.night); const o = this.opt, group = new THREE.Group(); this.scene.add(group);
     this.race = new SK.Race({ track: this.track, mode: o.mode, level: o.level, rivals: o.rivals, color: this.colorHex(), char: o.char, group, auto: this.auto, listener: (k, n, d) => this.on(k, n, d) });
     for (const k of this.race.karts) { k.mesh = SK.makeKartMesh(k.color, k.char, k.isPlayer ? null : k.name); this.scene.add(k.mesh); }
-    this.acc = 0; this.keys = {}; this.touch = { steer: 0, drift: false, brake: false }; this.camH = this.race.player.h; this.fov = C.CAM.fov; this.state = 'race'; this.endT = 0; SK.audio.startLoops(); SK.audio.startBGM(this.world.night); SK.ui.show('hud'); SK.ui.startRace(this.race); this.wake(true); if (this.isTouch) this.fullscreen(true);
+    this.acc = 0; this.keys = {}; this.touch = { steer: 0, drift: false, brake: false }; this.camH = this.race.player.h; this.camY = this.race.player.y; this.fov = C.CAM.fov; this.state = 'race'; this.endT = 0; SK.audio.startLoops(); SK.audio.startBGM(this.world.night, this.track.def.theme); SK.ui.show('hud'); SK.ui.startRace(this.race); this.wake(true); if (this.isTouch) this.fullscreen(true);
     SK.log(`경기 시작: ${this.track.def.name}, ${o.mode === 'speed' ? '스피드전' : '아이템전'}, 경쟁 ${o.rivals}대`);
   },
   fullscreen(only) { try { const d = document, e = d.documentElement; if (!d.fullscreenElement) { const p = e.requestFullscreen && e.requestFullscreen(); if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } else if (!only) d.exitFullscreen(); } catch (e) { } },
@@ -132,7 +132,7 @@ const G = SK.game = {
 
   /* 경기 중 일어난 일 → 소리·효과·안내 */
   on(k, n, d) {
-    const me = this.race ? this.race.player : k, mine = k === me, a = SK.audio, fx = this.fx, near = Math.hypot(k.x - me.x, k.z - me.z) < 45;
+    const me = this.race ? this.race.player : k, mine = k === me, a = SK.audio, fx = this.fx; fx.floor = k.y; const near = Math.hypot(k.x - me.x, k.z - me.z) < 45;
     if (mine && !['use', 'finish', 'count', 'lap', 'box', 'drift'].includes(n)) a.play(n); else if (near && ['blast', 'boost', 'slip'].includes(n) && !mine) a.play(n === 'boost' ? 'mini' : n);
     if (n === 'blast') { fx.blast(k.x, k.z); if (mine) { this.shake = 1; this.buzz([60, 40, 90]); } }
     else if (n === 'block') fx.burst(k.x, k.z, [0x59f0ff, 0xffffff], 26, 14);
@@ -140,9 +140,10 @@ const G = SK.game = {
     else if (n === 'wall') { fx.burst(k.x, k.z, [0xffd36b, 0xffffff], 12, 11, .6); if (mine) { this.shake = Math.max(this.shake, .3 + (d || .5) * .35); this.buzz(30); } }
     else if ((n === 'boost' || n === 'startBoost' || n === 'pad') && near) { fx.burst(k.x - Math.sin(k.h) * 2.4, k.z - Math.cos(k.h) * 2.4, [0x2f9bff, 0x35f0ff, 0xffffff], 18, 13, .8); if (mine) { this.shake = Math.max(this.shake, .38); this.buzz(50); } }
     else if (n === 'instant' && near) { fx.burst(k.x - Math.sin(k.h) * 2.2, k.z - Math.cos(k.h) * 2.2, [0xffd23f, 0xff8a2a, 0xffffff], 14, 12, .7); if (mine) { this.shake = Math.max(this.shake, .22); this.buzz(28); } }
+    else if (n === 'land' && near) { for (let i = 0; i < 14; i++) { fx.smoke.floor = k.y; fx.smoke.add(k.x + (Math.random() - .5) * 2.4, k.y + .3, k.z + (Math.random() - .5) * 2.4, (Math.random() - .5) * 9 + Math.sin(k.m) * k.v * .4, 1.5, (Math.random() - .5) * 9 + Math.cos(k.m) * k.v * .4, .6, 1, 0xf0d9b0, 3, 0, .55); } if (mine) { this.shake = Math.max(this.shake, Math.min(.6, .25 + d * .35)); this.buzz(28); if (d > .6) SK.ui.toast('점프! ' + d.toFixed(1) + '초'); } }
     else if (n === 'respawn') fx.burst(k.x, k.z, [0xffffff, 0xffd23f], 18, 9);
     if (!mine) { if (n === 'finish') SK.ui.toast(k.name + ' 완주'); return; }
-    if (n === 'mini' || n === 'hop') this.buzz(16); if (n === 'slip') this.buzz([30, 30, 30]); if (n === 'charge1' || n === 'charge2') this.buzz(10);
+    if (n === 'jump') this.buzz(12); if (n === 'mini' || n === 'hop') this.buzz(16); if (n === 'slip') this.buzz([30, 30, 30]); if (n === 'charge1' || n === 'charge2') this.buzz(10);
     if (n === 'instant') { SK.ui.toast(d > 1 ? `순간 부스터! ×${d}` : '순간 부스터!'); return; }
     const say = { warn: '미사일이 쫓아와요!', ufoWarn: '우주선 접근!', block: '실드로 막았다!', respawn: '코스로 복귀', nitroReady: '니트로 충전!', slow: '우주선에 붙잡힘!', startBoost: '스타트 부스터!!', pad: '부스터 패드!', draft: '드래프트 가속!' }[n]; if (say) SK.ui.toast(say, n === 'warn' || n === 'ufoWarn' || n === 'slow');
     if (n === 'count') { SK.ui.count(d); a.play(d ? 'count' : 'go'); this.buzz(d ? 20 : 60); }
@@ -173,18 +174,19 @@ const G = SK.game = {
     const run = this.state === 'race' || this.state === 'result'; this.t = (this.t || 0) + dt; let a = 1;
     if (this.race && run) { this.readInput(); this.acc += dt; let n = 0; while (this.acc >= DT && n++ < 7) { this.race.step(DT); this.acc -= DT; } if (n > 6) this.acc = 0; a = this.acc / DT; if (this.endT > 0 && (this.endT -= dt) <= 0) { this.state = 'result'; SK.ui.results(this.race); } }
     const vdt = this.state === 'paused' ? 0 : dt, ks = this.race ? this.race.karts : this.show ? [this.show] : []; for (const k of ks) k.mesh.userData.update(k, vdt, a, this.cam); if (this.race && this.race.items) this.race.items.draw(this.t);
-    if (this.state !== 'paused') this.camera(dt); const f = ks[ks.length - 1]; this.fx.update(vdt, ks, f, this.H * this.pr / (2 * Math.tan(this.cam.fov * Math.PI / 360))); this.world.update(vdt, this.cam, f.mesh.position); this.r.render(this.scene, this.cam);
-    if (this.race) { const p = this.race.player; SK.audio.drive(p, this.state === 'race'); SK.ui.hud(this.race); SK.drawLines(document.getElementById('lines'), this.state === 'race' ? (p.boostT > 0 ? (p.boostKind === 'mini' ? .55 : p.boostKind === 'instant' ? .75 : 1) : p.drafting ? .42 : U.clamp((p.kmh - 165) / 80, 0, .3)) : 0); }
+    if (this.state !== 'paused') this.camera(dt); const f = ks[ks.length - 1]; if (this.race) for (const k of ks) if (k !== f) { const d = k.mesh.position.distanceTo(this.cam.position); k.mesh.visible = d > 4.2; if (k.mesh.userData.tag) k.mesh.userData.tag.visible = d > 9; } // 카메라에 바짝 붙은 카트는 앞을 가리지 않게 if (vdt > 0) this.fx.streaks(f, this.race && this.state === 'race' ? (this.fast || 0) * C.CAM.wind : 0); this.fx.update(vdt, ks, f, this.H * this.pr / (2 * Math.tan(this.cam.fov * Math.PI / 360))); this.world.update(vdt, this.cam, f.mesh.position); this.r.render(this.scene, this.cam);
+    if (this.race) { const p = this.race.player; SK.audio.drive(p, this.state === 'race'); SK.ui.hud(this.race); const fast = this.state !== 'race' ? 0 : p.boostT > 0 ? (p.boostKind === 'mini' ? .7 : p.boostKind === 'instant' ? .85 : 1) : Math.max(p.drafting ? .55 : 0, U.clamp((p.kmh - 120) / 130, 0, .46)); this.fast = (this.fast || 0) + (fast - (this.fast || 0)) * Math.min(1, dt * 6); SK.drawLines(document.getElementById('lines'), this.fast * C.CAM.lines); }
   },
   camera(dt) {
     const c = this.cam, K = C.CAM, D = this;
-    if (!this.race) { const k = this.show, p = k.mesh.position, h = k.h + .55 + Math.sin(this.t * .35) * .32, d = 9.6; c.position.set(p.x + Math.sin(h) * d, 2.9, p.z + Math.cos(h) * d); const rx = Math.cos(h), rz = -Math.sin(h); this.look.set(p.x - rx * 2.5, -.15, p.z - rz * 2.5); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
+    if (!this.race) { const k = this.show, p = k.mesh.position, h = k.h + .55 + Math.sin(this.t * .35) * .32, d = 9.6; c.position.set(p.x + Math.sin(h) * d, p.y + 2.9, p.z + Math.cos(h) * d); const rx = Math.cos(h), rz = -Math.sin(h); this.look.set(p.x - rx * 2.5, p.y - .15, p.z - rz * 2.5); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
     const k = this.race.player, p = k.mesh.position;
-    if (k.finish) { const h = k.h + Math.PI * .8 + (this.t * .25); c.position.lerp(new THREE.Vector3(p.x + Math.sin(h) * 9, 3.6, p.z + Math.cos(h) * 9), Math.min(1, dt * 3)); this.look.lerp(new THREE.Vector3(p.x, 1.2, p.z), Math.min(1, dt * 12)); this.fov += (58 - this.fov) * dt * 3; c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
-    const goal = k.v < -1 ? k.h : k.m + k.slip * .28; this.camH += U.ang(goal - this.camH) * Math.min(1, dt * K.follow); const sn = Math.sin(this.camH), cs = Math.cos(this.camH), sp = U.clamp(k.v / 50, 0, 1.35), back = K.dist + sp * .8 + (k.boostT > 0 ? .9 : 0); this.back = (this.back || back) + (back - (this.back || back)) * Math.min(1, dt * 4);
+    if (k.finish) { const h = k.h + Math.PI * .8 + (this.t * .25); c.position.lerp(new THREE.Vector3(p.x + Math.sin(h) * 9, p.y + 3.6, p.z + Math.cos(h) * 9), Math.min(1, dt * 3)); this.look.lerp(new THREE.Vector3(p.x, p.y + 1.2, p.z), Math.min(1, dt * 12)); this.fov += (58 - this.fov) * dt * 3; c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
+    const goal = k.v < -1 ? k.h : k.m + k.slip * .28; this.camH += U.ang(goal - this.camH) * Math.min(1, dt * K.follow); const sn = Math.sin(this.camH), cs = Math.cos(this.camH), sp = U.clamp(k.v / 50, 0, 1.35), back = K.dist + sp * .3 + (k.boostT > 0 ? .9 : 0); this.back = (this.back || back) + (back - (this.back || back)) * Math.min(1, dt * 4);
     const intro = this.race.state === 'count' ? U.clamp((this.race.count - .8) / 2.6, 0, 1) : 0, e = intro * intro, h2 = this.camH + e * 2.4; this.shake = Math.max(0, this.shake - dt * 2.2); const s = this.shake * this.shake * .8 + (k.boostT > 0 ? .035 : 0), q = () => (Math.random() - .5) * s;
-    c.position.set(p.x - Math.sin(h2) * (this.back + e * 3) + q(), K.height + e * 3 + q(), p.z - Math.cos(h2) * (this.back + e * 3) + q()); this.look.set(p.x + sn * K.lookAhead * (1 - e), 1.35, p.z + cs * K.lookAhead * (1 - e));
-    const f = K.fov + Math.min(1, sp) * (K.speedFovAdd || 8) + (k.boostT > 0 ? (k.boostKind === 'mini' ? 6 : 10) : 0);
+    if (this.track.hilly) this.camY += (p.y - this.camY) * Math.min(1, dt * (k.air ? 6 : 12)); else this.camY = 0; const Y = this.camY, tilt = this.track.hilly ? U.clamp(k.incline, -.14, .14) : 0; this.tilt = (this.tilt || 0) + (tilt - (this.tilt || 0)) * Math.min(1, dt * 5); const high = K.height - (K.lowAtSpeed || 0) * Math.min(1, sp);
+    c.position.set(p.x - Math.sin(h2) * (this.back + e * 3) + q(), Y + high - this.tilt * this.back * .55 + e * 3 + q(), p.z - Math.cos(h2) * (this.back + e * 3) + q()); this.look.set(p.x + sn * K.lookAhead * (1 - e), Y + 1.35 + this.tilt * K.lookAhead, p.z + cs * K.lookAhead * (1 - e));
+    const f = K.fov + Math.min(1, sp) * (K.speedFovAdd || 8) + (k.boostT > 0 ? (k.boostKind === 'mini' ? 7 : 13) : 0);
     this.fov += (f - this.fov) * Math.min(1, dt * (f > this.fov ? 7 : 2.5)); c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look);
   },
   /* 느린 기기에서는 화질을 자동으로 낮춤 */

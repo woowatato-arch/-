@@ -5,7 +5,7 @@
 window.SK = window.SK || {};
 
 SK.CFG = {
-  VERSION: '0.1.4',
+  VERSION: '0.1.5',
   LAPS: 3,
 
   /* ---------- 주행 물리 (가장 자주 바꾸는 값) ---------- */
@@ -61,6 +61,12 @@ SK.CFG = {
     nitroMax: 2,             // 저장 개수
 
     // 코스 복귀
+    // 오르막·점프 (높이가 있는 트랙에서만)
+    gravity: 34,             // 떨어지는 빠르기
+    slopeEffect: 0.7,        // 오르막 감속·내리막 가속 정도
+    slopeMax: 0.07,          // 그 최대 비율
+    airSteer: 0.45,          // 공중에서 방향이 듣는 정도
+
     outSeconds: 2,           // 크게 벗어나거나 거꾸로 갈 때 복귀까지 시간
   },
 
@@ -84,7 +90,7 @@ SK.CFG = {
   },
 
   /* ---------- 카메라 ---------- */
-  CAM: { dist: 7.4, height: 3.45, lookAhead: 7.5, fov: 62, speedFovAdd: 8, boostFov: 80, follow: 7.4 },
+  CAM: { dist: 7.4, height: 3.45, lowAtSpeed: 0.6, lookAhead: 7.5, fov: 62, speedFovAdd: 13, lines: 1, wind: 1, boostFov: 80, follow: 7.4 },
 };
 
 /* 카트 색상과 캐릭터 (모두 새로 만든 디자인) */

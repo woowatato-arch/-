@@ -11,6 +11,7 @@
     const r = G.race; r.auto = true; while (!r.player.finish) r.step(1 / 60); await until('결과 화면', () => !$('result').hidden); await until('메인 메뉴 단추 보임', () => seen('r-menu'), 5); await wait(500); await say('shot result');
     $('r-menu').click(); await until('메인 메뉴로', () => !$('menu').hidden, 5); await until('기록 저장', () => !!JSON.parse(localStorage.getItem('speedkart.v1')).best, 3);
     G.opt.track = 'city'; G.opt.mode = 'item'; G.start(); await until('야간 아이템전', () => G.race.state === 'race' && G.race.time > 3); G.race.auto = true; await wait(4000); await say('shot city');
+    G.menu(); G.opt.track = 'maple'; G.opt.mode = 'speed'; G.start(); let top = 0, jumped = 0; await until('단풍 고갯길 오르막과 점프', () => { const p = G.race.player; G.race.auto = true; top = Math.max(top, p.y); if (p.air) jumped = 1; return jumped && p.dist > 300; }); await say('shot maple');
     G.menu(); document.querySelector('[data-t=help]').click(); await wait(500); await say('shot help'); if (SK.logs.some(x => x.includes('오류'))) throw new Error('실패 오류 기록 ' + SK.logs.join(' | ')); await say('끝 성공');
   } catch (e) { await say('끝 ' + e.message); }
 })();

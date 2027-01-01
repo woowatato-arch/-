@@ -12,6 +12,7 @@ SK.Kart = class {
       drift: 0, driftT: 0, afterDrift: 0, boostT: 0, boostKind: '', nitro: 0, gauge: 0,
       hopT: 0, hopY: 0, instantWinT: 0, instantReady: false, combo: 0, comboT: 0, padCd: 0,
       draftT: 0, drafting: false, accelPrev: 0,
+      y: 0, py: 0, vy: 0, air: false, airT: 0, incline: 0,
       suspY: 0, suspV: 0, rollV: 0, pitchV: 0,
       spin: 0, slow: 0, shield: 0, safe: 0, outT: 0, wrongT: 0, stuckT: 0, items: [], finish: null, laps: [], lapStart: 0, rank: 1, wrong: false, bump: 0, topSpeed: 0 });
     if (track) this.place(track, s, lat);
@@ -20,6 +21,7 @@ SK.Kart = class {
   place(track, s, lat) {
     const p = track.at(s, lat); this.x = p.x; this.z = p.z; this.m = this.h = p.h; this.slip = 0;
     this.idx = Math.floor(track.wrap(s) / track.ds) % track.N; track.locate(this); this.px = this.x; this.pz = this.z; this.ph = this.h;
+    this.y = this.py = track.ground(this.s); this.vy = 0; this.air = false; this.airT = 0; this.incline = track.slope(this.s);
   }
   get kmh() { return Math.abs(this.v) * 3.6; }
   get stage() { return !this.drift ? 0 : this.driftT >= C.PHYS.miniOrangeHold ? 2 : this.driftT >= C.PHYS.miniBlueHold ? 1 : 0; }
@@ -47,7 +49,7 @@ SK.Kart = class {
   }
 
   step(dt, inp, race) {
-    const P = C.PHYS, T = race.track; this.px = this.x; this.pz = this.z; this.ph = this.h;
+    const P = C.PHYS, T = race.track; this.px = this.x; this.pz = this.z; this.ph = this.h; this.py = this.y;
     for (const k of ['boostT', 'slow', 'shield', 'safe', 'afterDrift', 'bump', 'hopT', 'instantWinT', 'comboT', 'padCd']) this[k] = Math.max(0, this[k] - dt);
     if (this.comboT <= 0) this.combo = 0;
     if (this.instantWinT <= 0) this.instantReady = false;
@@ -75,6 +77,7 @@ SK.Kart = class {
       const bKmh = this.boostKind === 'mini' ? P.miniSpeedKmh : this.boostKind === 'instant' ? P.instantSpeedKmh : this.boostKind === 'pad' ? P.padSpeedKmh : P.boostSpeedKmh;
       cap = bKmh * KMH * (.5 + .5 * this.speedMul);
     } else if (this.drift) cap *= P.driftSpeedKeep;
+    if (T.hilly) cap *= 1 - U.clamp(T.slope(this.s) * P.slopeEffect, -P.slopeMax, P.slopeMax);
     if (this.slow > 0) cap *= C.ITEM.ufoSlow;
     if (off) cap = Math.min(cap, P.offroadKmh * KMH * (boosting ? 1.7 : 1));
     if (spinning) this.v -= this.v * 2.1 * dt;
@@ -86,7 +89,7 @@ SK.Kart = class {
 
     /* 드리프트 시작(호핑 포함)과 끝 */
     if (!this.drift) {
-      if (inp.drift && !spinning && Math.abs(want) > .3 && this.v > P.driftMinKmh * KMH && !off) {
+      if (inp.drift && !spinning && Math.abs(want) > .3 && this.v > P.driftMinKmh * KMH && !off && !this.air) {
         this.drift = Math.sign(want); this.driftT = 0; this.hopT = P.hopTime;
         race.emit(this, 'drift'); race.emit(this, 'hop');
       }
@@ -99,13 +102,13 @@ SK.Kart = class {
       const sd = this.steer * this.drift, max = P.driftMaxAngleDeg * Math.PI / 180;
       this.m -= this.drift * P.driftTurnRate * (.58 + .5 * sd) * dt;       // 반대로 꺾으면 거의 직진
       slipTo = -this.drift * max * (.7 + .3 * sd);
-      if (race.mode === 'speed' && this.nitro < P.nitroMax) {
+      if (race.mode === 'speed' && this.nitro < P.nitroMax && !this.air) {
         this.gauge += dt / P.nitroFillSec * U.clamp(Math.abs(this.slip) / max, 0, 1) * U.clamp(this.v / (P.maxSpeedKmh * KMH), 0, 1.15);
         if (this.gauge >= 1) { this.nitro++; this.gauge = this.nitro >= P.nitroMax ? 0 : this.gauge - 1; race.emit(this, 'nitroReady'); }
       }
     } else if (!spinning) {
       const r = P.turnRate * U.clamp(this.v / 11, -1, 1) * (1 + .4 * (1 - U.clamp(Math.abs(this.v) / (P.maxSpeedKmh * KMH), 0, 1)));
-      this.m -= this.steer * r * dt;
+      this.m -= this.steer * r * dt * (this.air ? P.airSteer : 1);
       if (this.afterDrift > 0) this.m += this.slip * 1.6 * dt;             // 드리프트를 풀면 차체 쪽으로 살짝 끌려감
     }
     this.slip += (slipTo - this.slip) * Math.min(1, P.slipResponse * dt);
@@ -116,6 +119,8 @@ SK.Kart = class {
     const s0 = this.s; T.locate(this);
     let ds = this.s - s0; if (ds > T.L / 2) ds -= T.L; else if (ds < -T.L / 2) ds += T.L; this.dist += ds;
     this.topSpeed = Math.max(this.topSpeed, this.kmh);
+
+    if (T.hilly) this.rise(dt, race);
 
     /* 법선·접선 분리 벽 충돌 (반발계수 e=0.25) */
     if (T.wall) {
@@ -152,6 +157,20 @@ SK.Kart = class {
     this.wrongT = face < -.25 && this.v > 3 ? this.wrongT + dt : 0; this.wrong = this.wrongT > .5;
     this.stuckT = Math.abs(this.v) < 2 && inp.throttle > 0 && !spinning ? this.stuckT + dt : 0;
     if (over > T.def.hard || this.outT > P.outSeconds || this.wrongT > P.outSeconds || this.stuckT > 2.5) this.respawn(race);
+  }
+  /* 높이: 길을 따라 오르내리다가, 길이 갑자기 꺼지면 날아오름 */
+  rise(dt, race) {
+    const P = C.PHYS, T = race.track, g = T.ground(this.s);
+    if (!this.air) {
+      const gv = (g - this.y) / dt;
+      if (gv < this.vy - 6 && this.v > 12) { this.air = true; this.airT = 0; race.emit(this, 'jump'); }
+      else { this.y = g; this.vy += (gv - this.vy) * .35; }
+    }
+    if (this.air) {
+      this.vy -= P.gravity * dt; this.y += this.vy * dt; this.airT += dt;
+      if (this.y <= g) { this.y = g; this.air = false; this.vy = 0; this.suspV -= Math.min(3, 1 + this.airT * 3); if (this.airT > .25) race.emit(this, 'land', this.airT); }
+    }
+    this.incline = T.slope(this.s) * Math.cos(this.h - T.hd[this.idx]);
   }
   endDrift(race, reward) {
     const st = this.stage, held = this.driftT, P = C.PHYS; this.drift = 0; this.afterDrift = .32;
@@ -195,7 +214,7 @@ function headParts(id) {
 }
 
 SK.makeKartMesh = (color, char, nameTag) => {
-  mats(); const P = SK.part, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  mats(); const P = SK.part, root = new THREE.Group(); root.rotation.order = 'YXZ'; const body = new THREE.Group(); root.add(body);
   const dark = 0x2a2d3e, metal = 0xd5dbe6, hi = shade(color, 1.35), lo = shade(color, .72), S = (r, a = 16, b = 12) => new THREE.SphereGeometry(r, a, b);
   const bp = [
     P(new THREE.RoundedBoxGeometry(1.7, .42, 2.7, 3, .18), color, 0, .5, 0),
@@ -228,10 +247,11 @@ SK.makeKartMesh = (color, char, nameTag) => {
 
   let roll = 0, t = 0;
   root.userData.update = (k, dt, a, cam) => {
-    t += dt; root.position.set(U.lerp(k.px, k.x, a), 0, U.lerp(k.pz, k.z, a));
+    t += dt; root.position.set(U.lerp(k.px, k.x, a), U.lerp(k.py, k.y, a), U.lerp(k.pz, k.z, a));
     let yaw = k.ph + U.ang(k.h - k.ph) * a, hop = 0;
     if (k.spin > 0) { const q = 1 - k.spin / k.spinMax; yaw += q * Math.PI * (k.spinKind === 'spin' ? 6 : 4); if (k.spinKind !== 'spin') hop = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 2.4; }
-    root.rotation.y = yaw; roll += k.v * dt / .43;
+    const lean = k.air ? -Math.atan2(k.vy, Math.max(12, k.v)) * .7 : -Math.atan(k.incline || 0);
+    root.rotation.y = yaw; root.rotation.x += (lean - root.rotation.x) * Math.min(1, dt * (k.air ? 5 : 14)); blob.visible = !k.air; roll += k.v * dt / .43;
     // 스프링-댐퍼 서스펜션 (k=120, c=14)
     const suspF = -120 * (k.suspY || 0) - 14 * (k.suspV || 0);
     k.suspV = (k.suspV || 0) + suspF * dt; k.suspY = U.clamp((k.suspY || 0) + k.suspV * dt, -0.18, 0.22);
@@ -250,9 +270,10 @@ SK.makeKartMesh = (color, char, nameTag) => {
     for (const { f, a: m } of flames) { f.visible = on; if (on) { const q = big * (.8 + Math.random() * .4); f.scale.set(big, big, q * 1.25); m.material.color.setHex(fCol); } }
     shield.visible = k.shield > 0; if (shield.visible) { shield.rotation.y = t * 2; shield.material.opacity = k.shield < 1.2 && Math.sin(t * 25) > 0 ? .08 : .26; }
     ufo.visible = k.slow > 0; if (ufo.visible) { ufo.rotation.y = t * 4; ufo.position.y = 4.4 + Math.sin(t * 6) * .2; }
-    body.visible = !(k.safe > 0 && k.spin <= 0 && Math.sin(t * 38) > .3);
+    body.visible = !(k.safe > 0 && k.spin <= 0 && Math.sin(t * 38) > .3); for (const w of wheels) w.p.visible = body.visible;
     if (tag) tag.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion);
   };
+  root.userData.tag = tag;
   root.userData.dispose = () => root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== toon && o.material !== ink) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   return root;
 };

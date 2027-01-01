@@ -25,6 +25,7 @@ h3 { font-size: calc(var(--u) * 3.9); color: #fff; margin-bottom: calc(var(--u) 
 .pick { text-align: left; background: rgba(255, 255, 255, .93); border-radius: calc(var(--u) * 2.6); padding: calc(var(--u) * 2.2) calc(var(--u) * 3); min-height: calc(var(--u) * 15); transition: transform .12s ease-out; }
 .pick b { display: block; font-family: "BHS"; font-weight: 400; font-size: calc(var(--u) * 5.4); line-height: 1.15; }
 .pick span { font-size: calc(var(--u) * 3.1); font-weight: 600; opacity: .78; line-height: 1.25; display: block; }
+#o-track { grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.6); } #o-track .pick { padding: calc(var(--u) * 2) calc(var(--u) * 2.2); } #o-track .pick b { font-size: calc(var(--u) * 4.5); }
 .pick.on { background: var(--navy); color: #fff; } .pick.on b { color: var(--sun); }
 .pick:active, .go:active, .sub:active, .seg button:active { transform: scale(.97); }
 .seg { display: flex; background: rgba(255, 255, 255, .93); border-radius: calc(var(--u) * 2.6); padding: calc(var(--u) * .7); }
@@ -68,7 +69,7 @@ h3 { font-size: calc(var(--u) * 3.9); color: #fff; margin-bottom: calc(var(--u) 
 #driftChip.s2 { border-color: #ff9a1f; color: #ffe07a; }
 #driftChip.combo { border-color: #ffd23f; color: #ffd23f; background: rgba(255, 90, 54, .88); }
 .touch #driftChip { bottom: calc(var(--u) * 20); }
-#toast { position: absolute; left: 50%; top: calc(var(--u) * 21); transform: translateX(-50%); color: #fff; font-size: calc(var(--u) * 6.4); white-space: nowrap; -webkit-text-stroke: calc(var(--u) * 1.5) var(--ink); paint-order: stroke fill; opacity: 0; } #toast.bad { color: #ffd0c4; -webkit-text-stroke-color: #b3200e; }
+#toast { position: absolute; left: 50%; top: calc(var(--u) * 27); transform: translateX(-50%); color: #fff; font-size: calc(var(--u) * 6.4); white-space: nowrap; -webkit-text-stroke: calc(var(--u) * 1.5) var(--ink); paint-order: stroke fill; opacity: 0; } #toast.bad { color: #ffd0c4; -webkit-text-stroke-color: #b3200e; }
 #toast.on { animation: toast 1.7s ease-out; } @keyframes toast { 0% { opacity: 0; translate: 0 30%; } 10%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 #big { position: absolute; inset: 0 0 18% 0; display: grid; place-items: center; font-size: calc(var(--u) * 40); color: var(--sun); -webkit-text-stroke: calc(var(--u) * 4) var(--ink); paint-order: stroke fill; opacity: 0; } #big.word { font-size: calc(var(--u) * 24); }
 #big.on { animation: big .95s cubic-bezier(.2, .9, .3, 1); } #big.word.on { animation-duration: 2.4s; } @keyframes big { 0% { opacity: 0; scale: 1.7; } 18% { opacity: 1; scale: 1; } 75% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .92; } }

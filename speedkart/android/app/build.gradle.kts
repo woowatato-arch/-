@@ -9,8 +9,8 @@ android {
         applicationId = "com.siwhan.speedkart"
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.4"
+        versionCode = 3
+        versionName = "0.1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // 고정 서명: 저장소 비밀값이 있을 때만 쓴다. 없으면 임시 서명

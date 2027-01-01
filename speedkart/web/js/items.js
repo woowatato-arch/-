@@ -12,7 +12,7 @@ SK.Items = class {
   constructor(race, group, seed) {
     this.race = race; this.g = group; this.r = U.rng(seed); this.boxes = []; this.bananas = []; this.missiles = []; this.pending = [];
     const T = race.track, rows = Math.round(T.L / 260);
-    for (let q = 0; q < rows; q++) { let s = T.L * (q + .55) / rows; for (let t = 0; t < 30 && Math.abs(T.curv(s)) > .008; t++) s += 5; for (let i = 0; i < 5; i++) { const lat = (i - 2) * T.half * .36, p = T.at(s, lat); this.boxes.push({ s: T.wrap(s), lat, x: p.x, z: p.z, off: 0 }); } }
+    for (let q = 0; q < rows; q++) { let s = T.L * (q + .55) / rows; for (let t = 0; t < 30 && (Math.abs(T.curv(s)) > .008 || T.jumps.some(j => { const a = T.wrap(s - j.s + 12); return a < j.len + 70; })); t++) s += 5; for (let i = 0; i < 5; i++) { const lat = (i - 2) * T.half * .36, p = T.at(s, lat); this.boxes.push({ s: T.wrap(s), lat, x: p.x, y: p.y, z: p.z, off: 0 }); } }
     if (group) this.visuals();
   }
   visuals() {
@@ -30,7 +30,7 @@ SK.Items = class {
     race.emit(k, 'use', it);
     if (it === 'boost') { k.boost(I.boostTime, 'nitro'); race.emit(k, 'boost'); }
     else if (it === 'shield') { k.shield = I.shieldTime; race.emit(k, 'shield'); }
-    else if (it === 'banana') { const s = k.s - 4.5, lat = U.clamp(k.lat, -T.half, T.half), p = T.at(s, lat), b = { s: T.wrap(s), lat, x: p.x, z: p.z, by: k, t: 0 }; if (this.g) { b.m = new THREE.Mesh(this.bGeo, SK.toon()); b.m.castShadow = true; b.m.position.set(p.x, 0, p.z); this.g.add(b.m); } this.bananas.push(b); if (this.bananas.length > 14) this.kill(this.bananas, 0); race.emit(k, 'drop'); }
+    else if (it === 'banana') { const s = k.s - 4.5, lat = U.clamp(k.lat, -T.half, T.half), p = T.at(s, lat), b = { s: T.wrap(s), lat, x: p.x, y: T.ground(s), z: p.z, by: k, t: 0 }; if (this.g) { b.m = new THREE.Mesh(this.bGeo, SK.toon()); b.m.castShadow = true; b.m.position.set(p.x, b.y, p.z); this.g.add(b.m); } this.bananas.push(b); if (this.bananas.length > 14) this.kill(this.bananas, 0); race.emit(k, 'drop'); }
     else if (it === 'missile') { const tg = race.karts.filter(q => q.dist > k.dist && !q.finish).sort((a, b) => a.dist - b.dist)[0] || null, m = { by: k, tg, dist: k.dist + 3, lat: k.lat, t: 0, m: null }; if (this.g) { m.m = new THREE.Mesh(this.mGeo, SK.toon()); m.m.castShadow = true; this.g.add(m.m); } this.missiles.push(m); race.emit(k, 'launch'); if (tg) race.emit(tg, 'warn'); }
     else if (it === 'ufo') { const tg = race.karts.filter(q => q !== k && !q.finish).sort((a, b) => a.rank - b.rank)[0]; if (tg) { race.emit(tg, 'ufoWarn'); this.pending.push({ k: tg, t: .8 }); } }
   }
@@ -39,12 +39,12 @@ SK.Items = class {
   step(dt) {
     const race = this.race, T = race.track, gap = (a, b) => { let d = Math.abs(T.wrap(a) - T.wrap(b)); return Math.min(d, T.L - d); };
     for (const b of this.boxes) { if (b.off > 0) { b.off -= dt; continue; } for (const k of race.karts) { const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz < 6.5) { b.off = I.boxRespawn; race.emit(k, 'box', b); if (k.items.length < I.slots && !k.finish) { k.items.push(this.roll(k)); race.emit(k, 'got'); } break; } } }
-    for (let i = this.bananas.length - 1; i >= 0; i--) { const b = this.bananas[i]; b.t += dt; for (const k of race.karts) { if (k === b.by && b.t < 1.2) continue; const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz < 3.2) { k.hit('spin', race); this.kill(this.bananas, i); break; } } }
+    for (let i = this.bananas.length - 1; i >= 0; i--) { const b = this.bananas[i]; b.t += dt; for (const k of race.karts) { if (k === b.by && b.t < 1.2) continue; const dx = k.x - b.x, dz = k.z - b.z; if (dx * dx + dz * dz < 3.2 && k.y - b.y < 1.4) { k.hit('spin', race); this.kill(this.bananas, i); break; } } }
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i]; m.t += dt; m.dist += I.missileSpeed * dt; let done = m.t > (m.tg ? 9 : 2.6);
       if (m.tg) { const d = m.tg.dist - m.dist; if (d < 60) m.lat += (m.tg.lat - m.lat) * Math.min(1, 5 * dt); else m.lat *= 1 - Math.min(1, 2 * dt); if (d < 1.5) { m.tg.hit('blast', race); done = true; } if (m.tg.finish) done = true; }
       else for (const k of race.karts) if (k !== m.by && Math.abs(k.dist - m.dist) < 2.5 && Math.abs(k.lat - m.lat) < 2.2) { k.hit('blast', race); done = true; break; }
-      const p = T.at(m.dist, m.lat, m.p || (m.p = {})); m.x = p.x; m.z = p.z; if (m.m) { m.m.position.set(p.x, 1, p.z); m.m.rotation.set(0, p.h, m.t * 9); }
+      const p = T.at(m.dist, m.lat, m.p || (m.p = {})); m.x = p.x; m.z = p.z; if (m.m) { m.m.position.set(p.x, T.ground(m.dist) + 1, p.z); m.m.rotation.set(0, p.h, m.t * 9); }
       if (done) this.kill(this.missiles, i);
     }
     for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; if ((q.t -= dt) <= 0) { if (!q.k.finish) q.k.hit('slow', race); this.pending.splice(i, 1); } }
@@ -59,6 +59,6 @@ SK.Items = class {
     return lane;
   }
   aiReady(k, curve) { const it = k.items[0], race = this.race; if (it === 'boost') return Math.abs(curve) < .007; if (it === 'banana') return race.karts.some(q => q !== k && k.dist - q.dist > 4 && k.dist - q.dist < 45); if (it === 'shield') return k.rank <= 2 || this.missiles.some(m => m.tg === k); if (it === 'missile') return k.rank > 1; return true; }
-  draw(t) { if (!this.im) return; this.boxes.forEach((b, i) => { const s = b.off > 0 ? Math.max(0, 1 - b.off * 4) : 1; this.o.position.set(b.x, 1.45 + Math.sin(t * 2.6 + i) * .18, b.z); this.o.rotation.set(.4, t * 1.6 + i, .3); this.o.scale.setScalar(Math.max(.001, s)); this.o.updateMatrix(); this.im.setMatrixAt(i, this.o.matrix); }); this.im.instanceMatrix.needsUpdate = true; }
+  draw(t) { if (!this.im) return; this.boxes.forEach((b, i) => { const s = b.off > 0 ? Math.max(0, 1 - b.off * 4) : 1; this.o.position.set(b.x, b.y + 1.45 + Math.sin(t * 2.6 + i) * .18, b.z); this.o.rotation.set(.4, t * 1.6 + i, .3); this.o.scale.setScalar(Math.max(.001, s)); this.o.updateMatrix(); this.im.setMatrixAt(i, this.o.matrix); }); this.im.instanceMatrix.needsUpdate = true; }
 };
 })();

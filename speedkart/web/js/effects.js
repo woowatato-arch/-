@@ -9,9 +9,9 @@ class Pool {
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uH: { value: 600 } } });
     this.o = new THREE.Points(g, this.mat); this.o.frustumCulled = false; this.o.renderOrder = 5; this.c = new THREE.Color();
   }
-  add(x, y, z, vx, vy, vz, life, size, color, grow = 0, grav = 0, alpha = 1) { const q = this.p[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy, vz, life, max: life, size, grow, grav, alpha }); this.c.set(color); q.r = this.c.r; q.g = this.c.g; q.b = this.c.b; }
+  add(x, y, z, vx, vy, vz, life, size, color, grow = 0, grav = 0, alpha = 1) { const q = this.p[this.i]; this.i = (this.i + 1) % this.n; Object.assign(q, { x, y, z, vx, vy, vz, life, max: life, size, grow, grav, alpha, f: this.floor || 0 }); this.c.set(color); q.r = this.c.r; q.g = this.c.g; q.b = this.c.b; }
   update(dt) {
-    for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.life <= 0) { this.A[i] = 0; this.S[i] = 0; continue; } q.life -= dt; q.vy -= q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < .05) { q.y = .05; q.vy *= -.4; } q.size += q.grow * dt; const j = i * 3; this.P[j] = q.x; this.P[j + 1] = q.y; this.P[j + 2] = q.z; this.C[j] = q.r; this.C[j + 1] = q.g; this.C[j + 2] = q.b; this.S[i] = q.size; this.A[i] = Math.max(0, q.life / q.max) * q.alpha; }
+    for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.life <= 0) { this.A[i] = 0; this.S[i] = 0; continue; } q.life -= dt; q.vy -= q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < q.f + .05) { q.y = q.f + .05; q.vy *= -.4; } q.size += q.grow * dt; const j = i * 3; this.P[j] = q.x; this.P[j + 1] = q.y; this.P[j + 2] = q.z; this.C[j] = q.r; this.C[j + 1] = q.g; this.C[j + 2] = q.b; this.S[i] = q.size; this.A[i] = Math.max(0, q.life / q.max) * q.alpha; }
     for (const k in this.geo.attributes) this.geo.attributes[k].needsUpdate = true;
   }
 }
@@ -20,31 +20,41 @@ SK.Effects = class {
   constructor(scene, night) {
     this.scene = scene; this.fire = new Pool(520, true); this.smoke = new Pool(320, false); this.g = new THREE.Group(); this.g.add(this.fire.o, this.smoke.o); scene.add(this.g); this.night = night;
     const n = this.sn = 1100; this.si = 0; const g = this.sg = new THREE.BufferGeometry(); this.sp = new Float32Array(n * 18); const a = new THREE.BufferAttribute(this.sp, 3); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', a);
-    this.skid = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: night ? 0x08061a : 0x1c222e, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); this.skid.frustumCulled = false; this.g.add(this.skid); this.last = new Map(); this.acc = 0;
+    this.skid = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: night ? 0x08061a : 0x1c222e, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); this.skid.frustumCulled = false; this.g.add(this.skid); this.last = new Map(); this.acc = 0; this.floor = 0;
+    /* 바람 줄기: 제자리에 떠 있어서 빨리 달릴수록 빠르게 스쳐 지나감 */
+    this.wn = 34; this.wind = new THREE.InstancedMesh(new THREE.BoxGeometry(.045, .045, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false }), this.wn); this.wind.frustumCulled = false; this.wind.visible = false; this.g.add(this.wind); this.ws = []; this.wo = new THREE.Object3D();
   }
-  skidQuad(a, b, hx, hz) { const w = .17, p = this.sp, o = this.si * 18; this.si = (this.si + 1) % this.sn; const v = [[a.x - hx * w, a.z - hz * w], [a.x + hx * w, a.z + hz * w], [b.x - hx * w, b.z - hz * w], [b.x + hx * w, b.z + hz * w]]; [0, 1, 2, 1, 3, 2].forEach((q, i) => { p[o + i * 3] = v[q][0]; p[o + i * 3 + 1] = .075; p[o + i * 3 + 2] = v[q][1]; }); this.skDirty = true; }
-  burst(x, z, colors, n, sp, y = 1) { for (let i = 0; i < n; i++) this.fire.add(x, y, z, R() * sp, Math.random() * sp * .7, R() * sp, .35 + Math.random() * .5, .5 + Math.random() * .6, colors[i % colors.length], -.4, 14); }
-  blast(x, z) { this.burst(x, z, [0xffd23f, 0xff6a2a, 0xffffff], 46, 22); for (let i = 0; i < 18; i++) this.smoke.add(x + R() * 2, 1, z + R() * 2, R() * 9, 2 + Math.random() * 5, R() * 9, .9, 1.6, 0x55586a, 3, 0, .6); }
+  skidQuad(a, b, hx, hz) { const ys = [a.y, a.y, b.y, b.y]; const w = .17, p = this.sp, o = this.si * 18; this.si = (this.si + 1) % this.sn; const v = [[a.x - hx * w, a.z - hz * w], [a.x + hx * w, a.z + hz * w], [b.x - hx * w, b.z - hz * w], [b.x + hx * w, b.z + hz * w]]; [0, 1, 2, 1, 3, 2].forEach((q, i) => { p[o + i * 3] = v[q][0]; p[o + i * 3 + 1] = ys[q] + .075; p[o + i * 3 + 2] = v[q][1]; }); this.skDirty = true; }
+  /* floor: 지금 뿌리는 입자의 바닥 높이 (언덕에서 땅 밑으로 꺼지지 않게) */
+  burst(x, z, colors, n, sp, y = 1) { y += this.floor; this.fire.floor = this.smoke.floor = this.floor; for (let i = 0; i < n; i++) this.fire.add(x, y, z, R() * sp, Math.random() * sp * .7, R() * sp, .35 + Math.random() * .5, .5 + Math.random() * .6, colors[i % colors.length], -.4, 14); }
+  blast(x, z) { this.burst(x, z, [0xffd23f, 0xff6a2a, 0xffffff], 46, 22); for (let i = 0; i < 18; i++) this.smoke.add(x + R() * 2, this.floor + 1, z + R() * 2, R() * 9, 2 + Math.random() * 5, R() * 9, .9, 1.6, 0x55586a, 3, 0, .6); }
   update(dt, karts, me, H) {
     this.acc += dt; const tick = this.acc > 1 / 50; if (tick) this.acc = 0;
     if (dt > 0) for (const k of karts) {
-      const mesh = k.mesh; if (!mesh) continue; const x = mesh.position.x, z = mesh.position.z, h = mesh.rotation.y, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, near = Math.hypot(x - me.x, z - me.z) < 90;
-      const mark = k.drift || (k.spin > 0 && k.spinKind === 'spin') || (k.boostT > 0 && k.v < 30 && k.v > 3); let l = this.last.get(k);
-      const w = [-1, 1].map(s => ({ x: x - fx * 1.05 + rx * s * 1.04, z: z - fz * 1.05 + rz * s * 1.04 }));
+      const mesh = k.mesh; if (!mesh) continue; const x = mesh.position.x, z = mesh.position.z, h = mesh.rotation.y, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, near = Math.hypot(x - me.x, z - me.z) < 90, Y = k.y; this.fire.floor = this.smoke.floor = Y;
+      const mark = !k.air && (k.drift || (k.spin > 0 && k.spinKind === 'spin') || (k.boostT > 0 && k.v < 30 && k.v > 3)); let l = this.last.get(k);
+      const w = [-1, 1].map(s => ({ x: x - fx * 1.05 + rx * s * 1.04, y: Y - (k.incline || 0) * 1.05, z: z - fz * 1.05 + rz * s * 1.04 }));
       if (mark && near) { if (l && Math.hypot(w[0].x - l[0].x, w[0].z - l[0].z) > .55) { const dx = w[0].x - l[0].x, dz = w[0].z - l[0].z, d = Math.hypot(dx, dz); if (d < 6) for (let i = 0; i < 2; i++) this.skidQuad(l[i], w[i], -dz / d, dx / d); this.last.set(k, w); } else if (!l) this.last.set(k, w); } else if (l) this.last.delete(k);
       if (!near || !tick) continue; const vx = Math.sin(k.m) * k.v, vz = Math.cos(k.m) * k.v;
-      if (k.drift) { const c = SPARK[k.stage], n = k.stage ? 3 : 1; for (const p of w) { for (let i = 0; i < n; i++) this.fire.add(p.x, .18, p.z, vx * .55 + R() * 7, 2 + Math.random() * 5, vz * .55 + R() * 7, .22 + Math.random() * .22, k.stage ? .34 : .18, c[i % c.length], -.4, 16); if (k.stage) this.fire.add(p.x, .25, p.z, vx, 0, vz, .06, 1.5, c[0], 0, 0, .5); this.smoke.add(p.x, .3, p.z, vx * .25 + R() * 2, .8, vz * .25 + R() * 2, .5, .7, this.night ? 0xa79bd8 : 0xffffff, 2.6, 0, .35); } }
-      if (k.off && Math.abs(k.v) > 6) this.smoke.add(x - fx * 1.4 + R(), .3, z - fz * 1.4 + R(), vx * .3 + R() * 3, 1.5, vz * .3 + R() * 3, .6, .9, this.night ? 0x6b5fa5 : 0xe8cf8f, 2.4, 0, .5);
-      if (k.boostT > 0) { const c = k.boostKind === 'mini' ? [0xff8a2a, 0xffd36b] : [0x2f9bff, 0x9fe8ff, 0xffffff]; for (const s of [-1, 1]) this.fire.add(x - fx * 2.6 + rx * s * .38, .8, z - fz * 2.6 + rz * s * .38, vx * .45 + R() * 3, R() * 2, vz * .45 + R() * 3, .24, .75, c[Math.random() * c.length | 0], -1.6); }
+      if (k.drift && !k.air) { const c = SPARK[k.stage], n = k.stage ? 3 : 1; for (const p of w) { for (let i = 0; i < n; i++) this.fire.add(p.x, Y + .18, p.z, vx * .55 + R() * 7, 2 + Math.random() * 5, vz * .55 + R() * 7, .22 + Math.random() * .22, k.stage ? .34 : .18, c[i % c.length], -.4, 16); if (k.stage) this.fire.add(p.x, Y + .25, p.z, vx, 0, vz, .06, 1.5, c[0], 0, 0, .5); this.smoke.add(p.x, Y + .3, p.z, vx * .25 + R() * 2, .8, vz * .25 + R() * 2, .5, .7, this.night ? 0xa79bd8 : 0xffffff, 2.6, 0, .35); } }
+      if (k.off && Math.abs(k.v) > 6) this.smoke.add(x - fx * 1.4 + R(), Y + .3, z - fz * 1.4 + R(), vx * .3 + R() * 3, 1.5, vz * .3 + R() * 3, .6, .9, this.night ? 0x6b5fa5 : 0xe8cf8f, 2.4, 0, .5);
+      if (k.boostT > 0) { const c = k.boostKind === 'mini' ? [0xff8a2a, 0xffd36b] : [0x2f9bff, 0x9fe8ff, 0xffffff]; for (const s of [-1, 1]) this.fire.add(x - fx * 2.6 + rx * s * .38, Y + .8, z - fz * 2.6 + rz * s * .38, vx * .45 + R() * 3, R() * 2, vz * .45 + R() * 3, .24, .75, c[Math.random() * c.length | 0], -1.6); }
     }
     this.fire.mat.uniforms.uH.value = this.smoke.mat.uniforms.uH.value = H; this.fire.update(dt); this.smoke.update(dt); if (this.skDirty) { this.sg.attributes.position.needsUpdate = true; this.skDirty = false; }
+  }
+  streaks(k, power) {
+    const w = this.wind; w.visible = power > .03; if (!w.visible) { this.ws.length = 0; return; } const fx = Math.sin(k.m), fz = Math.cos(k.m), rx = -fz, rz = fx, K = k.mesh.position, o = this.wo; w.material.opacity = .5 * Math.min(1, power);
+    for (let i = 0; i < this.wn; i++) { let s = this.ws[i]; const d = s ? (s.x - K.x) * fx + (s.z - K.z) * fz : -99; if (d < -9 || d > 75) { const a = s ? 45 + Math.random() * 25 : Math.random() * 70, l = (Math.random() < .5 ? -1 : 1) * (3.5 + Math.random() * 9); s = this.ws[i] = { x: K.x + fx * a + rx * l, y: K.y + .6 + Math.random() * 6.5, z: K.z + fz * a + rz * l, h: k.m }; } o.position.set(s.x, s.y, s.z); o.rotation.set(0, s.h, 0); o.scale.set(1, 1, 2 + 5 * power); o.updateMatrix(); w.setMatrixAt(i, o.matrix); }
+    w.instanceMatrix.needsUpdate = true;
   }
   dispose() { this.scene.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
 };
 /* 화면 위 속도선 */
 SK.drawLines = (cv, power) => {
   const c = cv.getContext('2d'), W = cv.width, H = cv.height; if (cv._on || power > .02) c.clearRect(0, 0, W, H); cv._on = power > .02; if (!cv._on) return;
-  c.fillStyle = `rgba(255,255,255,${.5 * power})`; const n = 34 * power | 0, D = Math.hypot(W, H) / 2;
+  const n = 52 * power | 0, D = Math.hypot(W, H) / 2;
+  if (power > .5) { const q = c.createRadialGradient(W / 2, H / 2, D * .52, W / 2, H / 2, D); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, `rgba(190,240,255,${.34 * (power - .5)})`); c.fillStyle = q; c.fillRect(0, 0, W, H); }
+  c.fillStyle = `rgba(255,255,255,${Math.min(.62, .25 + .4 * power)})`;
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r0 = D * (.56 + Math.random() * .25), w = .004 + Math.random() * .008, x = W / 2, y = H * .5; c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a - w) * D * 1.1, y + Math.sin(a - w) * D * 1.1); c.lineTo(x + Math.cos(a + w) * D * 1.1, y + Math.sin(a + w) * D * 1.1); c.fill(); }
 };
 })();

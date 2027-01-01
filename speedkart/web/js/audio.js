@@ -30,22 +30,24 @@ const au = SK.audio = {
   },
   wake() { if (A && A.state !== 'running') A.resume(); },
   hold(p) { if (!A) return; if (p) A.suspend(); else A.resume(); },
-  startBGM(night) {
+  startBGM(night, theme) {
     if (!A) return;
     au.stopBGM();
     bgmNight = !!night;
     bgmStep = 0;
-    const bpm = night ? 138 : 132;
+    const maple = theme === 'maple', bpm = night ? 138 : maple ? 140 : 132;
     const stepMs = (60 / bpm / 2) * 1000; // 8분음표
     const coastBass = [130.8, 130.8, 196, 130.8, 146.8, 146.8, 220, 146.8, 164.8, 164.8, 246.9, 164.8, 196, 174.6, 146.8, 130.8];
     const coastLead = [523.3, 0, 659.3, 784, 0, 659.3, 523.3, 0, 587.3, 0, 698.5, 880, 784, 0, 659.3, 587.3];
     const cityBass = [110, 110, 164.8, 110, 130.8, 130.8, 196, 130.8, 98, 98, 146.8, 98, 123.5, 110, 98, 82.4];
     const cityLead = [440, 523.3, 659.3, 0, 587.3, 523.3, 440, 392, 440, 0, 523.3, 659.3, 784, 659.3, 587.3, 523.3];
+    /* 단풍 고갯길: 우리 가락 느낌의 다섯 음 선율 */
+    const mapleBass = [146.8, 0, 220, 146.8, 0, 146.8, 220, 0, 130.8, 0, 196, 130.8, 0, 164.8, 220, 0], mapleLead = [587.3, 659.3, 880, 0, 784, 659.3, 587.3, 0, 523.3, 587.3, 659.3, 880, 784, 0, 659.3, 587.3];
     const tick = () => {
       if (!A || A.state !== 'running' || au.muted || au.bgmMuted) { bgmStep++; return; }
       const s = bgmStep++ % 16, now = A.currentTime;
-      const bFreq = (bgmNight ? cityBass : coastBass)[s];
-      const lFreq = (bgmNight ? cityLead : coastLead)[s];
+      const bFreq = (maple ? mapleBass : bgmNight ? cityBass : coastBass)[s];
+      const lFreq = (maple ? mapleLead : bgmNight ? cityLead : coastLead)[s];
       // 킥/비트
       if (s % 4 === 0) {
         const ko = A.createOscillator(), kg = A.createGain();
@@ -109,6 +111,7 @@ const au = SK.audio = {
       mini: () => { H(700, 3200, .35, .3, .8); T(240, 520, .25, .1, 'sawtooth'); }, boost: () => { T(130, 38, .5, .55, 'sine'); H(300, 4200, .9, .5, .7); H(3000, 900, 1.2, .16, .6, .25); T(180, 720, .6, .1, 'sawtooth'); },
       nitroReady: () => seq([784, 1175, 1568], .06, .14, .13, 'triangle'), got: () => seq([523, 659, 784, 1047, 1319], .05, .13, .13, 'square'), use: () => T(420, 840, .12, .14, 'triangle'), drop: () => T(500, 160, .22, .16, 'triangle'), launch: () => { H(500, 2600, .5, .35, 1); T(700, 200, .35, .14, 'sawtooth'); },
       shield: () => seq([600, 900, 1350], .05, .3, .1, 'sine'), block: () => { T(1500, 500, .3, .2, 'triangle'); H(4000, 1500, .2, .2, 2); }, slip: () => { T(1300, 260, .6, .18, 'sine'); H(1800, 900, .5, .16, 5); }, blast: () => { T(150, 28, .7, .7, 'sine'); H(900, 120, .8, .8, .5); }, slow: () => { for (let i = 0; i < 5; i++) T(900 - i * 90, 400, .16, .12, 'sine', i * .14); },
+      jump: () => { T(260, 620, .26, .16, 'triangle'); H(900, 2600, .3, .16, 1); }, land: () => { T(150, 52, .18, .42, 'sine'); H(900, 300, .16, .22, .8); },
       warn: () => seq([1400, 1050, 1400, 1050], .11, .1, .13, 'square'), ufoWarn: () => seq([880, 990, 880, 990], .1, .14, .1, 'sine'), wall: () => { T(120, 45, .16, .45, 'sine'); H(1200, 400, .14, .3, .8); }, bumpk: () => T(170, 70, .12, .3, 'sine'), respawn: () => seq([392, 523, 659], .07, .16, .12, 'triangle'),
       lap: () => seq([784, 988, 1175], .08, .2, .14, 'square'), finalLap: () => seq([784, 784, 1175, 1568], .1, .2, .15, 'square'),
       win: () => { [[523, 0], [523, .14], [523, .28], [698, .42], [659, .72], [698, .87], [784, 1.02], [1047, 1.3]].forEach(([f, t], i) => { const d = i === 7 ? 1.2 : .26; T(f, f, d, .16, 'square', t); T(f * .75, f * .75, d, .09, 'square', t); T(f / 2, f / 2, d, .14, 'triangle', t); }); H(5000, 7000, 1.4, .08, .6, 1.3); }, done: () => seq([523, 659, 784, 659, 784], .14, .3, .14, 'square'),
