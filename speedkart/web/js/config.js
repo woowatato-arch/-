@@ -1,11 +1,11 @@
 /* ============================================================
-   스피드 카트 - 설정값 모음 (0.1.7)
+   스피드 카트 - 설정값 모음 (0.1.9)
    조작감·속도감은 이 파일의 숫자만 바꾸면 됩니다.
    ============================================================ */
 window.SK = window.SK || {};
 
 SK.CFG = {
-  VERSION: '0.1.8',
+  VERSION: '0.1.9',
   LAPS: 3,
 
   /* ---------- 주행 물리 (가장 자주 바꾸는 값) ---------- */
@@ -109,7 +109,8 @@ SK.CFG = {
   },
 
   /* ---------- 카메라 ---------- */
-  CAM: { dist: 6.3, height: 2.5, lowAtSpeed: 0.45, lookAhead: 8.5, fov: 56, speedFovAdd: 19, lines: 1, wind: 1, boostFov: 80, follow: 7.4, shake: 1 },
+  /* 0.1.9: 0.1.8에서 바꿨던 카메라를 0.1.7 값 그대로 되돌림 (수평 기울기 camRoll 도 제거) */
+  CAM: { dist: 7.4, height: 3.45, lowAtSpeed: 0.6, lookAhead: 7.5, fov: 62, speedFovAdd: 13, lines: 1, wind: 1, boostFov: 80, follow: 7.4, shake: 1 },
 
   /* ---------- 편한 운전 모드 (0.1.7) ----------
      스위치 하나로 큰 글씨·큰 버튼, 조향 보조, 자동 가속, 흔들림·히트스톱 끄기를 함께 켬.
@@ -134,8 +135,8 @@ SK.MODES = [
   { id: 'speed',    name: '스피드전',       sub: '드리프트로 니트로 충전', icon: 'bolt' },
   { id: 'item',     name: '아이템전',       sub: '상자를 먹고 역전 승부',  icon: 'box' },
   { id: 'relic',    name: '유물 타임어택',   sub: '유물 상자로 시간 단축',  icon: 'hourglass' },
-  { id: 'survival', name: '서바이벌 레이스', sub: '꼴찌 탈락, 마지막 1인 우승', icon: 'skull' },
-  { id: 'infinite', name: '무한 부스터',     sub: '끊임없이 터지는 초고속 질주', icon: 'flame' },
+  { id: 'survival', name: '서바이벌 레이스', sub: '꼴찌 탈락, 최후의 1인', icon: 'skull' },
+  { id: 'infinite', name: '무한 부스터',     sub: '끊임없는 초고속 질주', icon: 'flame' },
 ];
 SK.modeInfo = id => SK.MODES.find(m => m.id === id) || SK.MODES[0];
 

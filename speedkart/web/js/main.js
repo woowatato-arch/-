@@ -1,4 +1,4 @@
-/* 경기 진행, 입력, 카메라, 화면 반복 (0.1.7 - 편한 운전 모드·큰 글씨·소리 잠금 해제·자원 정리) */
+/* 경기 진행, 입력, 카메라, 화면 반복 (0.1.9 - 카메라 시점 0.1.7 복원, 편한 운전 모드·큰 글씨·소리 잠금 해제·자원 정리) */
 (() => {
 const U = SK.U, C = SK.CFG, DT = 1 / 60;
 
@@ -392,10 +392,7 @@ const G = SK.game = {
     /* 편한 모드에서도 속도감은 남김: 시야각 변화만 줄이고 속도선·바람은 조금 남김 */
     const f = K.fov + Math.min(1, sp) * (K.speedFovAdd || 8) * (ez ? C.EASY.fovScale : 1) + (k.boostT > 0 ? (ez ? C.EASY.boostFov : (k.boostKind === 'mini' ? 7 : k.boostKind === 'instant' ? 11 : 15)) : 0);
     this.fov += (f - this.fov) * Math.min(1, dt * (f > this.fov ? 7 : 2.5)); c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look);
-    /* 0.1.8 입체감: 꺾는 쪽으로 지평선이 살짝 기울고 시선이 앞을 미리 본다 (편한 모드는 절반) */
-    const roll = -U.clamp(k.steer + k.slip * .5, -1, 1) * (ez ? .02 : .045);
-    this.camRoll = (this.camRoll || 0) + (roll - (this.camRoll || 0)) * Math.min(1, dt * 6);
-    c.rotation.z += this.camRoll;
+    /* 0.1.9: 0.1.8의 카메라 수평 기울기(camRoll)는 눈이 아프다는 지적에 따라 제거 — 지평선은 늘 수평 */
   },
   /* 느린 기기에서는 화질을 자동으로 낮춤 (화질 설정이 '자동'일 때만) */
   tune(dt) { if (this.lockQ || this.opt.quality !== 'auto' || this.state !== 'race') { this.ft = this.fn = 0; return; } this.ft = (this.ft || 0) + dt; this.fn = (this.fn || 0) + 1; if (this.ft > 3) { const f = this.fn / this.ft; if (f < 42 && this.q < 3) { this.q++; this.applyQuality(); SK.log('화질 자동 조절 ' + this.q + '단계 (초당 ' + f.toFixed(0) + '장)'); } this.ft = this.fn = 0; } },

@@ -1,5 +1,5 @@
 /* 한 번 열면 인터넷 없이도 실행되게 저장. 새 판이 있으면 인터넷 쪽을 먼저 씀 */
-const NAME = 'speedkart-0.1.7', FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lib/three.min.js', 'lib/bhs.woff2', 'icons/icon-180.png', 'icons/icon-192.png', ...['config', 'track', 'kart', 'ai', 'items', 'effects', 'audio', 'ui', 'main', 'phone', 'iphone'].map(f => `js/${f}.js`)];
+const NAME = 'speedkart-0.1.9', FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'lib/three.min.js', 'lib/bhs.woff2', 'icons/icon-180.png', 'icons/icon-192.png', ...['config', 'track', 'kart', 'ai', 'items', 'effects', 'audio', 'ui', 'main', 'phone', 'iphone'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('speedkart-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(NAME).then(q => q.put(e.request, c)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || Response.error()))); });

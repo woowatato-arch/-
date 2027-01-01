@@ -21,14 +21,6 @@
   <canvas id="view"></canvas>
   <canvas id="lines"></canvas>
   <div id="ui">
-    <!-- 첫 터치: iOS 사파리는 사용자 동작 안에서만 소리를 허용하므로 큰 시작 단추로 소리를 먼저 깨움 -->
-    <div id="gate">
-      <div class="gate-card">
-        <h1>스피드 <b>카트</b></h1>
-        <button id="gate-start" class="go gateGo">탭하여 시작</button>
-        <p>한 번 톡 누르면 소리와 게임이 함께 시작돼요</p>
-      </div>
-    </div>
     <!-- 시작 화면 -->
     <section id="menu" class="screen" hidden>
       <div class="left">
@@ -104,6 +96,15 @@
 
     <!-- 개발자 화면 -->
     <section id="dev" class="screen dim" hidden><div class="card wide dev"><header><h2>개발자 화면</h2><button class="sub" data-close>닫기</button></header><div id="dev-body"></div></div></section>
+  </div>
+  <!-- 첫 터치: iOS 사파리는 사용자 동작 안에서만 소리를 허용하므로 큰 시작 단추로 소리를 먼저 깨움
+       0.1.9: #ui 안(카메라 구멍·안전 영역만큼 들어간 상자)이 아니라 #app 바로 아래에 두어 화면 전체를 덮게 함 -->
+  <div id="gate">
+    <div class="gate-card">
+      <h1>스피드 <b>카트</b></h1>
+      <button id="gate-start" class="go gateGo">탭하여 시작</button>
+      <p>한 번 톡 누르면 소리와 게임이 함께 시작돼요</p>
+    </div>
   </div>
   <div id="nogl" hidden>이 기기의 브라우저에서 3차원 화면을 열 수 없습니다. 브라우저를 최신판으로 바꾸거나 하드웨어 가속을 켜 주세요.</div>
 </div>
