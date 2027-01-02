@@ -110,7 +110,7 @@ h3 { font-size: calc(var(--u) * 3.4); color: #fff; margin-bottom: calc(var(--u) 
 .drift { right: calc(var(--t) * 4); bottom: calc(var(--t) * 4 + var(--lift)); width: calc(var(--t) * 33); height: calc(var(--t) * 33); font-size: calc(var(--t) * 6.4); background: rgba(255, 90, 54, .72); }
 .act { right: calc(var(--t) * 40); bottom: calc(var(--t) * 4 + var(--lift)); width: calc(var(--t) * 26); height: calc(var(--t) * 26); font-size: calc(var(--t) * 4); background: rgba(31, 123, 255, .68); } .act span { width: calc(var(--t) * 14); height: calc(var(--t) * 13); display: grid; place-items: center; } .act svg { width: 100%; height: 100%; } .act em { font-style: normal; } .act.empty { opacity: .55; }
 .brake { right: calc(var(--t) * 5); bottom: calc(var(--t) * 40 + var(--lift)); width: calc(var(--t) * 16); height: calc(var(--t) * 16); font-size: calc(var(--t) * 4.2); }
-.touch .dash { flex-direction: column-reverse; align-items: center; gap: calc(var(--u) * 1); left: 44%; } .touch .dash .gauge { width: calc(var(--u) * 36); } .touch .dash .slots { display: none; } .touch .speed b { font-size: calc(var(--u) * 12); }
+.touch .dash { flex-direction: column-reverse; align-items: center; gap: calc(var(--u) * 1); left: calc(50% - var(--t) * 4.5); } .touch .dash .gauge { width: calc(var(--u) * 36); } .touch .dash .slots { display: none; } .touch .speed b { font-size: calc(var(--u) * 12); }
 
 /* ============ 창 ============ */
 .card { background: var(--cream); border-radius: calc(var(--u) * 4); padding: calc(var(--u) * 4.5) calc(var(--u) * 5.5); width: calc(var(--u) * 116); max-width: 92cqw; max-height: 95cqh; display: flex; flex-direction: column; gap: calc(var(--u) * 2.4); overflow: auto; pointer-events: auto; }
@@ -263,4 +263,6 @@ body.easy #menu .go.quick { font-size: calc(var(--u) * 5.5); }
 
 /* ============ 0.1.10: 태블릿 (아이패드·안드로이드 태블릿) ============ */
 .touch.tab .dash { left: 50%; }
-.touch.tab.easy .speed b { font-size: calc(var(--u) * 17); } .touch.tab.easy .dash .gauge { width: calc(var(--u) * 40); }
+.touch.tab.easy .speed b { font-size: calc(var(--u) * 14); } .touch.tab.easy .dash .gauge { width: calc(var(--u) * 40); }
+/* 가로가 짧은 휴대폰(아이폰 사파리를 세로로 든 경우 등)에서는 속도계를 단추 사이에 들어가게 줄임 */
+@container (max-aspect-ratio: 2/1) { .touch:not(.tab) .speed b { font-size: calc(var(--u) * 12); } .touch.easy:not(.tab) .speed b { font-size: calc(var(--u) * 13); } .touch:not(.tab) .speed span { font-size: calc(var(--u) * 3.6); } .touch:not(.tab) .speed .hicon { display: none; } .touch.easy:not(.tab) .dash .gauge { width: calc(var(--u) * 34); } .touch.easy:not(.tab) .gauge em { font-size: calc(var(--u) * 3.8); } }
