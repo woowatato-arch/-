@@ -154,7 +154,14 @@ const G = SK.game = {
     SK.audio.muted = o.mute; SK.audio.bgmMuted = o.bgmMute; this.canvas = document.getElementById('view');
     try { this.r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { SK.log('3차원 화면을 열지 못함'); document.getElementById('nogl').hidden = false; return; }
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, .5, 1500); this.look = new THREE.Vector3();
-    this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); SK.log('3차원 화면이 끊김'); this.pause(true); });
+    this.canvas.addEventListener('webglcontextlost', e => { // 메모리가 부족하거나 다른 앱에 다녀오면 기기가 3차원 화면을 거둬 갈 수 있음
+      e.preventDefault(); this.lost = true; SK.log('3차원 화면이 끊김'); this.pause(true); document.getElementById('lost').hidden = false;
+      clearTimeout(this.lostT); this.lostT = setTimeout(() => { document.getElementById('lost-re').hidden = !this.lost; }, 5000);
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => { // 돌아오면 한 단계 가볍게 해서 이어 감
+      clearTimeout(this.lostT); this.lost = false; this.q = Math.min(3, this.q + 1); this.resize(); document.getElementById('lost').hidden = true; document.getElementById('lost-re').hidden = true; SK.log('3차원 화면 복구됨');
+    });
+    document.getElementById('lost-re').onclick = () => { this.state = 'menu'; location.reload(); };
     this.setTouch(matchMedia('(pointer: coarse)').matches); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
     this.bind(); this.loadTrack(o.track); this.applyEasy(); SK.ui.init(); this.menu(); this.last = performance.now(); SK.log('시작 ' + C.VERSION); requestAnimationFrame(t => this.frame(t));
   },
@@ -374,7 +381,7 @@ const G = SK.game = {
     if (vdt > 0) this.fx.streaks(f, this.race && this.state === 'race' ? (this.fast || 0) * C.CAM.wind * (this.opt.easy ? C.EASY.wind : 1) : 0); this.fx.update(vdt, ks, f, this.H * this.pr / (2 * Math.tan(this.cam.fov * Math.PI / 360)));
     if (f) this.world.update(vdt, this.cam, f.mesh.position, this.race ? this.race.time : (this.t || 0)); else this.world.update(vdt, this.cam, this.look, this.t || 0);
     if (this.stageG) { this.rimT = (this.rimT || 0) + dt; this.stageG.rotation.y = Math.sin(this.rimT * .4) * .08; }
-    this.r.render(this.scene, this.cam);
+    if (!this.lost) this.r.render(this.scene, this.cam);
     if (this.race) {
       const p = this.race.player; SK.audio.drive(p, this.state === 'race'); SK.ui.hud(this.race);
       const fast = this.state !== 'race' || p.elim ? 0 : p.boostT > 0 ? (p.boostKind === 'mini' ? .72 : p.boostKind === 'instant' ? .88 : 1.1) : Math.max(p.drafting ? .55 : 0, U.clamp((p.kmh - 120) / 130, 0, .46));
