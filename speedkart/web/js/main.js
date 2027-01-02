@@ -173,8 +173,10 @@ const G = SK.game = {
   },
   /* 휴대폰을 세로로 들어도 화면을 돌려 항상 가로로 보여 줌 */
   resize() {
-    const w = innerWidth, h = innerHeight, rot = this.rot = this.isTouch && h > w, app = document.getElementById('app'); this.W = rot ? h : w; this.H = rot ? w : h;
-    app.style.width = this.W + 'px'; app.style.height = this.H + 'px'; app.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : '';
+    const w = innerWidth, h = innerHeight, tab = this.tab = this.isTouch && Math.min(w, h) >= 500,
+      held = /^landscape/.test((screen.orientation || {}).type || '') || Math.abs(window.orientation || 0) === 90, // 기기를 가로로 들고 화면을 나눠 쓰는 중이면 돌리지 않음
+      rot = this.rot = this.isTouch && h > w && !(tab && held), app = document.getElementById('app'); this.W = rot ? h : w; this.H = rot ? w : h;
+    document.body.classList.toggle('tab', tab); app.style.width = this.W + 'px'; app.style.height = this.H + 'px'; app.style.transform = rot ? `translateX(${w}px) rotate(90deg)` : '';
     /* 카메라 구멍·아래 막대를 피해 글자와 단추를 안쪽에 놓음 */
     const q = getComputedStyle(document.getElementById('safe')), v = n => parseFloat(q['padding' + n]) || 0, [T, R, B, L] = [v('Top'), v('Right'), v('Bottom'), v('Left')], ui = document.getElementById('ui').style;
     [ui.top, ui.right, ui.bottom, ui.left] = (rot ? [R, B, L, T] : [T, R, B, L]).map(x => x + 'px'); if (!this.r) return;
@@ -381,7 +383,7 @@ const G = SK.game = {
   },
   camera(dt) {
     const c = this.cam, K = C.CAM, D = this;
-    if (!this.race) { const k = this.show, p = k.mesh.position, h = k.h + .55 + Math.sin(this.t * .35) * .32, d = 9.6; c.position.set(p.x + Math.sin(h) * d, p.y + 2.9, p.z + Math.cos(h) * d); const rx = Math.cos(h), rz = -Math.sin(h); this.look.set(p.x - rx * 2.5, p.y - .15, p.z - rz * 2.5); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
+    if (!this.race) { const k = this.show, p = k.mesh.position, h = k.h + .55 + Math.sin(this.t * .35) * .32, d = 9.6 * Math.max(1, 1.6 / c.aspect); c.position.set(p.x + Math.sin(h) * d, p.y + 2.9, p.z + Math.cos(h) * d); const rx = Math.cos(h), rz = -Math.sin(h); this.look.set(p.x - rx * 2.5, p.y - .15, p.z - rz * 2.5); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
     const k = this.race.player, p = k.mesh.position, ez = !!this.opt.easy;
     if (k.finish) { const h = k.h + Math.PI * .8 + (this.t * .25); c.position.lerp(new THREE.Vector3(p.x + Math.sin(h) * 9, p.y + 3.6, p.z + Math.cos(h) * 9), Math.min(1, dt * 3)); this.look.lerp(new THREE.Vector3(p.x, p.y + 1.2, p.z), Math.min(1, dt * 12)); this.fov += (58 - this.fov) * dt * 3; c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look); return; }
     const goal = k.v < -1 ? k.h : k.m + k.slip * .28; this.camH += U.ang(goal - this.camH) * Math.min(1, dt * K.follow); const sn = Math.sin(this.camH), cs = Math.cos(this.camH), sp = U.clamp(k.v / 50, 0, 1.35), back = K.dist + sp * .3 + (k.boostT > 0 ? .9 : 0); this.back = (this.back || back) + (back - (this.back || back)) * Math.min(1, dt * 4);
@@ -391,7 +393,7 @@ const G = SK.game = {
     c.position.set(p.x - Math.sin(h2) * (this.back + e * 3) + q(), Y + high - this.tilt * this.back * .55 + e * 3 + q(), p.z - Math.cos(h2) * (this.back + e * 3) + q()); this.look.set(p.x + sn * K.lookAhead * (1 - e), Y + 1.35 + this.tilt * K.lookAhead, p.z + cs * K.lookAhead * (1 - e));
     /* 편한 모드에서도 속도감은 남김: 시야각 변화만 줄이고 속도선·바람은 조금 남김 */
     const f = K.fov + Math.min(1, sp) * (K.speedFovAdd || 8) * (ez ? C.EASY.fovScale : 1) + (k.boostT > 0 ? (ez ? C.EASY.boostFov : (k.boostKind === 'mini' ? 7 : k.boostKind === 'instant' ? 11 : 15)) : 0);
-    this.fov += (f - this.fov) * Math.min(1, dt * (f > this.fov ? 7 : 2.5)); c.fov = this.fov; c.updateProjectionMatrix(); c.lookAt(this.look);
+    this.fov += (f - this.fov) * Math.min(1, dt * (f > this.fov ? 7 : 2.5)); c.fov = this.fov + Math.max(0, 1.7 - c.aspect) * 14; /* 아이패드처럼 네모난 화면은 좌우가 좁아 시야를 조금 넓힘 */ c.updateProjectionMatrix(); c.lookAt(this.look);
     /* 0.1.9: 0.1.8의 카메라 수평 기울기(camRoll)는 눈이 아프다는 지적에 따라 제거 — 지평선은 늘 수평 */
   },
   /* 느린 기기에서는 화질을 자동으로 낮춤 (화질 설정이 '자동'일 때만) */

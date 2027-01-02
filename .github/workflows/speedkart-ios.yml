@@ -10,28 +10,28 @@ jobs:
   iphone:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-14, macos-15-intel] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+      matrix: { dev: ['iPhone 1[5-7]( Pro)? ', 'iPad mini '] }
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: 가상 아이폰 시험
         run: |
           mkdir -p out; python3 speedkart/test/iphone_server.py out & 
-          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $UDID
+          UDID=$(xcrun simctl list devices available | grep -E "${{ matrix.dev }}" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep $UDID
           xcrun simctl bootstatus $UDID -b > /dev/null; sleep 10
           xcrun simctl openurl $UDID http://127.0.0.1:8123/
-          for i in $(seq 1 120); do [ -f out/done ] && break; sleep 5; done
+          for i in $(seq 1 300); do [ -f out/done ] && break; sleep 5; done
           [ -f out/done ] || xcrun simctl io booted screenshot out/stuck.png
           for f in out/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 $f --out ${f%.png}.jpg > /dev/null; echo "PIC $(basename $f .png) $(base64 -i ${f%.png}.jpg | tr -d '\n')"; done
           grep -q 성공 out/done
   safari-engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: 사파리 엔진 가로 화면 시험 (가로·세로)
         run: |
           mkdir -p out && npm i playwright --no-save > /dev/null && npx playwright install --with-deps webkit > /dev/null 2>&1
           python3 speedkart/test/iphone_server.py out & 
-          sleep 2; for v in 가로 세로; do rm -f out/done; xvfb-run -a node speedkart/test/safari.mjs $v || F=1; done; [ -z "$F" ]
+          sleep 2; for v in 가로 세로 패드가로 패드세로; do rm -f out/done; xvfb-run -a node speedkart/test/safari.mjs $v || F=1; done; [ -z "$F" ]

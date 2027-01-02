@@ -36,7 +36,7 @@ class PhoneTest {
             assertEquals("true", js("!document.getElementById('gate').hidden&&document.getElementById('gate-start').textContent.indexOf('탭하여 시작')>=0"))
             js("document.getElementById('gate-start').click()")
             until("document.getElementById('gate').hidden&&SK.game.gateDone")
-            assertEquals("true", js("SK.logs.some(x=>x.indexOf('시작 0.1.9')>=0)"))
+            assertEquals("true", js("SK.logs.some(x=>x.indexOf('시작 0.1.10')>=0)"))
             shot("kart_menu")
             js("SK.game.q=3;SK.game.resize();document.getElementById('go').click()")
             // 실제로 그려지는지 확인하고, 그래픽 장치가 없는 가상 휴대폰은 매우 느리므로 그 뒤에는 그리기를 가끔만 한다

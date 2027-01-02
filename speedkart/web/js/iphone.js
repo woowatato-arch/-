@@ -18,5 +18,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 /* 아이폰 사파리에서만 홈 화면 추가 안내 */
 const ios = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), home = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
 if (ios) { const p = D.createElement('p'); p.innerHTML = (home ? '' : '<b>전체 화면으로 하려면:</b> 사파리 공유 단추 → 홈 화면에 추가<br>') + '<b>소리는 첫 화면의 「탭하여 시작」을 누른 뒤부터 나와요.</b> 다른 앱에 다녀와도 화면을 한 번 톡 누르면 다시 살아나요.'; const go = () => D.getElementById('help-b').append(p); if (SK.game.show) go(); else { const f = SK.ui.init; SK.ui.init = function () { f.call(SK.ui); go(); }; } }
+/* 아이패드의 전체 화면은 왼쪽 위에 닫기 단추가 겹치고 쓸어내리면 풀리므로, 저절로 켜지 않고 단추를 눌렀을 때만 */
+if (ios) { const f = G.fullscreen; G.fullscreen = only => { if (!only) f.call(G); }; }
 SK.log('기기: ' + (ios ? '아이폰·아이패드' : '브라우저') + (home ? ' (홈 화면 앱)' : ''));
 })();
