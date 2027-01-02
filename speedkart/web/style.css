@@ -262,7 +262,7 @@ body.easy #menu .go { font-size: calc(var(--u) * 6.3); min-height: calc(var(--u)
 body.easy #menu .go.quick { font-size: calc(var(--u) * 5.5); }
 
 /* ============ 0.1.10: 태블릿 (아이패드·안드로이드 태블릿) ============ */
-.touch.tab .dash { left: 50%; }
+.touch.tab .dash { left: 50%; } .touch.tab.easy .dash { left: calc(50% - var(--t) * 4.5); }
 .touch.tab.easy .speed b { font-size: calc(var(--u) * 14); } .touch.tab.easy .dash .gauge { width: calc(var(--u) * 40); }
 /* 가로가 짧은 휴대폰(아이폰 사파리를 세로로 든 경우 등)에서는 속도계를 단추 사이에 들어가게 줄임 */
 @container (max-aspect-ratio: 2/1) { .touch:not(.tab) .speed b { font-size: calc(var(--u) * 12); } .touch.easy:not(.tab) .speed b { font-size: calc(var(--u) * 13); } .touch:not(.tab) .speed span { font-size: calc(var(--u) * 3.6); } .touch:not(.tab) .speed .hicon { display: none; } .touch.easy:not(.tab) .dash .gauge { width: calc(var(--u) * 34); } .touch.easy:not(.tab) .gauge em { font-size: calc(var(--u) * 3.8); } }
